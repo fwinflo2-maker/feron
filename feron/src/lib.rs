@@ -9,6 +9,7 @@
 
 pub mod ast;
 pub mod commande;
+mod dico;
 pub mod erreurs;
 pub mod eval;
 pub mod format;

@@ -680,7 +680,7 @@ impl Evaluateur {
                     if i > 0 {
                         ligne.push_str(&separateur);
                     }
-                    ligne.push_str(&self.en_texte(v, e)?);
+                    self.ajouter_texte(&mut ligne, v, e)?;
                 }
                 ligne.push_str(&fin);
                 self.ecrire(&ligne, e)?;

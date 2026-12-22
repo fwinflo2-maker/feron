@@ -6,13 +6,13 @@
 //! mémoire se fait sans récursion : aucun programme n'épuise la pile.
 
 use crate::ast::Definition;
+pub use crate::dico::{Cle, Dico};
 use crate::erreurs::{Erreur, Genre};
 use crate::internes::Interne;
 use crate::monde::Module;
 use std::any::Any;
 use std::cell::{OnceCell, RefCell};
 use std::cmp::Ordering;
-use std::collections::HashMap;
 use std::fmt::{self, Write};
 use std::rc::Rc;
 
@@ -22,10 +22,8 @@ pub const TEXTE_MAX: usize = 16 * 1024 * 1024;
 pub const ELEMENTS_MAX: usize = 10_000_000;
 /// Imbrication maximale lors d'une comparaison.
 const PROFONDEUR_MAX: usize = 200;
-/// Nombre maximal d'éléments dans un tuple qui sert de clé.
-const CLE_MAX: usize = 100_000;
 /// Au-delà, l'affichage remplace le contenu par « ... ».
-const AFFICHAGE_MAX: usize = 100;
+pub(crate) const AFFICHAGE_MAX: usize = 100;
 
 #[derive(Clone)]
 pub enum Valeur {
@@ -479,7 +477,7 @@ fn trop_profond() -> Box<Erreur> {
 }
 
 /// Compare un entier et un décimal sans perdre de précision.
-fn ordre_mixte(a: i64, b: f64) -> Ordering {
+pub(crate) fn ordre_mixte(a: i64, b: f64) -> Ordering {
     const LIMITE: f64 = 9_223_372_036_854_775_808.0; // 2^63
     if b >= LIMITE {
         Ordering::Less
@@ -564,12 +562,8 @@ fn egal_a(a: &Valeur, b: &Valeur, profondeur: usize, s: &mut dyn Secours) -> Res
             }
             let paires: Option<Vec<(Valeur, Valeur)>> = {
                 let (a, b) = (a.0.borrow(), b.0.borrow());
-                a.index
-                    .iter()
-                    .map(|(cle, rang)| {
-                        let (_, va) = a.entrees[*rang].as_ref()?;
-                        Some((va.clone(), b.obtenir(cle)?.clone()))
-                    })
+                a.paires()
+                    .map(|(cle, va)| Some((va.clone(), b.homologue(cle)?.clone())))
                     .collect()
             };
             for (va, vb) in paires.iter().flatten() {
@@ -592,7 +586,7 @@ fn egal_a(a: &Valeur, b: &Valeur, profondeur: usize, s: &mut dyn Secours) -> Res
 }
 
 /// Adresse des valeurs qui ne sont égales qu'à elles-mêmes.
-fn identite(v: &Valeur) -> Option<*const ()> {
+pub(crate) fn identite(v: &Valeur) -> Option<*const ()> {
     Some(match v {
         Valeur::Fonction(f) => Rc::as_ptr(f).cast(),
         Valeur::Classe(c) => Rc::as_ptr(c).cast(),
@@ -672,112 +666,6 @@ impl Intervalle {
     }
 }
 
-/// Clé de dictionnaire. `1` et `1.0` sont égaux, donc c'est la même clé.
-#[derive(Clone, PartialEq, Eq, Hash)]
-pub enum Cle {
-    Rien,
-    Booleen(bool),
-    Entier(i64),
-    /// Représentation binaire d'un décimal sans équivalent entier.
-    Decimal(u64),
-    Texte(Rc<String>),
-    Tuple(Vec<Cle>),
-    /// Fonction, classe, objet ou module : égal à lui seul.
-    Adresse(*const ()),
-    Interne(Interne),
-}
-
-impl Cle {
-    /// `None` si la valeur peut changer (liste, dictionnaire) ou n'a pas
-    /// d'égalité utile : elle ne peut pas servir de clé.
-    pub fn depuis(v: &Valeur) -> Option<Self> {
-        Self::a(v, 0, &mut { CLE_MAX })
-    }
-
-    /// `reste` compte les éléments : un tuple qui contient deux fois le même,
-    /// lui-même double, et ainsi de suite, grandirait sans mesure.
-    fn a(v: &Valeur, profondeur: usize, reste: &mut usize) -> Option<Self> {
-        *reste = reste.checked_sub(1)?;
-        Some(match v {
-            Rien => Self::Rien,
-            Booleen(b) => Self::Booleen(*b),
-            Entier(n) => Self::Entier(*n),
-            Decimal(d) => match ordre_mixte(*d as i64, *d) {
-                Ordering::Equal => Self::Entier(*d as i64),
-                _ => Self::Decimal(d.to_bits()),
-            },
-            Texte(t) => Self::Texte(t.clone()),
-            Valeur::Tuple(t) if profondeur < AFFICHAGE_MAX => Self::Tuple(
-                t.0.iter()
-                    .map(|e| Self::a(e, profondeur + 1, reste))
-                    .collect::<Option<_>>()?,
-            ),
-            Valeur::Interne(i) => Self::Interne(*i),
-            _ if v.est_ailleurs() => return None,
-            _ => Self::Adresse(identite(v)?),
-        })
-    }
-}
-
-/// Dictionnaire qui garde l'ordre d'insertion.
-#[derive(Default)]
-pub struct Dico {
-    index: HashMap<Cle, usize>,
-    /// Une entrée retirée laisse un trou, comblé de temps en temps.
-    entrees: Vec<Option<(Valeur, Valeur)>>,
-}
-
-impl Dico {
-    pub fn longueur(&self) -> usize {
-        self.index.len()
-    }
-
-    pub fn obtenir(&self, cle: &Cle) -> Option<&Valeur> {
-        self.entrees[*self.index.get(cle)?].as_ref().map(|(_, v)| v)
-    }
-
-    /// Range `valeur` et renvoie celle qu'elle remplace.
-    pub fn inserer(&mut self, cle: Cle, originale: Valeur, valeur: Valeur) -> Option<Valeur> {
-        if let Some(rang) = self.index.get(&cle) {
-            if let Some((_, place)) = &mut self.entrees[*rang] {
-                return Some(std::mem::replace(place, valeur));
-            }
-        }
-        self.index.insert(cle, self.entrees.len());
-        self.entrees.push(Some((originale, valeur)));
-        None
-    }
-
-    pub fn retirer(&mut self, cle: &Cle) -> Option<Valeur> {
-        let rang = self.index.remove(cle)?;
-        let retiree = self.entrees[rang].take().map(|(_, v)| v);
-        if self.entrees.len() > 32 && self.index.len() * 2 < self.entrees.len() {
-            let mut places = vec![0; self.entrees.len()];
-            let mut libre = 0;
-            for (i, entree) in self.entrees.iter().enumerate() {
-                places[i] = libre;
-                libre += usize::from(entree.is_some());
-            }
-            self.entrees.retain(Option::is_some);
-            for rang in self.index.values_mut() {
-                *rang = places[*rang];
-            }
-        }
-        retiree
-    }
-
-    pub fn paires(&self) -> impl Iterator<Item = &(Valeur, Valeur)> {
-        self.entrees.iter().flatten()
-    }
-
-    pub fn copier(&self) -> Self {
-        Self {
-            index: self.index.clone(),
-            entrees: self.entrees.clone(),
-        }
-    }
-}
-
 /// Libère des valeurs sans récursion : une liste imbriquée un million de fois
 /// se défait dans une boucle.
 fn demonter(mut pile: Vec<Valeur>) {
@@ -821,10 +709,7 @@ fn demonter(mut pile: Vec<Valeur>) {
 
 impl Dictionnaire {
     fn vider_dans(&mut self, pile: &mut Vec<Valeur>) {
-        for (cle, valeur) in self.0.get_mut().entrees.drain(..).flatten() {
-            pile.push(cle);
-            pile.push(valeur);
-        }
+        self.0.get_mut().vider_dans(pile);
     }
 }
 
