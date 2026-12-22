@@ -158,6 +158,10 @@ def preparer(principal, arguments, dossier, fichier):
     m.__spec__ = importlib.machinery.ModuleSpec("feron.__main__", None, origin=fichier)
     m.__builtins__ = builtins
     sys.modules["__main__"] = m
+    if sys.version_info < (3, 12):
+        # Ces versions comptent aussi les appels écrits en C : un appel entre
+        # Feron et Python vaut pour quatre, et la limite viendrait trop tôt.
+        sys.setrecursionlimit(max(sys.getrecursionlimit(), 4000))
 
 
 # --- Opérations ------------------------------------------------------------
