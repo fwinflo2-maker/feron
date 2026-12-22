@@ -36,11 +36,13 @@ export default function Demarrer() {
           <ul>
             <li>
               <strong>Windows</strong> : lancez le fichier dont le nom contient « installateur ». Il ne demande pas les
-              droits d'administrateur. Ouvrez ensuite un nouveau terminal.
+              droits d'administrateur. Windows peut afficher un avertissement, car ce fichier n'est pas encore signé.
+              Ouvrez ensuite un nouveau terminal.
             </li>
             <li>
               <strong>Linux et macOS</strong> : décompressez l'archive de votre système, gardez son contenu ensemble,
-              puis ajoutez le dossier à la variable <code>PATH</code>.
+              puis ajoutez le dossier à la variable <code>PATH</code>. L'archive pour Mac convient aux puces Apple ; sur un
+              Mac Intel, compilez Feron comme indiqué plus bas.
             </li>
           </ul>
         </>
