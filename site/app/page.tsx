@@ -306,7 +306,7 @@ export default async function Accueil() {
           <div className="large forge-suite">
             <p>
               Jetons, arbre et valeurs viennent de l'interpréteur lui-même.{" "}
-              <Link href="/docs/architecture">Lire l'architecture en détail</Link>
+              <Link href="/technologie">Voir où en est le moteur, axe par axe</Link>
             </p>
             <Link className="bouton contour" href="/atelier">
               Animer votre propre calcul
@@ -325,7 +325,7 @@ export default async function Accueil() {
         <Chantiers chantiers={chantiers} />
         <p className="large suite-liens">
           <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
-          <Link href="/docs/premier-projet">Construire une caisse de boutique</Link>
+          <Link href="/construire">Créer, vérifier et partager un projet</Link>
         </p>
       </section>
 

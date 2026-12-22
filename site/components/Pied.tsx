@@ -18,8 +18,9 @@ const docs = (...noms: string[]): Lien[] =>
 
 const COLONNES: { besoin: string; liens: Lien[] }[] = [
   {
-    besoin: "Apprendre",
+    besoin: "Découvrir",
     liens: [
+      { href: "/decouvrir", titre: "L'identité de Feron" },
       { href: "/pourquoi", titre: "Pourquoi Feron" },
       { href: "/visite", titre: "Visite guidée" },
       { href: "/exemples", titre: "Exemples" },
@@ -29,9 +30,9 @@ const COLONNES: { besoin: string; liens: Lien[] }[] = [
   {
     besoin: "Construire",
     liens: [
+      { href: "/construire", titre: "Projets et outils" },
       { href: "/#installer", titre: "Installer Feron" },
       { href: "/console", titre: "Console" },
-      { href: "/atelier", titre: "Atelier" },
       ...docs("projets", "commandes", "python"),
     ],
   },
@@ -43,9 +44,11 @@ const COLONNES: { besoin: string; liens: Lien[] }[] = [
     ],
   },
   {
-    besoin: "Suivre le projet",
+    besoin: "Technologie",
     liens: [
-      ...docs("vision", "feuille-de-route", "mesures", "architecture", "nouveautes"),
+      { href: "/technologie", titre: "L'état du moteur" },
+      { href: "/atelier", titre: "Atelier" },
+      ...docs("architecture", "mesures", "vision", "feuille-de-route", "nouveautes"),
       { href: "/#createur", titre: "Créateur" },
       { href: DEPOT, titre: "Code source sur GitHub" },
       { href: `${DEPOT}/issues`, titre: "Signaler un problème" },
