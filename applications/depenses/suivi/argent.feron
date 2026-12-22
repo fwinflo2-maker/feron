@@ -1,0 +1,30 @@
+# Les montants sont des entiers, en centimes : une somme reste exacte.
+
+
+# « 12,50 », « 12.5 » ou « 1 200 » deviennent 1250, 1250 et 120000.
+fonction lire(écrit: texte) -> entier:
+    net = écrit.remplacer(" ", "").remplacer(",", ".")
+    parties = net.séparer(".")
+    centimes = parties[1] si longueur(parties) == 2 sinon ""
+    si longueur(parties) > 2 ou non chiffres(parties[0]) ou longueur(centimes) > 2 ou (centimes et non chiffres(centimes)):
+        échouer(ErreurValeur(f"« {écrit} » n'est pas un montant ; écrivez par exemple 12,50"))
+    si longueur(parties[0]) > 12:
+        échouer(ErreurValeur(f"« {écrit} » est trop grand"))
+    retourner entier(parties[0]) * 100 + entier((centimes + "00")[0:2])
+
+
+fonction écrire(centimes: entier) -> texte:
+    signe = "-" si centimes < 0 sinon ""
+    valeur = absolu(centimes)
+    unités = texte(valeur // 100)
+    groupes = []
+    tant que longueur(unités) > 3:
+        groupes.insérer(0, unités[longueur(unités) - 3:])
+        unités = unités[0:longueur(unités) - 3]
+    groupes.insérer(0, unités)
+    entière = " ".joindre(groupes)
+    retourner f"{signe}{entière},{valeur % 100:02d}"
+
+
+fonction chiffres(écrit: texte) -> booléen:
+    retourner longueur(écrit) > 0 et longueur([c pour c dans écrit si non (c dans "0123456789")]) == 0

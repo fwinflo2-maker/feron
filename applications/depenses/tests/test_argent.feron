@@ -1,0 +1,22 @@
+importer attentes
+depuis suivi importer argent
+
+
+fonction test_lire():
+    pour écrit, centimes dans [("12,50", 1250), ("12.5", 1250), ("1 200", 120000), ("0,05", 5), ("7,", 700)]:
+        attentes.égal(argent.lire(écrit), centimes, écrit)
+
+
+fonction test_refuser_ce_qui_n_est_pas_un_montant():
+    pour écrit dans ["", ",", "douze", "-3", "1,2,3", "1,234", "1e5", "9" * 13]:
+        attentes.échoue(fonction(): argent.lire(écrit), ErreurValeur)
+
+
+fonction test_écrire():
+    pour centimes, écrit dans [(0, "0,00"), (5, "0,05"), (123456789, "1 234 567,89"), (-1250, "-12,50"), (100000, "1 000,00")]:
+        attentes.égal(argent.écrire(centimes), écrit)
+
+
+fonction test_aller_retour():
+    pour n dans intervalle(0, 3000000, 7919):
+        attentes.égal(argent.lire(argent.écrire(n)), n)

@@ -1,0 +1,44 @@
+# Textes montrés à l'utilisateur. Ces fonctions ne changent rien.
+
+importer suivi.argent comme argent
+
+
+fonction par_catégorie(dépenses: liste) -> dictionnaire:
+    totaux = {}
+    pour d dans dépenses:
+        totaux[d.catégorie] = totaux.obtenir(d.catégorie, 0) + d.montant
+    retourner totaux
+
+
+fonction liste_des_dépenses(dépenses: liste, devise: texte) -> texte:
+    si non dépenses:
+        retourner "Aucune dépense."
+    lignes = []
+    pour numéro, d dans énumérer(dépenses, 1):
+        ligne = f"{numéro:>4}  {d.date}  {argent.écrire(d.montant):>12} {devise}  {d.catégorie}"
+        lignes.ajouter(ligne + (f" : {d.note}" si d.note sinon ""))
+    retourner "\n".joindre(lignes)
+
+
+fonction compléter(nom: texte, largeur: entier) -> texte:
+    retourner nom + " " * (largeur - longueur(nom))
+
+
+fonction bilan(dépenses: liste, budgets: dictionnaire, devise: texte, avec_budgets: booléen) -> texte:
+    totaux = par_catégorie(dépenses)
+    noms = trier(totaux.clés(), clé=fonction(nom): (-totaux[nom], nom))
+    si avec_budgets:
+        noms = noms + [nom pour nom dans trier(budgets.clés()) si non (nom dans totaux)]
+    si non noms:
+        retourner "Aucune dépense."
+    large = maximum([longueur(nom) pour nom dans noms + ["Total"]])
+    lignes = []
+    pour nom dans noms:
+        dépensé = totaux.obtenir(nom, 0)
+        ligne = f"{compléter(nom, large)}  {argent.écrire(dépensé):>12} {devise}"
+        si avec_budgets et nom dans budgets:
+            reste = budgets[nom] - dépensé
+            ligne += f"  reste {argent.écrire(reste)}" si reste >= 0 sinon f"  DÉPASSÉ de {argent.écrire(-reste)}"
+        lignes.ajouter(ligne)
+    lignes.ajouter(f"{compléter('Total', large)}  {argent.écrire(somme(totaux.valeurs())):>12} {devise}")
+    retourner "\n".joindre(lignes)

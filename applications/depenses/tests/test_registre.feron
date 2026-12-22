@@ -1,0 +1,68 @@
+importer attentes
+importer dates
+importer fichiers
+depuis suivi importer argent, registre
+
+FICHIER = "essai_registre.json"
+
+
+fonction dépense(date, montant, catégorie="Courses"):
+    retourner registre.Dépense(dates.lire(date), montant, catégorie)
+
+
+fonction test_ordre_et_retrait():
+    r = registre.Registre()
+    r.ajouter(dépense("2026-03-10", 200))
+    r.ajouter(dépense("2026-03-02", 100))
+    attentes.égal([d.montant pour d dans r.dépenses], [100, 200])
+    attentes.égal(r.retirer(2).montant, 200)
+    attentes.échoue(fonction(): r.retirer(2), ErreurValeur, "numéro 2")
+    attentes.échoue(fonction(): r.retirer(0), ErreurValeur)
+
+
+fonction test_contrats():
+    attentes.échoue(fonction(): dépense("2026-03-10", 0), ErreurContrat, "montant positif")
+    attentes.échoue(fonction(): dépense("2026-03-10", 5, ""), ErreurContrat)
+
+
+fonction test_enregistrer_et_relire():
+    r = registre.Registre()
+    r.ajouter(registre.Dépense(dates.lire("2026-03-10"), 1250, "Été", "« note »\nà deux lignes"))
+    r.fixer_budget("Été", 5000)
+    essayer:
+        registre.enregistrer(r, FICHIER)
+        relu = registre.charger(FICHIER)
+    finalement:
+        fichiers.effacer(FICHIER)
+    attentes.égal(relu.dépenses[0].en_dictionnaire(), r.dépenses[0].en_dictionnaire())
+    attentes.égal(relu.budgets, {"Été": 5000})
+
+
+fonction test_un_registre_abîmé_n_est_pas_écrasé():
+    pour contenu dans ["{", "[]", "{}", '{"version": 2}', '{"version": 1, "budgets": {}, "dépenses": [{"date": "2026-02-30"}]}']:
+        fichiers.écrire(FICHIER, contenu)
+        essayer:
+            attentes.échoue(fonction(): registre.charger(FICHIER), ErreurValeur, "illisible")
+            attentes.égal(fichiers.lire(FICHIER), contenu)
+        finalement:
+            fichiers.effacer(FICHIER)
+
+
+fonction test_import_complet_ou_nul():
+    r = registre.Registre()
+    entête = "date;montant;catégorie;note\n"
+    bon = entête + "2026-03-02;10;A;\n2026-03-01;2,50;B;x\n"
+    attentes.égal(registre.importer_csv(r, bon, ";", argent.lire), 2)
+    attentes.égal(longueur(r.dépenses), 2)
+    mauvais = entête + "2026-03-02;10;A;\n2026-03-03;dix;A;\n"
+    attentes.échoue(fonction(): registre.importer_csv(r, mauvais, ";", argent.lire), ErreurValeur, "ligne 3")
+    attentes.égal(longueur(r.dépenses), 2)
+
+
+fonction test_exporter_puis_importer():
+    r = registre.Registre()
+    r.ajouter(registre.Dépense(dates.lire("2026-03-10"), 123450, "A;B", 'dit "oui"'))
+    écrit = registre.exporter_csv(r.dépenses, ";", argent.écrire)
+    autre = registre.Registre()
+    registre.importer_csv(autre, écrit, ";", argent.lire)
+    attentes.égal(autre.dépenses[0].en_dictionnaire(), r.dépenses[0].en_dictionnaire())

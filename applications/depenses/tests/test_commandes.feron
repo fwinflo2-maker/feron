@@ -1,0 +1,57 @@
+# L'application entière, sauf le clavier et l'écran.
+
+importer attentes
+importer données
+importer fichiers
+depuis suivi importer commandes
+
+RÉGLAGES = "essai_reglages.json"
+REGISTRE = "essai_commandes.json"
+
+
+fonction avec_registre(action):
+    fichiers.écrire(RÉGLAGES, données.écrire_json({"registre": REGISTRE, "devise": "€"}))
+    essayer:
+        action(fonction(*arguments): commandes.exécuter(liste(arguments) + ["--réglages", RÉGLAGES]))
+    finalement:
+        pour f dans [RÉGLAGES, REGISTRE]:
+            si fichiers.existe(f):
+                fichiers.effacer(f)
+
+
+fonction test_parcours_complet():
+    avec_registre(parcours)
+
+
+fonction parcours(feron):
+    attentes.égal(feron("lister"), "Aucune dépense.")
+    attentes.contient(feron("ajouter", "12,50", "Courses", "marché", "--date", "2026-03-14"), "12,50 €")
+    feron("ajouter", "30", "Loyer", "--date", "2026-04-01")
+    feron("budget", "Courses", "10")
+    bilan = feron("bilan", "2026-03")
+    attentes.contient(bilan, "DÉPASSÉ de 2,50")
+    attentes.est_faux("Loyer" dans bilan)
+    attentes.contient(feron("bilan"), "42,50")
+    attentes.contient(feron("lister", "2026-04"), "   2  2026-04-01")
+    attentes.contient(feron("retirer", "1"), "Courses")
+    attentes.est_faux("Courses" dans feron("lister"))
+
+
+fonction test_commandes_mal_écrites():
+    pour arguments dans [["voler"], ["ajouter", "3"], ["lister", "--date", "2026-01-01"], ["--date"], ["--zut", "1"], ["retirer", "x"]]:
+        attentes.échoue(fonction(): commandes.exécuter(arguments), commandes.ErreurUsage)
+
+
+fonction test_codes_de_sortie():
+    attentes.égal(commandes.lancer(["aide"]), 0)
+    attentes.égal(commandes.lancer(["lister", "mars"]), 1)
+    attentes.égal(commandes.lancer(["voler"]), 2)
+
+
+fonction test_réglages_refusés():
+    pour contenu dans ["{", "[]", '{"couleur": "bleu"}', '{"devise": 3}']:
+        fichiers.écrire(RÉGLAGES, contenu)
+        essayer:
+            attentes.échoue(fonction(): commandes.exécuter(["lister", "--réglages", RÉGLAGES]), ErreurValeur)
+        finalement:
+            fichiers.effacer(RÉGLAGES)

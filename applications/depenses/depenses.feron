@@ -1,0 +1,6 @@
+# Suivi de dépenses en ligne de commande. Voir LISEZMOI.md.
+
+importer programme
+depuis suivi importer commandes
+
+quitter(commandes.lancer(programme.arguments()))
