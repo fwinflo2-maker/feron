@@ -1,6 +1,6 @@
 # Grammaire de Feron
 
-Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
+Cette page décrit ce que Feron 0.4 accepte. La grammaire formelle est dans
 [grammaire.ebnf](grammaire.ebnf). La dernière partie liste les différences avec Python.
 
 ## Écriture d'un programme
@@ -11,7 +11,8 @@ Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
 - Une instruction occupe une ligne. Elle ne peut continuer sur la suivante qu'entre
   parenthèses, crochets ou accolades, ou dans un texte entre triples guillemets.
 - `#` commence un commentaire.
-- `rien` seul sur sa ligne sert de bloc vide.
+- `rien` est une valeur, celle de `None`. Seule sur sa ligne, elle n'a aucun effet : elle sert
+  donc aussi de bloc vide.
 
 ### Mots-clés
 
@@ -259,10 +260,10 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 | Python | Feron |
 | --- | --- |
 | `x not in l` | `non x dans l` |
-| `x is None` | `x == rien` |
+| `None`, `x is None` | `rien`, `x == rien` |
 | `raise Exception("…")` | `échouer("…")` |
 | `lambda x: x + 1` | `fonction(x): x + 1` |
-| `pass` | `rien` |
+| `pass` | `rien`, seul sur sa ligne |
 | `"a" "b"` | `"a" + "b"` |
 | `"\x41"`, `"\u0041"` | `"\u{41}"` |
 | `0x1f`, `0b101` | `31`, `5` |

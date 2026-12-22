@@ -20,8 +20,9 @@ export default function Questions() {
       </p>
       <h3>Pourquoi ne pas simplement utiliser Python ?</h3>
       <p>
-        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron vise une autre situation :
-        apprendre, enseigner ou écrire ses outils dans sa langue, sans perdre l'accès aux bibliothèques Python. Le prix à
+        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron suit son propre chemin : un
+        langage pensé en français, qui sait <Link href="/docs/pourquoi">expliquer une valeur ou annuler une opération</Link>,
+        et qui garde l'accès aux bibliothèques Python. Le prix à
         payer est une communauté beaucoup plus petite et un langage encore jeune.
       </p>
       <h3>Les mots-clés anglais sont peu nombreux. Pourquoi les traduire ?</h3>
@@ -59,9 +60,9 @@ export default function Questions() {
       </p>
       <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
-        Cela dépend du programme. Dans nos premières <Link href="/docs/mesures">mesures</Link>, Feron démarre plus vite et
-        occupe moins de mémoire, mais Python l'emporte sur les appels de fonction et les textes. Cinq petits programmes ne
-        suffisent pas pour conclure : ne le choisissez pas pour cette raison.
+        Cela dépend du programme. Dans nos <Link href="/docs/mesures">mesures</Link>, Feron démarre plus vite et passe
+        devant sur une longue boucle ; Python l'emporte sur les appels de fonction, les textes et le traitement d'un fichier
+        de ventes. Neuf petits programmes ne suffisent pas pour conclure : ne le choisissez pas pour cette raison.
       </p>
       <h3>Et pour de gros calculs ?</h3>
       <p>
@@ -75,8 +76,9 @@ export default function Questions() {
       </p>
       <h3>Y a-t-il une extension pour mon éditeur ?</h3>
       <p>
-        Non, pas encore. Tout éditeur de texte convient ; réglez-le pour indenter avec quatre espaces. La{" "}
-        <Link href="/console">console</Link> du site, elle, colore le code.
+        Non, pas encore : c'est la première étape de la{" "}
+        <Link href="/construire#outils">feuille de route des outils</Link>. Tout éditeur de texte convient ; réglez-le pour
+        indenter avec quatre espaces. La <Link href="/console">console</Link> du site, elle, colore le code.
       </p>
       <h3>Une intelligence artificielle ou un forum pourra-t-il m'aider ?</h3>
       <p>

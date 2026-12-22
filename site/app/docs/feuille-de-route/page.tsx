@@ -56,7 +56,7 @@ export default function FeuilleDeRoute() {
         <li>Aucun programme invalide de la suite de tests ne fait planter l'interpréteur.</li>
         <li>Les tests passent sur Windows, Linux et macOS.</li>
         <li>
-          Un comparatif de vitesse est publié. Un <Link href="/docs/mesures">premier relevé</Link> est en ligne ; il reste à
+          Un comparatif de vitesse est publié. Un <Link href="/docs/mesures">relevé de neuf programmes</Link> est en ligne ; il reste à
           l'étendre à Linux et macOS.
         </li>
       </ul>
@@ -71,8 +71,9 @@ export default function FeuilleDeRoute() {
       <h2>Hors de la version 1</h2>
       <p>
         Pour livrer, le périmètre reste tenu. Ne sont pas prévus dans cette version : la compilation native ou JIT, le
-        débogueur graphique, un catalogue de paquets en ligne, la concurrence avancée, le support mobile et les
-        extensions pour éditeurs de code.
+        débogueur graphique, un catalogue de paquets en ligne, la concurrence avancée et le support mobile. Les outils pour
+        éditeurs de code avancent à part, sans retenir la version 1 : leur ordre est dans{" "}
+        <Link href="/construire#outils">Construire</Link>.
       </p>
     </>
   );

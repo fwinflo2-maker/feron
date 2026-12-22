@@ -18,16 +18,6 @@ const LANGAGES = [
   ["Kotlin", "A modernisé un univers existant sans rompre avec lui", "Dépend surtout des outils de Java", "Grandir à côté d'un écosystème, pas contre lui"],
 ];
 
-const AXES = [
-  ["Moteur", "Parcourt un arbre, sans compiler", "Un code intermédiaire, puis une vraie compilation"],
-  ["Types", "Écrits dans le programme, mais pas vérifiés", "Une vérification progressive, sans obligation de tout annoter"],
-  ["Mémoire", "Libérée dès qu'une valeur ne sert plus ; les objets qui se désignent entre eux attendent la fin", "Libérer aussi ces cycles pendant l'exécution"],
-  ["Tâches simultanées", "Fonctions asynchrones, par l'intermédiaire de Python", "Des tâches propres à Feron, sur plusieurs cœurs"],
-  ["Erreurs", "Ligne, colonne, cause et souvent correction ; `pourquoi` explique une valeur", "Trouver plus de fautes avant l'exécution"],
-  ["Écosystème", "Les bibliothèques Python, cinq modules et des paquets propres à Feron", "Un module pour le réseau, un catalogue de paquets"],
-  ["Usage professionnel", "Projets, commandes, trois systèmes", "Débogueur, extensions pour éditeurs, versions maintenues longtemps"],
-];
-
 const CRITERES = [
   ["Performances", "Temps d'exécution de programmes équivalents", "Mesuré"],
   ["Démarrage", "Temps d'un programme d'une ligne", "Mesuré"],
@@ -74,9 +64,12 @@ export default function Vision() {
       <h2>Ce que les autres nous apprennent</h2>
       <Tableau titres={["Langage", "Ce qu'il réussit", "Ce qu'il coûte", "Ce que Feron en retient"]} lignes={LANGAGES} />
 
-      <h2>Sept axes de recherche</h2>
-      <p>La colonne de droite décrit des directions. Rien de ce qu'elle contient n'est disponible dans la version publiée.</p>
-      <Tableau titres={["Axe", "Aujourd'hui", "Direction"]} lignes={AXES} />
+      <h2>Les axes de travail</h2>
+      <p>
+        Moteur, performance, compilation, mémoire, types, tâches simultanées, sécurité, bibliothèques et outils : la page{" "}
+        <Link href="/technologie">Technologie</Link> donne l'état réel de chacun, et sépare ce qui fonctionne de ce qui est
+        seulement à l'étude.
+      </p>
 
       <h2>Ce qui compterait comme un progrès</h2>
       <p>

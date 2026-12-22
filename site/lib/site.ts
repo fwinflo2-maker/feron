@@ -167,5 +167,6 @@ export const MOTS_CLES: [feron: string, python: string, role: string][] = [
   ["et / ou / non", "and / or / not", "Combiner des conditions"],
   ["dans", "in", "Tester une appartenance"],
   ["vrai / faux", "True / False", "Les deux booléens"],
-  ["rien", "None / pass", "L'absence de valeur, ou un bloc vide"],
+  ["rien", "None", "L'absence de valeur"],
+  ["rien", "pass", "Seul sur sa ligne : un bloc qui ne fait rien"],
 ];

@@ -20,7 +20,7 @@
   <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs"><b>Documentation</b></a>
 </p>
 
-Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son interpréteur est écrit en Rust. Il utilise les bibliothèques Python : NumPy, pandas, scikit-learn, TensorFlow et Flask s'importent en une ligne.
+Feron est un langage de programmation en français, avec son propre interpréteur, écrit en Rust. Il explique d'où vient une valeur, garde une formule à jour et annule une opération ratée : trois capacités qui font partie du langage. Sa syntaxe est proche de celle de Python, et les bibliothèques Python s'importent en une ligne quand un programme en a besoin.
 
 Le nom vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble.
 
@@ -135,7 +135,7 @@ Les appels, les objets, les fonctions données en paramètre et les erreurs pass
 - Modules et paquets, pour répartir un projet sur plusieurs fichiers.
 - Modules fournis, sans Python : `fichiers`, `données`, `dates`, `hasard` et `maths`.
 - `essayer`, `sauf`, `finalement` et `avec` ; `asynchrone` et `attendre`.
-- Listes, tuples, dictionnaires, ensembles et textes formatés comme `f"{total:.2f}"`.
+- Listes, tuples, dictionnaires et textes formatés comme `f"{total:.2f}"`.
 
 La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte plus de quarante pages.
 

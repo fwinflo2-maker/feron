@@ -23,8 +23,8 @@ const ECRITURES = [
   ["`with open(p) as f:`", "`avec ouvrir(p) comme f:`"],
   ["`from m import f as g`", "`depuis m importer f comme g`"],
   ["`x not in l`", "`non x dans l`"],
-  ["`x is None`", "`x == rien`"],
-  ["`pass`", "`rien`"],
+  ["`None`, `x is None`", "`rien`, `x == rien`"],
+  ["`pass`", "`rien`, seul sur sa ligne"],
   ["`del d[k]`", "`supprimer d[k]`"],
   ["`print(a, b, sep=\"-\", end=\"\")`", "`afficher(a, b, séparateur=\"-\", fin=\"\")`"],
   ["`sorted(l, key=f, reverse=True)`", "`trier(l, clé=f, inverse=vrai)`"],
@@ -78,6 +78,22 @@ export default function DepuisPython() {
         <Link href="/docs/fonctions-fournies">Fonctions fournies</Link> et, pour les méthodes spéciales, dans{" "}
         <Link href="/docs/classes">Classes et objets</Link>.
       </p>
+
+      <h3>rien : une valeur, et un bloc vide</h3>
+      <p>
+        Python a deux mots sans rapport : <code>None</code> est une valeur, <code>pass</code> est une instruction. En
+        Feron, <code>rien</code> est toujours une valeur, celle de <code>None</code>. Une valeur seule sur sa ligne n'a
+        aucun effet : voilà pourquoi <code>rien</code> suffit aussi à remplir un bloc vide, là où Python écrit{" "}
+        <code>pass</code>.
+      </p>
+      <Essai>{`téléphone = rien            # en Python : téléphone = None
+
+fonction prévenir(client):
+    rien                    # en Python : pass
+
+si téléphone == rien:
+    afficher("Pas de numéro.")
+afficher(prévenir("Awa"))   # sans retourner, une fonction donne rien`}</Essai>
 
       <h2>Le même mot, un autre comportement</h2>
       <Tableau titres={["Sujet", "Python", "Feron"]} lignes={DIFFERENCES} />

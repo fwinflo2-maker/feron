@@ -22,27 +22,28 @@ export default function Demarrer() {
       </p>
       <Essai>{'# Tout ce qui suit # est un commentaire\nafficher("La moitié de 7 :", 7 / 2)\n7 // 2'}</Essai>
       <p>
-        La console connaît tout le langage. Elle ne peut pas lire vos fichiers, importer une bibliothèque Python ni poser une question
-        au clavier.
+        La console connaît tout le langage, avec les modules <code>dates</code>, <code>données</code>,{" "}
+        <code>hasard</code> et <code>maths</code>. Elle ne peut ni lire vos fichiers, ni charger une bibliothèque Python,
+        ni poser une question au clavier.
       </p>
 
       <h2>Sur votre ordinateur</h2>
       {TELECHARGEMENT && (
         <>
           <p>
-            Tout est sur la <a href={TELECHARGEMENT}>page des versions</a>, avec Python compris : vous n'avez rien
+            Tout est sur la <a href={TELECHARGEMENT}>page des versions</a>, avec Python compris : vous n'avez rien
             d'autre à installer.
           </p>
           <ul>
             <li>
-              <strong>Windows</strong> : lancez le fichier dont le nom contient « installateur ». Il ne demande pas les
+              <strong>Windows</strong> : lancez le fichier dont le nom contient « installateur ». Il ne demande pas les
               droits d'administrateur. Windows peut afficher un avertissement, car ce fichier n'est pas encore signé.
               Ouvrez ensuite un nouveau terminal.
             </li>
             <li>
               <strong>Linux et macOS</strong> : décompressez l'archive de votre système, gardez son contenu ensemble,
               puis ajoutez le dossier à la variable <code>PATH</code>. Pour un Mac,
-              choisissez « macos-arm64 » avec une puce Apple, « macos-x64 » avec un processeur Intel.
+              choisissez « macos-arm64 » avec une puce Apple, « macos-x64 » avec un processeur Intel.
               {VERSION_MAC !== VERSION && (
                 <>
                   {" "}
@@ -70,8 +71,9 @@ python outils/assembler.py`}</Code>
 
       <h3>Faut-il Python ?</h3>
       <p>
-        Il sert quand un programme importe une bibliothèque, ouvre un fichier ou emploie <code>attendre</code>. Les versions
-        à télécharger le contiennent déjà. Si vous compilez Feron vous-même, installez Python 3.9 ou plus récent. La page{" "}
+        Il sert quand un programme importe une bibliothèque Python, appelle <code>ouvrir</code> ou emploie{" "}
+        <code>attendre</code>. Le module <Link href="/docs/bibliotheque">fichiers</Link> s'en passe. Les versions à
+        télécharger contiennent déjà Python. Si vous compilez Feron vous-même, installez Python 3.9 ou plus récent. La page{" "}
         <Link href="/docs/python">Utiliser une bibliothèque</Link> explique comment faire.
       </p>
 
