@@ -1,0 +1,518 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Feron",
+  "scopeName": "source.feron",
+  "patterns": [
+    {
+      "name": "meta.function.feron",
+      "match": "^\\s*(?:(asynchrone)\\s+)?(fonction)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.modifier.feron"
+        },
+        "2": {
+          "name": "storage.type.function.feron"
+        },
+        "3": {
+          "name": "entity.name.function.feron"
+        }
+      }
+    },
+    {
+      "name": "meta.class.feron",
+      "match": "^\\s*(classe)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.feron"
+        },
+        "2": {
+          "name": "entity.name.type.class.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(tout\\s+ou\\s+rien)(?=\\s*:)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(finalement)(?=\\s*:)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(avec|supprimer|toujours|pourquoi|exige|garantit)(?=\\s+[\\p{L}_\\p{N}\\\"'])(?!\\s+(?:dans|et|ou|si)(?![\\p{L}\\p{N}_]))",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "name": "entity.name.function.decorator.feron",
+      "match": "^\\s*@[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*"
+    },
+    {
+      "include": "#expression"
+    }
+  ],
+  "repository": {
+    "expression": {
+      "patterns": [
+        {
+          "include": "#commentaire"
+        },
+        {
+          "include": "#texte"
+        },
+        {
+          "include": "#nombre"
+        },
+        {
+          "include": "#mot"
+        },
+        {
+          "include": "#fournie"
+        },
+        {
+          "name": "entity.name.function.call.feron",
+          "match": "(?<![\\p{L}\\p{N}_])[\\p{L}_][\\p{L}\\p{N}_]*(?=\\s*\\()"
+        },
+        {
+          "name": "keyword.operator.feron",
+          "match": "->|\\*\\*=?|//=?|<<=?|>>=?|[=!<>]=|[-+*/%@&|^]=?|[<>~=]"
+        }
+      ]
+    },
+    "commentaire": {
+      "name": "comment.line.number-sign.feron",
+      "match": "#.*$"
+    },
+    "texte": {
+      "patterns": [
+        {
+          "name": "string.quoted.triple.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF][rR]|[rR][fF])\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF][rR]|[rR][fF])'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF][rR]|[rR][fF])\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF][rR]|[rR][fF])'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF])\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            },
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF])'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            },
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF])\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            },
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.interpolated.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[fF])'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            },
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\{\\{|\\}\\}"
+            },
+            {
+              "name": "meta.interpolation.feron",
+              "begin": "\\{",
+              "end": "\\}",
+              "beginCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.begin.feron"
+                }
+              },
+              "endCaptures": {
+                "0": {
+                  "name": "punctuation.section.interpolation.end.feron"
+                }
+              },
+              "patterns": [
+                {
+                  "name": "storage.type.format.feron",
+                  "match": ":[^{}:\\]\\)\\\"']*(?=\\})"
+                },
+                {
+                  "include": "#expression"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[rR])\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[rR])'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[rR])\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.feron",
+          "begin": "(?<![\\p{L}\\p{N}_])(?:[rR])'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.feron",
+          "begin": "\"\"\"",
+          "end": "\"\"\"",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.triple.feron",
+          "begin": "'''",
+          "end": "'''",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.double.feron",
+          "begin": "\"",
+          "end": "\"|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.feron",
+          "begin": "'",
+          "end": "'|$",
+          "patterns": [
+            {
+              "name": "constant.character.escape.feron",
+              "match": "\\\\(?:[ntr\\\\\\\"']|u\\{[0-9A-Fa-f]+\\}|$)"
+            }
+          ]
+        }
+      ]
+    },
+    "nombre": {
+      "name": "constant.numeric.feron",
+      "match": "(?<![\\p{L}\\p{N}_])[0-9](?:_?[0-9])*(?:\\.[0-9](?:_?[0-9])*)?(?:[eE][+-]?[0-9](?:_?[0-9])*)?"
+    },
+    "mot": {
+      "patterns": [
+        {
+          "name": "keyword.control.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(sinon\\s+si|tant\\s+que|si|sinon|pour|dans|arrêter|continuer|retourner|essayer|sauf|importer|depuis|comme)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "storage.type.function.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(fonction)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.logical.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(et|ou|non)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "constant.language.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(vrai|faux|rien)(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.control.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)attendre(?=\\s+[\\p{L}_])(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "variable.language.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(soi|résultat)(?![\\p{L}\\p{N}_])|(?<![\\p{L}\\p{N}_])(?<!\\.)parent(?=\\(\\))"
+        }
+      ]
+    },
+    "fournie": {
+      "name": "support.function.feron",
+      "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(afficher|demander|longueur|type|entier|décimal|texte|booléen|liste|tuple|dictionnaire|intervalle|minimum|maximum|somme|arrondir|absolu|échouer|trier|énumérer|associer|est_un|ouvrir|quitter)(?![\\p{L}\\p{N}_])"
+    }
+  }
+}
