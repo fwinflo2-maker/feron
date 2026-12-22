@@ -328,6 +328,9 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .doc .phases li::before { top: -4px; left: -21px; color: #fff; }
 .doc .phases li.faite { border-color: var(--braise); }
 .doc .phases h3 { margin-top: 2px; }
+.sources { margin-top: 12px; }
+.sources summary { min-height: 44px; padding-block: 9px; font: 600 15px/1.7 var(--titres); color: var(--bleu); cursor: pointer; }
+.sources > .code { margin-top: 12px; }
 .doc .phases p { color: var(--texte); }
 .doc .porte { margin-top: 0; padding-top: 12px; }
 .doc .porte strong { color: var(--bleu); }

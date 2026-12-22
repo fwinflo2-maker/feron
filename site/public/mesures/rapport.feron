@@ -1,0 +1,28 @@
+# Un cas réel : des lignes de ventes, dont certaines sont abîmées, deviennent un rapport.
+villes = ["Lomé", "Cotonou", "Douala", "Dakar", "Abidjan"]
+produits = ["pain", "lait", "riz", "savon"]
+lignes = []
+pour n dans intervalle(60000):
+    ville = villes[n * 7 % 5]
+    produit = produits[n * 3 % 4]
+    montant = "abîmé" si n % 1000 == 999 sinon texte(100 + n * 37 % 900)
+    lignes.ajouter(f"{ville};{produit};{montant}")
+
+fonction lire(ligne):
+    ville, produit, montant = ligne.séparer(";")
+    retourner ville, produit, entier(montant)
+
+totaux = {}
+refus = 0
+pour ligne dans lignes:
+    essayer:
+        ville, produit, montant = lire(ligne)
+    sauf ErreurValeur:
+        refus = refus + 1
+        continuer
+    clé = ville.majuscules() + " " + produit
+    totaux[clé] = totaux.obtenir(clé, 0) + montant
+
+pour clé, total dans trier(totaux.éléments()):
+    afficher(f"{clé:<16}{total:>12,}")
+afficher("Lignes refusées :", refus)

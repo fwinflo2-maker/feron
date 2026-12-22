@@ -1,0 +1,8 @@
+fiches = []
+pour n dans intervalle(150000):
+    fiches.ajouter({"numéro": n, "nom": f"client {n}", "solde": n * 1.5})
+
+total = 0.0
+pour fiche dans fiches:
+    total = total + fiche["solde"]
+afficher(longueur(fiches), entier(total))

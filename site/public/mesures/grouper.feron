@@ -1,0 +1,16 @@
+nombres = []
+graine = 42
+pour n dans intervalle(200000):
+    graine = (graine * 1103515245 + 12345) % 2147483648
+    nombres.ajouter(graine % 100000)
+
+groupes = {}
+pour nombre dans nombres:
+    clé = nombre % 500
+    si clé dans groupes:
+        groupes[clé].ajouter(nombre)
+    sinon:
+        groupes[clé] = [nombre]
+
+carrés = [n * n pour n dans trier(nombres) si n % 2 == 0]
+afficher(longueur(groupes), longueur(groupes[7]), longueur(carrés), carrés[1000])
