@@ -110,7 +110,7 @@ Erreur de type : « + » ne s'applique pas entre un texte et un entier
 La [page des versions](https://github.com/fwinflo2-maker/feron/releases/latest) propose Feron avec Python compris.
 
 - **Windows** : lancez le fichier dont le nom contient « installateur ». Il ne demande pas les droits d'administrateur. Windows peut afficher un avertissement, car ce fichier n'est pas encore signé.
-- **Linux et macOS** : décompressez l'archive de votre système et ajoutez son dossier à la variable `PATH`. L'archive pour Mac convient aux puces Apple ; sur un Mac Intel, compilez Feron.
+- **Linux et macOS** : décompressez l'archive de votre système et ajoutez son dossier à la variable `PATH`. Pour un Mac, choisissez `macos-arm64` avec une puce Apple, `macos-x64` avec un processeur Intel.
 
 Pour compiler Feron, il faut [Git](https://git-scm.com), [Rust](https://rustup.rs) et [Python](https://www.python.org/downloads/) :
 

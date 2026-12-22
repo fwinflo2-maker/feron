@@ -41,8 +41,8 @@ export default function Demarrer() {
             </li>
             <li>
               <strong>Linux et macOS</strong> : décompressez l'archive de votre système, gardez son contenu ensemble,
-              puis ajoutez le dossier à la variable <code>PATH</code>. L'archive pour Mac convient aux puces Apple ; sur un
-              Mac Intel, compilez Feron comme indiqué plus bas.
+              puis ajoutez le dossier à la variable <code>PATH</code>. Pour un Mac,
+              choisissez « macos-arm64 » avec une puce Apple, « macos-x64 » avec un processeur Intel.
             </li>
           </ul>
         </>
