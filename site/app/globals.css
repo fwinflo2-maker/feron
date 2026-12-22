@@ -195,6 +195,7 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 
 /* Console */
 .console { border: 1px solid #2f4a78; border-radius: 18px; background: var(--nuit); color: #e6eef8; box-shadow: 0 30px 70px rgb(4 10 24 / .5); overflow: hidden; }
+.console, .code, .traduction, .atelier-rendu { color-scheme: dark; scrollbar-width: thin; scrollbar-color: #3a5687 transparent; }
 .console-tete, .console-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; }
 .console-signe svg { display: block; height: 32px; width: auto; }
 .essai .essai-sortie pre { padding: 0; }

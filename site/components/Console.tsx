@@ -67,7 +67,7 @@ function codePartage(): string | undefined {
 }
 
 export function Console({
-  lignes = 5,
+  lignes = 9,
   depart,
   partage = false,
 }: {
