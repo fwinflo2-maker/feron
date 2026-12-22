@@ -1,0 +1,879 @@
+{
+  "decouvrir/page.tsx n° 1": {
+    "code": "panier = [1200, 800]\ntoujours total = somme(panier)\n\npanier.ajouter(500)\nafficher(\"Total :\", total)",
+    "sortie": "Total : 2500\n"
+  },
+  "decouvrir/page.tsx n° 2": {
+    "code": "stock = {\"riz\": 5}\n\ntout ou rien:\n    stock[\"riz\"] = stock[\"riz\"] - 8\n    si stock[\"riz\"] < 0:\n        échouer(\"stock insuffisant\")\nsauf comme erreur:\n    afficher(\"Annulé :\", erreur)\n\nafficher(stock)",
+    "sortie": "Annulé : stock insuffisant\n{\"riz\": 5}\n"
+  },
+  "decouvrir/page.tsx n° 3": {
+    "code": "prix = 1500\nquantité = 4\ntotal = prix * quantité\nsi quantité > 3:\n    total = total - 500\n\npourquoi total",
+    "sortie": "total vaut 5500, ligne 5 : total = total - 500\n├─ car « si quantité > 3 » est vrai, ligne 4\n│  └─ quantité valait 4, ligne 2\n└─ total valait 6000, ligne 3 : total = prix * quantité\n   ├─ prix valait 1500, ligne 1\n   └─ quantité valait 4, ligne 2\n"
+  },
+  "docs/page.tsx n° 1": {
+    "code": "classe Élève:\n    fonction __créer__(soi, nom, notes):\n        soi.nom = nom\n        soi.notes = notes\n\n    fonction moyenne(soi):\n        retourner somme(soi.notes) / longueur(soi.notes)\n\nclasse_de_sixième = [Élève(\"Awa\", [16, 14]), Élève(\"Boris\", [9, 12])]\npour élève dans classe_de_sixième:\n    afficher(f\"{élève.nom} : {élève.moyenne():.1f}\")",
+    "sortie": "Awa : 15.0\nBoris : 10.5\n"
+  },
+  "docs/avec/page.tsx n° 1": {
+    "code": "classe Porte:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n\n    fonction __entrer__(soi):\n        afficher(\"ouvre\", soi.nom)\n        retourner soi\n\n    fonction __sortir__(soi, genre, erreur, trace):\n        afficher(\"ferme\", soi.nom)\n\navec Porte(\"le garage\") comme p:\n    afficher(\"dans\", p.nom)\nafficher(\"dehors\")",
+    "sortie": "ouvre le garage\ndans le garage\nferme le garage\ndehors\n"
+  },
+  "docs/avec/page.tsx n° 2": {
+    "code": "classe Tolérer:\n    fonction __entrer__(soi):\n        retourner soi\n\n    fonction __sortir__(soi, genre, erreur, trace):\n        si genre == rien:\n            retourner faux\n        afficher(\"ignoré :\", erreur)\n        retourner vrai\n\navec Tolérer():\n    afficher(1 / 0)\nafficher(\"le programme continue\")",
+    "sortie": "ignoré : division par zéro\nle programme continue\n"
+  },
+  "docs/avec/page.tsx n° 3": {
+    "code": "classe Porte:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n    fonction __entrer__(soi):\n        afficher(\"ouvre\", soi.nom)\n        retourner soi\n    fonction __sortir__(soi, *détails):\n        afficher(\"ferme\", soi.nom)\n\navec Porte(\"la grille\") comme g, Porte(\"la maison\") comme m:\n    afficher(\"à l'intérieur\")",
+    "sortie": "ouvre la grille\nouvre la maison\nà l'intérieur\nferme la maison\nferme la grille\n"
+  },
+  "docs/avec/page.tsx n° 4": {
+    "code": "classe Transaction:\n    fonction __créer__(soi, stock):\n        soi.stock = stock\n\n    fonction __entrer__(soi):\n        soi.copie = soi.stock.copier()\n        retourner soi.stock\n\n    fonction __sortir__(soi, genre, erreur, trace):\n        si genre != rien:\n            pour nom, n dans soi.copie.éléments():\n                soi.stock[nom] = n\n            afficher(\"annulé :\", erreur)\n        retourner vrai\n\nstock = {\"pain\": 5, \"lait\": 2}\navec Transaction(stock) comme s:\n    s[\"pain\"] -= 3\n    s[\"riz\"] -= 1\nafficher(stock)",
+    "sortie": "annulé : la clé \"riz\" est absente\n{\"pain\": 5, \"lait\": 2}\n"
+  },
+  "docs/bibliotheque/page.tsx n° 1": {
+    "code": "importer dates\n\ndébut = dates.Date(2026, 9, 7)\nfin = dates.lire(\"18/12/2026\")\n\nafficher(\"Du\", début.en_lettres())\nafficher(\"au\", fin.en_lettres())\nafficher(\"Durée :\", fin - début, \"jours\")\nafficher(\"Rappel :\", (fin - 7).en_chiffres())",
+    "sortie": "Du lundi 7 septembre 2026\nau vendredi 18 décembre 2026\nDurée : 102 jours\nRappel : 11/12/2026\n"
+  },
+  "docs/bibliotheque/page.tsx n° 2": {
+    "code": "importer données\n\nventes = données.lire_csv(\"produit;prix\\npain;150\\nlait;600\", séparateur=\";\")\npour vente dans ventes:\n    vente[\"prix\"] = entier(vente[\"prix\"])\n\nafficher(\"Total :\", somme([v[\"prix\"] pour v dans ventes]))\nafficher(données.écrire_json(ventes, retrait=2))",
+    "sortie": "Total : 750\n[\n  {\n    \"produit\": \"pain\",\n    \"prix\": 150\n  },\n  {\n    \"produit\": \"lait\",\n    \"prix\": 600\n  }\n]\n"
+  },
+  "docs/bibliotheque/page.tsx n° 3": {
+    "code": "importer hasard\n\néquipe = [\"Awa\", \"Boris\", \"Chloé\", \"Koffi\"]\nafficher(\"Dé :\", hasard.nombre(1, 6))\nafficher(\"Au tableau :\", hasard.choisir(équipe))\nafficher(\"Ordre de passage :\", hasard.mélanger(équipe))",
+    "sortie": "Dé : 4\nAu tableau : Chloé\nOrdre de passage : [\"Boris\", \"Awa\", \"Koffi\", \"Chloé\"]\n"
+  },
+  "docs/bibliotheque/page.tsx n° 4": {
+    "code": "importer maths\n\nnotes = [12, 15, 9, 18, 14]\nafficher(\"Moyenne :\", maths.moyenne(notes))\nafficher(\"Médiane :\", maths.médiane(notes))\nafficher(\"Écart type :\", arrondir(maths.écart_type(notes), 2))\nafficher(\"Hypoténuse :\", maths.racine(3 ** 2 + 4 ** 2))",
+    "sortie": "Moyenne : 13.6\nMédiane : 14\nÉcart type : 3.01\nHypoténuse : 5.0\n"
+  },
+  "docs/classes/page.tsx n° 1": {
+    "code": "classe Compte:\n    fonction __créer__(soi, titulaire, solde=0):\n        soi.titulaire = titulaire\n        soi.solde = solde\n\n    fonction déposer(soi, montant):\n        soi.solde += montant\n\n    fonction décrire(soi):\n        retourner f\"{soi.titulaire} : {soi.solde} F\"\n\nawa = Compte(\"Awa\", 500)\nboris = Compte(\"Boris\")\nawa.déposer(250)\nafficher(awa.décrire())\nafficher(boris.décrire(), awa.solde)",
+    "sortie": "Awa : 750 F\nBoris : 0 F 750\n"
+  },
+  "docs/classes/page.tsx n° 2": {
+    "code": "classe Ticket:\n    monnaie = \"F\"\n    nombre = 0\n\n    fonction __créer__(soi, montant):\n        soi.montant = montant\n        Ticket.nombre += 1\n\na, b = Ticket(150), Ticket(600)\nb.monnaie = \"€\"\nafficher(a.montant, a.monnaie, \"-\", b.montant, b.monnaie)\nTicket.nombre",
+    "sortie": "150 F - 600 €\n",
+    "valeur": "2"
+  },
+  "docs/classes/page.tsx n° 3": {
+    "code": "classe Animal:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n\n    fonction crier(soi):\n        retourner \"...\"\n\n    fonction présenter(soi):\n        retourner f\"{soi.nom} fait {soi.crier()}\"\n\nclasse Chien(Animal):\n    fonction crier(soi):\n        retourner \"ouaf\"\n\nclasse Chiot(Chien):\n    fonction __créer__(soi, nom, mois):\n        parent().__créer__(nom)\n        soi.mois = mois\n\n    fonction crier(soi):\n        retourner parent().crier() + \" (petit)\"\n\npour animal dans [Animal(\"Ombre\"), Chien(\"Rex\"), Chiot(\"Kiki\", 4)]:\n    afficher(animal.présenter())\n\nest_un(Chiot(\"Kiki\", 4), Animal)",
+    "sortie": "Ombre fait ...\nRex fait ouaf\nKiki fait ouaf (petit)\n",
+    "valeur": "vrai"
+  },
+  "docs/classes/page.tsx n° 4": {
+    "code": "classe Rectangle:\n    fonction __créer__(soi, largeur, hauteur):\n        soi.largeur = largeur\n        soi.hauteur = hauteur\n\n    @propriété\n    fonction aire(soi):\n        retourner soi.largeur * soi.hauteur\n\nr = Rectangle(3, 4)\nr.largeur = 10\nafficher(r.aire)\nr.aire = 5",
+    "sortie": "40\n",
+    "erreur": "Erreur d'attribut : « aire » est une propriété : elle se calcule, elle ne reçoit pas de valeur\n   --> essai.feron, ligne 13, colonne 3\n   |\n13 | r.aire = 5\n   |   ^^^^"
+  },
+  "docs/classes/page.tsx n° 5": {
+    "code": "classe Durée:\n    fonction __créer__(soi, minutes):\n        soi.minutes = minutes\n\n    @de_classe\n    fonction depuis_texte(classe_reçue, écriture):\n        heures, minutes = écriture.séparer(\"h\")\n        retourner classe_reçue(entier(heures) * 60 + entier(minutes))\n\n    @statique\n    fonction valide(écriture):\n        retourner \"h\" dans écriture\n\nafficher(Durée.valide(\"2h15\"), Durée.valide(\"135\"))\nDurée.depuis_texte(\"2h15\").minutes",
+    "sortie": "vrai faux\n",
+    "valeur": "135"
+  },
+  "docs/classes/page.tsx n° 6": {
+    "code": "classe Vecteur:\n    fonction __créer__(soi, x, y):\n        soi.x = x\n        soi.y = y\n\n    fonction __plus__(soi, autre):\n        retourner Vecteur(soi.x + autre.x, soi.y + autre.y)\n\n    fonction __égal__(soi, autre):\n        retourner soi.x == autre.x et soi.y == autre.y\n\n    fonction __représentation__(soi):\n        retourner f\"Vecteur({soi.x}, {soi.y})\"\n\ntotal = Vecteur(1, 2) + Vecteur(3, 4)\nafficher(total, total == Vecteur(4, 6))\n[total, Vecteur(0, 0)]",
+    "sortie": "Vecteur(4, 6) vrai\n",
+    "valeur": "[Vecteur(4, 6), Vecteur(0, 0)]"
+  },
+  "docs/classes/page.tsx n° 7": {
+    "code": "classe Bibliothèque:\n    fonction __créer__(soi):\n        soi.livres = {}\n\n    fonction __changer_élément__(soi, titre, auteur):\n        soi.livres[titre] = auteur\n\n    fonction __élément__(soi, titre):\n        retourner soi.livres[titre]\n\n    fonction __contient__(soi, titre):\n        retourner titre dans soi.livres\n\n    fonction __longueur__(soi):\n        retourner longueur(soi.livres)\n\n    fonction __parcourir__(soi):\n        retourner trier(soi.livres.clés())\n\nb = Bibliothèque()\nb[\"Une vie de boy\"] = \"Ferdinand Oyono\"\nb[\"Balafon\"] = \"Engelbert Mveng\"\nafficher(longueur(b), \"Balafon\" dans b, b[\"Balafon\"])\npour titre dans b:\n    afficher(titre)",
+    "sortie": "2 vrai Engelbert Mveng\nBalafon\nUne vie de boy\n"
+  },
+  "docs/classes/page.tsx n° 8": {
+    "code": "classe Carte:\n    rien\n\nc = Carte()\nc.code = 1234\nafficher(c.code)\nsupprimer c.code\nc.code",
+    "sortie": "1234\n",
+    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « code »\n  --> essai.feron, ligne 8, colonne 3\n  |\n8 | c.code\n  |   ^^^^"
+  },
+  "docs/classes/page.tsx n° 9": {
+    "code": "classe Compte:\n    fonction __créer__(soi, titulaire):\n        soi.titulaire = titulaire\n        soi.opérations = []\n\n    @propriété\n    fonction solde(soi):\n        retourner somme(soi.opérations)\n\n    fonction déposer(soi, montant):\n        si montant <= 0:\n            échouer(ErreurValeur(\"un dépôt est positif\"))\n        soi.opérations.ajouter(montant)\n\n    fonction retirer(soi, montant):\n        si montant > soi.solde:\n            échouer(ErreurValeur(f\"solde insuffisant : {soi.solde} F\"))\n        soi.opérations.ajouter(-montant)\n\n    fonction __texte__(soi):\n        retourner f\"{soi.titulaire} : {soi.solde} F en {longueur(soi.opérations)} opérations\"\n\ncompte = Compte(\"Awa\")\ncompte.déposer(5000)\ncompte.retirer(1200)\nessayer:\n    compte.retirer(10000)\nsauf ErreurValeur comme e:\n    afficher(\"Refusé :\", e)\nafficher(compte)",
+    "sortie": "Refusé : solde insuffisant : 3800 F\nAwa : 3800 F en 2 opérations\n"
+  },
+  "docs/collections/page.tsx n° 1": {
+    "code": "fruits = [\"mangue\", \"papaye\", \"ananas\"]\nafficher(fruits[0], fruits[-1])\nfruits[1] = \"goyave\"\nfruits.ajouter(\"banane\")\nafficher(fruits, longueur(fruits))",
+    "sortie": "mangue ananas\n[\"mangue\", \"goyave\", \"ananas\", \"banane\"] 4\n"
+  },
+  "docs/collections/page.tsx n° 2": {
+    "code": "file = [\"Awa\", \"Boris\", \"Chantal\"]\nfile.insérer(0, \"David\")\npremier = file.retirer(0)\ndernier = file.retirer()\nsupprimer file[0]\nafficher(premier, dernier, file)",
+    "sortie": "David Chantal [\"Boris\"]\n"
+  },
+  "docs/collections/page.tsx n° 3": {
+    "code": "afficher([1, 2] + [3], [0] * 5)\nafficher(non 4 dans [1, 2, 3])\nafficher([\"a\", \"b\"].position(\"b\"), [\"a\", \"b\"].position(\"z\"))",
+    "sortie": "[1, 2, 3] [0, 0, 0, 0, 0]\nvrai\n1 rien\n"
+  },
+  "docs/collections/page.tsx n° 4": {
+    "code": "noms = [\"Zoé\", \"Chantal\", \"Boris\"]\nafficher(trier(noms), trier(noms, clé=longueur))\nafficher(noms)\n\nélèves = [(\"Awa\", 16), (\"Boris\", 9), (\"Chantal\", 13)]\nélèves.trier(clé=fonction(e): e[1], inverse=vrai)\nafficher(élèves)",
+    "sortie": "[\"Boris\", \"Chantal\", \"Zoé\"] [\"Zoé\", \"Boris\", \"Chantal\"]\n[\"Zoé\", \"Chantal\", \"Boris\"]\n[(\"Awa\", 16), (\"Chantal\", 13), (\"Boris\", 9)]\n"
+  },
+  "docs/collections/page.tsx n° 5": {
+    "code": "a = [1, 2]\nb = a\nc = a.copier()\na.ajouter(3)\nafficher(b, c)",
+    "sortie": "[1, 2, 3] [1, 2]\n"
+  },
+  "docs/collections/page.tsx n° 6": {
+    "code": "point = (3, 4)\nx, y = point\nafficher(x * x + y * y)\npoint[0] = 5",
+    "sortie": "25\n",
+    "erreur": "Erreur de type : un tuple ne se modifie pas\n  --> essai.feron, ligne 4, colonne 7\n  |\n4 | point[0] = 5\n  |       ^\n  = aide : une liste se modifie : convertissez avec liste(...)"
+  },
+  "docs/collections/page.tsx n° 7": {
+    "code": "capitales = {\"Cameroun\": \"Yaoundé\", \"France\": \"Paris\"}\ncapitales[\"Sénégal\"] = \"Dakar\"\nafficher(capitales[\"Cameroun\"], longueur(capitales))\n\npour pays, ville dans capitales.éléments():\n    afficher(f\"{ville} ({pays})\")",
+    "sortie": "Yaoundé 3\nYaoundé (Cameroun)\nParis (France)\nDakar (Sénégal)\n"
+  },
+  "docs/collections/page.tsx n° 8": {
+    "code": "âges = {\"Awa\": 20}\nafficher(âges.obtenir(\"Boris\", 0))\nafficher(\"Boris\" dans âges)\nâges[\"Boris\"]",
+    "sortie": "0\nfaux\n",
+    "erreur": "Erreur d'accès : la clé \"Boris\" est absente\n  --> essai.feron, ligne 4, colonne 5\n  |\n4 | âges[\"Boris\"]\n  |     ^\n  = aide : obtenir(clé, défaut) donne une valeur de remplacement"
+  },
+  "docs/collections/page.tsx n° 9": {
+    "code": "nombres = {}\npour lettre dans \"ananas\":\n    nombres[lettre] = nombres.obtenir(lettre, 0) + 1\nafficher(nombres)\nafficher(trier(nombres.éléments(), clé=fonction(p): p[1], inverse=vrai))",
+    "sortie": "{\"a\": 3, \"n\": 2, \"s\": 1}\n[(\"a\", 3), (\"n\", 2), (\"s\", 1)]\n"
+  },
+  "docs/collections/page.tsx n° 10": {
+    "code": "réglages = dictionnaire(couleur=\"rouge\", taille=12)\nafficher(dictionnaire(réglages, taille=14))\nafficher(dictionnaire(associer([\"a\", \"b\"], [1, 2])))",
+    "sortie": "{\"couleur\": \"rouge\", \"taille\": 14}\n{\"a\": 1, \"b\": 2}\n"
+  },
+  "docs/collections/page.tsx n° 11": {
+    "code": "ventes = [\n    (\"Douala\", \"pain\", 18000),\n    (\"Yaoundé\", \"lait\", 30000),\n    (\"Douala\", \"lait\", 21000),\n    (\"Garoua\", \"pain\", 9000),\n]\n\npar_ville = {}\npour ville, produit, montant dans ventes:\n    si non ville dans par_ville:\n        par_ville[ville] = []\n    par_ville[ville].ajouter(montant)\n\nclassement = trier(par_ville.éléments(), clé=fonction(p): somme(p[1]), inverse=vrai)\npour rang, (ville, montants) dans énumérer(classement, 1):\n    afficher(f\"{rang}. {ville:<8} {somme(montants):>6} F en {longueur(montants)} vente(s)\")",
+    "sortie": "1. Douala    39000 F en 2 vente(s)\n2. Yaoundé   30000 F en 1 vente(s)\n3. Garoua     9000 F en 1 vente(s)\n"
+  },
+  "docs/comprehensions/page.tsx n° 1": {
+    "code": "l = [10, 20, 30, 40, 50]\nafficher(l[1:3], l[-2:], l[::-1])\nafficher(\"2026-12-22\"[:4])\nl[3:100]",
+    "sortie": "[20, 30] [40, 50] [50, 40, 30, 20, 10]\n2026\n",
+    "valeur": "[40, 50]"
+  },
+  "docs/comprehensions/page.tsx n° 2": {
+    "code": "jours = [\"lun\", \"mar\", \"jeu\", \"ven\"]\njours[2:2] = [\"mer\"]\nafficher(jours)\njours[:2] = [\"début\"]\nafficher(jours)\nsupprimer jours[1:]\njours",
+    "sortie": "[\"lun\", \"mar\", \"mer\", \"jeu\", \"ven\"]\n[\"début\", \"mer\", \"jeu\", \"ven\"]\n",
+    "valeur": "[\"début\"]"
+  },
+  "docs/comprehensions/page.tsx n° 3": {
+    "code": "prix = [150, 600, 1450]\n\ndoubles = []\npour p dans prix:\n    doubles.ajouter(p * 2)\nafficher(doubles)\n\nafficher([p * 2 pour p dans prix])",
+    "sortie": "[300, 1200, 2900]\n[300, 1200, 2900]\n"
+  },
+  "docs/comprehensions/page.tsx n° 4": {
+    "code": "notes = [12, 9, 17, 6]\nafficher([n pour n dans notes si n >= 10])\nafficher([\"admis\" si n >= 10 sinon \"à revoir\" pour n dans notes])",
+    "sortie": "[12, 17]\n[\"admis\", \"à revoir\", \"admis\", \"à revoir\"]\n"
+  },
+  "docs/comprehensions/page.tsx n° 5": {
+    "code": "afficher([f\"{c}{l}\" pour c dans \"AB\" pour l dans [1, 2, 3]])\n\ngrille = [[0] * 3 pour _ dans intervalle(2)]\ngrille[0][1] = 5\ngrille",
+    "sortie": "[\"A1\", \"A2\", \"A3\", \"B1\", \"B2\", \"B3\"]\n",
+    "valeur": "[[0, 5, 0], [0, 0, 0]]"
+  },
+  "docs/comprehensions/page.tsx n° 6": {
+    "code": "notes = {\"Awa\": 16, \"Boris\": 9, \"Chantal\": 13}\nafficher({nom: n pour nom, n dans notes.éléments() si n >= 10})\nafficher({mot: longueur(mot) pour mot dans [\"fer\", \"feu\", \"forge\"]})",
+    "sortie": "{\"Awa\": 16, \"Chantal\": 13}\n{\"fer\": 3, \"feu\": 3, \"forge\": 5}\n"
+  },
+  "docs/comprehensions/page.tsx n° 7": {
+    "code": "mots = [\"fer\", \"feu\", \"forge\"]\nafficher(somme(longueur(m) pour m dans mots))\n\", \".joindre(m.majuscules() pour m dans mots)",
+    "sortie": "11\n",
+    "valeur": "\"FER, FEU, FORGE\""
+  },
+  "docs/comprehensions/page.tsx n° 8": {
+    "code": "saisie = \"\"\"\npain ; 150\n# prix à vérifier\nlait ; 600\n\nhuile;1450\n\"\"\"\n\nlignes = [l.nettoyer() pour l dans saisie.séparer(\"\\n\")]\nutiles = [l.séparer(\";\") pour l dans lignes si l et non l.commence_par(\"#\")]\nprix = {nom.nettoyer(): entier(valeur) pour nom, valeur dans utiles}\n\nafficher(prix)\nafficher(\"Les plus chers :\", trier(prix, clé=fonction(nom): prix[nom])[-2:])",
+    "sortie": "{\"pain\": 150, \"lait\": 600, \"huile\": 1450}\nLes plus chers : [\"lait\", \"huile\"]\n"
+  },
+  "docs/decorateurs/page.tsx n° 1": {
+    "code": "fonction crier(f):\n    fonction enveloppe(*args, **options):\n        retourner f(*args, **options).majuscules() + \" !\"\n    retourner enveloppe\n\n@crier\nfonction saluer(nom):\n    retourner \"bonjour \" + nom\n\nsaluer(\"Awa\")",
+    "sortie": "",
+    "valeur": "\"BONJOUR AWA !\""
+  },
+  "docs/decorateurs/page.tsx n° 2": {
+    "code": "fonction réessayer(fois):\n    fonction décorateur(f):\n        fonction enveloppe(*args):\n            pour essai dans intervalle(1, fois + 1):\n                essayer:\n                    retourner f(*args)\n                sauf ErreurValeur comme e:\n                    afficher(f\"essai {essai} : {e}\")\n            échouer(\"abandon après \" + texte(fois) + \" essais\")\n        retourner enveloppe\n    retourner décorateur\n\nréponses = [\"?\", \"douze\", \"12\"]\n\n@réessayer(3)\nfonction lire_âge():\n    retourner entier(réponses.retirer(0))\n\nlire_âge()",
+    "sortie": "essai 1 : « ? » n'est pas un nombre entier\nessai 2 : « douze » n'est pas un nombre entier\n",
+    "valeur": "12"
+  },
+  "docs/decorateurs/page.tsx n° 3": {
+    "code": "commandes = {}\n\nfonction commande(nom):\n    fonction noter(f):\n        commandes[nom] = f\n        retourner f\n    retourner noter\n\n@commande(\"somme\")\nfonction additionner(a, b):\n    retourner a + b\n\n@commande(\"produit\")\nfonction multiplier(a, b):\n    retourner a * b\n\npour nom, f dans commandes.éléments():\n    afficher(nom, f(6, 7))",
+    "sortie": "somme 13\nproduit 42\n"
+  },
+  "docs/decorateurs/page.tsx n° 4": {
+    "code": "fonction gras(f):\n    retourner fonction(): \"<b>\" + f() + \"</b>\"\n\nfonction italique(f):\n    retourner fonction(): \"<i>\" + f() + \"</i>\"\n\n@gras\n@italique\nfonction titre():\n    retourner \"Feron\"\n\ntitre()",
+    "sortie": "",
+    "valeur": "\"<b><i>Feron</i></b>\""
+  },
+  "docs/decorateurs/page.tsx n° 5": {
+    "code": "fonction positifs(f):\n    fonction enveloppe(*nombres):\n        pour n dans nombres:\n            si n < 0:\n                échouer(ErreurValeur(f\"nombre positif attendu, {n} reçu\"))\n        retourner f(*nombres)\n    retourner enveloppe\n\n@positifs\nfonction aire(largeur, hauteur):\n    retourner largeur * hauteur\n\n@positifs\nfonction vitesse(distance, durée):\n    retourner distance / durée\n\nafficher(aire(3, 4), vitesse(120, 2))\nessayer:\n    aire(3, -4)\nsauf ErreurValeur comme e:\n    afficher(\"Refusé :\", e)",
+    "sortie": "12 60.0\nRefusé : nombre positif attendu, -4 reçu\n"
+  },
+  "docs/demarrer/page.tsx n° 1": {
+    "code": "# Tout ce qui suit # est un commentaire\nafficher(\"La moitié de 7 :\", 7 / 2)\n7 // 2",
+    "sortie": "La moitié de 7 : 3.5\n",
+    "valeur": "3"
+  },
+  "docs/depuis-python/page.tsx n° 1": {
+    "code": "téléphone = rien            # en Python : téléphone = None\n\nfonction prévenir(client):\n    rien                    # en Python : pass\n\nsi téléphone == rien:\n    afficher(\"Pas de numéro.\")\nafficher(prévenir(\"Awa\"))   # sans retourner, une fonction donne rien",
+    "sortie": "Pas de numéro.\nrien\n"
+  },
+  "docs/depuis-python/page.tsx n° 2": {
+    "code": "fonction mention(note):\n    si note >= 14:\n        retourner \"bien\"\n    sinon si note >= 10:\n        retourner \"admis\"\n    retourner \"à revoir\"\n\nnotes = {\"Awa\": 16, \"Boris\": 9}\npour nom, note dans trier(notes.éléments()):\n    afficher(f\"{nom} : {mention(note)}\")",
+    "sortie": "Awa : bien\nBoris : à revoir\n"
+  },
+  "docs/depuis-python/page.tsx n° 3": {
+    "code": "for x in [1, 2]:\n    print(x)",
+    "sortie": "",
+    "erreur": "Erreur de syntaxe : « for » n'existe pas en Feron\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | for x in [1, 2]:\n  | ^^^\n  = aide : écrivez pour x dans liste:"
+  },
+  "docs/depuis-python/page.tsx n° 4": {
+    "code": "notes = [12, 9]\nnotes.append(15)",
+    "sortie": "",
+    "erreur": "Erreur de type : une liste n'a pas de méthode « append »\n  --> essai.feron, ligne 2, colonne 7\n  |\n2 | notes.append(15)\n  |       ^^^^^^\n  = aide : écrivez .ajouter(...)"
+  },
+  "docs/depuis-python/page.tsx n° 5": {
+    "code": "notes = [12, 9, 17]\nafficher(longueur([n pour n dans notes si n >= 10]))\nsomme([n >= 10 pour n dans notes])",
+    "sortie": "2\n",
+    "erreur": "Erreur de type : somme() attend des nombres, pas un booléen\n  --> essai.feron, ligne 3, colonne 1\n  |\n3 | somme([n >= 10 pour n dans notes])\n  | ^^^^^"
+  },
+  "docs/erreurs/page.tsx n° 1": {
+    "code": "afficher(\"Total :\")\n\"prix\" + 25",
+    "sortie": "Total :\n",
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 2, colonne 8\n  |\n2 | \"prix\" + 25\n  |        ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+  },
+  "docs/erreurs/page.tsx n° 2": {
+    "code": "afficher(\"Cette ligne ne s'affiche pas\")\n2 +",
+    "sortie": "",
+    "erreur": "Erreur de syntaxe : expression incomplète : il manque une valeur à la fin\n  --> essai.feron, ligne 2, colonne 4\n  |\n2 | 2 +\n  |    ^"
+  },
+  "docs/erreurs/page.tsx n° 3": {
+    "code": "\"Ce texte n'est pas refermé",
+    "sortie": "",
+    "erreur": "Erreur de lecture : ce texte n'est pas refermé avant la fin de la ligne\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | \"Ce texte n'est pas refermé\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  = aide : ajoutez \" à la fin du texte"
+  },
+  "docs/erreurs/page.tsx n° 4": {
+    "code": "si 3 > 2\n    afficher(1)",
+    "sortie": "",
+    "erreur": "Erreur de syntaxe : « : » attendu à la fin de la ligne\n  --> essai.feron, ligne 1, colonne 9\n  |\n1 | si 3 > 2\n  |         ^\n  = aide : un bloc « si » commence par deux-points"
+  },
+  "docs/erreurs/page.tsx n° 5": {
+    "code": "1 < \"deux\"",
+    "sortie": "",
+    "erreur": "Erreur de type : « < » ne compare pas un entier et un texte\n  --> essai.feron, ligne 1, colonne 3\n  |\n1 | 1 < \"deux\"\n  |   ^"
+  },
+  "docs/erreurs/page.tsx n° 6": {
+    "code": "quantité = 3\nquantite * 2",
+    "sortie": "",
+    "erreur": "Erreur de nom : le nom « quantite » n'est pas défini\n  --> essai.feron, ligne 2, colonne 1\n  |\n2 | quantite * 2\n  | ^^^^^^^^\n  = aide : vouliez-vous écrire « quantité » ?"
+  },
+  "docs/erreurs/page.tsx n° 7": {
+    "code": "10 / (5 - 5)",
+    "sortie": "",
+    "erreur": "Erreur de calcul : division par zéro\n  --> essai.feron, ligne 1, colonne 4\n  |\n1 | 10 / (5 - 5)\n  |    ^"
+  },
+  "docs/erreurs/page.tsx n° 8": {
+    "code": "notes = [12, 9, 17]\nnotes[3]",
+    "sortie": "",
+    "erreur": "Erreur d'accès : aucun élément au rang 3\n  --> essai.feron, ligne 2, colonne 6\n  |\n2 | notes[3]\n  |      ^\n  = aide : les rangs vont de 0 à 2"
+  },
+  "docs/erreurs/page.tsx n° 9": {
+    "code": "entier(\"douze\")",
+    "sortie": "",
+    "erreur": "Erreur de valeur : « douze » n'est pas un nombre entier\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | entier(\"douze\")\n  | ^^^^^^"
+  },
+  "docs/erreurs/page.tsx n° 10": {
+    "code": "classe Carte:\n    rien\n\nCarte().numéro",
+    "sortie": "",
+    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « numéro »\n  --> essai.feron, ligne 4, colonne 9\n  |\n4 | Carte().numéro\n  |         ^^^^^^"
+  },
+  "docs/erreurs/page.tsx n° 11": {
+    "code": "importer calculs",
+    "sortie": "",
+    "erreur": "Erreur d'import : le module « calculs » est introuvable\n  --> essai.feron, ligne 1, colonne 10\n  |\n1 | importer calculs\n  |          ^^^^^^^\n  = aide : créez calculs.feron, ou installez Python pour utiliser ses bibliothèques"
+  },
+  "docs/erreurs/page.tsx n° 12": {
+    "code": "échouer(\"le stock est vide\")",
+    "sortie": "",
+    "erreur": "Erreur signalée : le stock est vide\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | échouer(\"le stock est vide\")\n  | ^^^^^^^"
+  },
+  "docs/erreurs/page.tsx n° 13": {
+    "code": "fonction f():\n    retourner f()\nf()",
+    "sortie": "",
+    "erreur": "Limite atteinte : trop d'appels imbriqués dans f()\n  --> essai.feron, ligne 2, colonne 15\n  |\n2 |     retourner f()\n  |               ^\n  = aide : vérifiez que la fonction finit par ne plus s'appeler elle-même\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = et 662 autres appels"
+  },
+  "docs/erreurs/page.tsx n° 14": {
+    "code": "tant que vrai:\n    rien",
+    "sortie": "",
+    "erreur": "Programme interrompu : le programme a été arrêté : il dure trop longtemps\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | tant que vrai:\n  | ^^^^^^^^\n  = aide : vérifiez que chaque boucle finit par s'arrêter"
+  },
+  "docs/erreurs/page.tsx n° 15": {
+    "code": "fonction moyenne(notes):\n    retourner somme(notes) / longueur(notes)\n\nafficher(moyenne([12, 14]))\nafficher(moyenne([]))",
+    "sortie": "13.0\n",
+    "erreur": "Erreur de calcul : division par zéro\n  --> essai.feron, ligne 2, colonne 28\n  |\n2 |     retourner somme(notes) / longueur(notes)\n  |                            ^\n  = dans moyenne(), appelée à la ligne 5"
+  },
+  "docs/erreurs/page.tsx n° 16": {
+    "code": "notes = [12, 9, 17]\ntotal = 0\npour n dans notes:\n    dernière = n\ntotal += dernière\ntotal",
+    "sortie": "",
+    "valeur": "17"
+  },
+  "docs/exceptions/page.tsx n° 1": {
+    "code": "pour réponse dans [\"42\", \"quarante\"]:\n    essayer:\n        afficher(entier(réponse) + 1)\n    sauf Erreur comme e:\n        afficher(\"Réponse refusée :\", e)\nafficher(\"Fin\")",
+    "sortie": "43\nRéponse refusée : « quarante » n'est pas un nombre entier\nFin\n"
+  },
+  "docs/exceptions/page.tsx n° 2": {
+    "code": "fonction diviser(a, b):\n    essayer:\n        retourner entier(a) / entier(b)\n    sauf ErreurCalcul:\n        retourner \"division par zéro\"\n    sauf (ErreurValeur, ErreurType) comme e:\n        retourner f\"nombre attendu ({e})\"\n\nafficher(diviser(\"10\", \"4\"))\nafficher(diviser(\"10\", \"0\"))\nafficher(diviser(\"dix\", \"4\"))",
+    "sortie": "2.5\ndivision par zéro\nnombre attendu (« dix » n'est pas un nombre entier)\n"
+  },
+  "docs/exceptions/page.tsx n° 3": {
+    "code": "fonction lire(valeur):\n    afficher(\"ouverture\")\n    essayer:\n        retourner 100 / valeur\n    sauf ErreurCalcul:\n        retourner 0\n    finalement:\n        afficher(\"fermeture\")\n\nafficher(lire(4))\nafficher(lire(0))",
+    "sortie": "ouverture\nfermeture\n25.0\nouverture\nfermeture\n0\n"
+  },
+  "docs/exceptions/page.tsx n° 4": {
+    "code": "fonction retirer(solde, montant):\n    si montant <= 0:\n        échouer(ErreurValeur(\"le montant doit être positif\"))\n    si montant > solde:\n        échouer(f\"il manque {montant - solde} F\")\n    retourner solde - montant\n\nessayer:\n    retirer(500, -5)\nsauf ErreurValeur comme e:\n    afficher(\"Montant refusé :\", e)\n\nretirer(500, 800)",
+    "sortie": "Montant refusé : le montant doit être positif\n",
+    "erreur": "Erreur signalée : il manque 300 F\n  --> essai.feron, ligne 5, colonne 9\n  |\n5 |         échouer(f\"il manque {montant - solde} F\")\n  |         ^^^^^^^\n  = dans retirer(), appelée à la ligne 13"
+  },
+  "docs/exceptions/page.tsx n° 5": {
+    "code": "classe SoldeInsuffisant(Erreur):\n    fonction __créer__(soi, manque):\n        parent().__créer__(f\"il manque {manque} F\")\n        soi.manque = manque\n\nfonction retirer(solde, montant):\n    si montant > solde:\n        échouer(SoldeInsuffisant(montant - solde))\n    retourner solde - montant\n\nessayer:\n    retirer(500, 800)\nsauf SoldeInsuffisant comme e:\n    afficher(\"Refusé :\", e)\n    afficher(\"À déposer :\", e.manque)",
+    "sortie": "Refusé : il manque 300 F\nÀ déposer : 300\n"
+  },
+  "docs/exceptions/page.tsx n° 6": {
+    "code": "essayer:\n    [1, 2, 3][7]\nsauf ErreurAccès:\n    afficher(\"noté dans le journal\")\n    échouer()",
+    "sortie": "noté dans le journal\n",
+    "erreur": "Erreur d'accès : aucun élément au rang 7\n  --> essai.feron, ligne 2, colonne 14\n  |\n2 |     [1, 2, 3][7]\n  |              ^\n  = aide : les rangs vont de 0 à 2"
+  },
+  "docs/exceptions/page.tsx n° 7": {
+    "code": "lignes = [\"Awa;16\", \"Boris;neuf\", \"Chantal\", \"David;11\"]\nnotes = {}\nrefus = []\n\npour numéro, ligne dans énumérer(lignes, 1):\n    essayer:\n        nom, note = ligne.séparer(\";\")\n        notes[nom] = entier(note)\n    sauf ErreurValeur comme e:\n        refus.ajouter((numéro, texte(e)))\n\nafficher(notes)\npour numéro, raison dans refus:\n    afficher(f\"ligne {numéro} : {raison}\")",
+    "sortie": "{\"Awa\": 16, \"David\": 11}\nligne 2 : « neuf » n'est pas un nombre entier\nligne 3 : une seule valeur pour 2 variables\n"
+  },
+  "docs/expressions/page.tsx n° 1": {
+    "code": "afficher(type(42), type(4.2), type(\"42\"), type([42]))\nest_un(42, entier)",
+    "sortie": "entier décimal texte liste\n",
+    "valeur": "vrai"
+  },
+  "docs/expressions/page.tsx n° 2": {
+    "code": "afficher(6 / 2, 7 // 2, -7 // 2)\nafficher(7 % 3, -7 % 3)\n2 ** 10",
+    "sortie": "3.0 3 -4\n1 2\n",
+    "valeur": "1024"
+  },
+  "docs/expressions/page.tsx n° 3": {
+    "code": "total = 0.1 + 0.2\nafficher(total, arrondir(total, 2))\nafficher(total == 0.3, absolu(total - 0.3) < 0.000001)",
+    "sortie": "0.30000000000000004 0.3\nfaux vrai\n"
+  },
+  "docs/expressions/page.tsx n° 4": {
+    "code": "9223372036854775807 + 1",
+    "sortie": "",
+    "erreur": "Erreur de calcul : le résultat est trop grand\n  --> essai.feron, ligne 1, colonne 21\n  |\n1 | 9223372036854775807 + 1\n  |                     ^\n  = aide : un entier va de -9223372036854775808 à 9223372036854775807 ; ajoutez .0 à un nombre pour calculer en décimal"
+  },
+  "docs/expressions/page.tsx n° 5": {
+    "code": "afficher(entier(\"42\") + 1, décimal(\"2.5\"), texte(3) + \"e\")\nafficher(entier(2.9), arrondir(2.9))\nafficher(booléen(\"\"), booléen(\"non\"))",
+    "sortie": "43 2.5 3e\n2 3\nfaux vrai\n"
+  },
+  "docs/expressions/page.tsx n° 6": {
+    "code": "afficher(0 <= 5 < 10)\nafficher(1 == 1.0, 1 == \"1\")\nafficher((2026, 1) < (2026, 3))\n\"abc\" < \"abd\"",
+    "sortie": "vrai\nvrai faux\nvrai\n",
+    "valeur": "vrai"
+  },
+  "docs/expressions/page.tsx n° 7": {
+    "code": "afficher(faux et 1 / 0)\nafficher(rien ou \"valeur par défaut\")\nnon (3 > 2)",
+    "sortie": "faux\nvaleur par défaut\n",
+    "valeur": "faux"
+  },
+  "docs/expressions/page.tsx n° 8": {
+    "code": "pour n dans [0, 1, 7]:\n    afficher(n, \"article\" si n < 2 sinon \"articles\")",
+    "sortie": "0 article\n1 article\n7 articles\n"
+  },
+  "docs/expressions/page.tsx n° 9": {
+    "code": "(\n    1_000\n    + 200\n    + 30\n)",
+    "sortie": "",
+    "valeur": "1230"
+  },
+  "docs/expressions/page.tsx n° 10": {
+    "code": "à_rendre = 1870\npour pièce dans [500, 100, 50, 10]:\n    nombre = à_rendre // pièce\n    à_rendre = à_rendre % pièce\n    si nombre > 0:\n        afficher(nombre, \"x\", pièce)\nafficher(\"Reste :\", à_rendre)",
+    "sortie": "3 x 500\n3 x 100\n1 x 50\n2 x 10\nReste : 0\n"
+  },
+  "docs/fonctions/page.tsx n° 1": {
+    "code": "fonction aire(largeur, hauteur):\n    \"\"\"Donne l'aire d'un rectangle.\"\"\"\n    retourner largeur * hauteur\n\nafficher(aire(3, 4))\naire(10, 2) + 1",
+    "sortie": "12\n",
+    "valeur": "21"
+  },
+  "docs/fonctions/page.tsx n° 2": {
+    "code": "fonction saluer(nom):\n    si non nom:\n        retourner\n    afficher(\"Bonjour\", nom)\n\nsaluer(\"Awa\")\nsaluer(\"\")\nafficher(saluer(\"\"))",
+    "sortie": "Bonjour Awa\nrien\n"
+  },
+  "docs/fonctions/page.tsx n° 3": {
+    "code": "fonction bornes(valeurs):\n    retourner minimum(valeurs), maximum(valeurs)\n\nbas, haut = bornes([12, 9, 17])\nafficher(\"de\", bas, \"à\", haut)",
+    "sortie": "de 9 à 17\n"
+  },
+  "docs/fonctions/page.tsx n° 4": {
+    "code": "taux = 10\n\nfonction ajouter_taxe(prix):\n    total = prix + prix * taux / 100\n    retourner total\n\nafficher(ajouter_taxe(200))\ntotal",
+    "sortie": "220.0\n",
+    "erreur": "Erreur de nom : le nom « total » n'est pas défini\n  --> essai.feron, ligne 8, colonne 1\n  |\n8 | total\n  | ^^^^^\n  = aide : donnez-lui d'abord une valeur : total = ..."
+  },
+  "docs/fonctions/page.tsx n° 5": {
+    "code": "compteur = 0\n\nfonction suivant():\n    compteur += 1\n    retourner compteur\n\nsuivant()",
+    "sortie": "",
+    "erreur": "Erreur de nom : « compteur » n'a pas encore de valeur à cet endroit\n  --> essai.feron, ligne 4, colonne 5\n  |\n4 |     compteur += 1\n  |     ^^^^^^^^\n  = aide : « compteur » reçoit une valeur dans la fonction, elle y est donc locale ; passez-la en paramètre\n  = dans suivant(), appelée à la ligne 7"
+  },
+  "docs/fonctions/page.tsx n° 6": {
+    "code": "compteur = {\"n\": 0}\n\nfonction suivant():\n    compteur[\"n\"] += 1\n    retourner compteur[\"n\"]\n\nsuivant()\nsuivant()",
+    "sortie": "",
+    "valeur": "2"
+  },
+  "docs/fonctions/page.tsx n° 7": {
+    "code": "villes = [(\"Douala\", 4000), (\"Garoua\", 1000), (\"Yaoundé\", 1600)]\nafficher(trier(villes, clé=fonction(v): v[1]))",
+    "sortie": "[(\"Garoua\", 1000), (\"Yaoundé\", 1600), (\"Douala\", 4000)]\n"
+  },
+  "docs/fonctions/page.tsx n° 8": {
+    "code": "opérations = {\n    \"+\": fonction(a, b): a + b,\n    \"x\": fonction(a, b): a * b,\n}\npour signe, calcul dans opérations.éléments():\n    afficher(f\"6 {signe} 7 = {calcul(6, 7)}\")",
+    "sortie": "6 + 7 = 13\n6 x 7 = 42\n"
+  },
+  "docs/fonctions/page.tsx n° 9": {
+    "code": "fonction multiplier_par(facteur):\n    fonction calcul(n):\n        retourner n * facteur\n    retourner calcul\n\ntriple = multiplier_par(3)\ntriple(14)",
+    "sortie": "",
+    "valeur": "42"
+  },
+  "docs/fonctions/page.tsx n° 10": {
+    "code": "fonction factorielle(n):\n    si n <= 1:\n        retourner 1\n    retourner n * factorielle(n - 1)\n\nfactorielle(10)",
+    "sortie": "",
+    "valeur": "3628800"
+  },
+  "docs/fonctions/page.tsx n° 11": {
+    "code": "fonction lire_note(écriture):\n    retourner décimal(écriture.remplacer(\",\", \".\"))\n\nfonction moyenne(notes):\n    si non notes:\n        retourner 0\n    retourner somme(notes) / longueur(notes)\n\nfonction appréciation(valeur):\n    retourner \"admis\" si valeur >= 10 sinon \"à revoir\"\n\nfonction bulletin(nom, écritures):\n    m = moyenne([lire_note(é) pour é dans écritures])\n    retourner f\"{nom} : {m:.2f}, {appréciation(m)}\"\n\nafficher(bulletin(\"Awa\", [\"15,5\", \"12\", \"14\"]))\nafficher(bulletin(\"Boris\", [\"8\", \"9,25\"]))",
+    "sortie": "Awa : 13.83, admis\nBoris : 8.62, à revoir\n"
+  },
+  "docs/fonctions-fournies/page.tsx n° 1": {
+    "code": "afficher(entier(\"42\") + 1, décimal(\"2.5\"), texte(3) + \"e\")\nafficher(liste(\"fer\"), booléen([]))\ndictionnaire([(\"a\", 1)], b=2)",
+    "sortie": "43 2.5 3e\n[\"f\", \"e\", \"r\"] faux\n",
+    "valeur": "{\"a\": 1, \"b\": 2}"
+  },
+  "docs/fonctions-fournies/page.tsx n° 2": {
+    "code": "mots = [\"forge\", \"fer\", \"acier\"]\nafficher(trier(mots), trier(mots, clé=longueur, inverse=vrai))\nafficher(énumérer(mots, 1))\nafficher(associer(mots, [3, 1, 2]))\nmaximum(mots, clé=longueur)",
+    "sortie": "[\"acier\", \"fer\", \"forge\"] [\"forge\", \"acier\", \"fer\"]\n[(1, \"forge\"), (2, \"fer\"), (3, \"acier\")]\n[(\"forge\", 3), (\"fer\", 1), (\"acier\", 2)]\n",
+    "valeur": "\"forge\""
+  },
+  "docs/fonctions-fournies/page.tsx n° 3": {
+    "code": "afficher(arrondir(3.14159, 2), arrondir(2.5), arrondir(-2.5))\nabsolu(-7)",
+    "sortie": "3.14 3 -3\n",
+    "valeur": "7"
+  },
+  "docs/fonctions-fournies/page.tsx n° 4": {
+    "code": "afficher(est_un(3, (entier, décimal)), est_un(\"3\", entier))\ntype([1, 2])",
+    "sortie": "vrai faux\n",
+    "valeur": "\"liste\""
+  },
+  "docs/fonctions-fournies/page.tsx n° 5": {
+    "code": "file = [3, 1, 2]\nfile.trier()\nfile.insérer(0, 9)\ndernier = file.retirer()\nafficher(file, dernier, file.position(7))",
+    "sortie": "[9, 1, 2] 3 rien\n"
+  },
+  "docs/fonctions-fournies/page.tsx n° 6": {
+    "code": "stock = {\"pain\": 12, \"lait\": 3}\nafficher(stock.clés(), stock.valeurs())\nstock.retirer(\"lait\")\nstock",
+    "sortie": "[\"pain\", \"lait\"] [12, 3]\n",
+    "valeur": "{\"pain\": 12}"
+  },
+  "docs/fonctions-fournies/page.tsx n° 7": {
+    "code": "mots = \"le feu et le fer\".séparer()\nafficher(mots)\nafficher(\"-\".joindre(mots))\n\"Feron\".majuscules().remplacer(\"ON\", \"\")",
+    "sortie": "[\"le\", \"feu\", \"et\", \"le\", \"fer\"]\nle-feu-et-le-fer\n",
+    "valeur": "\"FER\""
+  },
+  "docs/instructions/page.tsx n° 1": {
+    "code": "prénom = \"Awa\"\nâge = 20\nâge = âge + 1\nafficher(prénom, \"a\", âge, \"ans\")",
+    "sortie": "Awa a 21 ans\n"
+  },
+  "docs/instructions/page.tsx n° 2": {
+    "code": "total = 100\ntotal += 50\ntotal *= 2\ntotal",
+    "sortie": "",
+    "valeur": "300"
+  },
+  "docs/instructions/page.tsx n° 3": {
+    "code": "a, b = 1, 2\na, b = b, a\nafficher(a, b)",
+    "sortie": "2 1\n"
+  },
+  "docs/instructions/page.tsx n° 4": {
+    "code": "brouillon = 12\nstock = {\"pain\": 3, \"lait\": 0}\nsupprimer brouillon, stock[\"lait\"]\nafficher(stock)\nbrouillon",
+    "sortie": "{\"pain\": 3}\n",
+    "erreur": "Erreur de nom : le nom « brouillon » n'est pas défini\n  --> essai.feron, ligne 5, colonne 1\n  |\n5 | brouillon\n  | ^^^^^^^^^\n  = aide : donnez-lui d'abord une valeur : brouillon = ..."
+  },
+  "docs/instructions/page.tsx n° 5": {
+    "code": "quantité: entier = 4\nprix: décimal = 2.5\nquantité * prix",
+    "sortie": "",
+    "valeur": "10.0"
+  },
+  "docs/instructions/page.tsx n° 6": {
+    "code": "si vrai:\nafficher(\"mal décalé\")",
+    "sortie": "",
+    "erreur": "Erreur de syntaxe : bloc attendu après « si »\n  --> essai.feron, ligne 2, colonne 1\n  |\n2 | afficher(\"mal décalé\")\n  | ^^^^^^^^\n  = aide : décalez ses lignes de quatre espaces ; un bloc vide s'écrit rien"
+  },
+  "docs/instructions/page.tsx n° 7": {
+    "code": "température = 31\nsi température > 35:\n    afficher(\"Canicule\")\nsinon si température > 25:\n    afficher(\"Il fait chaud\")\nsinon:\n    afficher(\"Il fait bon\")",
+    "sortie": "Il fait chaud\n"
+  },
+  "docs/instructions/page.tsx n° 8": {
+    "code": "panier = []\nsi non panier:\n    afficher(\"Le panier est vide\")",
+    "sortie": "Le panier est vide\n"
+  },
+  "docs/instructions/page.tsx n° 9": {
+    "code": "pour n dans intervalle(10, 0, -3):\n    afficher(n)\n\npour nom, note dans [(\"Awa\", 16), (\"Boris\", 9)]:\n    afficher(nom, note)",
+    "sortie": "10\n7\n4\n1\nAwa 16\nBoris 9\n"
+  },
+  "docs/instructions/page.tsx n° 10": {
+    "code": "villes = [\"Douala\", \"Yaoundé\", \"Garoua\"]\npour rang, ville dans énumérer(villes, 1):\n    afficher(rang, ville)\n\npour ville, pluie dans associer(villes, [4000, 1600, 1000]):\n    afficher(f\"{ville} : {pluie} mm par an\")",
+    "sortie": "1 Douala\n2 Yaoundé\n3 Garoua\nDouala : 4000 mm par an\nYaoundé : 1600 mm par an\nGaroua : 1000 mm par an\n"
+  },
+  "docs/instructions/page.tsx n° 11": {
+    "code": "n = 100\ndivisions = 0\ntant que n > 1:\n    n /= 2\n    divisions += 1\ndivisions",
+    "sortie": "",
+    "valeur": "7"
+  },
+  "docs/instructions/page.tsx n° 12": {
+    "code": "pour n dans intervalle(1, 100):\n    si n % 2 == 0:\n        continuer\n    si n > 9:\n        arrêter\n    afficher(n)",
+    "sortie": "1\n3\n5\n7\n9\n"
+  },
+  "docs/instructions/page.tsx n° 13": {
+    "code": "stock = 0\nsi stock == 0:\n    quitter(\"Rien à vendre aujourd'hui\")\nafficher(\"Cette ligne ne s'exécute pas\")",
+    "sortie": "Rien à vendre aujourd'hui\n"
+  },
+  "docs/instructions/page.tsx n° 14": {
+    "code": "notes = [(\"Awa\", 16.5), (\"Boris\", 9), (\"Chantal\", 13), (\"David\", 7.5)]\ntotal = 0\nmeilleure = rien\n\npour nom, note dans notes:\n    total += note\n    si meilleure == rien ou note > meilleure[1]:\n        meilleure = (nom, note)\n    si note >= 14:\n        mention = \"bien\"\n    sinon si note >= 10:\n        mention = \"admis\"\n    sinon:\n        mention = \"à revoir\"\n    afficher(f\"{nom:<9}{note:>5} {mention}\")\n\nafficher(f\"Moyenne : {total / longueur(notes):.2f}\")\nafficher(\"Meilleure note :\", meilleure[0])",
+    "sortie": "Awa       16.5 bien\nBoris        9 à revoir\nChantal     13 admis\nDavid      7.5 à revoir\nMoyenne : 11.50\nMeilleure note : Awa\n"
+  },
+  "docs/mots-cles/page.tsx n° 1": {
+    "code": "classe = \"sixième\"\nafficher(\"Élèves de\", classe)\n\nclasse École:\n    niveau = classe\n\nÉcole.niveau",
+    "sortie": "Élèves de sixième\n",
+    "valeur": "\"sixième\""
+  },
+  "docs/operateurs/page.tsx n° 1": {
+    "code": "afficher(2 + 3 * 4 ** 2)\nafficher(-2 ** 2, (-2) ** 2)\nafficher(2 ** 3 ** 2)\nafficher(non 1 == 2 et vrai)",
+    "sortie": "50\n-4 4\n512\nvrai\n"
+  },
+  "docs/operateurs/page.tsx n° 2": {
+    "code": "a = [1, 2]\nb = a\na += [3]\nafficher(b)\na = a + [4]\nafficher(a, b)",
+    "sortie": "[1, 2, 3]\n[1, 2, 3, 4] [1, 2, 3]\n"
+  },
+  "docs/operateurs/page.tsx n° 3": {
+    "code": "surnom = \"\"\nafficher(surnom ou \"inconnu\")\nafficher([] et \"jamais lu\")",
+    "sortie": "inconnu\n[]\n"
+  },
+  "docs/parametres/page.tsx n° 1": {
+    "code": "fonction virement(de, vers, montant):\n    afficher(f\"{montant} F de {de} vers {vers}\")\n\nvirement(\"Awa\", \"Boris\", 5000)\nvirement(montant=5000, vers=\"Boris\", de=\"Awa\")\nvirement(\"Awa\", vers=\"Boris\", montant=5000)",
+    "sortie": "5000 F de Awa vers Boris\n5000 F de Awa vers Boris\n5000 F de Awa vers Boris\n"
+  },
+  "docs/parametres/page.tsx n° 2": {
+    "code": "fonction virement(de, vers, montant):\n    afficher(montant)\n\nvirement(\"Awa\", \"Boris\", somme=5000)",
+    "sortie": "",
+    "erreur": "Erreur de type : virement() n'a pas de paramètre « somme »\n  --> essai.feron, ligne 4, colonne 1\n  |\n4 | virement(\"Awa\", \"Boris\", somme=5000)\n  | ^^^^^^^^"
+  },
+  "docs/parametres/page.tsx n° 3": {
+    "code": "fonction prix_final(prix, remise=0, livraison=1000):\n    retourner prix - prix * remise / 100 + livraison\n\nafficher(prix_final(20000))\nafficher(prix_final(20000, 10))\nafficher(prix_final(20000, livraison=0))",
+    "sortie": "21000.0\n19000.0\n20000.0\n"
+  },
+  "docs/parametres/page.tsx n° 4": {
+    "code": "fonction ranger(objet, boîte=[]):\n    boîte.ajouter(objet)\n    retourner boîte\n\nafficher(ranger(\"clé\"))\nafficher(ranger(\"stylo\"))",
+    "sortie": "[\"clé\"]\n[\"clé\", \"stylo\"]\n"
+  },
+  "docs/parametres/page.tsx n° 5": {
+    "code": "fonction ranger(objet, boîte=rien):\n    si boîte == rien:\n        boîte = []\n    boîte.ajouter(objet)\n    retourner boîte\n\nafficher(ranger(\"clé\"))\nafficher(ranger(\"stylo\"))",
+    "sortie": "[\"clé\"]\n[\"stylo\"]\n"
+  },
+  "docs/parametres/page.tsx n° 6": {
+    "code": "fonction moyenne(*notes):\n    retourner somme(notes) / longueur(notes)\n\nfonction balise(nom, **attributs):\n    détails = [f'{clé}=\"{valeur}\"' pour clé, valeur dans attributs.éléments()]\n    retourner f\"<{' '.joindre([nom] + détails)}>\"\n\nafficher(moyenne(12, 15, 9))\nafficher(balise(\"image\", source=\"logo.png\", largeur=200))",
+    "sortie": "12.0\n<image source=\"logo.png\" largeur=\"200\">\n"
+  },
+  "docs/parametres/page.tsx n° 7": {
+    "code": "fonction virement(de, vers, montant):\n    afficher(f\"{montant} F de {de} vers {vers}\")\n\npersonnes = [\"Awa\", \"Boris\"]\nvirement(*personnes, montant=5000)\n\nordre = {\"de\": \"Boris\", \"vers\": \"Chantal\", \"montant\": 800}\nvirement(**ordre)\nafficher(*[1, 2, 3], séparateur=\" - \")",
+    "sortie": "5000 F de Awa vers Boris\n800 F de Boris vers Chantal\n1 - 2 - 3\n"
+  },
+  "docs/parametres/page.tsx n° 8": {
+    "code": "fonction chercher(mot, texte_lu, *, ignorer_majuscules=faux):\n    si ignorer_majuscules:\n        retourner mot.minuscules() dans texte_lu.minuscules()\n    retourner mot dans texte_lu\n\nafficher(chercher(\"feron\", \"Le langage Feron\", ignorer_majuscules=vrai))\nchercher(\"feron\", \"Le langage Feron\", vrai)",
+    "sortie": "vrai\n",
+    "erreur": "Erreur de type : chercher() attend 2 valeurs, 3 reçues\n  --> essai.feron, ligne 7, colonne 1\n  |\n7 | chercher(\"feron\", \"Le langage Feron\", vrai)\n  | ^^^^^^^^"
+  },
+  "docs/parametres/page.tsx n° 9": {
+    "code": "fonction répéter(mot: texte, fois: entier = 2) -> texte:\n    retourner mot * fois\n\nrépéter(\"bravo \", 3)",
+    "sortie": "",
+    "valeur": "\"bravo bravo bravo \""
+  },
+  "docs/parametres/page.tsx n° 10": {
+    "code": "fonction tableau(titre, *lignes, largeur=10, trait=\"-\"):\n    afficher(titre)\n    colonnes = maximum([longueur(l) pour l dans lignes])\n    afficher(trait * (largeur * colonnes))\n    pour ligne dans lignes:\n        afficher(\"\".joindre([f\"{texte(c):<10}\"[:largeur] pour c dans ligne]))\n\ntableau(\"Stock\", (\"pain\", 20), (\"lait\", 4))\ntableau(\"Villes\", (\"Douala\", \"Littoral\", 237), trait=\"=\", largeur=9)",
+    "sortie": "Stock\n--------------------\npain      20        \nlait      4         \nVilles\n===========================\nDouala   Littoral 237      \n"
+  },
+  "docs/pourquoi/page.tsx n° 1": {
+    "code": "prix = 35\nquantité = 4\nremise = 10\ntotal = prix * quantité - remise\n\npourquoi total",
+    "sortie": "total vaut 130, ligne 4 : total = prix * quantité - remise\n├─ prix valait 35, ligne 1\n├─ quantité valait 4, ligne 2\n└─ remise valait 10, ligne 3\n"
+  },
+  "docs/pourquoi/page.tsx n° 2": {
+    "code": "prix = 35\nquantité = 4\ntoujours total = prix * quantité\n\nafficher(total)\nquantité = 10\nafficher(total)",
+    "sortie": "140\n350\n"
+  },
+  "docs/pourquoi/page.tsx n° 3": {
+    "code": "soldes = {\"Awa\": 100, \"Koffi\": 50}\n\ntout ou rien:\n    soldes[\"Koffi\"] += 500\n    échouer(\"solde insuffisant\")\nsauf comme erreur:\n    afficher(\"Annulé :\", erreur)\n\nafficher(soldes)",
+    "sortie": "Annulé : solde insuffisant\n{\"Awa\": 100, \"Koffi\": 50}\n"
+  },
+  "docs/textes/page.tsx n° 1": {
+    "code": "afficher(\"L'aile \" + 'du \"F\"')\nafficher(\"-\" * 20)",
+    "sortie": "L'aile du \"F\"\n--------------------\n"
+  },
+  "docs/textes/page.tsx n° 2": {
+    "code": "message = \"\"\"Bonjour Awa,\nvotre commande est prête.\"\"\"\nafficher(message)\nlongueur(message)",
+    "sortie": "Bonjour Awa,\nvotre commande est prête.\n",
+    "valeur": "38"
+  },
+  "docs/textes/page.tsx n° 3": {
+    "code": "afficher(\"un\\tdeux\")\nafficher(r\"C:\\nouveau\\textes\")",
+    "sortie": "un\tdeux\nC:\\nouveau\\textes\n"
+  },
+  "docs/textes/page.tsx n° 4": {
+    "code": "nom = \"Awa\"\nnotes = [16, 12, 15]\nafficher(f\"{nom} a {longueur(notes)} notes, la meilleure est {maximum(notes)}.\")",
+    "sortie": "Awa a 3 notes, la meilleure est 16.\n"
+  },
+  "docs/textes/page.tsx n° 5": {
+    "code": "prix = {\"pain\": 150}\nafficher(f\"Le pain coûte {prix['pain']} F, et {{ceci}} reste entre accolades.\")",
+    "sortie": "Le pain coûte 150 F, et {ceci} reste entre accolades.\n"
+  },
+  "docs/textes/page.tsx n° 6": {
+    "code": "total = 1234567.891\nafficher(f\"{total:.2f}\")\nafficher(f\"{total:1 .2f}\")\nafficher(f\"{0.256:.1%}\")\n\npour article, prix dans [(\"pain\", 150), (\"lait\", 600), (\"huile\", 1450)]:\n    afficher(f\"{article:<8}{prix:>6}\")",
+    "sortie": "1234567.89\n1 234 567.89\n25.6%\npain       150\nlait       600\nhuile     1450\n"
+  },
+  "docs/textes/page.tsx n° 7": {
+    "code": "nom = \"Awa\"\nf\"{nom:.2f}\"",
+    "sortie": "",
+    "erreur": "Erreur de valeur : le format « .2f » ne convient pas à un texte\n  --> essai.feron, ligne 2, colonne 4\n  |\n2 | f\"{nom:.2f}\"\n  |    ^^^\n  = aide : par exemple : {prix:.2f} pour deux décimales, {nom:10} pour dix places"
+  },
+  "docs/textes/page.tsx n° 8": {
+    "code": "mot = \"Feron\"\nafficher(mot[0], mot[-1], mot[1:4], mot[::-1])\nafficher(longueur(\"été\"), \"er\" dans mot)",
+    "sortie": "F n ero noreF\n3 vrai\n"
+  },
+  "docs/textes/page.tsx n° 9": {
+    "code": "saisie = \"  mangue, papaye , ananas \"\nfruits = [f.nettoyer() pour f dans saisie.séparer(\",\")]\nafficher(fruits)\nafficher(\" et \".joindre(fruits))\nafficher(\"rouge vif\".remplacer(\"vif\", \"sombre\").majuscules())\n\"photo.png\".finit_par(\".png\")",
+    "sortie": "[\"mangue\", \"papaye\", \"ananas\"]\nmangue et papaye et ananas\nROUGE SOMBRE\n",
+    "valeur": "vrai"
+  },
+  "docs/textes/page.tsx n° 10": {
+    "code": "prix = 25\nafficher(f\"Prix : {prix}\")\nafficher(\"Prix : \" + texte(prix))\nafficher(\"Prix :\", prix)\nafficher(\"Prix : \" + prix)",
+    "sortie": "Prix : 25\nPrix : 25\nPrix : 25\n",
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 5, colonne 20\n  |\n5 | afficher(\"Prix : \" + prix)\n  |                    ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+  },
+  "docs/textes/page.tsx n° 11": {
+    "code": "afficher(22, 12, 2026, séparateur=\"/\")\npour n dans [3, 2, 1]:\n    afficher(n, fin=\"... \")\nafficher(\"partez !\")",
+    "sortie": "22/12/2026\n3... 2... 1... partez !\n"
+  },
+  "docs/textes/page.tsx n° 12": {
+    "code": "articles = [(\"Cahier\", 12, 350), (\"Stylo\", 30, 125.5), (\"Sac\", 1, 14500)]\n\nafficher(f\"{'Article':<10}{'Qté':>5}{'Prix':>12}\")\ntotal = 0\npour nom, quantité, prix dans articles:\n    montant = quantité * prix\n    total += montant\n    afficher(f\"{nom:<10}{quantité:>5}{montant:>12,.2f}\")\nafficher(f\"{'Total':<15}{total:>12,.2f}\")",
+    "sortie": "Article     Qté        Prix\nCahier       12    4,200.00\nStylo        30    3,765.00\nSac           1   14,500.00\nTotal             22,465.00\n"
+  },
+  "docs/guides/apprentissage-automatique/page.tsx n° 1": {
+    "code": "points = [(x / 10, 3 * x / 10 + 2) pour x dans intervalle(11)]\npente, départ = 0.0, 0.0\npas = 0.5\n\npour tour dans intervalle(1, 501):\n    écarts = [(x, pente * x + départ - y) pour x, y dans points]\n    pente -= pas * somme([e * x pour x, e dans écarts]) / longueur(points)\n    départ -= pas * somme([e pour _, e dans écarts]) / longueur(points)\n    si tour dans [1, 10, 100, 500]:\n        erreur = somme([e * e pour _, e dans écarts]) / longueur(points)\n        afficher(f\"tour {tour:>3} : y = {pente:.2f}x + {départ:.2f}, erreur {erreur:.5f}\")",
+    "sortie": "tour   1 : y = 1.03x + 1.75, erreur 13.15000\ntour  10 : y = 2.01x + 2.54, erreur 0.10818\ntour 100 : y = 2.97x + 2.01, erreur 0.00008\ntour 500 : y = 3.00x + 2.00, erreur 0.00000\n"
+  },
+  "docs/guides/enseigner/page.tsx n° 1": {
+    "code": "étages = 5\npour n dans intervalle(1, étages + 1):\n    afficher(\" \" * (étages - n) + \"*\" * (2 * n - 1))",
+    "sortie": "    *\n   ***\n  *****\n *******\n*********\n"
+  },
+  "docs/guides/enseigner/page.tsx n° 2": {
+    "code": "mystère = 73\nbas, haut = 1, 100\nessais = 0\n\ntant que vrai:\n    proposition = (bas + haut) // 2\n    essais += 1\n    afficher(\"Je propose\", proposition)\n    si proposition == mystère:\n        arrêter\n    sinon si proposition < mystère:\n        bas = proposition + 1\n    sinon:\n        haut = proposition - 1\n\nafficher(\"Trouvé en\", essais, \"essais\")",
+    "sortie": "Je propose 50\nJe propose 75\nJe propose 62\nJe propose 68\nJe propose 71\nJe propose 73\nTrouvé en 6 essais\n"
+  },
+  "docs/guides/enseigner/page.tsx n° 3": {
+    "code": "ALPHABET = \"abcdefghijklmnopqrstuvwxyz\"\n\nfonction coder(message, décalage):\n    résultat = \"\"\n    pour lettre dans message:\n        rang = ALPHABET.position(lettre)\n        si rang == rien:\n            résultat += lettre\n        sinon:\n            résultat += ALPHABET[(rang + décalage) % 26]\n    retourner résultat\n\nsecret = coder(\"rendez-vous au marché\", 3)\nafficher(secret)\nafficher(coder(secret, -3))",
+    "sortie": "uhqghc-yrxv dx pdufké\nrendez-vous au marché\n"
+  },
+  "docs/guides/enseigner/page.tsx n° 4": {
+    "code": "notes = [12, 9, 17]\ntotal = 0\npour n dans notes:\n    totale = total + n\nafficher(\"Moyenne :\", total / longueur(note))",
+    "sortie": "",
+    "erreur": "Erreur de nom : le nom « note » n'est pas défini\n  --> essai.feron, ligne 5, colonne 40\n  |\n5 | afficher(\"Moyenne :\", total / longueur(note))\n  |                                        ^^^^\n  = aide : vouliez-vous écrire « notes » ?"
+  },
+  "exemples#boutique": {
+    "code": "# Une boutique : un stock, des ventes et des refus.\n\nclasse Boutique:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n        soi.stock = {}\n        soi.caisse = 0\n\n    fonction ranger(soi, article, prix, quantité=1):\n        soi.stock[article] = {\"prix\": prix, \"reste\": quantité}\n\n    fonction vendre(soi, article, quantité=1):\n        fiche = soi.stock[article]\n        si quantité > fiche[\"reste\"]:\n            échouer(ErreurValeur(f\"il reste {fiche['reste']} {article}\"))\n        fiche[\"reste\"] -= quantité\n        soi.caisse += fiche[\"prix\"] * quantité\n\nboutique = Boutique(\"Chez Awa\")\nboutique.ranger(\"cahier\", 500, quantité=10)\nboutique.ranger(\"stylo\", 150, quantité=3)\n\npour article, quantité dans [(\"cahier\", 4), (\"stylo\", 5), (\"stylo\", 2)]:\n    essayer:\n        boutique.vendre(article, quantité)\n        afficher(f\"Vendu : {quantité} {article}\")\n    sauf ErreurValeur comme erreur:\n        afficher(f\"Refusé : {erreur}\")\n\nà_commander = [nom pour nom, fiche dans boutique.stock.éléments() si fiche[\"reste\"] < 5]\nafficher(f\"{boutique.nom} a encaissé {boutique.caisse} F\")\nafficher(\"À commander :\", à_commander)",
+    "sortie": "Vendu : 4 cahier\nRefusé : il reste 3 stylo\nVendu : 2 stylo\nChez Awa a encaissé 2300 F\nÀ commander : [\"stylo\"]\n"
+  },
+  "exemples#bulletin": {
+    "code": "# Un bulletin de notes : moyennes, mentions et classement.\n\nfonction moyenne(notes):\n    retourner somme(notes) / longueur(notes)\n\nfonction mention(note):\n    si note >= 16:\n        retourner \"très bien\"\n    sinon si note >= 14:\n        retourner \"bien\"\n    sinon si note >= 10:\n        retourner \"passable\"\n    retourner \"insuffisant\"\n\nnotes = {\n    \"Awa\": [15, 18, 17],\n    \"Boris\": [9, 12, 8.5],\n    \"Chantal\": [14, 13, 16],\n}\n\nmoyennes = {nom: moyenne(valeurs) pour nom, valeurs dans notes.éléments()}\nclassement = trier(moyennes.éléments(), clé=fonction(ligne): ligne[1], inverse=vrai)\n\npour rang, (nom, note) dans énumérer(classement):\n    afficher(f\"{rang + 1}. {nom:<10}{note:>6.2f}  {mention(note)}\")\n\nafficher(f\"Moyenne de la classe : {moyenne(liste(moyennes.valeurs())):.2f}\")",
+    "sortie": "1. Awa        16.67  très bien\n2. Chantal    14.33  bien\n3. Boris       9.83  insuffisant\nMoyenne de la classe : 13.61\n"
+  },
+  "exemples#facture": {
+    "code": "# Une facture alignée en colonnes, avec la TVA.\nTVA = 0.1925\n\nlignes = [\n    (\"Clavier\", 2, 7500),\n    (\"Souris\", 3, 3200),\n    (\"Écran 24 pouces\", 1, 85000),\n]\n\nfonction montant(valeur):\n    retourner f\"{valeur:,.0f}\".remplacer(\",\", \" \")\n\nafficher(f\"{'Article':<18}{'Qté':>4}{'Total':>12}\")\nafficher(\"-\" * 34)\npour nom, quantité, prix dans lignes:\n    afficher(f\"{nom:<18}{quantité:>4}{montant(quantité * prix):>12}\")\n\nhors_taxe = somme([quantité * prix pour nom, quantité, prix dans lignes])\nafficher(\"-\" * 34)\nafficher(f\"{'Hors taxe':<22}{montant(hors_taxe):>12}\")\nafficher(f\"{'TVA 19,25 %':<22}{montant(hors_taxe * TVA):>12}\")\nafficher(f\"{'À payer':<22}{montant(hors_taxe * (1 + TVA)):>12}\")",
+    "sortie": "Article            Qté       Total\n----------------------------------\nClavier              2      15 000\nSouris               3       9 600\nÉcran 24 pouces      1      85 000\n----------------------------------\nHors taxe                  109 600\nTVA 19,25 %                 21 098\nÀ payer                    130 698\n"
+  },
+  "exemples#compte": {
+    "code": "# Un compte, puis un compte d'épargne qui en hérite.\n\nclasse Compte:\n    fonction __créer__(soi, nom, solde=0):\n        soi.nom = nom\n        soi.solde = solde\n\n    fonction retirer(soi, montant):\n        si montant > soi.solde:\n            échouer(ErreurValeur(f\"solde insuffisant : {soi.solde:.0f} F\"))\n        soi.solde -= montant\n\n    fonction __texte__(soi):\n        retourner f\"{soi.nom} : {soi.solde:.0f} F\"\n\nclasse Épargne(Compte):\n    fonction __créer__(soi, nom, solde=0, taux=0.05):\n        parent().__créer__(nom, solde)\n        soi.taux = taux\n\n    @propriété\n    fonction intérêts(soi):\n        retourner soi.solde * soi.taux\n\n    fonction passer_une_année(soi):\n        soi.solde += soi.intérêts\n\ncompte = Épargne(\"Chantal\", 100000)\npour année dans intervalle(3):\n    compte.passer_une_année()\nafficher(compte)\n\nessayer:\n    compte.retirer(500000)\nsauf ErreurValeur comme erreur:\n    afficher(\"Refusé :\", erreur)",
+    "sortie": "Chantal : 115762 F\nRefusé : solde insuffisant : 115762 F\n"
+  },
+  "exemples#pret": {
+    "code": "# Les prêts d'une bibliothèque, avec une erreur créée pour l'occasion.\n\nclasse LivreIndisponible(Erreur):\n    rien\n\nclasse Bibliothèque:\n    fonction __créer__(soi, *titres):\n        soi.rayon = liste(titres)\n        soi.prêts = {}\n\n    fonction prêter(soi, titre, lecteur):\n        si titre dans soi.prêts:\n            échouer(LivreIndisponible(f\"{titre} est chez {soi.prêts[titre]}\"))\n        soi.prêts[titre] = lecteur\n        afficher(f\"{lecteur} emporte {titre}\")\n\n    fonction rendre(soi, titre):\n        supprimer soi.prêts[titre]\n\n    fonction __longueur__(soi):\n        retourner longueur(soi.rayon) - longueur(soi.prêts)\n\nlivres = Bibliothèque(\"Candide\", \"Les Misérables\", \"Germinal\")\nlivres.prêter(\"Candide\", \"Awa\")\nessayer:\n    livres.prêter(\"Candide\", \"Boris\")\nsauf LivreIndisponible comme erreur:\n    afficher(\"Impossible :\", erreur)\n\nlivres.rendre(\"Candide\")\nlivres.prêter(\"Candide\", \"Boris\")\nafficher(longueur(livres), \"livres en rayon\")",
+    "sortie": "Awa emporte Candide\nImpossible : Candide est chez Awa\nBoris emporte Candide\n2 livres en rayon\n"
+  },
+  "exemples#taches": {
+    "code": "# Une liste de tâches, triée par priorité.\ntâches = []\n\nfonction ajouter(nom, *, priorité=3, faite=faux):\n    tâches.ajouter({\"nom\": nom, \"priorité\": priorité, \"faite\": faite})\n\najouter(\"relire le rapport\", priorité=2)\najouter(\"arroser les plantes\", faite=vrai)\najouter(\"appeler Boris\")\najouter(\"payer la facture\", priorité=1)\n\npour t dans trier(tâches, clé=fonction(t): t[\"priorité\"]):\n    case = \"x\" si t[\"faite\"] sinon \" \"\n    afficher(f\"[{case}] {t['priorité']}  {t['nom']}\")\n\nrestantes = [t pour t dans tâches si non t[\"faite\"]]\nafficher(f\"Il reste {longueur(restantes)} tâches sur {longueur(tâches)}.\")",
+    "sortie": "[ ] 1  payer la facture\n[ ] 2  relire le rapport\n[x] 3  arroser les plantes\n[ ] 3  appeler Boris\nIl reste 3 tâches sur 4.\n"
+  },
+  "exemples#equation": {
+    "code": "# Résoudre a x² + b x + c = 0.\nfonction solutions(a, b, c):\n    delta = b ** 2 - 4 * a * c\n    si delta < 0:\n        retourner []\n    racine = delta ** 0.5\n    retourner [(-b - racine) / (2 * a), (-b + racine) / (2 * a)]\n\nafficher(\"x² - 5x + 6 :\", solutions(1, -5, 6))\nafficher(\"x² + 1 :\", solutions(1, 0, 1))",
+    "sortie": "x² - 5x + 6 : [2.0, 3.0]\nx² + 1 : []\n"
+  },
+  "exemples#tri": {
+    "code": "# Montrer chaque passage d'un tri par échanges.\nfonction trier_par_échanges(valeurs):\n    pour fin dans intervalle(longueur(valeurs) - 1, 0, -1):\n        pour i dans intervalle(fin):\n            si valeurs[i] > valeurs[i + 1]:\n                valeurs[i], valeurs[i + 1] = valeurs[i + 1], valeurs[i]\n        afficher(\"Après le passage :\", valeurs)\n\ntrier_par_échanges([5, 2, 4, 1])",
+    "sortie": "Après le passage : [2, 4, 1, 5]\nAprès le passage : [2, 1, 4, 5]\nAprès le passage : [1, 2, 4, 5]\n"
+  },
+  "exemples#budget": {
+    "code": "# Le budget du mois, poste par poste.\nrevenu = 180000\ndépenses = {\"loyer\": 60000, \"nourriture\": 55000, \"transport\": 18000, \"école\": 25000}\n\npour poste, montant dans dépenses.éléments():\n    afficher(f\"{poste:<12}{montant:>8} F  {montant / revenu:.0%}\")\n\nreste = revenu - somme(dépenses.valeurs())\nafficher(f\"{'reste':<12}{reste:>8} F\")\nsi reste < revenu * 0.1:\n    afficher(\"Il reste moins de 10 % du revenu.\")\nsinon:\n    afficher(\"Une épargne est possible.\")",
+    "sortie": "loyer          60000 F  33%\nnourriture     55000 F  31%\ntransport      18000 F  10%\nécole          25000 F  14%\nreste          22000 F\nUne épargne est possible.\n"
+  },
+  "exemples#pannes": {
+    "code": "# Compter les pannes par page dans un journal de serveur.\njournal = [\n    \"10:02 OK accueil\",\n    \"10:03 ERREUR paiement\",\n    \"10:05 ERREUR paiement\",\n    \"10:07 ERREUR panier\",\n]\n\npannes = {}\npour ligne dans journal:\n    heure, état, page = ligne.séparer()\n    si état == \"ERREUR\":\n        pannes[page] = pannes.obtenir(page, 0) + 1\n\npour page, nombre dans trier(pannes.éléments(), clé=fonction(p): p[1], inverse=vrai):\n    afficher(f\"{page} : {nombre}\")",
+    "sortie": "paiement : 2\npanier : 1\n"
+  },
+  "exemples#remise": {
+    "code": "# La règle de remise, telle que le service commercial l'a écrite.\nfonction remise(montant, client_fidèle, impayés):\n    si impayés > 0:\n        retourner 0\n    si montant >= 100000 et client_fidèle:\n        retourner 0.10\n    si montant >= 100000 ou client_fidèle:\n        retourner 0.05\n    retourner 0\n\npour commande dans [(120000, vrai, 0), (120000, vrai, 2), (30000, vrai, 0), (30000, faux, 0)]:\n    afficher(commande, f\"{remise(*commande):.0%}\")",
+    "sortie": "(120000, vrai, 0) 10%\n(120000, vrai, 2) 0%\n(30000, vrai, 0) 5%\n(30000, faux, 0) 0%\n"
+  },
+  "exemples#vecteur": {
+    "code": "classe Vecteur:\n    fonction __créer__(soi, x, y):\n        soi.x = x\n        soi.y = y\n\n    fonction __plus__(soi, autre):\n        retourner Vecteur(soi.x + autre.x, soi.y + autre.y)\n\n    fonction __fois__(soi, nombre):\n        retourner Vecteur(soi.x * nombre, soi.y * nombre)\n\n    fonction __égal__(soi, autre):\n        retourner (soi.x, soi.y) == (autre.x, autre.y)\n\n    fonction __texte__(soi):\n        retourner f\"({soi.x}, {soi.y})\"\n\nposition = Vecteur(1, 2)\nvitesse = Vecteur(3, -1)\npour seconde dans intervalle(4):\n    afficher(f\"{seconde} s : {position + vitesse * seconde}\")\n\nafficher(position + vitesse == Vecteur(4, 1))",
+    "sortie": "0 s : (1, 2)\n1 s : (4, 1)\n2 s : (7, 0)\n3 s : (10, -1)\nvrai\n"
+  },
+  "exemples#memoire": {
+    "code": "# Un décorateur entoure une fonction. Celui-ci retient ses réponses.\nfonction avec_mémoire(calcul):\n    réponses = {}\n    fonction enrobée(n):\n        si non n dans réponses:\n            réponses[n] = calcul(n)\n        retourner réponses[n]\n    retourner enrobée\n\n@avec_mémoire\nfonction fibonacci(n):\n    retourner n si n < 2 sinon fibonacci(n - 1) + fibonacci(n - 2)\n\nafficher([fibonacci(n) pour n dans intervalle(12)])\nafficher(fibonacci(60))",
+    "sortie": "[0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89]\n1548008755920\n"
+  },
+  "exemples#journal": {
+    "code": "# « avec » ferme la ressource à la fin du bloc, même après une erreur.\nclasse Journal:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n        soi.lignes = []\n\n    fonction __entrer__(soi):\n        afficher(\"Ouverture de\", soi.nom)\n        retourner soi\n\n    fonction noter(soi, message):\n        soi.lignes.ajouter(message)\n\n    fonction __sortir__(soi, genre, valeur, trace):\n        afficher(f\"Fermeture de {soi.nom} : {longueur(soi.lignes)} lignes\")\n\nessayer:\n    avec Journal(\"journal du matin\") comme journal:\n        journal.noter(\"démarrage\")\n        journal.noter(\"lecture des mesures\")\n        moyenne = 0 / 0\nsauf ErreurCalcul comme erreur:\n    afficher(\"Erreur rattrapée :\", erreur)",
+    "sortie": "Ouverture de journal du matin\nFermeture de journal du matin : 2 lignes\nErreur rattrapée : division par zéro\n"
+  },
+  "exemples#releves": {
+    "code": "# Trois compréhensions : filtrer, transformer, regrouper.\nrelevés = [(\"Douala\", 31), (\"Yaoundé\", 26), (\"Garoua\", 38), (\"Bafoussam\", 22)]\n\nchaudes = [ville pour ville, degrés dans relevés si degrés >= 30]\nfahrenheit = {ville: arrondir(degrés * 1.8 + 32) pour ville, degrés dans relevés}\nville, degrés = maximum(relevés, clé=fonction(relevé): relevé[1])\n\nafficher(\"Plus de 30 °C :\", \", \".joindre(chaudes))\nafficher(fahrenheit)\nafficher(f\"Record : {ville}, {degrés} °C\")",
+    "sortie": "Plus de 30 °C : Douala, Garoua\n{\"Douala\": 88, \"Yaoundé\": 79, \"Garoua\": 100, \"Bafoussam\": 72}\nRecord : Garoua, 38 °C\n"
+  },
+  "exemples#premiers": {
+    "code": "# Les nombres premiers jusqu'à 50, par le crible d'Ératosthène.\nfonction premiers(limite):\n    possible = [vrai] * (limite + 1)\n    trouvés = []\n    pour n dans intervalle(2, limite + 1):\n        si possible[n]:\n            trouvés.ajouter(n)\n            pour multiple dans intervalle(n * n, limite + 1, n):\n                possible[multiple] = faux\n    retourner trouvés\n\nafficher(premiers(50))\nafficher(\"Il y en a\", longueur(premiers(1000)), \"jusqu'à 1000.\")",
+    "sortie": "[2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]\nIl y en a 168 jusqu'à 1000.\n"
+  },
+  "exemples#dichotomie": {
+    "code": "# Chercher dans une liste triée en coupant l'intervalle en deux.\nfonction chercher(liste_triée, cible):\n    gauche, droite = 0, longueur(liste_triée) - 1\n    essais = 0\n    tant que gauche <= droite:\n        essais += 1\n        milieu = (gauche + droite) // 2\n        si liste_triée[milieu] == cible:\n            retourner milieu, essais\n        si liste_triée[milieu] < cible:\n            gauche = milieu + 1\n        sinon:\n            droite = milieu - 1\n    retourner rien, essais\n\ncarrés = [n * n pour n dans intervalle(1000)]\nposition, essais = chercher(carrés, 123904)\nafficher(f\"Trouvé au rang {position} en {essais} essais, sur {longueur(carrés)} valeurs.\")",
+    "sortie": "Trouvé au rang 352 en 9 essais, sur 1000 valeurs.\n"
+  },
+  "exemples#matrice": {
+    "code": "# Un tableau à deux dimensions est une liste de listes.\nfonction multiplier(a, b):\n    colonnes = [[ligne[j] pour ligne dans b] pour j dans intervalle(longueur(b[0]))]\n    retourner [[somme([x * y pour x, y dans associer(l, c)]) pour c dans colonnes] pour l dans a]\n\na = [[1, 2], [3, 4]]\nb = [[0, 1], [1, 0]]\npour ligne dans multiplier(a, b):\n    afficher(*ligne)",
+    "sortie": "2 1\n4 3\n"
+  },
+  "exemples#hanoi": {
+    "code": "fonction déplacer(disques, de, vers, par):\n    si disques == 0:\n        retourner 0\n    avant = déplacer(disques - 1, de, par, vers)\n    afficher(f\"disque {disques} : {de} vers {vers}\")\n    retourner avant + 1 + déplacer(disques - 1, par, vers, de)\n\nafficher(déplacer(3, \"A\", \"C\", \"B\"), \"déplacements\")",
+    "sortie": "disque 1 : A vers C\ndisque 2 : A vers B\ndisque 1 : C vers B\ndisque 3 : A vers C\ndisque 1 : B vers A\ndisque 2 : B vers C\ndisque 1 : A vers C\n7 déplacements\n"
+  },
+  "exemples#collatz": {
+    "code": "n = 27\nétapes = 0\nsommet = n\ntant que n != 1:\n    n = n // 2 si n % 2 == 0 sinon 3 * n + 1\n    sommet = maximum(sommet, n)\n    étapes += 1\n\nafficher(f\"{étapes} étapes, sommet à {sommet}\")",
+    "sortie": "111 étapes, sommet à 9232\n"
+  },
+  "exemples#mots": {
+    "code": "phrase = \"Le feu et le fer et le vent\"\ncompte = {}\npour mot dans phrase.minuscules().séparer():\n    compte[mot] = compte.obtenir(mot, 0) + 1\n\npour mot, fois dans trier(compte.éléments(), clé=fonction(ligne): -ligne[1]):\n    afficher(f\"{mot:<6}{'*' * fois}\")",
+    "sortie": "le    ***\net    **\nfeu   *\nfer   *\nvent  *\n"
+  },
+  "exemples#cesar": {
+    "code": "ALPHABET = \"abcdefghijklmnopqrstuvwxyz\"\n\nfonction décaler(message, pas):\n    résultat = \"\"\n    pour lettre dans message:\n        rang = ALPHABET.position(lettre)\n        résultat += lettre si rang == rien sinon ALPHABET[(rang + pas) % 26]\n    retourner résultat\n\nsecret = décaler(\"rendez-vous au port\", 3)\nafficher(secret)\nafficher(décaler(secret, -3))",
+    "sortie": "uhqghc-yrxv dx sruw\nrendez-vous au port\n"
+  },
+  "exemples#palindrome": {
+    "code": "fonction est_palindrome(texte_lu):\n    lettres = [l pour l dans texte_lu.minuscules() si non l dans \" ,'-\"]\n    retourner lettres == lettres[::-1]\n\npour essai dans [\"Kayak\", \"Engage le jeu que je le gagne\", \"Feron\"]:\n    afficher(f\"{essai} : {'oui' si est_palindrome(essai) sinon 'non'}\")",
+    "sortie": "Kayak : oui\nEngage le jeu que je le gagne : oui\nFeron : non\n"
+  },
+  "exemples#histogramme": {
+    "code": "ventes = {\"lundi\": 12, \"mardi\": 7, \"mercredi\": 15, \"jeudi\": 9, \"vendredi\": 18}\n\npour jour, nombre dans ventes.éléments():\n    afficher(f\"{jour:>9} {'█' * nombre} {nombre}\")\n\nafficher(f\"{'Total':>9} {somme(ventes.valeurs())}\")",
+    "sortie": "    lundi ████████████ 12\n    mardi ███████ 7\n mercredi ███████████████ 15\n    jeudi █████████ 9\n vendredi ██████████████████ 18\n    Total 61\n"
+  },
+  "exemples#sapin": {
+    "code": "hauteur = 6\npour i dans intervalle(hauteur):\n    étoiles = \"*\" * (2 * i + 1)\n    afficher(f\"{étoiles:^11}\")\nafficher(f\"{'|':^11}\")",
+    "sortie": "     *     \n    ***    \n   *****   \n  *******  \n ********* \n***********\n     |     \n"
+  },
+  "exemples#duree": {
+    "code": "afficher(3725 // 3600, \"h\", 3725 % 3600 // 60, \"min\", 3725 % 60, \"s\")",
+    "sortie": "1 h 2 min 5 s\n"
+  },
+  "exemples#epargne": {
+    "code": "1000 * 1.05 ** 10",
+    "sortie": "",
+    "valeur": "1628.8946267774422"
+  },
+  "exemples#bissextile": {
+    "code": "2024 % 4 == 0 et (2024 % 100 != 0 ou 2024 % 400 == 0)",
+    "sortie": "",
+    "valeur": "vrai"
+  },
+  "exemples#raccourci": {
+    "code": "0 != 0 et 100 / 0 > 5",
+    "sortie": "",
+    "valeur": "faux"
+  },
+  "visite/bonjour": {
+    "code": "# Mon premier programme\nafficher(\"Bonjour, le monde !\")",
+    "sortie": "Bonjour, le monde !\n"
+  },
+  "visite/calculer": {
+    "code": "afficher(2 + 3 * 4)\nafficher((2 + 3) * 4)\n2 ** 10",
+    "sortie": "14\n20\n",
+    "valeur": "1024"
+  },
+  "visite/diviser": {
+    "code": "afficher(\"Chacun reçoit\", 17 // 5)\nafficher(\"Il en reste\", 17 % 5)\n17 / 5",
+    "sortie": "Chacun reçoit 3\nIl en reste 2\n",
+    "valeur": "3.4"
+  },
+  "visite/textes": {
+    "code": "afficher(\"Fer\" + \"on\")\nafficher(\"=\" * 24)\nafficher(\"Total :\", 3 * 12, \"euros\")",
+    "sortie": "Feron\n========================\nTotal : 36 euros\n"
+  },
+  "visite/variables": {
+    "code": "prix = 1500\nquantité = 4\ntotal = prix * quantité\nafficher(\"Total :\", total)\n\ntotal -= 500\nafficher(\"Après remise :\", total)",
+    "sortie": "Total : 6000\nAprès remise : 5500\n"
+  },
+  "visite/textes-formates": {
+    "code": "nom = \"Awa\"\nprix = 1250.5\nquantité = 3\n\nafficher(f\"{nom} achète {quantité} cahiers.\")\nafficher(f\"Total : {prix * quantité:.2f} F\")\n\npour article, montant dans [(\"stylo\", 150), (\"cahier\", 1250)]:\n    afficher(f\"{article:<8}{montant:>8}\")",
+    "sortie": "Awa achète 3 cahiers.\nTotal : 3751.50 F\nstylo        150\ncahier      1250\n"
+  },
+  "visite/comparer": {
+    "code": "afficher(7 > 3)\nafficher(2 + 2 == 4)\n0 <= 15 < 20",
+    "sortie": "vrai\nvrai\n",
+    "valeur": "vrai"
+  },
+  "visite/combiner": {
+    "code": "afficher(5 > 3 et 5 < 10)\nafficher(non vrai ou 1 == 1)\nfaux et 1 / 0",
+    "sortie": "vrai\nvrai\n",
+    "valeur": "faux"
+  },
+  "visite/conditions": {
+    "code": "note = 14\n\nsi note >= 16:\n    afficher(\"Très bien\")\nsinon si note >= 10:\n    afficher(\"Admis\")\nsinon:\n    afficher(\"À retravailler\")",
+    "sortie": "Admis\n"
+  },
+  "visite/pour": {
+    "code": "pour n dans intervalle(1, 6):\n    afficher(n, \"x 7 =\", n * 7)\n\npour lettre dans \"fer\":\n    afficher(lettre)",
+    "sortie": "1 x 7 = 7\n2 x 7 = 14\n3 x 7 = 21\n4 x 7 = 28\n5 x 7 = 35\nf\ne\nr\n"
+  },
+  "visite/tant-que": {
+    "code": "# En combien d'années une épargne double-t-elle ?\népargne = 1000\nannées = 0\ntant que épargne < 2000:\n    épargne *= 1.05\n    années += 1\n\nafficher(années, \"ans\")",
+    "sortie": "15 ans\n"
+  },
+  "visite/listes": {
+    "code": "notes = [12, 9, 17]\nnotes.ajouter(14)\nnotes.trier()\n\nafficher(notes)\nafficher(\"Meilleure :\", notes[-1])\nafficher(\"Moyenne :\", somme(notes) / longueur(notes))\nnotes[1:3]",
+    "sortie": "[9, 12, 14, 17]\nMeilleure : 17\nMoyenne : 13.0\n",
+    "valeur": "[12, 14]"
+  },
+  "visite/dictionnaires": {
+    "code": "stock = {\"pain\": 12, \"lait\": 3}\nstock[\"œufs\"] = 30\nstock[\"pain\"] -= 2\n\npour produit, nombre dans stock.éléments():\n    afficher(produit, \":\", nombre)\n\n\"beurre\" dans stock",
+    "sortie": "pain : 10\nlait : 3\nœufs : 30\n",
+    "valeur": "faux"
+  },
+  "visite/comprehensions": {
+    "code": "notes = {\"Awa\": 16, \"Boris\": 9, \"Chantal\": 13}\n\nadmis = [nom pour nom, note dans notes.éléments() si note >= 10]\nafficher(\"Admis :\", admis)\n\nafficher([n * n pour n dans intervalle(1, 6)])\n{nom: note + 1 pour nom, note dans notes.éléments()}",
+    "sortie": "Admis : [\"Awa\", \"Chantal\"]\n[1, 4, 9, 16, 25]\n",
+    "valeur": "{\"Awa\": 17, \"Boris\": 10, \"Chantal\": 14}"
+  },
+  "visite/fonctions": {
+    "code": "fonction factorielle(n):\n    si n <= 1:\n        retourner 1\n    retourner n * factorielle(n - 1)\n\npour n dans [3, 5, 10]:\n    afficher(n, \"! =\", factorielle(n))",
+    "sortie": "3 ! = 6\n5 ! = 120\n10 ! = 3628800\n"
+  },
+  "visite/classes": {
+    "code": "classe Compte:\n    fonction __créer__(soi, titulaire, solde=0):\n        soi.titulaire = titulaire\n        soi.solde = solde\n\n    fonction déposer(soi, montant):\n        soi.solde += montant\n\nawa = Compte(\"Awa\", 1000)\nboris = Compte(\"Boris\")\nawa.déposer(500)\n\npour compte dans [awa, boris]:\n    afficher(compte.titulaire, \":\", compte.solde, \"F\")",
+    "sortie": "Awa : 1500 F\nBoris : 0 F\n"
+  },
+  "visite/heritage": {
+    "code": "classe Animal:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n\n    fonction cri(soi):\n        retourner \"...\"\n\n    fonction __texte__(soi):\n        retourner f\"{soi.nom} dit {soi.cri()}\"\n\nclasse Chien(Animal):\n    fonction cri(soi):\n        retourner \"ouaf\"\n\nafficher(Animal(\"Ombre\"))\nafficher(Chien(\"Rex\"))",
+    "sortie": "Ombre dit ...\nRex dit ouaf\n"
+  },
+  "visite/erreurs": {
+    "code": "afficher(\"Prix :\" + 25)",
+    "sortie": "",
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 1, colonne 19\n  |\n1 | afficher(\"Prix :\" + 25)\n  |                   ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+  },
+  "visite/rattraper": {
+    "code": "fonction partager(somme, personnes):\n    si personnes < 1:\n        échouer(\"il faut au moins une personne\")\n    retourner somme / personnes\n\npour n dans [4, 0]:\n    essayer:\n        afficher(\"Chacun reçoit\", partager(1000, n))\n    sauf comme e:\n        afficher(\"Impossible :\", e)",
+    "sortie": "Chacun reçoit 250.0\nImpossible : il faut au moins une personne\n"
+  },
+  "visite/arbre": {
+    "code": "2 + 3 * 4 - 1",
+    "sortie": "",
+    "valeur": "13"
+  }
+}

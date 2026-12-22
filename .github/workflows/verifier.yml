@@ -50,3 +50,18 @@ jobs:
       - run: python -m pip install numpy pandas flask requests matplotlib
       - run: python outils/assembler.py
       - run: python outils/essayer.py
+
+  site:
+    name: Site et exemples
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run exemples
+      - run: npm run build
