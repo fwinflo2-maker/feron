@@ -1,4 +1,4 @@
-# Programmes asynchrones
+# demande : Python 3.11
 importer asyncio
 
 asynchrone fonction attendre_un_peu(nom, duree):

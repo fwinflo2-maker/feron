@@ -13,7 +13,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Faut-il installer Python ?",
     reponse:
-      "Non pour le langage lui-même : calculs, textes, classes et modules Feron fonctionnent sans lui. Oui pour importer une bibliothèque Python, avec la version 3.9 ou une plus récente.",
+      "Non. Les versions à télécharger contiennent Python, prêt à importer des bibliothèques. Il n'est lancé que si un programme en a besoin. Si vous compilez Feron vous-même, il faut Python 3.9 ou plus récent.",
   },
   {
     question: "Mon code est-il envoyé quelque part ?",

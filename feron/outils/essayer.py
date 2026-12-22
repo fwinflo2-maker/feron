@@ -33,8 +33,8 @@ def executer(programme):
             timeout=600,
         )
     texte = fait.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace(str(programme), programme.name)
-    # Journal interne de TensorFlow : il porte l'heure et change à chaque fois.
-    texte = re.sub(r"^(WARNING: All log messages before absl|I\d{4} ).*\n", "", texte, flags=re.M)
+    # Journal de TensorFlow, qui porte l'heure, et premier lancement de Matplotlib.
+    texte = re.sub(r"^(WARNING: All log messages before absl|I\d{4} |Matplotlib is building).*\n", "", texte, flags=re.M)
     return texte + (f"[code {fait.returncode}]\n" if fait.returncode else "")
 
 
@@ -43,7 +43,14 @@ def manquantes(programme):
     premiere = programme.read_text(encoding="utf-8").splitlines()[0]
     demande = re.match(r"# demande : (.+)", premiere)
     noms = demande.group(1).split(", ") if demande else []
-    return [n for n in noms if importlib.util.find_spec({"scikit-learn": "sklearn"}.get(n, n)) is None]
+    return [n for n in noms if not presente(n)]
+
+
+def presente(nom):
+    """Dit si une bibliothèque, ou une version comme « Python 3.11 », est là."""
+    if nom.startswith("Python "):
+        return sys.version_info >= tuple(map(int, nom[7:].split(".")))
+    return importlib.util.find_spec({"scikit-learn": "sklearn"}.get(nom, nom)) is not None
 
 
 def main():

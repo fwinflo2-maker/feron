@@ -14,7 +14,8 @@ export default function Fichiers() {
       <h1>Lire et écrire des fichiers</h1>
       <p className="chapo">Garder des données après la fin du programme, ou lire celles d'un autre.</p>
       <p className="note">
-        <code>ouvrir</code> demande Python 3.9 ou plus récent. Ces exemples s'exécutent sur votre ordinateur.
+        <code>ouvrir</code> passe par Python, compris dans les versions à télécharger. Ces exemples s'exécutent sur votre
+        ordinateur.
       </p>
 
       <h2>À quoi ça sert</h2>

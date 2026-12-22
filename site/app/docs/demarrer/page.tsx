@@ -61,8 +61,8 @@ python outils/assembler.py`}</Code>
 
       <h3>Faut-il Python ?</h3>
       <p>
-        Pas pour commencer. Python 3.9 ou plus récent devient nécessaire le jour où un programme importe une
-        bibliothèque, ouvre un fichier ou emploie <code>attendre</code>. La page{" "}
+        Il sert quand un programme importe une bibliothèque, ouvre un fichier ou emploie <code>attendre</code>. Les versions
+        à télécharger le contiennent déjà. Si vous compilez Feron vous-même, installez Python 3.9 ou plus récent. La page{" "}
         <Link href="/docs/python">Utiliser une bibliothèque</Link> explique comment faire.
       </p>
 

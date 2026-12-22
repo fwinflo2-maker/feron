@@ -4,7 +4,7 @@
 //! lance alors le Python du projet, qui charge le pont, un fichier placé à
 //! côté de l'exécutable.
 
-use feron::commande::{signaler, ECHEC};
+use feron::commande::signaler;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -262,7 +262,7 @@ pub fn remplacer(mut commande: Command) -> i32 {
         laisser_ctrl_c_a_python();
         commande
             .status()
-            .map(|statut| statut.code().unwrap_or(ECHEC))
+            .map(|statut| statut.code().unwrap_or(feron::commande::ECHEC))
     };
     resultat.unwrap_or_else(|cause| {
         let nom = commande.get_program().to_string_lossy();

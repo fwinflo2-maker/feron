@@ -116,8 +116,8 @@ export default function Questions() {
       </p>
       <h3>Faut-il installer Python ?</h3>
       <p>
-        Seulement pour importer une bibliothèque, ouvrir un fichier ou employer <code>attendre</code>. Il faut alors
-        Python 3.9 ou plus récent. Le reste du langage s'en passe.
+        Non, si vous avez téléchargé Feron : Python est compris. Si vous l'avez compilé, il faut Python 3.9 ou plus récent
+        pour importer une bibliothèque, ouvrir un fichier ou employer <code>attendre</code>. Le reste du langage s'en passe.
       </p>
       <h3>Toutes les bibliothèques fonctionnent-elles ?</h3>
       <p>

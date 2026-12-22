@@ -32,7 +32,8 @@ export default function BibliothequesPython() {
       <h2>Ce qu'il faut installer</h2>
       <ol>
         <li>
-          Python 3.9 ou plus récent, depuis <a href="https://www.python.org/downloads/">python.org</a>.
+          Python. Les versions de Feron à télécharger le contiennent. Sinon, prenez Python 3.9 ou plus récent sur{" "}
+          <a href="https://www.python.org/downloads/">python.org</a>.
         </li>
         <li>La bibliothèque elle-même, dans votre projet :</li>
       </ol>
@@ -46,7 +47,7 @@ export default function BibliothequesPython() {
 
       <h2>Quelles bibliothèques fonctionnent</h2>
       <p>
-        Feron ne tient pas de liste. Il charge le vrai Python de votre ordinateur : si la bibliothèque s'installe et
+        Feron ne tient pas de liste. Il charge un vrai Python, celui du projet, de Feron ou de votre ordinateur : si la bibliothèque s'installe et
         s'importe dans ce Python, elle s'importe aussi dans Feron, y compris celles qui sont écrites en C ou en Rust. Les essais du projet portent sur NumPy, pandas, matplotlib,
         Flask, requests et une partie de la bibliothèque standard. La
         page <Link href="/docs/python-exemples">Choisir selon le domaine</Link> donne un point de départ pour chaque

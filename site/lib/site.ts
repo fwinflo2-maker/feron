@@ -8,7 +8,7 @@ export const VERSION = "0.3.0";
  * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
  * explique seulement comment compiler Feron.
  */
-export const TELECHARGEMENT: string | undefined = undefined;
+export const TELECHARGEMENT: string | undefined = `${DEPOT}/releases/latest`;
 
 export const DOCS = [
   { groupe: "Apprendre", href: "/docs", titre: "Présentation" },

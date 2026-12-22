@@ -107,7 +107,10 @@ def classe(nom, module, bases, options, membres, annotations):
         espace["__qualname__"] = nom
         if annotations:
             espace["__annotations__"] = annotations
-        espace.update(membres)
+        # Un par un : avant Python 3.11, `update` ne prévient pas les
+        # énumérations, qui ignorent alors leurs membres.
+        for cle, valeur in membres.items():
+            espace[cle] = valeur
         for f in membres.values():
             f = getattr(f, "__func__", f)
             if isinstance(f, types.FunctionType) and "__feron__" in f.__dict__:
