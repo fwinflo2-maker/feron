@@ -63,10 +63,19 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 
 /* Accueil */
+.hero { position: relative; overflow: hidden; background: var(--marine); color: #fff; }
 .aile-toile { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .aile-place { position: absolute; top: 44px; right: max(20px, calc(50vw - 580px)); width: min(43vw, 520px); height: min(43vw, 520px); display: grid; place-items: center; }
 .aile-place svg { width: 100%; height: 100%; opacity: .1; }
+.hero-in { position: relative; display: flex; align-items: center; min-height: 560px; padding-block: 40px; }
+.hero-texte { max-width: min(560px, 50vw); }
+.hero-console { position: relative; padding-bottom: 72px; scroll-margin-top: 24px; }
+.hero-note { margin-top: 18px; font-size: 15.5px; color: #d3e0f0; }
+.hero h1 { font-weight: 780; font-size: clamp(2.6rem, 5.6vw, 4.5rem); line-height: 1.02; letter-spacing: -.035em; }
+.hero-texte p { margin-top: 24px; max-width: 30em; font-size: 1.1rem; color: #d3e0f0; }
+.hero-texte .version { margin-top: 22px; font-size: 15px; }
 .version a { color: #9fd8ec; }
+.hero .bouton:not(.contour):hover { background: var(--ciel); border-color: var(--ciel); color: var(--marine); }
 
 .section { padding-block: clamp(64px, 8vw, 112px); }
 .voile { background: var(--voile); }
@@ -82,6 +91,29 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .partage p { margin-top: 18px; }
 .partage.inverse { grid-template-columns: 1.35fr 1fr; }
 
+/* Un programme commenté : le filet entre le code et sa lecture chauffe
+   comme le fer quand le passage arrive au milieu de l'écran. */
+.programme { border-radius: 20px; background: var(--nuit); color: #e6eef8; box-shadow: 0 24px 60px rgb(17 34 65 / .28); overflow: clip; color-scheme: dark; scrollbar-width: thin; scrollbar-color: #3a5687 transparent; }
+.programme h3 { padding: 12px 28px; background: #071126; font: 500 15px/1.5 var(--mono); color: #a9bdd8; }
+.passage { view-timeline: --passage block; display: grid; grid-template-columns: minmax(0, 2.15fr) minmax(0, 1fr); }
+.passage pre { order: -1; padding: 12px 28px; overflow-x: auto; font-size: 14px; line-height: 1.75; }
+.passage:nth-child(2) > * { padding-top: 24px; }
+.passage:last-child > * { padding-bottom: 28px; }
+.lecture { padding: 12px 28px; border-left: 3px solid var(--braise); }
+.lecture h4 { font: 650 1.05rem/1.4 var(--titres); color: #fff; }
+.section .lecture p { margin-top: 6px; font-size: 15.5px; line-height: 1.6; color: #c3d1e6; }
+.programme-resultat pre { padding: 18px 28px 26px; overflow-x: auto; background: #071126; font-size: 14px; line-height: 1.75; color: #fff; }
+.programme-resultat h3 { padding-bottom: 0; border-top: 1px solid #223a63; }
+.programme-resultat h3::before { content: "$ "; color: var(--braise-vive); }
+@supports (animation-timeline: view()) {
+  .lecture { animation: chauffer linear both; animation-timeline: --passage; animation-range: cover 20% cover 80%; }
+}
+@keyframes chauffer {
+  0%, 100% { border-color: #2f4a78; background-color: rgb(200 64 26 / 0); }
+  35%, 65% { border-color: var(--braise-vive); background-color: rgb(200 64 26 / .16); }
+}
+.apres-programme { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 24px; }
+
 /* Bibliothèques Python : le domaine se choisit en toutes lettres */
 .marine a:not(.bouton) { color: #9fd8ec; }
 .domaines { display: flex; flex-wrap: wrap; gap: 8px clamp(20px, 2.6vw, 36px); margin-bottom: 28px; }
@@ -95,6 +127,31 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 /* Commandes et installation */
 .commande { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 12px; background: var(--nuit); color: #fff; color-scheme: dark; }
 .commande pre { flex: 1; min-width: 0; padding-block: 8px; overflow-x: auto; font-size: 14px; line-height: 1.75; scrollbar-width: thin; scrollbar-color: #3a5687 transparent; }
+.installation { padding: 0; list-style: none; counter-reset: etape; }
+.installation li { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px 24px; align-items: center; padding-block: 24px; border-top: 1px solid var(--ligne); counter-increment: etape; }
+.installation li::before { content: counter(etape); align-self: start; font: 750 2.4rem/1 var(--titres); color: var(--bleu); }
+.installation p { margin-top: 6px; }
+.installation + .precision { padding-top: 24px; border-top: 1px solid var(--ligne); margin-top: 0; max-width: none; }
+
+/* Apprendre */
+.apprendre { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: clamp(40px, 6vw, 88px); }
+.apprendre h3 { font-size: 1.4rem; }
+.apprendre p { margin-top: 10px; }
+.apprendre .bouton { margin-top: 28px; }
+.lecons { columns: 2; column-gap: 32px; margin-top: 24px; padding: 0; list-style: none; counter-reset: lecon; }
+.lecons li { break-inside: avoid; counter-increment: lecon; }
+.lecons a { display: flex; gap: 12px; padding-block: 8px; font: 550 15.5px/1.5 var(--titres); color: var(--marine); text-decoration: none; }
+.lecons a::before { content: counter(lecon); flex: none; width: 1.6em; color: var(--bleu); font-weight: 700; }
+.lecons a:hover { text-decoration: underline; }
+.renvois { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-block: 14px 36px; padding: 0; list-style: none; }
+.renvois a { display: inline-block; padding-block: 7px; }
+
+/* Avancement */
+.avancement { display: grid; grid-template-columns: 1.25fr 1fr; gap: clamp(32px, 6vw, 88px); }
+.avancement ul { margin-top: 14px; padding: 0; list-style: none; }
+.avancement li { padding-block: 12px; border-top: 1px solid var(--ligne); color: var(--texte); }
+.avancement p { margin-top: 18px; }
+
 /* La forge : une expression animée, du texte au résultat */
 .section-forge { background: var(--nuit); color: #fff; }
 .forge.defilement .forge-vue { position: sticky; top: 0; height: 100svh; width: min(1160px, 100% - 40px); margin-inline: auto; }
@@ -279,6 +336,13 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .createur p { margin-top: 16px; max-width: 36em; }
 .createur .titre { font: 400 1.05rem/1.5 var(--titres); color: var(--bleu); }
 
+@media (min-width: 961px) {
+  .hero .console { display: grid; grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; }
+  .hero .console-tete { grid-area: 1 / 1; }
+  .hero .editeur { grid-area: 2 / 1; border-bottom: 0; }
+  .hero .console-barre { grid-area: 1 / 2; border-left: 1px solid #223a63; }
+  .hero .console-sortie { grid-area: 2 / 2; height: auto; min-height: 190px; border-left: 1px solid #223a63; }
+}
 
 /* Console en page entière et pages simples */
 .page { padding-block: clamp(40px, 5vw, 72px) 96px; }
@@ -379,7 +443,11 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .pied.sobre { padding-top: 48px; }
 .pied.sobre .metal { --taille: min(4.5rem, calc(150cqi / var(--n))); margin-block: 20px 28px; }
 
-/* Questions */
+/* Visiteurs et questions */
+.publics { padding: 0; list-style: none; }
+.publics li { display: grid; grid-template-columns: 11em minmax(0, 1fr) auto; gap: 6px 32px; align-items: baseline; padding-block: 24px; border-top: 1px solid #cfdbe8; }
+.publics strong { font: 700 1.2rem/1.4 var(--titres); color: var(--bleu); }
+.publics p { margin-top: 6px; max-width: 42em; }
 .questions { align-items: start; }
 .liste-questions > div, .questions dl > div { padding-block: 20px; border-top: 1px solid #cfdbe8; }
 .liste-questions dt, .questions dt { font: 650 1.1rem/1.45 var(--titres); }
@@ -404,7 +472,11 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .mots-anglais b { font-weight: 700; color: var(--bleu); }
 
 @media (max-width: 960px) {
+  .hero-in { display: block; padding-block: 44px 0; min-height: 0; }
+  .hero-texte { max-width: 34em; }
   .aile-place { position: relative; inset: auto; width: min(78vw, 380px); height: min(78vw, 380px); margin: 0 auto; order: 2; }
+  .hero { display: flex; flex-direction: column; }
+  .hero-console { order: 3; padding-top: 28px; }
   .forge-vue { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .forge.defilement .forge-vue { grid-template-rows: auto minmax(0, 1fr); align-items: start; padding-top: 28px; }
   .forge.defilement .forge-cote, .forge.defilement .forge-scene { height: 100%; }
@@ -412,10 +484,16 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .forge-etapes li:not(.active) { display: none; }
   .atelier .forge-etapes { min-height: 84px; }
   .visite { grid-template-columns: minmax(0, 1fr); padding-block: 32px 72px; }
-  .duo, .partage, .partage.inverse, .archi, .domaine { grid-template-columns: minmax(0, 1fr); }
+  .duo, .partage, .partage.inverse, .archi, .domaine, .apprendre, .avancement { grid-template-columns: minmax(0, 1fr); }
   .partage.inverse > :last-child { order: -1; }
   .public, .preuves > div { grid-template-columns: minmax(0, 1fr); }
+  .passage { grid-template-columns: minmax(0, 1fr); }
+  .passage pre { order: 0; padding-block: 8px 20px; }
+  .passage > .lecture, .passage:nth-child(2) > .lecture { margin-top: 20px; padding-block: 4px; }
+  .passage:nth-child(2) > pre { padding-top: 8px; }
   .domaine .code pre { min-height: 0; }
+  .installation li { grid-template-columns: 44px minmax(0, 1fr); }
+  .installation .commande { grid-column: 2; }
   .archi-pont { justify-self: center; margin: -2px 0; }
   .phases { grid-template-columns: 1fr 1fr; }
   .phases li { margin-bottom: 56px; }
@@ -437,11 +515,17 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .sommaire-mobile summary { padding: 13px 16px; font: 600 15px var(--titres); cursor: pointer; }
   .sommaire-mobile nav { padding: 0 6px 8px; }
   .pied nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 16px; }
+  .publics li { grid-template-columns: minmax(0, 1fr); }
   .galerie > div, .glossaire > div { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .phases { grid-template-columns: 1fr; }
+  .lecons { columns: 1; }
+  .programme h3, .passage pre, .lecture, .programme-resultat pre { padding-inline: 18px; }
+  .passage pre, .programme-resultat pre { font-size: 12.5px; }
   .domaine .code pre { padding: 20px 18px; font-size: 13px; }
+  .installation li { grid-template-columns: minmax(0, 1fr); }
+  .installation .commande { grid-column: 1; }
   .traduction pre { padding: 20px 18px; font-size: 12px; }
   .etapes { gap: 4px; }
   .etapes a { width: 36px; }
