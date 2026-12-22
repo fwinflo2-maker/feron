@@ -5,20 +5,40 @@ français, un noyau écrit en Rust.
 
 Créateur : Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES.
 
-## État : phase 2, porte 2
+## État : version 0.3, phase 3
 
-Un programme complet s'exécute, depuis un fichier ou dans la console : variables,
-conditions, boucles, fonctions, listes, tuples, dictionnaires et gestion des erreurs.
-Le pont Python arrive en phase 3.
+Un programme Feron s'écrit sur plusieurs fichiers, avec des classes, des décorateurs et
+des erreurs à rattraper, et importe les bibliothèques Python installées.
+
+```
+importer numpy comme np
+afficher(np.mean([1, 2, 3]))    # 2.0
+```
 
 ```
 cargo run                               # console interactive
 cargo run -- exemples/bulletin.feron    # exécute un fichier
 cargo run -- -c "2 + 3 * 4"             # 14
-cargo run -- --jetons "2 + 3"           # sortie du lexer
-cargo run -- --arbre "2 + 3 * 4"        # sortie du parser
-cargo test --workspace                  # tous les tests
+cargo run -- nouveau boutique           # crée un projet
+cargo run -- installer flask            # installe une bibliothèque dans le projet
+cargo run -- python                     # montre le Python utilisé
+cargo test --workspace --exclude feron-python
 ```
+
+## Avec les bibliothèques Python
+
+`cargo run` ne produit que la commande. Le pont vers Python est un second fichier, à
+placer à côté d'elle :
+
+```
+python outils/assembler.py                 # les deux fichiers dans target/feron
+python outils/assembler.py --avec-python   # et un Python prêt à l'emploi
+python outils/essayer.py                   # exécute les programmes de python/essais
+```
+
+Feron cherche Python dans cet ordre : la variable `FERON_PYTHON`, le dossier `.venv` du
+projet, l'environnement actif, le Python fourni avec Feron, celui de l'ordinateur. Un
+programme sans bibliothèque Python n'en a pas besoin.
 
 ## Organisation
 
@@ -33,6 +53,12 @@ cargo test --workspace                  # tous les tests
 | `src/eval.rs` | exécution des instructions et des expressions |
 | `src/erreurs.rs` | ligne, colonne, extrait et aide |
 | `src/repl.rs` | console interactive |
+| `src/objets.rs` | classes, attributs, modules et importations |
+| `src/monde.rs` | ce qui entoure un programme, et l'interface `Pont` |
+| `src/python.rs` | recherche et lancement de Python |
+| `src/projet.rs` | commandes `nouveau`, `installer` et `python` |
+| `python/` | le pont, une extension Python écrite avec PyO3 |
+| `outils/` | assemblage, essais du pont, installateur Windows |
 | `wasm/` | le même interpréteur pour le navigateur (console du site) |
 | `exemples/` | programmes et résultats attendus, vérifiés par les tests |
 | `docs/` | grammaire et choix de conception |

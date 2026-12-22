@@ -87,6 +87,8 @@ pub enum TypeJeton {
     Entier(i64),
     Decimal(f64),
     Texte(String),
+    /// Texte formaté : `f"total : {prix:.2f}"`.
+    Format(Vec<Fragment>),
     Nom(String),
     Mot(MotCle),
     /// Opérateur ou ponctuation, tel qu'écrit dans le code.
@@ -97,12 +99,20 @@ pub enum TypeJeton {
     Fin,
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub enum Fragment {
+    Texte(String),
+    /// Jetons d'une expression entre accolades, puis son format.
+    Valeur(Vec<Jeton>, String),
+}
+
 impl fmt::Display for TypeJeton {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Entier(n) => write!(f, "{n}"),
             Self::Decimal(d) => write!(f, "{d:?}"),
             Self::Texte(t) => write!(f, "{t:?}"),
+            Self::Format(_) => f.write_str("texte formaté"),
             Self::Nom(n) => f.write_str(n),
             Self::Mot(m) => f.write_str(m.texte()),
             Self::Symbole(s) => f.write_str(s),
@@ -120,7 +130,7 @@ impl TypeJeton {
         match self {
             Self::Entier(_) => "entier",
             Self::Decimal(_) => "décimal",
-            Self::Texte(_) => "texte",
+            Self::Texte(_) | Self::Format(_) => "texte",
             Self::Nom(_) => "nom",
             Self::Mot(_) => "mot-clé",
             Self::Symbole(_) => "symbole",
@@ -136,9 +146,10 @@ pub struct Jeton {
 }
 
 /// Les symboles longs passent avant leurs préfixes.
-const SYMBOLES: [&str; 25] = [
-    "**", "//", "==", "!=", "<=", ">=", "+", "-", "*", "/", "%", "<", ">", "=", "(", ")", "[", "]",
-    "{", "}", ",", ":", ".", ";", "!",
+const SYMBOLES: [&str; 47] = [
+    "**=", "//=", "<<=", ">>=", "...", "**", "//", "<<", ">>", "==", "!=", "<=", ">=", "->", "+=",
+    "-=", "*=", "/=", "%=", "@=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "@", "&", "|", "^",
+    "~", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", ";", "!",
 ];
 
 pub fn decouper(source: &str) -> Result<Vec<Jeton>, Erreur> {
@@ -155,7 +166,7 @@ pub fn decouper(source: &str) -> Result<Vec<Jeton>, Erreur> {
         niveaux: vec![0],
         ouvrants: Vec::new(),
     }
-    .tout()
+    .lire(true)
 }
 
 struct Lexer {
@@ -194,8 +205,8 @@ impl Lexer {
         }
     }
 
-    fn tout(mut self) -> Result<Vec<Jeton>, Erreur> {
-        let mut debut_logique = true;
+    /// `debut_logique` est vrai si l'indentation compte dès le départ.
+    fn lire(mut self, mut debut_logique: bool) -> Result<Vec<Jeton>, Erreur> {
         while self.pos < self.car.len() {
             if debut_logique {
                 debut_logique = false;
@@ -221,7 +232,12 @@ impl Lexer {
                         self.pos += 1;
                     }
                 }
-                '"' | '\'' => self.texte(c)?,
+                '"' | '\'' => self.texte(false, false)?,
+                'f' | 'F' | 'r' | 'R' if self.prefixe().is_some() => {
+                    let (brut, format) = self.prefixe().unwrap_or_default();
+                    self.pos += usize::from(brut) + usize::from(format);
+                    self.texte(brut, format)?;
+                }
                 _ if c.is_ascii_digit() => self.nombre()?,
                 _ if c.is_alphabetic() || c == '_' => self.mot(),
                 _ => self.symbole()?,
@@ -295,33 +311,192 @@ impl Lexer {
         Ok(())
     }
 
-    fn texte(&mut self, guillemet: char) -> Result<(), Erreur> {
-        let debut = self.pos;
-        self.pos += 1;
-        let mut contenu = String::new();
-        loop {
-            if self.est_fin_ligne() {
-                return Err(Erreur::nouvelle(
-                    Genre::Lexicale,
-                    "ce texte n'est pas refermé avant la fin de la ligne",
-                    self.depuis(debut),
-                )
-                .avec_aide(format!("ajoutez {guillemet} à la fin du texte")));
-            }
-            let c = self.car[self.pos];
-            self.pos += 1;
-            if c == guillemet {
-                break;
-            }
-            if c == '\\' {
-                contenu.push(self.echappement()?);
-            } else {
-                contenu.push(c);
+    /// Lettres placées devant un texte : `r` (brut) et `f` (formaté).
+    fn prefixe(&self) -> Option<(bool, bool)> {
+        let (mut brut, mut format) = (false, false);
+        for i in 0..3 {
+            match self.voir(i)? {
+                'r' | 'R' if !brut => brut = true,
+                'f' | 'F' if !format => format = true,
+                '"' | '\'' => return Some((brut, format)),
+                _ => return None,
             }
         }
-        let e = self.depuis(debut);
-        self.ajouter(TypeJeton::Texte(contenu), e);
+        None
+    }
+
+    fn texte(&mut self, brut: bool, format: bool) -> Result<(), Erreur> {
+        let prefixe = usize::from(brut) + usize::from(format);
+        let debut = self.pos - prefixe;
+        let (ligne, debut_ligne) = (self.ligne, self.debut_ligne);
+        let guillemet = self.car[self.pos];
+        let triple = self.voir(1) == Some(guillemet) && self.voir(2) == Some(guillemet);
+        self.pos += if triple { 3 } else { 1 };
+        let ouverture = Etendue::nouvelle(ligne, debut - debut_ligne + 1, self.pos - debut);
+        let mut contenu = String::new();
+        let mut fragments = Vec::new();
+        loop {
+            let Some(c) = self.voir(0).filter(|_| triple || !self.est_fin_ligne()) else {
+                return Err(if triple {
+                    Erreur::nouvelle(Genre::Lexicale, "ce texte n'est jamais refermé", ouverture)
+                        .avec_aide(format!("terminez-le par {guillemet}{guillemet}{guillemet}"))
+                        .incomplete()
+                } else {
+                    Erreur::nouvelle(
+                        Genre::Lexicale,
+                        "ce texte n'est pas refermé avant la fin de la ligne",
+                        self.depuis(debut),
+                    )
+                    .avec_aide(format!("ajoutez {guillemet} à la fin du texte"))
+                });
+            };
+            if c == guillemet
+                && (!triple || self.voir(1) == Some(guillemet) && self.voir(2) == Some(guillemet))
+            {
+                self.pos += if triple { 3 } else { 1 };
+                break;
+            }
+            self.pos += 1;
+            match c {
+                // Un texte brut garde ses barres, mais \" n'y met pas fin.
+                '\\' if brut => {
+                    contenu.push('\\');
+                    if let Some(suivant) = self.voir(0).filter(|s| *s == guillemet || *s == '\\') {
+                        contenu.push(suivant);
+                        self.pos += 1;
+                    }
+                }
+                // En fin de ligne, la barre joint les deux lignes.
+                '\\' if triple && self.est_fin_ligne() => {
+                    self.pos += usize::from(self.voir(0) == Some('\r'));
+                    self.pos += 1;
+                    self.nouvelle_ligne();
+                }
+                '\\' => contenu.push(self.echappement()?),
+                '\r' if self.voir(0) == Some('\n') => {}
+                '\n' => {
+                    contenu.push(c);
+                    self.nouvelle_ligne();
+                }
+                '{' | '}' if format && self.voir(0) == Some(c) => {
+                    contenu.push(c);
+                    self.pos += 1;
+                }
+                '{' if format => {
+                    if !contenu.is_empty() {
+                        fragments.push(Fragment::Texte(std::mem::take(&mut contenu)));
+                    }
+                    fragments.push(self.valeur_formatee(guillemet)?);
+                }
+                '}' if format => {
+                    return Err(Erreur::nouvelle(
+                        Genre::Lexicale,
+                        "« } » ne referme rien dans ce texte",
+                        self.depuis(self.pos - 1),
+                    )
+                    .avec_aide("pour écrire une accolade, doublez-la : }}"))
+                }
+                c => contenu.push(c),
+            }
+        }
+        let etendue = if self.ligne == ligne {
+            self.depuis(debut)
+        } else {
+            ouverture
+        };
+        self.ajouter(
+            if format {
+                if !contenu.is_empty() {
+                    fragments.push(Fragment::Texte(contenu));
+                }
+                TypeJeton::Format(fragments)
+            } else {
+                TypeJeton::Texte(contenu)
+            },
+            etendue,
+        );
         Ok(())
+    }
+
+    fn nouvelle_ligne(&mut self) {
+        self.ligne += 1;
+        self.debut_ligne = self.pos;
+    }
+
+    /// Lit `expression}` ou `expression:format}` après une accolade ouvrante.
+    fn valeur_formatee(&mut self, guillemet: char) -> Result<Fragment, Erreur> {
+        let debut = self.pos;
+        let mut ouverts = 0_usize;
+        let mut texte: Option<char> = None;
+        let mut fin = None;
+        while let Some(c) = self.voir(0).filter(|_| !self.est_fin_ligne()) {
+            match (texte, c) {
+                (_, c) if c == guillemet => break,
+                (Some(q), c) if c == q => texte = None,
+                (Some(_), _) => {}
+                (None, '"' | '\'') => texte = Some(c),
+                (None, '(' | '[' | '{') => ouverts += 1,
+                (None, '}') if ouverts == 0 => {
+                    fin = Some(self.pos);
+                    break;
+                }
+                (None, ')' | ']' | '}') => ouverts = ouverts.saturating_sub(1),
+                (None, ':') if ouverts == 0 => {
+                    fin = Some(self.pos);
+                    break;
+                }
+                _ => {}
+            }
+            self.pos += 1;
+        }
+        let Some(fin) = fin else {
+            return Err(Erreur::nouvelle(
+                Genre::Lexicale,
+                "« { » n'est pas refermée dans ce texte",
+                Etendue::nouvelle(self.ligne, debut - self.debut_ligne, 1),
+            )
+            .avec_aide("pour écrire une accolade, doublez-la : {{"));
+        };
+        let mut format = String::new();
+        if self.voir(0) == Some(':') {
+            self.pos += 1;
+            while let Some(c) = self.voir(0).filter(|c| *c != '}' && *c != guillemet) {
+                if self.est_fin_ligne() {
+                    break;
+                }
+                format.push(c);
+                self.pos += 1;
+            }
+        }
+        if self.voir(0) != Some('}') {
+            return Err(Erreur::nouvelle(
+                Genre::Lexicale,
+                "« } » attendue après le format",
+                self.depuis(self.pos),
+            ));
+        }
+        self.pos += 1;
+        // L'expression est lue à sa vraie place, pour situer ses erreurs.
+        let interieur = Lexer {
+            car: self.car[self.debut_ligne..fin].to_vec(),
+            pos: debut - self.debut_ligne,
+            ligne: self.ligne,
+            debut_ligne: 0,
+            jetons: Vec::new(),
+            niveaux: vec![0],
+            ouvrants: Vec::new(),
+        };
+        let mut jetons = interieur.lire(false)?;
+        jetons.retain(|j| !matches!(j.genre, TypeJeton::NouvelleLigne));
+        if jetons.len() < 2 {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                "valeur attendue entre les accolades",
+                Etendue::nouvelle(self.ligne, debut - self.debut_ligne, 1),
+            )
+            .avec_aide("pour écrire une accolade, doublez-la : {{"));
+        }
+        Ok(Fragment::Valeur(jetons, format))
     }
 
     /// Lit la suite d'un `\` à l'intérieur d'un texte.

@@ -5,34 +5,61 @@
 //! fonction est local à cette fonction. Sinon, il est cherché dans les
 //! fonctions qui l'entourent, puis parmi les variables du programme.
 
-use crate::ast::{Action, Adresse, Bloc, Cible, Definition, Expression, Noeud, Variable};
-use crate::internes::Interne;
+use crate::ast::{
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Expression, Morceau, Noeud,
+    Sorte, Source, Variable,
+};
 use crate::valeurs::Valeur;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-/// Variables du programme. Elles survivent d'une saisie à l'autre dans la
+/// Variables d'un module. Elles survivent d'une saisie à l'autre dans la
 /// console. Les fonctions fournies par Feron en font partie.
+#[derive(Default)]
 pub struct Globales {
     rangs: HashMap<Rc<str>, usize>,
     pub valeurs: Vec<Option<Valeur>>,
-}
-
-impl Default for Globales {
-    fn default() -> Self {
-        let mut globales = Self {
-            rangs: HashMap::new(),
-            valeurs: Vec::new(),
-        };
-        for interne in Interne::TOUTES {
-            let rang = globales.rang(&interne.nom().into());
-            globales.valeurs[rang] = Some(Valeur::Interne(interne));
-        }
-        globales
-    }
+    /// Nombre de valeurs fournies par Feron, placées au début.
+    fournies: usize,
 }
 
 impl Globales {
+    pub fn nouvelles(fournies: &[(Rc<str>, Valeur)]) -> Self {
+        let mut globales = Self::default();
+        for (nom, valeur) in fournies {
+            let rang = globales.rang(nom);
+            globales.valeurs[rang] = Some(valeur.clone());
+        }
+        globales.fournies = globales.valeurs.len();
+        globales
+    }
+
+    pub fn obtenir(&self, nom: &str) -> Option<&Valeur> {
+        self.valeurs[*self.rangs.get(nom)?].as_ref()
+    }
+
+    /// Range une valeur et renvoie celle qu'elle remplace.
+    pub fn ranger(&mut self, nom: &Rc<str>, valeur: Option<Valeur>) -> Option<Valeur> {
+        let rang = self.rang(nom);
+        std::mem::replace(&mut self.valeurs[rang], valeur)
+    }
+
+    /// Valeur définie par le module lui-même, et non fournie par Feron.
+    pub fn propre(&self, nom: &str) -> Option<&Valeur> {
+        let rang = *self.rangs.get(nom)?;
+        self.valeurs[rang]
+            .as_ref()
+            .filter(|_| rang >= self.fournies)
+    }
+
+    /// Noms définis par le module lui-même.
+    pub fn propres(&self) -> impl Iterator<Item = &str> {
+        self.rangs
+            .iter()
+            .filter(|(_, r)| **r >= self.fournies && self.valeurs[**r].is_some())
+            .map(|(nom, _)| nom.as_ref())
+    }
+
     fn rang(&mut self, nom: &Rc<str>) -> usize {
         if let Some(rang) = self.rangs.get(nom) {
             return *rang;
@@ -43,9 +70,7 @@ impl Globales {
     }
 
     pub fn est_definie(&self, nom: &str) -> bool {
-        self.rangs
-            .get(nom)
-            .is_some_and(|rang| self.valeurs[*rang].is_some())
+        self.obtenir(nom).is_some()
     }
 
     /// Noms qui ont une valeur, pour proposer une correction.
@@ -58,7 +83,7 @@ impl Globales {
 }
 
 /// Donne une adresse à chaque variable du programme.
-pub fn resoudre(programme: &mut Bloc, source: &Rc<str>, globales: &mut Globales) {
+pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Globales) {
     bloc(programme, &mut |noeud| {
         if let Visite::Fonction(d) = noeud {
             preparer(d);
@@ -68,6 +93,7 @@ pub fn resoudre(programme: &mut Bloc, source: &Rc<str>, globales: &mut Globales)
         source,
         globales,
         fonction: None,
+        interieures: None,
     };
     portee.bloc(programme);
 }
@@ -88,6 +114,19 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                 expression(e, voir);
                 cible(c, voir);
             }
+            Action::Modifier(c, _, e) => {
+                cible_lue(c, voir);
+                expression(e, voir);
+                cible(c, voir);
+            }
+            Action::Annotation(v, t, e) => {
+                expression(t, voir);
+                if let Some(e) = e {
+                    expression(e, voir);
+                }
+                voir(Visite::Ecrite(v));
+            }
+            Action::Supprimer(cibles) => cibles.iter_mut().for_each(|c| cible(c, voir)),
             Action::Si(branches, sinon) => {
                 for (condition, corps) in branches {
                     expression(condition, voir);
@@ -109,21 +148,95 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
             Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
             Action::Retourner(Some(e)) => expression(e, voir),
             Action::Fonction(v, d) => {
-                // Le parser vient de créer la définition : elle n'est pas
-                // encore partagée.
+                definition(d, voir);
+                voir(Visite::Ecrite(v));
+            }
+            Action::Classe(v, d) => {
                 if let Some(d) = Rc::get_mut(d) {
-                    voir(Visite::Fonction(d));
+                    arguments(&mut d.bases, voir);
+                    definition(&mut d.definition, voir);
+                    voir(Visite::Ecrite(&mut d.secrete));
                 }
                 voir(Visite::Ecrite(v));
             }
-            Action::Essayer(corps, nom, sauf) => {
+            Action::Essayer(essai) => {
+                bloc(&mut essai.corps, voir);
+                for sauf in &mut essai.saufs {
+                    if let Some(types) = &mut sauf.types {
+                        expression(types, voir);
+                    }
+                    if let Some(v) = &mut sauf.nom {
+                        voir(Visite::Ecrite(v));
+                    }
+                    bloc(&mut sauf.corps, voir);
+                }
+                if let Some(corps) = &mut essai.finalement {
+                    bloc(corps, voir);
+                }
+            }
+            Action::Avec(ressources, corps) => {
+                for (e, c) in ressources {
+                    expression(e, voir);
+                    if let Some(c) = c {
+                        cible(c, voir);
+                    }
+                }
                 bloc(corps, voir);
-                if let Some(v) = nom {
+            }
+            Action::Importer(modules) => {
+                for module in modules {
+                    voir(Visite::Ecrite(&mut module.variable));
+                }
+            }
+            Action::Depuis(_, noms) => {
+                for (_, v) in noms {
                     voir(Visite::Ecrite(v));
                 }
-                bloc(sauf, voir);
+            }
+            Action::Recolter(a, b) => {
+                expression(a, voir);
+                if let Some(b) = b {
+                    expression(b, voir);
+                }
             }
         }
+    }
+}
+
+/// Une définition : ses décorateurs, ses types et ses valeurs par défaut sont
+/// calculés à l'extérieur, son corps à l'intérieur.
+fn definition(d: &mut Rc<Definition>, voir: &mut dyn FnMut(Visite)) {
+    // Le parser vient de la créer : elle n'est pas encore partagée.
+    let Some(d) = Rc::get_mut(d) else { return };
+    for e in d.decorateurs.iter_mut().chain(&mut d.retour) {
+        expression(e, voir);
+    }
+    for parametre in &mut d.parametres {
+        for e in [&mut parametre.defaut, &mut parametre.annotation]
+            .into_iter()
+            .flatten()
+        {
+            expression(e, voir);
+        }
+    }
+    voir(Visite::Fonction(d));
+}
+
+fn arguments(a: &mut Arguments, voir: &mut dyn FnMut(Visite)) {
+    for argument in &mut a.valeurs {
+        match argument {
+            Argument::Simple(e)
+            | Argument::Nomme(_, e)
+            | Argument::Etoile(e)
+            | Argument::Etoiles(e) => expression(e, voir),
+        }
+    }
+}
+
+/// `x += 1` lit x avant de le modifier.
+fn cible_lue(c: &mut Cible, voir: &mut dyn FnMut(Visite)) {
+    if let Cible::Nom(v) = c {
+        voir(Visite::Lue(v));
     }
 }
 
@@ -134,6 +247,7 @@ fn cible(c: &mut Cible, voir: &mut dyn FnMut(Visite)) {
             expression(objet, voir);
             expression(rang, voir);
         }
+        Cible::Attribut(objet, ..) => expression(objet, voir),
         Cible::Plusieurs(cibles, _) => cibles.iter_mut().for_each(|c| cible(c, voir)),
     }
 }
@@ -144,9 +258,26 @@ fn expression(e: &mut Expression, voir: &mut dyn FnMut(Visite)) {
         | Noeud::Decimal(_)
         | Noeud::Texte(_)
         | Noeud::Booleen(_)
-        | Noeud::Rien => {}
+        | Noeud::Rien
+        | Noeud::Points => {}
+        Noeud::Format(morceaux) => {
+            for morceau in morceaux {
+                if let Morceau::Valeur(e, _) = morceau {
+                    expression(e, voir);
+                }
+            }
+        }
         Noeud::Nom(v) => voir(Visite::Lue(v)),
-        Noeud::Unaire(_, a) => expression(a, voir),
+        Noeud::Parent(classe, objet) => {
+            voir(Visite::Lue(classe));
+            voir(Visite::Lue(objet));
+        }
+        Noeud::Unaire(_, a) | Noeud::Attribut(a, _) => expression(a, voir),
+        Noeud::Selon(s) => {
+            expression(&mut s.0, voir);
+            expression(&mut s.1, voir);
+            expression(&mut s.2, voir);
+        }
         Noeud::Binaire(_, a, b) | Noeud::Element(a, b) => {
             expression(a, voir);
             expression(b, voir);
@@ -155,16 +286,19 @@ fn expression(e: &mut Expression, voir: &mut dyn FnMut(Visite)) {
             expression(a, voir);
             suites.iter_mut().for_each(|(_, _, e)| expression(e, voir));
         }
-        Noeud::Appel(a, arguments) | Noeud::Methode(a, _, arguments) => {
+        Noeud::Appel(a, valeurs) | Noeud::Methode(a, _, _, valeurs) => {
             expression(a, voir);
-            arguments.iter_mut().for_each(|e| expression(e, voir));
+            arguments(valeurs, voir);
         }
-        Noeud::Tranche(a, debut, fin) => {
-            expression(a, voir);
-            for borne in [debut, fin].into_iter().flatten() {
-                expression(borne, voir);
-            }
+        Noeud::Tranche(bornes) => bornes
+            .iter_mut()
+            .flatten()
+            .for_each(|e| expression(e, voir)),
+        Noeud::Comprehension(source, d) => {
+            expression(source, voir);
+            definition(d, voir);
         }
+        Noeud::Anonyme(d) => definition(d, voir),
         Noeud::Liste(es) | Noeud::Tuple(es) => es.iter_mut().for_each(|e| expression(e, voir)),
         Noeud::Dictionnaire(paires) => {
             for (cle, valeur) in paires {
@@ -177,7 +311,7 @@ fn expression(e: &mut Expression, voir: &mut dyn FnMut(Visite)) {
 
 /// Noms locaux d'une fonction, dans l'ordre : paramètres d'abord.
 fn locales(d: &mut Definition) -> Vec<Rc<str>> {
-    let mut noms = d.parametres.clone();
+    let mut noms: Vec<Rc<str>> = d.parametres.iter().map(|p| p.nom.clone()).collect();
     let mut vus: HashSet<Rc<str>> = noms.iter().cloned().collect();
     bloc(&mut d.corps, &mut |noeud| {
         if let Visite::Ecrite(v) = noeud {
@@ -189,6 +323,11 @@ fn locales(d: &mut Definition) -> Vec<Rc<str>> {
     noms
 }
 
+/// « · » marque les noms que l'interpréteur se réserve.
+fn est_reserve(nom: &str) -> bool {
+    nom.starts_with('·')
+}
+
 /// Calcule la hauteur et les noms libres, en commençant par les fonctions
 /// intérieures.
 fn preparer(d: &mut Definition) {
@@ -196,16 +335,21 @@ fn preparer(d: &mut Definition) {
     let locales: HashSet<Rc<str>> = locales(d).into_iter().collect();
     let mut libres = Vec::new();
     let mut vus = HashSet::new();
-    let mut ajouter = |nom: &Rc<str>| {
-        if !locales.contains(nom) && vus.insert(nom.clone()) {
+    let classe = d.sorte == Sorte::Classe;
+    // Les méthodes ne voient pas les membres de leur classe par leur seul
+    // nom : elles cherchent autour de la classe. Le nom réservé d'une classe
+    // intérieure fait exception, `parent()` en a besoin.
+    let mut ajouter = |nom: &Rc<str>, interieur: bool| {
+        let visible = !locales.contains(nom) || classe && interieur && !est_reserve(nom);
+        if visible && vus.insert(nom.clone()) {
             libres.push(nom.clone());
         }
     };
     bloc(&mut d.corps, &mut |noeud| match noeud {
-        Visite::Lue(v) => ajouter(&v.nom),
+        Visite::Lue(v) => ajouter(&v.nom, false),
         Visite::Fonction(interieure) => {
             preparer(interieure);
-            interieure.libres.iter().for_each(&mut ajouter);
+            interieure.libres.iter().for_each(|nom| ajouter(nom, true));
         }
         Visite::Ecrite(_) => {}
     });
@@ -219,6 +363,7 @@ fn hauteur(instructions: &Bloc) -> usize {
             match c {
                 Cible::Nom(_) => 0,
                 Cible::Element(a, b) => a.hauteur.max(b.hauteur),
+                Cible::Attribut(a, ..) => a.hauteur,
                 Cible::Plusieurs(cs, _) => 1 + cs.iter().map(h).max().unwrap_or(0),
             }
         }
@@ -228,7 +373,9 @@ fn hauteur(instructions: &Bloc) -> usize {
         .iter()
         .map(|i| match &i.action {
             Action::Expression(e) => e.hauteur,
-            Action::Affectation(c, e) => cible(c).max(e.hauteur),
+            Action::Affectation(c, e) | Action::Modifier(c, _, e) => cible(c).max(e.hauteur),
+            Action::Annotation(_, t, e) => t.hauteur.max(e.as_ref().map_or(0, |e| e.hauteur)),
+            Action::Supprimer(cibles) => cibles.iter().map(cible).max().unwrap_or(0),
             Action::Si(branches, sinon) => branches
                 .iter()
                 .map(|(c, corps)| c.hauteur.max(hauteur(corps)))
@@ -238,21 +385,69 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
             Action::Retourner(Some(e)) => e.hauteur,
-            Action::Essayer(corps, _, sauf) => hauteur(corps).max(hauteur(sauf)),
+            Action::Essayer(essai) => std::iter::once(&essai.corps)
+                .chain(essai.saufs.iter().map(|s| &s.corps))
+                .chain(&essai.finalement)
+                .map(hauteur)
+                .chain(
+                    essai
+                        .saufs
+                        .iter()
+                        .filter_map(|s| s.types.as_ref())
+                        .map(|t| t.hauteur),
+                )
+                .max()
+                .unwrap_or(0),
+            Action::Avec(ressources, corps) => ressources
+                .iter()
+                .map(|(e, c)| e.hauteur.max(c.as_ref().map_or(0, cible)))
+                .fold(ressources.len() + hauteur(corps), usize::max),
+            Action::Fonction(_, d) => hauteur_definition(d),
+            Action::Classe(_, d) => d
+                .bases
+                .valeurs
+                .iter()
+                .map(|a| match a {
+                    Argument::Simple(e)
+                    | Argument::Nomme(_, e)
+                    | Argument::Etoile(e)
+                    | Argument::Etoiles(e) => e.hauteur,
+                })
+                .fold(hauteur_definition(&d.definition), usize::max),
+            Action::Recolter(a, b) => a.hauteur.max(b.as_ref().map_or(0, |b| b.hauteur)),
             Action::Arreter
             | Action::Continuer
-            | Action::Retourner(None)
-            | Action::Fonction(..) => 0,
+            | Action::Importer(_)
+            | Action::Depuis(..)
+            | Action::Retourner(None) => 0,
         })
         .max()
         .unwrap_or(0)
 }
 
+/// Place prise par ce qui est calculé au moment de la définition.
+fn hauteur_definition(d: &Definition) -> usize {
+    d.decorateurs
+        .iter()
+        .chain(&d.retour)
+        .chain(d.parametres.iter().flat_map(|p| {
+            [&p.defaut, &p.annotation]
+                .into_iter()
+                .filter_map(Option::as_ref)
+        }))
+        .map(|e| e.hauteur)
+        .max()
+        .unwrap_or(0)
+}
+
 struct Portee<'a> {
-    source: &'a Rc<str>,
+    source: &'a Rc<Source>,
     globales: &'a mut Globales,
     /// Noms connus de la fonction en cours ; `None` au niveau du programme.
     fonction: Option<HashMap<Rc<str>, Adresse>>,
+    /// Noms que voient les fonctions intérieures, s'ils diffèrent : une classe
+    /// ne leur montre pas ses membres.
+    interieures: Option<HashMap<Rc<str>, Adresse>>,
 }
 
 impl Portee<'_> {
@@ -277,14 +472,18 @@ impl Portee<'_> {
         let mut adresses = HashMap::new();
         // Les variables prises à la fonction englobante viennent en premier.
         for nom in &d.libres {
-            let englobante = self.fonction.as_ref().and_then(|f| f.get(nom));
+            let visibles = self.interieures.as_ref().or(self.fonction.as_ref());
+            let englobante = visibles.and_then(|f| f.get(nom));
             if let Some(Adresse::Partagee(case)) = englobante {
                 adresses.insert(nom.clone(), Adresse::Partagee(d.captures.len()));
                 d.captures.push(*case);
             }
         }
+        let classe = d.sorte == Sorte::Classe;
+        let mut interieures = classe.then(|| adresses.clone());
         for (rang, nom) in locales(d).into_iter().enumerate() {
-            let adresse = if partagees.contains(&nom) {
+            d.locales.push(nom.clone());
+            let adresse = if (!classe || est_reserve(&nom)) && partagees.contains(&nom) {
                 let case = d.captures.len() + d.partagees;
                 d.partagees += 1;
                 if rang < d.parametres.len() {
@@ -294,13 +493,16 @@ impl Portee<'_> {
             } else {
                 Adresse::Locale(rang)
             };
+            if let (Some(vues), Adresse::Partagee(_)) = (&mut interieures, &adresse) {
+                vues.insert(nom.clone(), adresse);
+            }
             adresses.insert(nom, adresse);
-            d.locales = rang + 1;
         }
         let mut interieur = Portee {
             source: self.source,
             globales: &mut *self.globales,
             fonction: Some(adresses),
+            interieures,
         };
         interieur.bloc(&mut d.corps);
     }

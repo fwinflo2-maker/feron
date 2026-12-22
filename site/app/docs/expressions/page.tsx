@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Essai } from "@/components/Console";
+import { Fautes } from "../_fautes";
+import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Valeurs et opérateurs",
@@ -8,25 +10,15 @@ export const metadata: Metadata = {
 };
 
 const TYPES = [
-  ["entier", "42, 1_000_000", "De −9 223 372 036 854 775 808 à 9 223 372 036 854 775 807"],
-  ["décimal", "3.14, 2.5e-3", "Le séparateur est le point"],
-  ["texte", "\"été\", 'été'", "Guillemets doubles ou simples"],
-  ["booléen", "vrai, faux", "Résultat des comparaisons"],
-  ["rien", "rien", "L'absence de valeur"],
-  ["liste", "[1, 2, 3]", "Modifiable, toutes sortes de valeurs"],
-  ["tuple", "(3, 4)", "Ne change plus une fois créé"],
-  ["dictionnaire", "{\"pain\": 150}", "Associe une clé à une valeur"],
-];
-
-const PRIORITES = [
-  ["**", "Puissance", "2 ** 3 ** 2 se lit 2 ** (3 ** 2)"],
-  ["+x  -x", "Signe", "-2 ** 2 vaut -4"],
-  ["*  /  //  %", "Multiplication, division, division entière, reste", ""],
-  ["+  -", "Addition, soustraction", ""],
-  ["==  !=  <  <=  >  >=  dans", "Comparaisons et appartenance", "Enchaînables"],
-  ["non", "Négation", ""],
-  ["et", "Les deux", "S'arrête au premier faux"],
-  ["ou", "L'un ou l'autre", "S'arrête au premier vrai"],
+  ["entier", "`42`, `1_000_000`", "De −9 223 372 036 854 775 808 à 9 223 372 036 854 775 807"],
+  ["décimal", "`3.14`, `2.5e-3`", "Le séparateur est le point"],
+  ["texte", "`\"été\"`, `'été'`", "Guillemets doubles ou simples"],
+  ["booléen", "`vrai`, `faux`", "Résultat des comparaisons"],
+  ["rien", "`rien`", "L'absence de valeur"],
+  ["liste", "`[1, 2, 3]`", "Modifiable, toutes sortes de valeurs"],
+  ["tuple", "`(3, 4)`", "Ne change plus une fois créé"],
+  ["dictionnaire", "`{\"pain\": 150}`", "Associe une clé à une valeur"],
+  ["intervalle", "`intervalle(5)`", "Une suite d'entiers, calculée à la demande"],
 ];
 
 export default function Expressions() {
@@ -35,106 +27,142 @@ export default function Expressions() {
       <h1>Valeurs et opérateurs</h1>
       <p className="chapo">Les briques de tout calcul. Chaque exemple s'exécute sur cette page.</p>
 
-      <h2>Les types de base</h2>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Type</th>
-              <th>Exemples</th>
-              <th>À savoir</th>
-            </tr>
-          </thead>
-          <tbody>
-            {TYPES.map(([type, exemples, note]) => (
-              <tr key={type}>
-                <td>{type}</td>
-                <td>
-                  <code>{exemples}</code>
-                </td>
-                <td>{note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
+      <h2>À quoi ça sert</h2>
       <p>
-        Les trois derniers types ont leur page, <Link href="/docs/collections">Listes et dictionnaires</Link>. La
-        fonction <code>type</code> donne le type d'une valeur.
+        Tout programme manipule des valeurs : un prix, un nom, une réponse par oui ou par non. Chaque valeur a un type, qui
+        décide de ce qu'on peut en faire. Les opérateurs combinent des valeurs pour en obtenir une nouvelle.
       </p>
+      <p>
+        Connaître les types évite la plupart des surprises : <code>"12" + "3"</code> assemble deux textes, alors que{" "}
+        <code>12 + 3</code> additionne deux nombres.
+      </p>
+
+      <h2>Les types de base</h2>
+      <Tableau titres={["Type", "Exemples", "À savoir"]} lignes={TYPES} />
+      <p>
+        La fonction <code>type</code> donne le nom du type d'une valeur. <code>est_un</code> vérifie un type et répond
+        vrai ou faux.
+      </p>
+      <Essai>{'afficher(type(42), type(4.2), type("42"), type([42]))\nest_un(42, entier)'}</Essai>
 
       <h2>Calculer</h2>
       <p>
-        La division <code>/</code> donne toujours un décimal. La division entière <code>//</code> arrondit vers le
-        bas, et le reste <code>%</code> prend le signe du diviseur, comme en Python.
+        La division <code>/</code> donne toujours un décimal. La division entière <code>//</code> arrondit vers le bas,
+        et le reste <code>%</code> prend le signe du diviseur, comme en Python.
       </p>
       <Essai>{"afficher(6 / 2, 7 // 2, -7 // 2)\nafficher(7 % 3, -7 % 3)\n2 ** 10"}</Essai>
+      <p>Un entier et un décimal se mélangent librement ; le résultat est un décimal.</p>
+
+      <h3>La précision des décimaux</h3>
       <p>
-        Un entier et un décimal se mélangent librement ; le résultat est un décimal. Un calcul qui dépasse la
-        capacité signale une erreur : Feron ne renvoie jamais un nombre faux en silence.
+        Un décimal est stocké avec une précision limitée. De petits écarts apparaissent : arrondissez pour afficher, et
+        comparez avec une marge.
+      </p>
+      <Essai>{"total = 0.1 + 0.2\nafficher(total, arrondir(total, 2))\nafficher(total == 0.3, absolu(total - 0.3) < 0.000001)"}</Essai>
+      <p>
+        Pour de l'argent, comptez en unités entières, par exemple en centimes. Avec Python, le module{" "}
+        <code>decimal</code> calcule sans cet écart.
+      </p>
+
+      <h3>Les très grands nombres</h3>
+      <p>
+        Un calcul qui dépasse 64 bits signale une erreur : Feron ne renvoie jamais un nombre faux en silence. Dans un
+        programme qui utilise Python, les entiers n'ont plus de limite de taille.
       </p>
       <Essai>{"9223372036854775807 + 1"}</Essai>
 
-      <h2>Écrire des textes</h2>
+      <h2>Convertir</h2>
       <p>
-        <code>+</code> assemble deux textes, <code>*</code> répète un texte. Pour montrer un texte et un nombre
-        ensemble, séparez-les par une virgule dans <code>afficher</code>.
+        <code>entier</code>, <code>décimal</code>, <code>texte</code> et <code>booléen</code> convertissent une valeur.{" "}
+        <code>entier</code> coupe les décimales ; pour l'entier le plus proche, employez <code>arrondir</code>.
       </p>
-      <Essai>{'afficher("Fer" + "on")\nafficher("-" * 20)\nafficher("Total :", 25, "euros")'}</Essai>
-      <p>
-        Les séquences <code>{"\\n"}</code> (nouvelle ligne), <code>{"\\t"}</code> (tabulation), <code>{'\\"'}</code>,{" "}
-        <code>{"\\'"}</code>, <code>{"\\\\"}</code> et <code>{"\\u{e9}"}</code> (caractère Unicode) sont reconnues.
-      </p>
-      <Essai>{'afficher("Première ligne\\nSeconde ligne")'}</Essai>
+      <Essai>{'afficher(entier("42") + 1, décimal("2.5"), texte(3) + "e")\nafficher(entier(2.9), arrondir(2.9))\nafficher(booléen(""), booléen("non"))'}</Essai>
 
       <h2>Comparer</h2>
       <p>
-        Les comparaisons s'enchaînent. L'égalité accepte tous les types ; l'ordre ne compare que des nombres entre
-        eux ou des textes entre eux.
+        Les comparaisons s'enchaînent. L'égalité accepte tous les types ; l'ordre ne compare que des nombres entre eux,
+        des textes entre eux, ou des listes et des tuples élément par élément.
       </p>
-      <Essai>{'afficher(0 <= 5 < 10)\nafficher(1 == 1.0, 1 == "1")\n"abc" < "abd"'}</Essai>
+      <Essai>{'afficher(0 <= 5 < 10)\nafficher(1 == 1.0, 1 == "1")\nafficher((2026, 1) < (2026, 3))\n"abc" < "abd"'}</Essai>
 
       <h2>Combiner des conditions</h2>
       <p>
         <code>et</code> et <code>ou</code> n'évaluent la partie droite que si elle est utile, et renvoient l'une des
-        deux valeurs. Zéro, le texte vide et <code>rien</code> comptent comme faux.
+        deux valeurs. Zéro, <code>faux</code>, <code>rien</code>, un texte vide et une collection vide comptent comme
+        faux.
       </p>
       <Essai>{'afficher(faux et 1 / 0)\nafficher(rien ou "valeur par défaut")\nnon (3 > 2)'}</Essai>
       <p>
         Un booléen n'est pas un nombre : <code>vrai + 1</code> est une erreur, alors que Python l'accepte.
       </p>
 
-      <h2>Les priorités</h2>
-      <p>De la plus forte à la plus faible. En cas de doute, ajoutez des parenthèses.</p>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Opérateur</th>
-              <th>Rôle</th>
-              <th>Note</th>
-            </tr>
-          </thead>
-          <tbody>
-            {PRIORITES.map(([op, role, note]) => (
-              <tr key={op}>
-                <td>
-                  <code>{op}</code>
-                </td>
-                <td>{role}</td>
-                <td>{note}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <h2>Choisir une valeur</h2>
+      <p>
+        <code>a si condition sinon b</code> vaut <code>a</code> ou <code>b</code>. Gardez cette écriture pour les choix
+        courts ; au-delà, un <Link href="/docs/instructions">bloc si</Link> se lit mieux.
+      </p>
+      <Essai>{'pour n dans [0, 1, 7]:\n    afficher(n, "article" si n < 2 sinon "articles")'}</Essai>
 
-      <h2>Plusieurs lignes</h2>
+      <h2>Écrire sur plusieurs lignes</h2>
       <p>
         Une instruction par ligne. Entre parenthèses, crochets ou accolades, elle peut continuer sur la ligne suivante.
       </p>
       <Essai>{"(\n    1_000\n    + 200\n    + 30\n)"}</Essai>
+      <p>
+        Tous les opérateurs et leurs priorités sont dans la page <Link href="/docs/operateurs">Opérateurs</Link>.
+      </p>
+
+      <h2>Un exemple réaliste : rendre la monnaie</h2>
+      <p>
+        La division entière donne le nombre de pièces, le reste donne ce qu'il faut encore rendre.
+      </p>
+      <Essai>{`à_rendre = 1870
+pour pièce dans [500, 100, 50, 10]:
+    nombre = à_rendre // pièce
+    à_rendre = à_rendre % pièce
+    si nombre > 0:
+        afficher(nombre, "x", pièce)
+afficher("Reste :", à_rendre)`}</Essai>
+
+      <Fautes
+        liste={[
+          {
+            titre: "Confondre = et ==",
+            code: `prix = 150
+si prix = 150:
+    afficher("trouvé")`,
+            message: `Erreur de syntaxe : « = » donne une valeur, il ne compare pas
+  --> programme.feron, ligne 2, colonne 9
+  |
+2 | si prix = 150:
+  |         ^
+  = aide : pour comparer, écrivez ==`,
+            texte: "`=` range une valeur, `==` compare deux valeurs.",
+          },
+          {
+            titre: "Écrire un nombre avec une virgule",
+            code: `prix = 2,5
+afficher(prix * 2 + 1)`,
+            message: `Erreur de type : « + » ne s'applique pas entre un tuple et un entier
+  --> programme.feron, ligne 2, colonne 19
+  |
+2 | afficher(prix * 2 + 1)
+  |                   ^`,
+            texte: "Le séparateur décimal est le point. Avec une virgule, `2,5` est un tuple de deux nombres.",
+          },
+          {
+            titre: "Diviser par zéro",
+            code: `notes = []
+afficher(somme(notes) / longueur(notes))`,
+            message: `Erreur de calcul : division par zéro
+  --> programme.feron, ligne 2, colonne 23
+  |
+2 | afficher(somme(notes) / longueur(notes))
+  |                       ^`,
+            texte: "Vérifiez le diviseur avant de calculer : `si notes:` suffit ici.",
+          },
+        ]}
+      />
     </>
   );
 }

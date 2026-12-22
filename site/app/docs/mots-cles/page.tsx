@@ -1,79 +1,84 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
 import { MOTS_CLES } from "@/lib/site";
+import { Fautes } from "../_fautes";
+import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Mots-clés",
-  description: "Tous les mots-clés français de Feron et leur équivalent Python.",
+  description: "Tous les mots-clés français de Feron, leur équivalent Python et leur rôle.",
 };
 
 export default function MotsCles() {
   return (
     <>
       <h1>Mots-clés</h1>
-      <p className="chapo">Chaque mot-clé de Python a son équivalent français.</p>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Feron</th>
-              <th>Python</th>
-              <th>Disponibilité</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MOTS_CLES.map(([feron, python, etat]) => (
-              <tr key={feron}>
-                <td>
-                  <code>{feron}</code>
-                </td>
-                <td>
-                  <code>{python}</code>
-                </td>
-                <td>{etat}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <p className="chapo">Les mots qui structurent un programme, avec leur équivalent Python.</p>
+      <Tableau
+        titres={["Feron", "Python", "Rôle"]}
+        lignes={MOTS_CLES.map(([feron, python, role]) => ["`" + feron + "`", "`" + python + "`", role])}
+      />
       <p>
-        <code>sinon si</code> et <code>tant que</code> s'écrivent en deux mots mais forment un seul mot-clé.{" "}
-        <code>arrêter</code> prend son accent. <code>afficher</code> est une fonction : elle s'emploie avec des
-        parenthèses.
+        <code>sinon si</code> et <code>tant que</code> s'écrivent en deux mots mais forment un seul mot-clé. Tous
+        s'écrivent en minuscules, avec leurs accents.
       </p>
-      <p>
-        Les mots de la phase 3 sont déjà réservés. Si vous les employez, Feron dit quand ils arriveront. Un mot-clé
-        Python est reconnu lui aussi, et Feron donne son équivalent.
-      </p>
-      <Essai>{"while vrai:\n    afficher(1)"}</Essai>
 
-      <h2>Les mots en action</h2>
-      <h3>Conditions et boucles</h3>
-      <Essai>{`pour n dans [1, 2, 3, 4]:
-    si n == 2:
-        continuer
-    sinon si n > 3:
-        arrêter
-    sinon:
-        afficher(n)`}</Essai>
-      <h3>Boucle avec condition</h3>
-      <Essai>{`n = 3
-tant que n > 0:
-    afficher(n)
-    n = n - 1`}</Essai>
-      <h3>Fonctions et erreurs</h3>
-      <Essai>{`fonction diviser(a, b):
-    essayer:
-        retourner a / b
-    sauf:
-        retourner rien
-
-afficher(diviser(9, 2), diviser(9, 0))`}</Essai>
+      <h2>Les mots réservés</h2>
+      <p>Ils ne peuvent pas servir de nom à une variable ou à une fonction :</p>
+      <Code langue="texte">{`si        sinon      sinon si   pour       dans       tant que   arrêter
+continuer fonction   retourner  importer   depuis     comme      essayer
+sauf      vrai       faux       rien       et         ou         non`}</Code>
+      <h3>Les mots réservés à leur place seulement</h3>
       <p>
-        Chaque mot est expliqué dans <Link href="/docs/instructions">Variables et blocs</Link> et dans{" "}
-        <Link href="/docs/fonctions">Fonctions</Link>.
+        <code>classe</code>, <code>avec</code>, <code>supprimer</code>, <code>finalement</code>, <code>asynchrone</code>{" "}
+        et <code>attendre</code> ne sont des mots du langage qu'au début de leur construction. Ailleurs, ce sont des noms
+        ordinaires : une école peut avoir une variable <code>classe</code>.
       </p>
+      <Essai>{'classe = "sixième"\nafficher("Élèves de", classe)\n\nclasse École:\n    niveau = classe\n\nÉcole.niveau'}</Essai>
+
+      <h2>Ce qui n'est pas un mot-clé</h2>
+      <ul>
+        <li>
+          <code>afficher</code>, <code>longueur</code> ou <code>échouer</code> sont des{" "}
+          <Link href="/docs/fonctions-fournies">fonctions fournies</Link> : elles s'appellent avec des parenthèses.
+        </li>
+        <li>
+          <code>soi</code> est le nom que l'on donne par habitude au premier paramètre d'une{" "}
+          <Link href="/docs/classes">méthode</Link>.
+        </li>
+        <li>
+          Il n'y a pas de mot pour lever une erreur : on appelle <code>échouer(...)</code>.
+        </li>
+      </ul>
+
+      <Fautes
+        liste={[
+          {
+            titre: "Écrire un mot Python",
+            code: `while vrai:
+    afficher(1)`,
+            message: `Erreur de syntaxe : « while » n'existe pas en Feron
+  --> programme.feron, ligne 1, colonne 1
+  |
+1 | while vrai:
+  | ^^^^^
+  = aide : écrivez tant que condition:`,
+            texte: "Feron reconnaît les mots de Python et donne leur équivalent.",
+          },
+          {
+            titre: "Prendre un mot réservé comme nom",
+            code: `pour = 3`,
+            message: `Erreur de syntaxe : valeur attendue, « = » trouvé
+  --> programme.feron, ligne 1, colonne 6
+  |
+1 | pour = 3
+  |      ^`,
+            texte: "Choisissez un autre nom, ou précisez-le : `pour_cent`.",
+          },
+        ]}
+      />
     </>
   );
 }

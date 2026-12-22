@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Essai } from "@/components/Console";
+import { DEPOT, VERSION } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Documentation",
-  description: "Présentation du langage Feron : objectifs, principes et état d'avancement.",
+  description: "Présentation du langage Feron : ce qu'il sait faire, ses principes et par où commencer.",
 };
 
 export default function Presentation() {
@@ -12,60 +13,109 @@ export default function Presentation() {
     <>
       <h1>Documentation de Feron</h1>
       <p className="chapo">
-        Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son
-        interpréteur est écrit en Rust.
+        Feron est un langage de programmation dont les mots-clés sont en français. Sa syntaxe suit celle de Python, son
+        interpréteur est écrit en Rust et il utilise les bibliothèques Python. Cette documentation décrit la version{" "}
+        {VERSION}.
       </p>
-      <Essai>{`fonction saluer(nom):
-    afficher("Bonjour,", nom, "!")
+      <Essai>{`classe Élève:
+    fonction __créer__(soi, nom, notes):
+        soi.nom = nom
+        soi.notes = notes
 
-pour nom dans ["Awa", "Boris"]:
-    saluer(nom)`}</Essai>
+    fonction moyenne(soi):
+        retourner somme(soi.notes) / longueur(soi.notes)
+
+classe_de_sixième = [Élève("Awa", [16, 14]), Élève("Boris", [9, 12])]
+pour élève dans classe_de_sixième:
+    afficher(f"{élève.nom} : {élève.moyenne():.1f}")`}</Essai>
       <p>
-        Tous les exemples munis d'un bouton Exécuter tournent dans votre navigateur, avec le même interpréteur que
-        sur un ordinateur. Rien n'est envoyé à un serveur.
+        Appuyez sur Exécuter : le programme tourne dans votre navigateur, avec le même interpréteur que sur un
+        ordinateur. Rien n'est envoyé à un serveur.
       </p>
 
-      <h2>Ce qui fonctionne aujourd'hui</h2>
-      <p>Les deux premières phases du projet sont réalisées. Feron sait :</p>
+      <h2>Par où commencer</h2>
       <ul>
-        <li>calculer, comparer et manipuler des textes ;</li>
         <li>
-          retenir des valeurs, choisir et répéter, avec les <Link href="/docs/instructions">variables et les blocs</Link>{" "}
-          ;
+          Vous n'avez jamais programmé : suivez la <Link href="/visite">visite guidée</Link>, leçon par leçon, sans rien
+          installer.
         </li>
         <li>
-          découper un programme en <Link href="/docs/fonctions">fonctions</Link>, récursives ou non ;
+          Vous connaissez Python : lisez <Link href="/docs/depuis-python">Venir de Python</Link>, qui résume les
+          différences.
         </li>
         <li>
-          ranger des données dans des <Link href="/docs/collections">listes et des dictionnaires</Link> ;
+          Vous voulez écrire un programme sur votre ordinateur :{" "}
+          <Link href="/docs/demarrer">installez Feron</Link>, puis construisez{" "}
+          <Link href="/docs/premier-projet">un premier vrai projet</Link>.
         </li>
-        <li>expliquer chaque erreur avec sa ligne, sa colonne et une aide, et la rattraper dans le programme.</li>
+        <li>
+          Vous avez un but en tête : les guides pratiques montrent comment{" "}
+          <Link href="/docs/guides/donnees">analyser des données</Link>,{" "}
+          <Link href="/docs/guides/site-web">créer un site web</Link> ou{" "}
+          <Link href="/docs/guides/enseigner">enseigner avec Feron</Link>.
+        </li>
+        <li>
+          Vous cherchez un mot précis : ouvrez les <Link href="/docs/mots-cles">mots-clés</Link>, les{" "}
+          <Link href="/docs/operateurs">opérateurs</Link> ou les{" "}
+          <Link href="/docs/fonctions-fournies">fonctions fournies</Link>.
+        </li>
       </ul>
+
+      <h2>Ce que contient le langage</h2>
+      <ul>
+        <li>
+          Des <Link href="/docs/expressions">nombres</Link>, des <Link href="/docs/textes">textes</Link>, des{" "}
+          <Link href="/docs/collections">listes et des dictionnaires</Link>.
+        </li>
+        <li>
+          Des <Link href="/docs/instructions">choix et des boucles</Link>, des{" "}
+          <Link href="/docs/fonctions">fonctions</Link> et des <Link href="/docs/classes">classes</Link> avec héritage.
+        </li>
+        <li>
+          Des <Link href="/docs/exceptions">erreurs</Link> que l'on rattrape par genre, et des messages qui montrent la
+          ligne, la colonne et une correction.
+        </li>
+        <li>
+          Des <Link href="/docs/modules">modules</Link>, pour répartir un programme dans plusieurs fichiers.
+        </li>
+        <li>
+          Les <Link href="/docs/python">bibliothèques Python</Link>, comme NumPy, pandas ou Flask, importées telles
+          quelles.
+        </li>
+      </ul>
+
+      <h2>Avec ou sans Python</h2>
       <p>
-        L'import de modules et l'appel de NumPy arrivent en phase 3. La{" "}
-        <Link href="/docs/feuille-de-route">feuille de route</Link> détaille la suite.
+        Un programme qui n'emploie que le langage et ses fonctions fournies n'a pas besoin de Python. Il en faut un, en
+        version 3.9 ou plus récente, pour importer une bibliothèque, ouvrir un fichier ou écrire une fonction
+        asynchrone. La console de ce site n'a pas Python : ces exemples-là s'exécutent sur votre ordinateur.
       </p>
 
       <h2>Les principes</h2>
       <ul>
         <li>
-          <strong>Simplicité d'abord.</strong> Peu de mots-clés, une seule façon claire de faire une chose.
+          <strong>Se lire comme une phrase.</strong> Les mots-clés sont des mots français entiers, avec leurs accents.
         </li>
         <li>
-          <strong>Réutiliser plutôt que réécrire.</strong> Feron appellera les bibliothèques Python existantes.
+          <strong>Expliquer les erreurs.</strong> Un message dit ce qui ne va pas, où, et souvent comment corriger.
         </li>
         <li>
-          <strong>Sûreté.</strong> Le noyau n'utilise pas de code Rust « unsafe » : le compilateur l'interdit.
+          <strong>Réutiliser l'existant.</strong> Feron se sert des bibliothèques Python au lieu de les réécrire.
         </li>
         <li>
-          <strong>Évolutivité.</strong> Le noyau reste petit, les fonctions avancées arrivent par modules.
+          <strong>Ne jamais donner un résultat faux en silence.</strong> Un calcul impossible ou un mélange de types
+          ambigu est une erreur.
         </li>
       </ul>
 
       <h2>D'où vient le nom</h2>
       <p>
-        Feron vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble. Dans le logo, l'aile
-        du F porte une flamme, celle du fer que l'on forge.
+        Feron vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble. Dans le logo, l'aile du F
+        porte une flamme, celle du fer que l'on forge.
+      </p>
+      <p>
+        Le langage a été créé par Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES. Son code source est
+        ouvert, sous licence MIT, dans le <a href={DEPOT}>dépôt GitHub</a>.
       </p>
     </>
   );

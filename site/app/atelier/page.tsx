@@ -6,7 +6,7 @@ import { construirePlan } from "@/lib/plan";
 
 export const metadata: Metadata = {
   title: "Atelier",
-  description: "Écrivez une expression et regardez Feron la découper, l'organiser en arbre et la calculer.",
+  description: "Écrivez un calcul et regardez Feron le découper, l'organiser en arbre et le résoudre.",
 };
 
 export default async function PageAtelier() {
@@ -16,8 +16,8 @@ export default async function PageAtelier() {
       <div className="cadre">
         <h1>L'atelier</h1>
         <p>
-          Écrivez une expression et regardez l'interpréteur travailler. Les jetons, l'arbre et chaque valeur viennent
-          du vrai Feron, pas d'un film préparé. Pour comprendre les étapes, lisez la page{" "}
+          Écrivez un calcul et suivez chaque étape, du texte au résultat. Les jetons, l'arbre et les valeurs viennent de
+          l'interpréteur lui-même. Pour comprendre les étapes, lisez la page{" "}
           <Link href="/docs/architecture">Architecture</Link>.
         </p>
         <Atelier depart={depart} />

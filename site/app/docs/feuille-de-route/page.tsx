@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PHASES } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -11,7 +12,7 @@ export default function FeuilleDeRoute() {
     <>
       <h1>Feuille de route</h1>
       <p className="chapo">
-        Quatre phases. Chacune se termine par une porte : un critère à remplir avant de continuer. Les dates ne sont
+        Quatre phases. Chacune a un critère à remplir avant de passer à la suivante. Les dates ne sont
         pas encore fixées.
       </p>
       <ol className="phases">
@@ -20,7 +21,7 @@ export default function FeuilleDeRoute() {
             <h3>{p.nom}</h3>
             <p>{p.contenu}</p>
             <p className="porte">
-              <strong>{p.faite ? "Porte atteinte" : "Porte à franchir"}</strong>
+              <strong>{p.faite ? "Critère rempli" : "Critère à remplir"}</strong>
               {p.porte}
             </p>
           </li>
@@ -38,10 +39,17 @@ export default function FeuilleDeRoute() {
         <li>Un comparatif de vitesse est publié.</li>
       </ul>
 
+      <h2>Ce qui reste à faire</h2>
+      <p>
+        Stabiliser le langage pour qu'un programme écrit aujourd'hui fonctionne encore demain, vérifier chaque version sur
+        les trois systèmes, et mesurer la vitesse avec une méthode que chacun pourra refaire. Les écarts connus avec
+        Python sont dans <Link href="/docs/depuis-python">Venir de Python</Link>.
+      </p>
+
       <h2>Hors de la version 1</h2>
       <p>
         Pour livrer, le périmètre reste tenu. Ne sont pas prévus dans cette version : la compilation native ou JIT, le
-        débogueur graphique, un gestionnaire de paquets, la concurrence avancée, le support mobile et les
+        débogueur graphique, un gestionnaire de paquets propre à Feron, la concurrence avancée, le support mobile et les
         extensions pour éditeurs de code.
       </p>
     </>

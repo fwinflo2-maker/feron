@@ -20,6 +20,17 @@ export default function Erreurs() {
         <li>L'aide, quand elle existe, propose une correction.</li>
       </ul>
 
+      <h2>Comment s'y prendre</h2>
+      <ol>
+        <li>Lisez la première ligne en entier : elle nomme souvent la valeur en cause.</li>
+        <li>Regardez l'endroit que désigne le repère, puis ce qui le précède.</li>
+        <li>
+          Affichez les valeurs juste avant la ligne avec <code>afficher</code> : l'une d'elles n'est pas celle que vous
+          croyez.
+        </li>
+        <li>Corrigez une erreur à la fois, puis relancez. Feron s'arrête à la première.</li>
+      </ol>
+
       <h2>Avant ou pendant l'exécution</h2>
       <p>
         Feron lit tout le programme avant de l'exécuter. Une erreur de lecture ou de syntaxe empêche donc le
@@ -33,7 +44,7 @@ export default function Erreurs() {
       <p>Un caractère, un nombre ou un texte est mal écrit, ou l'indentation est irrégulière.</p>
       <Essai>{'"Ce texte n\'est pas refermé'}</Essai>
       <h3>Erreur de syntaxe</h3>
-      <p>Les mots sont corrects mais leur ordre ne l'est pas, ou l'élément n'est pas encore disponible.</p>
+      <p>Les mots sont corrects mais leur ordre ne l'est pas, ou un élément manque.</p>
       <Essai>{"si 3 > 2\n    afficher(1)"}</Essai>
       <h3>Erreur de type</h3>
       <p>L'opération ne s'applique pas à ces valeurs.</p>
@@ -53,6 +64,21 @@ export default function Erreurs() {
       <h3>Erreur de valeur</h3>
       <p>Le type convient, mais pas la valeur : un texte qui n'est pas un nombre, par exemple.</p>
       <Essai>{'entier("douze")'}</Essai>
+      <h3>Erreur d'attribut</h3>
+      <p>L'objet n'a pas l'attribut ou la méthode demandée.</p>
+      <Essai>{'classe Carte:\n    rien\n\nCarte().numéro'}</Essai>
+      <h3>Erreur d'import</h3>
+      <p>Le module demandé est introuvable, ou ne contient pas le nom demandé.</p>
+      <Essai>{"importer calculs"}</Essai>
+      <h3>Erreur de fichier</h3>
+      <p>
+        Un fichier est absent, protégé ou illisible. Voir <Link href="/docs/fichiers">Lire et écrire des fichiers</Link>.
+      </p>
+      <h3>Erreur Python</h3>
+      <p>
+        Une bibliothèque a signalé une erreur qui n'entre dans aucun autre genre. Le message d'origine est donné. Voir{" "}
+        <Link href="/docs/python-echanges">Échanges et limites</Link>.
+      </p>
       <h3>Erreur signalée</h3>
       <p>
         Le programme a lui-même appelé <code>échouer</code>.
@@ -78,13 +104,30 @@ afficher(moyenne([]))`}</Essai>
       <h2>Continuer malgré une erreur</h2>
       <p>
         Les blocs <code>essayer</code> et <code>sauf</code> rattrapent une erreur survenue pendant l'exécution. Voir{" "}
-        <Link href="/docs/instructions">Variables et blocs</Link>.
+        <Link href="/docs/exceptions">Gérer les erreurs</Link>.
+      </p>
+
+      <h2>Quand il n'y a pas d'erreur, mais un mauvais résultat</h2>
+      <p>
+        Aucun langage ne devine votre intention. Ici, la dernière ligne est mal décalée : elle s'exécute après la boucle,
+        et une seule note est comptée.
+      </p>
+      <Essai>{`notes = [12, 9, 17]
+total = 0
+pour n dans notes:
+    dernière = n
+total += dernière
+total`}</Essai>
+      <p>
+        Essayez votre programme sur un cas dont vous connaissez la réponse, puis sur un cas limite : une liste vide, zéro,
+        un nom avec un accent. Le tutoriel <Link href="/docs/premier-projet">Un premier vrai projet</Link> montre comment
+        garder ces vérifications.
       </p>
 
       <h2>Pour les scripts</h2>
       <p>
-        Les erreurs s'écrivent sur la sortie d'erreur et le programme se termine avec le code 1. Une exécution
-        réussie renvoie 0, une commande mal employée renvoie 2.
+        Les messages vont sur la sortie d'erreur, et le programme se termine avec le code 1. Les autres codes sont dans{" "}
+        <Link href="/docs/commandes">La commande feron</Link>.
       </p>
     </>
   );

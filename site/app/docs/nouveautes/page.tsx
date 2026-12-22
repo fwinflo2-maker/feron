@@ -14,7 +14,74 @@ export default function Nouveautes() {
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
       <h2>Feron {VERSION}, décembre 2026</h2>
-      <p>Un programme complet s'exécute. La porte 2 est atteinte.</p>
+      <p>Les classes, les modules et les bibliothèques Python.</p>
+      <h3>Langage</h3>
+      <ul>
+        <li>
+          <Link href="/docs/classes">Classes</Link>, héritage, propriétés et méthodes spéciales.
+        </li>
+        <li>
+          <Link href="/docs/modules">Modules et paquets</Link>, avec <code>importer</code> et <code>depuis</code>.
+        </li>
+        <li>
+          <Link href="/docs/parametres">Paramètres</Link> par défaut, arguments nommés, <code>*args</code> et{" "}
+          <code>**options</code>.
+        </li>
+        <li>
+          <Link href="/docs/comprehensions">Compréhensions</Link> de listes et de dictionnaires, tranches avec un pas,
+          remplacement d'un morceau de liste.
+        </li>
+        <li>
+          <Link href="/docs/textes">Textes formatés</Link>, textes bruts et textes sur plusieurs lignes.
+        </li>
+        <li>
+          Plusieurs <code>sauf</code>, choix du genre, <code>finalement</code> et{" "}
+          <Link href="/docs/exceptions">erreurs personnelles</Link>.
+        </li>
+        <li>
+          Le bloc <Link href="/docs/avec">avec</Link>, les <Link href="/docs/decorateurs">décorateurs</Link>,{" "}
+          <code>supprimer</code>, les raccourcis comme <code>+=</code>, les opérations sur les bits.
+        </li>
+        <li>
+          Nouvelles <Link href="/docs/fonctions-fournies">fonctions fournies</Link> : <code>trier</code>,{" "}
+          <code>énumérer</code>, <code>associer</code>, <code>dictionnaire</code>, <code>est_un</code>,{" "}
+          <code>quitter</code>.
+        </li>
+      </ul>
+      <h3>Python</h3>
+      <ul>
+        <li>
+          Import des <Link href="/docs/python">bibliothèques Python</Link> installées, avec partage des listes et des
+          tableaux.
+        </li>
+        <li>
+          Traduction des <Link href="/docs/python-echanges">erreurs Python</Link>, que <code>sauf</code> rattrape.
+        </li>
+        <li>
+          <Link href="/docs/fichiers">Fichiers</Link> avec <code>ouvrir</code>, et{" "}
+          <Link href="/docs/asynchrone">fonctions asynchrones</Link>.
+        </li>
+      </ul>
+      <h3>Outils</h3>
+      <ul>
+        <li>
+          <code>feron nouveau</code>, <code>feron installer</code> et <code>feron python</code>, pour{" "}
+          <Link href="/docs/projets">créer un projet</Link>.
+        </li>
+      </ul>
+      <h3>À vérifier dans vos programmes</h3>
+      <p>
+        Dans <code>sauf ... comme e</code>, <code>e</code> était un texte dans la version 0.2.0. C'est maintenant un objet
+        erreur. <code>afficher("Refusé :", e)</code> donne le même résultat, mais <code>"Refusé : " + e</code> échoue :
+        écrivez <code>texte(e)</code>, <code>e.message</code> ou un texte formaté.
+      </p>
+      <p>
+        Si un programme nommait déjà une variable <code>trier</code> ou <code>associer</code>, il fonctionne toujours, mais
+        n'a pas accès à la nouvelle fonction du même nom.
+      </p>
+
+      <h2>Feron 0.2.0, décembre 2026</h2>
+      <p>Un programme complet s'exécute.</p>
       <h3>Langage</h3>
       <ul>
         <li>
@@ -45,7 +112,7 @@ export default function Nouveautes() {
       </ul>
 
       <h2>Feron 0.1.0, décembre 2026</h2>
-      <p>Première version : l'interpréteur évalue des expressions. La porte 1 est atteinte.</p>
+      <p>Première version : l'interpréteur évalue des expressions.</p>
       <h3>Langage</h3>
       <ul>
         <li>Entiers, décimaux, textes, booléens et rien.</li>
@@ -71,7 +138,7 @@ export default function Nouveautes() {
 
       <h2>Prochaine version</h2>
       <p>
-        L'import de modules et l'appel de NumPy, avec le pont Python. Voir la{" "}
+        Un langage stabilisé, des essais sur chaque système et un comparatif de vitesse. Voir la{" "}
         <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
     </>

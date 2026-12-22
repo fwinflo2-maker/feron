@@ -17,6 +17,11 @@ pub struct Instruction {
 pub enum Action {
     Expression(Expression),
     Affectation(Cible, Expression),
+    /// `x += 1`
+    Modifier(Cible, OpBinaire, Expression),
+    /// `nom: type` ou `nom: type = valeur`
+    Annotation(Variable, Expression, Option<Expression>),
+    Supprimer(Vec<Cible>),
     /// Conditions testées dans l'ordre, puis le bloc `sinon`.
     Si(Vec<(Expression, Bloc)>, Option<Bloc>),
     TantQue(Expression, Bloc),
@@ -24,14 +29,44 @@ pub enum Action {
     Arreter,
     Continuer,
     Fonction(Variable, Rc<Definition>),
+    Classe(Variable, Rc<DefinitionClasse>),
     Retourner(Option<Expression>),
-    Essayer(Bloc, Option<Variable>, Bloc),
+    Essayer(Box<Essai>),
+    Avec(Vec<(Expression, Option<Cible>)>, Bloc),
+    Importer(Vec<Importation>),
+    /// `depuis module importer nom comme autre`
+    Depuis(Rc<str>, Vec<(Rc<str>, Variable)>),
+    /// Ajoute une valeur, ou une clé et sa valeur, à la compréhension en cours.
+    Recolter(Expression, Option<Expression>),
 }
 
-/// Ce qui reçoit une valeur : `x`, `l[0]` ou `a, b`.
+pub struct Essai {
+    pub corps: Bloc,
+    pub saufs: Vec<Sauf>,
+    pub finalement: Option<Bloc>,
+}
+
+pub struct Sauf {
+    /// Classe d'erreur attendue, ou tuple de classes ; `None` les accepte toutes.
+    pub types: Option<Expression>,
+    pub nom: Option<Variable>,
+    pub corps: Bloc,
+}
+
+/// `importer a.b comme c`
+pub struct Importation {
+    pub module: Rc<str>,
+    pub variable: Variable,
+    /// Vrai avec « comme » : la variable reçoit `a.b`, sinon elle reçoit `a`.
+    pub renomme: bool,
+    pub etendue: Etendue,
+}
+
+/// Ce qui reçoit une valeur : `x`, `l[0]`, `objet.nom` ou `a, b`.
 pub enum Cible {
     Nom(Variable),
     Element(Expression, Expression),
+    Attribut(Expression, Rc<str>, Etendue),
     Plusieurs(Vec<Cible>, Etendue),
 }
 
@@ -52,16 +87,62 @@ pub enum Adresse {
     Partagee(usize),
 }
 
+/// Texte d'un programme ou d'un module, pour situer ses erreurs.
+#[derive(Debug, Default)]
+pub struct Source {
+    /// Nom du fichier ; vide si l'appelant le connaît déjà.
+    pub nom: String,
+    pub texte: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Place {
+    Normale,
+    /// `*reste` : les valeurs en trop, dans un tuple.
+    Reste,
+    /// Après `*` : se donne par son nom.
+    Nommee,
+    /// `**options` : les valeurs nommées en trop, dans un dictionnaire.
+    Options,
+}
+
+pub struct Parametre {
+    pub nom: Rc<str>,
+    pub place: Place,
+    pub defaut: Option<Expression>,
+    pub annotation: Option<Expression>,
+}
+
+/// Ce que contient une définition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Sorte {
+    #[default]
+    Fonction,
+    /// Fonction dont le corps s'exécute dans la boucle d'événements de Python.
+    Asynchrone,
+    /// Corps d'une classe : ses noms deviennent les membres de la classe.
+    Classe,
+    Comprehension {
+        dictionnaire: bool,
+    },
+}
+
 #[derive(Default)]
 pub struct Definition {
     pub nom: Rc<str>,
-    pub parametres: Vec<Rc<str>>,
+    pub sorte: Sorte,
+    pub parametres: Vec<Parametre>,
+    /// Aucun paramètre n'a de défaut, d'étoile ni d'ordre imposé.
+    pub simple: bool,
+    pub retour: Option<Expression>,
+    pub decorateurs: Vec<Expression>,
     pub corps: Bloc,
     /// Texte où la fonction est écrite, pour situer ses erreurs.
-    pub source: Rc<str>,
+    pub source: Rc<Source>,
     /// Place maximale prise sur la pile par un appel.
     pub hauteur: usize,
-    pub locales: usize,
+    /// Noms des variables locales, dans l'ordre de leurs rangs.
+    pub locales: Vec<Rc<str>>,
     /// Noms lus dans la fonction mais définis ailleurs.
     pub libres: Vec<Rc<str>>,
     /// Variables partagées à prendre à la fonction englobante.
@@ -70,6 +151,27 @@ pub struct Definition {
     pub partagees: usize,
     /// Paramètres partagés : rang du paramètre, rang de la case.
     pub parametres_partages: Vec<(usize, usize)>,
+}
+
+impl Definition {
+    /// Texte placé au début du corps pour décrire ce que fait la définition.
+    pub fn documentation(&self) -> Option<&Rc<String>> {
+        match &self.corps.first()?.action {
+            Action::Expression(Expression {
+                noeud: Noeud::Texte(t),
+                ..
+            }) => Some(t),
+            _ => None,
+        }
+    }
+}
+
+pub struct DefinitionClasse {
+    pub definition: Rc<Definition>,
+    /// Classes de base, puis options comme `metaclass=...`.
+    pub bases: Arguments,
+    /// Variable cachée qui garde la classe pour `parent()`.
+    pub secrete: Variable,
 }
 
 pub struct Expression {
@@ -81,28 +183,61 @@ pub struct Expression {
     pub hauteur: usize,
 }
 
+pub enum Argument {
+    Simple(Expression),
+    /// `nom=valeur`
+    Nomme(Rc<str>, Expression),
+    /// `*liste`
+    Etoile(Expression),
+    /// `**dictionnaire`
+    Etoiles(Expression),
+}
+
+pub struct Arguments {
+    pub valeurs: Vec<Argument>,
+    /// Vrai si toutes les valeurs sont données par leur position.
+    pub simples: bool,
+}
+
+pub enum Morceau {
+    Texte(Rc<str>),
+    /// Expression entre accolades et son format.
+    Valeur(Expression, Rc<str>),
+}
+
 pub enum Noeud {
     Entier(i64),
     Decimal(f64),
     Texte(Rc<String>),
     Booleen(bool),
     Rien,
+    /// `...`
+    Points,
+    /// `f"..."`
+    Format(Vec<Morceau>),
     Nom(Variable),
     Unaire(OpUnaire, Box<Expression>),
     Binaire(OpBinaire, Box<Expression>, Box<Expression>),
     /// `a < b < c` : chaque terme n'est évalué qu'une fois.
     Comparaison(Box<Expression>, Vec<(OpComparaison, Etendue, Expression)>),
-    Appel(Box<Expression>, Vec<Expression>),
-    Methode(Box<Expression>, Methode, Vec<Expression>),
+    /// `a si condition sinon b`, rangé condition d'abord.
+    Selon(Box<(Expression, Expression, Expression)>),
+    Appel(Box<Expression>, Arguments),
+    /// `objet.nom(...)`, avec la méthode de Feron qui porte ce nom.
+    Methode(Box<Expression>, Rc<str>, Option<Methode>, Arguments),
+    Attribut(Box<Expression>, Rc<str>),
     Element(Box<Expression>, Box<Expression>),
-    Tranche(
-        Box<Expression>,
-        Option<Box<Expression>>,
-        Option<Box<Expression>>,
-    ),
+    /// `début:fin:pas`, entre les crochets d'un élément.
+    Tranche(Box<[Option<Expression>; 3]>),
     Liste(Vec<Expression>),
     Tuple(Vec<Expression>),
     Dictionnaire(Vec<(Expression, Expression)>),
+    /// La collection parcourue, puis le reste de la compréhension.
+    Comprehension(Box<Expression>, Rc<Definition>),
+    /// `fonction(x): x + 1`
+    Anonyme(Rc<Definition>),
+    /// `parent()` : la classe en cours, puis l'objet.
+    Parent(Variable, Variable),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -110,6 +245,8 @@ pub enum OpUnaire {
     Plus,
     Moins,
     Non,
+    /// `~`
+    Inverse,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -121,6 +258,14 @@ pub enum OpBinaire {
     DiviseEntier,
     Reste,
     Puissance,
+    /// `@`, le produit de matrices.
+    Matrices,
+    /// `&`, `|` et `^`, bit à bit ou élément par élément.
+    EtBinaire,
+    OuBinaire,
+    OuExclusif,
+    DecalerGauche,
+    DecalerDroite,
     Et,
     Ou,
 }
@@ -142,6 +287,7 @@ impl fmt::Display for OpUnaire {
             Self::Plus => "+",
             Self::Moins => "-",
             Self::Non => "non",
+            Self::Inverse => "~",
         })
     }
 }
@@ -156,6 +302,12 @@ impl fmt::Display for OpBinaire {
             Self::DiviseEntier => "//",
             Self::Reste => "%",
             Self::Puissance => "**",
+            Self::Matrices => "@",
+            Self::EtBinaire => "&",
+            Self::OuBinaire => "|",
+            Self::OuExclusif => "^",
+            Self::DecalerGauche => "<<",
+            Self::DecalerDroite => ">>",
             Self::Et => "et",
             Self::Ou => "ou",
         })
@@ -173,6 +325,15 @@ impl fmt::Display for OpComparaison {
             Self::SuperieurEgal => ">=",
             Self::Dans => "dans",
         })
+    }
+}
+
+impl Default for Arguments {
+    fn default() -> Self {
+        Self {
+            valeurs: Vec::new(),
+            simples: true,
+        }
     }
 }
 
@@ -229,14 +390,55 @@ fn bloc(libelle: &str, instructions: &[Instruction]) -> Arbre {
     )
 }
 
+fn arguments(a: &Arguments) -> impl Iterator<Item = Arbre> + '_ {
+    a.valeurs.iter().map(|a| match a {
+        Argument::Simple(e) => e.arbre(),
+        Argument::Nomme(nom, e) => Arbre::nouveau(format!("{nom}="), vec![e.arbre()]),
+        Argument::Etoile(e) => Arbre::nouveau("*", vec![e.arbre()]),
+        Argument::Etoiles(e) => Arbre::nouveau("**", vec![e.arbre()]),
+    })
+}
+
+impl Definition {
+    fn titre(&self) -> String {
+        let parametres: Vec<String> = self
+            .parametres
+            .iter()
+            .map(|p| {
+                let etoiles = match p.place {
+                    Place::Reste => "*",
+                    Place::Options => "**",
+                    _ => "",
+                };
+                format!("{etoiles}{}", p.nom)
+            })
+            .collect();
+        format!("fonction {}({})", self.nom, parametres.join(", "))
+    }
+}
+
 impl Expression {
     pub fn arbre(&self) -> Arbre {
-        let (libelle, enfants) = match &self.noeud {
+        let (libelle, enfants): (String, Vec<Arbre>) = match &self.noeud {
             Noeud::Entier(n) => (n.to_string(), Vec::new()),
             Noeud::Decimal(d) => (format!("{d:?}"), Vec::new()),
             Noeud::Texte(t) => (format!("{t:?}"), Vec::new()),
             Noeud::Booleen(b) => ((if *b { "vrai" } else { "faux" }).into(), Vec::new()),
             Noeud::Rien => ("rien".into(), Vec::new()),
+            Noeud::Points => ("...".into(), Vec::new()),
+            Noeud::Format(morceaux) => (
+                "texte formaté".into(),
+                morceaux
+                    .iter()
+                    .map(|m| match m {
+                        Morceau::Texte(t) => Arbre::nouveau(format!("{t:?}"), Vec::new()),
+                        Morceau::Valeur(e, format) if format.is_empty() => e.arbre(),
+                        Morceau::Valeur(e, format) => {
+                            Arbre::nouveau(format!(":{format}"), vec![e.arbre()])
+                        }
+                    })
+                    .collect(),
+            ),
             Noeud::Nom(v) => (v.nom.to_string(), Vec::new()),
             Noeud::Unaire(op, a) => (op.to_string(), vec![a.arbre()]),
             Noeud::Binaire(op, a, b) => (op.to_string(), vec![a.arbre(), b.arbre()]),
@@ -251,30 +453,33 @@ impl Expression {
                     .map(Expression::arbre)
                     .collect(),
             ),
-            Noeud::Appel(cible, arguments) => match &cible.noeud {
-                Noeud::Nom(v) => (format!("{}()", v.nom), liste(arguments)),
+            Noeud::Selon(s) => (
+                "si sinon".into(),
+                vec![s.0.arbre(), s.1.arbre(), s.2.arbre()],
+            ),
+            Noeud::Appel(cible, a) => match &cible.noeud {
+                Noeud::Nom(v) => (format!("{}()", v.nom), arguments(a).collect()),
                 _ => {
                     let mut enfants = vec![cible.arbre()];
-                    enfants.extend(liste(arguments));
+                    enfants.extend(arguments(a));
                     ("appel".into(), enfants)
                 }
             },
-            Noeud::Methode(objet, methode, arguments) => {
+            Noeud::Methode(objet, nom, _, a) => {
                 let mut enfants = vec![objet.arbre()];
-                enfants.extend(liste(arguments));
-                (format!(".{}()", methode.nom()), enfants)
+                enfants.extend(arguments(a));
+                (format!(".{nom}()"), enfants)
             }
-            Noeud::Element(objet, rang) => ("[]".into(), vec![objet.arbre(), rang.arbre()]),
-            Noeud::Tranche(objet, debut, fin) => {
-                let borne = |b: &Option<Box<Expression>>, nom: &str| match b {
-                    Some(e) => e.arbre(),
-                    None => Arbre::nouveau(nom, Vec::new()),
-                };
-                (
-                    "[:]".into(),
-                    vec![objet.arbre(), borne(debut, "début"), borne(fin, "fin")],
-                )
-            }
+            Noeud::Attribut(objet, nom) => (format!(".{nom}"), vec![objet.arbre()]),
+            Noeud::Element(objet, rang) => match &rang.noeud {
+                Noeud::Tranche(bornes) => {
+                    let mut enfants = vec![objet.arbre()];
+                    enfants.extend(tranche(bornes));
+                    ("[:]".into(), enfants)
+                }
+                _ => ("[]".into(), vec![objet.arbre(), rang.arbre()]),
+            },
+            Noeud::Tranche(bornes) => (":".into(), tranche(bornes)),
             Noeud::Liste(e) => ("liste".into(), liste(e)),
             Noeud::Tuple(e) => ("tuple".into(), liste(e)),
             Noeud::Dictionnaire(paires) => (
@@ -284,9 +489,31 @@ impl Expression {
                     .map(|(c, v)| Arbre::nouveau(":", vec![c.arbre(), v.arbre()]))
                     .collect(),
             ),
+            Noeud::Comprehension(source, d) => {
+                let mut enfants = vec![source.arbre()];
+                enfants.extend(d.corps.iter().map(Instruction::arbre));
+                ("compréhension".into(), enfants)
+            }
+            Noeud::Anonyme(d) => (d.titre(), d.corps.iter().map(Instruction::arbre).collect()),
+            Noeud::Parent(..) => ("parent()".into(), Vec::new()),
         };
         Arbre { libelle, enfants }
     }
+}
+
+fn tranche(bornes: &[Option<Expression>; 3]) -> Vec<Arbre> {
+    let mut enfants: Vec<Arbre> = bornes
+        .iter()
+        .zip(["début", "fin", "pas"])
+        .map(|(b, nom)| match b {
+            Some(e) => e.arbre(),
+            None => Arbre::nouveau(nom, Vec::new()),
+        })
+        .collect();
+    if bornes[2].is_none() {
+        enfants.pop();
+    }
+    enfants
 }
 
 impl Cible {
@@ -294,6 +521,9 @@ impl Cible {
         match self {
             Cible::Nom(v) => Arbre::nouveau(&*v.nom, Vec::new()),
             Cible::Element(objet, rang) => Arbre::nouveau("[]", vec![objet.arbre(), rang.arbre()]),
+            Cible::Attribut(objet, nom, _) => {
+                Arbre::nouveau(format!(".{nom}"), vec![objet.arbre()])
+            }
             Cible::Plusieurs(cibles, _) => {
                 Arbre::nouveau("tuple", cibles.iter().map(Cible::arbre).collect())
             }
@@ -303,9 +533,21 @@ impl Cible {
 
 impl Instruction {
     pub fn arbre(&self) -> Arbre {
+        let feuille = |t: &str| Arbre::nouveau(t, Vec::new());
         match &self.action {
             Action::Expression(e) => e.arbre(),
             Action::Affectation(cible, e) => Arbre::nouveau("=", vec![cible.arbre(), e.arbre()]),
+            Action::Modifier(cible, op, e) => {
+                Arbre::nouveau(format!("{op}="), vec![cible.arbre(), e.arbre()])
+            }
+            Action::Annotation(v, t, valeur) => {
+                let mut enfants = vec![feuille(&v.nom), t.arbre()];
+                enfants.extend(valeur.as_ref().map(Expression::arbre));
+                Arbre::nouveau(":", enfants)
+            }
+            Action::Supprimer(cibles) => {
+                Arbre::nouveau("supprimer", cibles.iter().map(Cible::arbre).collect())
+            }
             Action::Si(branches, sinon) => {
                 let mut enfants = Vec::new();
                 for (i, (condition, corps)) in branches.iter().enumerate() {
@@ -329,23 +571,61 @@ impl Instruction {
                 "pour",
                 vec![cible.arbre(), e.arbre(), bloc("répéter", corps)],
             ),
-            Action::Arreter => Arbre::nouveau("arrêter", Vec::new()),
-            Action::Continuer => Arbre::nouveau("continuer", Vec::new()),
-            Action::Fonction(v, d) => bloc(
-                &format!("fonction {}({})", v.nom, d.parametres.join(", ")),
-                &d.corps,
-            ),
+            Action::Arreter => feuille("arrêter"),
+            Action::Continuer => feuille("continuer"),
+            Action::Fonction(_, d) => {
+                let mut arbre = bloc(&d.titre(), &d.corps);
+                for (rang, decorateur) in d.decorateurs.iter().enumerate() {
+                    arbre
+                        .enfants
+                        .insert(rang, Arbre::nouveau("@", vec![decorateur.arbre()]));
+                }
+                arbre
+            }
+            Action::Classe(v, d) => {
+                let mut enfants: Vec<Arbre> = arguments(&d.bases).collect();
+                enfants.push(bloc("membres", &d.definition.corps));
+                Arbre::nouveau(format!("classe {}", v.nom), enfants)
+            }
             Action::Retourner(e) => Arbre::nouveau(
                 "retourner",
                 e.iter().map(Expression::arbre).collect::<Vec<_>>(),
             ),
-            Action::Essayer(corps, nom, sauf) => {
-                let titre = match nom {
-                    Some(v) => format!("sauf comme {}", v.nom),
-                    None => "sauf".into(),
-                };
-                Arbre::nouveau("essayer", vec![bloc("essai", corps), bloc(&titre, sauf)])
+            Action::Essayer(essai) => {
+                let mut enfants = vec![bloc("essai", &essai.corps)];
+                for sauf in &essai.saufs {
+                    let titre = match &sauf.nom {
+                        Some(v) => format!("sauf comme {}", v.nom),
+                        None => "sauf".into(),
+                    };
+                    let mut arbre = bloc(&titre, &sauf.corps);
+                    if let Some(types) = &sauf.types {
+                        arbre.enfants.insert(0, types.arbre());
+                    }
+                    enfants.push(arbre);
+                }
+                enfants.extend(essai.finalement.as_ref().map(|f| bloc("finalement", f)));
+                Arbre::nouveau("essayer", enfants)
             }
+            Action::Avec(ressources, corps) => {
+                let mut enfants = Vec::new();
+                for (e, cible) in ressources {
+                    enfants.push(e.arbre());
+                    enfants.extend(cible.as_ref().map(Cible::arbre));
+                }
+                enfants.push(bloc("corps", corps));
+                Arbre::nouveau("avec", enfants)
+            }
+            Action::Importer(modules) => Arbre::nouveau(
+                "importer",
+                modules.iter().map(|m| feuille(&m.module)).collect(),
+            ),
+            Action::Depuis(module, noms) => Arbre::nouveau(
+                format!("depuis {module} importer"),
+                noms.iter().map(|(nom, _)| feuille(nom)).collect(),
+            ),
+            Action::Recolter(e, None) => Arbre::nouveau("garder", vec![e.arbre()]),
+            Action::Recolter(c, Some(v)) => Arbre::nouveau("garder", vec![c.arbre(), v.arbre()]),
         }
     }
 }

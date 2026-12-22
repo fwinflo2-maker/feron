@@ -4,52 +4,131 @@ import { DEPOT } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Questions fréquentes",
-  description: "Les réponses aux questions courantes sur Feron : usage, installation, Python, licence.",
+  description: "Les vraies questions sur Feron : pourquoi pas Python, performances, limites, installation, licence.",
 };
 
 export default function Questions() {
   return (
     <>
       <h1>Questions fréquentes</h1>
-      <p className="chapo">Des réponses courtes, à jour pour la version actuelle.</p>
+      <p className="chapo">Les questions que l'on se pose avant de choisir un langage, objections comprises.</p>
 
-      <h2>Le langage</h2>
-      <h3>Que peut-on faire avec Feron aujourd'hui ?</h3>
+      <h2>Pourquoi Feron</h2>
       <p>
-        Écrire des programmes complets : variables, conditions, boucles, fonctions, listes, dictionnaires et gestion
-        des erreurs. Les <Link href="/exemples">exemples</Link> en montrent seize. L'import de modules et NumPy arrivent
-        en phase 3, selon la <Link href="/docs/feuille-de-route">feuille de route</Link>.
+        Les raisons du projet sont présentées dans <Link href="/pourquoi">Pourquoi Feron</Link>. Voici les réponses aux
+        objections les plus courantes.
       </p>
+      <h3>Pourquoi ne pas simplement utiliser Python ?</h3>
+      <p>
+        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron vise une autre situation :
+        apprendre, enseigner ou écrire ses outils dans sa langue, sans perdre l'accès aux bibliothèques Python. Le prix à
+        payer est une communauté beaucoup plus petite et un langage encore jeune.
+      </p>
+      <h3>Les mots-clés anglais sont peu nombreux. Pourquoi les traduire ?</h3>
+      <p>
+        Leur nombre n'est pas toute la question. Un débutant rencontre en même temps la logique, la syntaxe, les messages
+        d'erreur et la documentation. Dans Feron, les quatre sont en français. Un adulte à l'aise en anglais y gagnera
+        moins qu'un élève.
+      </p>
+      <h3>Apprendre Feron, n'est-ce pas du temps perdu ?</h3>
+      <p>
+        Les variables, les boucles, les fonctions et les classes fonctionnent comme en Python, avec la même disposition.
+        Pour passer à Python, il reste à apprendre les mots correspondants et quelques différences, toutes réunies dans{" "}
+        <Link href="/docs/depuis-python">Venir de Python</Link>.
+      </p>
+      <h3>Un programme en français ne coupe-t-il pas du reste du monde ?</h3>
+      <p>
+        En partie, oui. Un développeur qui ne lit pas le français aura du mal avec votre code. Pour un projet
+        international, choisissez un langage à mots anglais. Pour une classe, une association ou un outil personnel, la
+        question se pose autrement.
+      </p>
+      <h3>Que peut-on faire avec ?</h3>
+      <p>
+        Des scripts, des calculs, des outils en ligne de commande, et, avec les bibliothèques Python, de l'
+        <Link href="/docs/guides/donnees">analyse de données</Link>, des{" "}
+        <Link href="/docs/guides/graphiques">graphiques</Link>, des <Link href="/docs/guides/site-web">sites web</Link> ou
+        de l'<Link href="/docs/guides/apprentissage-automatique">apprentissage automatique</Link>.
+      </p>
+
+      <h2>Limites</h2>
       <h3>Feron est-il prêt pour un vrai projet ?</h3>
       <p>
-        Pas encore. La version actuelle convient pour apprendre et pour de petits programmes. Elle ne lit pas de
-        fichiers, n'a pas de modules et peut encore évoluer avant la version 1.
+        Il convient pour apprendre, enseigner et écrire des outils personnels. Avant la version 1, le langage peut encore
+        changer : n'en faites pas dépendre une activité critique. La{" "}
+        <Link href="/docs/feuille-de-route">feuille de route</Link> dit ce qui reste à faire.
       </p>
-      <h3>Pourquoi des mots-clés en français ?</h3>
+      <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
-        Pour qu'un francophone lise un programme comme une phrase, sans apprendre l'anglais et la programmation en même
-        temps.
+        Ne le choisissez pas pour cela. Aucune mesure n'est encore publiée ; un comparatif fait partie des critères de la
+        version 1. Feron parcourt un arbre, sans compiler le programme. Être écrit en Rust ne suffit pas à rendre un
+        langage rapide.
       </p>
-      <h3>Peut-on utiliser des accents ?</h3>
+      <h3>Et pour de gros calculs ?</h3>
       <p>
-        Oui, dans les textes et dans les noms. Le mot-clé <code>arrêter</code> s'écrit d'ailleurs avec son accent.
+        Confiez-les à une bibliothèque comme NumPy : le calcul se fait alors dans son propre code, et la vitesse de Feron
+        compte peu. Évitez en revanche une longue boucle qui appelle Python à chaque tour.
+      </p>
+      <h3>Qu'est-ce qui manque par rapport à Python ?</h3>
+      <p>
+        Surtout les générateurs, les ensembles et <code>match</code>. La liste complète, avec une solution pour chaque
+        cas, est dans <Link href="/docs/depuis-python">Venir de Python</Link>.
+      </p>
+      <h3>Y a-t-il une extension pour mon éditeur ?</h3>
+      <p>
+        Non, pas encore. Tout éditeur de texte convient ; réglez-le pour indenter avec quatre espaces. La{" "}
+        <Link href="/console">console</Link> du site, elle, colore le code.
+      </p>
+      <h3>Une intelligence artificielle ou un forum pourra-t-il m'aider ?</h3>
+      <p>
+        Moins bien que pour Python : peu de textes parlent de Feron. Donnez à votre assistant la page{" "}
+        <Link href="/docs/mots-cles">Mots-clés</Link> et vérifiez ce qu'il propose dans la console.
+      </p>
+
+      <h2>Le langage</h2>
+      <h3>Les accents sont-ils obligatoires ?</h3>
+      <p>
+        Oui, dans les mots du langage : <code>arrêter</code>, <code>décimal</code>, <code>énumérer</code>. Si vous en
+        oubliez un, Feron propose le mot correct. Dans vos propres noms, vous choisissez, mais <code>prénom</code> et{" "}
+        <code>prenom</code> sont deux variables différentes.
+      </p>
+      <h3>Et avec un clavier sans accents ?</h3>
+      <p>
+        C'est une vraie gêne. Un éditeur qui complète les mots, ou la disposition « international » de votre système, la
+        réduit. Il n'existe pas d'écriture sans accents des mots du langage.
+      </p>
+      <h3>Pourquoi le point et pas la virgule pour les décimaux ?</h3>
+      <p>
+        La virgule sépare déjà les valeurs d'une liste ou les arguments d'une fonction : <code>f(2,5)</code> serait
+        ambigu. Pour lire une saisie à la française, écrivez <code>décimal(saisie.remplacer(",", "."))</code>.
+      </p>
+      <h3>Pourquoi mélanger un texte et un nombre est-il refusé ?</h3>
+      <p>
+        Parce que <code>"12" + 3</code> peut vouloir dire 15 ou « 123 ». Feron préfère une erreur claire à un résultat que
+        vous n'attendiez pas. Un <Link href="/docs/textes">texte formaté</Link> lève l'ambiguïté.
       </p>
 
       <h2>Python et Rust</h2>
       <h3>Feron est-il une traduction de Python ?</h3>
       <p>
-        Non. C'est un langage à part, avec son propre interpréteur écrit en Rust. Il reprend les idées de Python qui
-        ont fait leurs preuves, et s'en écarte sur{" "}
-        <Link href="/docs/depuis-python">quelques points</Link>.
+        Non. Feron a son propre interpréteur, écrit en Rust. Il ne transforme pas votre programme en Python : il
+        l'exécute lui-même, et appelle Python seulement pour ses bibliothèques. L'
+        <Link href="/docs/architecture">architecture</Link> est décrite en détail.
       </p>
-      <h3>Faudra-t-il installer Python ?</h3>
+      <h3>Faut-il installer Python ?</h3>
       <p>
-        Pas pour les programmes Feron. Seul l'appel de bibliothèques comme NumPy, prévu en phase 3, utilisera le Python
-        installé sur l'ordinateur.
+        Seulement pour importer une bibliothèque, ouvrir un fichier ou employer <code>attendre</code>. Il faut alors
+        Python 3.9 ou plus récent. Le reste du langage s'en passe.
       </p>
-      <h3>Feron est-il plus rapide que Python ?</h3>
+      <h3>Toutes les bibliothèques fonctionnent-elles ?</h3>
       <p>
-        Aucune mesure n'est encore publiée. Un comparatif de vitesse fait partie des critères de la version 1.
+        Feron charge le vrai Python : une bibliothèque installée s'importe normalement, sans liste à respecter. Personne
+        ne peut toutefois les avoir toutes essayées. Celles qui relisent le code source de vos fonctions, en particulier,
+        s'attendent à y trouver du Python. Voir les <Link href="/docs/python-echanges">limites connues</Link>.
+      </p>
+      <h3>Puis-je utiliser mes fichiers .py ?</h3>
+      <p>
+        Oui, en les important : un fichier <code>outils.py</code> placé dans le dossier du projet s'importe avec{" "}
+        <code>importer outils</code>. La commande <code>feron</code> n'exécute pas directement un fichier Python.
       </p>
 
       <h2>Le site et le code</h2>
@@ -58,10 +137,15 @@ export default function Questions() {
         Non. L'interpréteur est téléchargé une fois, puis tout s'exécute dans votre navigateur. Un lien de partage
         contient le programme dans l'adresse elle-même, dans une partie que le navigateur n'envoie pas au serveur.
       </p>
-      <h3>Le code source est-il ouvert ?</h3>
+      <h3>Pourquoi importer échoue-t-il dans la console du site ?</h3>
       <p>
-        Oui, sous licence MIT, dans le <a href={DEPOT}>dépôt GitHub</a>. Vous pouvez le lire, le modifier et le
-        réutiliser.
+        Le navigateur n'a ni Python ni vos fichiers. Les programmes qui importent un module s'exécutent sur votre
+        ordinateur.
+      </p>
+      <h3>Et si le projet s'arrêtait ?</h3>
+      <p>
+        Le code source est ouvert, sous licence MIT, dans le <a href={DEPOT}>dépôt GitHub</a>. Chacun peut le copier, le
+        corriger et continuer. Une version déjà installée continue de fonctionner.
       </p>
       <h3>Comment signaler un problème ?</h3>
       <p>

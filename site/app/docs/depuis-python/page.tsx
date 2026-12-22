@@ -1,90 +1,143 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
+import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Venir de Python",
-  description: "Ce qui reste pareil, ce qui change et les pièges à éviter quand on passe de Python à Feron.",
+  description: "Ce qui reste pareil, ce qui change et ce qui n'existe pas quand on passe de Python à Feron.",
 };
 
+const ECRITURES = [
+  ["`if` / `elif` / `else`", "`si` / `sinon si` / `sinon`"],
+  ["`for x in l:`", "`pour x dans l:`"],
+  ["`while a < b:`", "`tant que a < b:`"],
+  ["`def f(x):`", "`fonction f(x):`"],
+  ["`lambda x: x + 1`", "`fonction(x): x + 1`"],
+  ["`class B(A):`", "`classe B(A):`"],
+  ["`def __init__(self, x):`", "`fonction __créer__(soi, x):`"],
+  ["`super().__init__(x)`", "`parent().__créer__(x)`"],
+  ["`try` / `except E as e` / `finally`", "`essayer` / `sauf E comme e` / `finalement`"],
+  ["`raise ValueError(\"...\")`", "`échouer(ErreurValeur(\"...\"))`"],
+  ["`with open(p) as f:`", "`avec ouvrir(p) comme f:`"],
+  ["`from m import f as g`", "`depuis m importer f comme g`"],
+  ["`x not in l`", "`non x dans l`"],
+  ["`x is None`", "`x == rien`"],
+  ["`pass`", "`rien`"],
+  ["`del d[k]`", "`supprimer d[k]`"],
+  ["`print(a, b, sep=\"-\", end=\"\")`", "`afficher(a, b, séparateur=\"-\", fin=\"\")`"],
+  ["`sorted(l, key=f, reverse=True)`", "`trier(l, clé=f, inverse=vrai)`"],
+];
+
 const DIFFERENCES = [
-  ["Mots-clés", "if, for, while, def", "si, pour, tant que, fonction"],
-  ["Booléens", "True, False, None", "vrai, faux, rien"],
-  ["Affichage", "print(x)", "afficher(x)"],
-  ["Entiers", "Taille illimitée", "64 bits, avec une erreur en cas de dépassement"],
-  ["Booléens et nombres", "True + 1 donne 2", "Erreur de type"],
+  ["Entiers", "Taille illimitée", "64 bits, avec une erreur au-delà. Dans un programme qui utilise Python, la limite disparaît"],
+  ["Booléens et nombres", "`True + 1` vaut 2", "Erreur de type, et `vrai == 1` est faux"],
+  ["Infini", "`1e308 * 10` vaut `inf`", "Erreur de calcul"],
+  ["Arrondi", "`round(2.5)` vaut 2", "`arrondir(2.5)` vaut 3"],
+  ["Recherche", "`l.index(x)` échoue si x manque", "`l.position(x)` donne `rien`"],
+  ["Retrait", "`l.remove(x)` enlève une valeur", "`l.retirer(rang)` enlève un rang, comme `pop`"],
+  ["Énumérer, associer", "`enumerate` et `zip` calculent à la demande", "`énumérer` et `associer` donnent une liste"],
+  ["Compréhension entre parenthèses", "Un générateur", "Une liste"],
   ["Indentation", "Espaces ou tabulations", "Espaces uniquement"],
-  ["Affectation", "x += 1", "x = x + 1"],
-  ["Erreurs", "except Exception as e", "sauf comme e, où e est le message"],
-  ["Absence", "x not in liste", "non x dans liste"],
-  ["Fichiers", ".py", ".feron"],
+  ["Blocs courts", "`if a: f()` tient sur une ligne", "Le bloc commence toujours à la ligne suivante"],
+  ["Affectation", "`a = b = 0`", "Une seule affectation par ligne"],
+];
+
+const ABSENTS = [
+  ["`yield` et les générateurs", "Retournez une liste"],
+  ["`global` et `nonlocal`", "Retournez la valeur, ou rangez-la dans un objet"],
+  ["Les ensembles `{1, 2}`", "Un dictionnaire ou une liste ; avec Python, `depuis builtins importer set`"],
+  ["`match` / `case`", "`si` / `sinon si`, ou un dictionnaire de fonctions"],
+  ["`assert`", "`si` puis `échouer`"],
+  ["`try` / `else`", "Placez la suite après le bloc `essayer`"],
+  ["`for` / `else`", "Une variable qui note le résultat"],
+  ["`[*a, *b]` et `{**a}`", "`a + b` et `dictionnaire(a)`"],
+  ["`a, *reste = l`", "`a = l[0]` puis `reste = l[1:]`"],
+  ["`from m import *`", "Nommez ce que vous importez"],
+  ["`f(a, /)`", "Tous les paramètres ordinaires acceptent leur nom"],
+  ["`f\"{x!r}\"` et `f\"{x=}\"`", "Écrivez le nom et la valeur vous-même"],
 ];
 
 export default function DepuisPython() {
   return (
     <>
       <h1>Venir de Python</h1>
-      <p className="chapo">Si vous lisez Python, vous lisez déjà Feron. Cette page résume ce qui change.</p>
-
-      <h2>Ce qui reste pareil</h2>
-      <ul>
-        <li>Les blocs se marquent par l'indentation, après un deux-points.</li>
-        <li>
-          Les priorités des opérateurs : <code>-3 ** 2</code> donne -9, dans les deux langages.
-        </li>
-        <li>
-          La division <code>/</code> donne un décimal, <code>//</code> arrondit vers le bas, <code>%</code> suit le signe
-          du diviseur.
-        </li>
-        <li>
-          Les comparaisons s'enchaînent. <code>et</code> et <code>ou</code> s'arrêtent dès que la réponse est connue.
-        </li>
-        <li>Un texte s'écrit entre guillemets simples ou doubles.</li>
-      </ul>
-      <Essai>{"afficher(-3 ** 2)\nafficher(-7 // 2, -7 % 2)\n1 < 2 < 3"}</Essai>
-
-      <h2>Ce qui change</h2>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Sujet</th>
-              <th>Python</th>
-              <th>Feron</th>
-            </tr>
-          </thead>
-          <tbody>
-            {DIFFERENCES.map(([sujet, python, feron]) => (
-              <tr key={sujet}>
-                <td>{sujet}</td>
-                <td>{python}</td>
-                <td>{feron}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p>
-        La liste complète des mots se trouve dans la page <Link href="/docs/mots-cles">Mots-clés</Link>, celle des
-        fonctions dans <Link href="/docs/fonctions-fournies">Fonctions fournies</Link>. Les classes, les compréhensions
-        de listes, les paramètres nommés et les générateurs n'existent pas en Feron.
+      <p className="chapo">
+        Si vous lisez Python, vous lisez déjà Feron. Cette page résume ce qui change, puis ce qui n'existe pas.
       </p>
 
+      <h2>Les mêmes idées, d'autres mots</h2>
+      <p>
+        Blocs par indentation, priorités des opérateurs, division entière, tranches, portée des variables, valeurs par
+        défaut calculées une seule fois : tout cela fonctionne comme en Python.
+      </p>
+      <Tableau titres={["Python", "Feron"]} lignes={ECRITURES} />
+      <p>
+        La liste complète est dans <Link href="/docs/mots-cles">Mots-clés</Link>,{" "}
+        <Link href="/docs/fonctions-fournies">Fonctions fournies</Link> et, pour les méthodes spéciales, dans{" "}
+        <Link href="/docs/classes">Classes et objets</Link>.
+      </p>
+
+      <h2>Le même mot, un autre comportement</h2>
+      <Tableau titres={["Sujet", "Python", "Feron"]} lignes={DIFFERENCES} />
+
+      <h2>Ce qui n'existe pas</h2>
+      <Tableau titres={["En Python", "En Feron"]} lignes={ABSENTS} />
+
+      <h2>Comparer un même programme</h2>
+      <p>Seuls les mots changent : la structure est la même, ligne à ligne.</p>
+      <Code langue="python" titre="Python">{`def mention(note):
+    if note >= 14:
+        return "bien"
+    elif note >= 10:
+        return "admis"
+    return "à revoir"
+
+notes = {"Awa": 16, "Boris": 9}
+for nom, note in sorted(notes.items()):
+    print(f"{nom} : {mention(note)}")`}</Code>
+      <Essai>{`fonction mention(note):
+    si note >= 14:
+        retourner "bien"
+    sinon si note >= 10:
+        retourner "admis"
+    retourner "à revoir"
+
+notes = {"Awa": 16, "Boris": 9}
+pour nom, note dans trier(notes.éléments()):
+    afficher(f"{nom} : {mention(note)}")`}</Essai>
+
       <h2>Les réflexes à perdre</h2>
-      <h3>Écrire True au lieu de vrai</h3>
-      <p>Feron reconnaît l'habitude et propose le bon mot.</p>
-      <Essai>{"True"}</Essai>
-      <h3>Appeler une fonction Python</h3>
-      <p>Les fonctions et les méthodes ont un nom français. Feron le rappelle.</p>
-      <Essai>{'notes = [12, 9]\nnotes.append(15)'}</Essai>
+      <h3>Écrire un mot Python</h3>
+      <p>Feron reconnaît l'habitude et donne le bon mot.</p>
+      <Essai>{"for x in [1, 2]:\n    print(x)"}</Essai>
+      <h3>Appeler une méthode par son nom anglais</h3>
+      <p>
+        Les méthodes des textes, des listes et des dictionnaires ont un nom français. Dans un programme qui utilise
+        Python, les noms anglais marchent aussi.
+      </p>
+      <Essai>{"notes = [12, 9]\nnotes.append(15)"}</Essai>
       <h3>Additionner un booléen</h3>
-      <p>En Python, True vaut 1. Feron refuse ce mélange, car il cache souvent une erreur.</p>
-      <Essai>{"1 + vrai"}</Essai>
-      <h3>Compter sur des entiers sans limite</h3>
-      <p>Un entier Feron tient sur 64 bits. Au-delà, vous obtenez une erreur claire, jamais un résultat faux.</p>
-      <Essai>{"2 ** 63"}</Essai>
-      <p>Pour un très grand nombre, passez en décimal :</p>
-      <Essai>{"2.0 ** 100"}</Essai>
+      <p>
+        En Python, <code>True</code> vaut 1. Feron refuse ce mélange, qui cache souvent une erreur. Pour compter,
+        filtrez.
+      </p>
+      <Essai>{"notes = [12, 9, 17]\nafficher(longueur([n pour n dans notes si n >= 10]))\nsomme([n >= 10 pour n dans notes])"}</Essai>
+
+      <h2>Passer de Feron à Python</h2>
+      <p>
+        Le chemin inverse est tout aussi court. Qui a appris les boucles, les fonctions et les classes en Feron retrouve
+        les mêmes en Python : il reste à apprendre une trentaine de mots, dans les tableaux ci-dessus. Il n'y a pas
+        d'outil qui convertit un programme Feron en programme Python.
+      </p>
+
+      <h2>Vos bibliothèques restent là</h2>
+      <p>
+        Les bibliothèques Python s'importent avec leurs propres noms : <code>np.array</code> reste{" "}
+        <code>np.array</code>. Voir <Link href="/docs/python">Utiliser une bibliothèque</Link>. En revanche, un fichier{" "}
+        <code>.py</code> ne s'exécute pas avec la commande <code>feron</code>.
+      </p>
     </>
   );
 }

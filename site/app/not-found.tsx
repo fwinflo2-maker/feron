@@ -8,10 +8,15 @@ export default function Introuvable() {
     <div className="page">
       <div className="cadre">
         <h1>Cette page n'existe pas.</h1>
-        <p>L'adresse a peut-être changé. Tout le contenu est accessible depuis la documentation.</p>
-        <Link className="bouton" href="/docs">
-          Ouvrir la documentation
-        </Link>
+        <p>L'adresse est peut-être mal écrite, ou la page a été déplacée.</p>
+        <div className="actions">
+          <Link className="bouton" href="/">
+            Retourner à l'accueil
+          </Link>
+          <Link className="bouton contour sur-blanc" href="/docs">
+            Ouvrir la documentation
+          </Link>
+        </div>
       </div>
     </div>
   );

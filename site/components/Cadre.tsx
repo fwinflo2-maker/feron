@@ -7,20 +7,22 @@ import { DEPOT, DOCS } from "@/lib/site";
 import { Logo } from "./Logo";
 
 const LIENS = [
+  { href: "/pourquoi", titre: "Pourquoi Feron" },
   { href: "/visite", titre: "Visite guidée" },
   { href: "/docs", titre: "Documentation" },
   { href: "/exemples", titre: "Exemples" },
   { href: "/atelier", titre: "Atelier" },
   { href: "/console", titre: "Console" },
-  { href: "/#createur", titre: "Créateur" },
   { href: DEPOT, titre: "GitHub" },
 ];
 
 // L'accueil se passe de barre et de menu : quelques liens suffisent, les
 // autres pages sont dans le pied de page.
 const LIENS_ACCUEIL = [
+  { href: "/pourquoi", titre: "Pourquoi" },
+  { href: "/#installer", titre: "Installer" },
   { href: "/visite", titre: "Visite" },
-  { href: "/docs", titre: "Docs" },
+  { href: "/docs", titre: "Documentation" },
   { href: "/console", titre: "Console" },
   { href: DEPOT, titre: "GitHub" },
 ];
@@ -32,7 +34,7 @@ function EnTeteAccueil() {
         <Logo clair />
         <nav aria-label="Navigation principale">
           {LIENS_ACCUEIL.map((l) => (
-            <Link key={l.href} href={l.href}>
+            <Link key={l.href} href={l.href} data-lien={l.titre}>
               {l.titre}
             </Link>
           ))}

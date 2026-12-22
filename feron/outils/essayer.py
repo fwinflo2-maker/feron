@@ -1,0 +1,77 @@
+"""Exécute les programmes de python/essais et compare leur sortie.
+
+Chaque programme se sert de vraies bibliothèques ; celles qui manquent font
+sauter les programmes qui les demandent, sauf avec --tout.
+
+    python outils/essayer.py [--ecrire] [noms...]
+"""
+
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+RACINE = Path(__file__).resolve().parent.parent
+ESSAIS = RACINE / "python" / "essais"
+FERON = Path(os.environ.get("FERON") or RACINE / "target" / "feron" / ("feron.exe" if os.name == "nt" else "feron"))
+
+
+def executer(programme):
+    """Sortie du programme, suivie de son code quand ce n'est pas 0."""
+    with tempfile.TemporaryDirectory() as dossier:
+        fait = subprocess.run(
+            [FERON, programme],
+            cwd=dossier,
+            env={**os.environ, "FERON_PYTHON": sys.executable, "PYTHONDONTWRITEBYTECODE": "1"},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=600,
+        )
+    texte = fait.stdout.decode("utf-8", "replace").replace("\r\n", "\n").replace(str(programme), programme.name)
+    # Journal interne de TensorFlow : il porte l'heure et change à chaque fois.
+    texte = re.sub(r"^(WARNING: All log messages before absl|I\d{4} ).*\n", "", texte, flags=re.M)
+    return texte + (f"[code {fait.returncode}]\n" if fait.returncode else "")
+
+
+def manquantes(programme):
+    """Bibliothèques annoncées en première ligne : `# demande : numpy, flask`."""
+    premiere = programme.read_text(encoding="utf-8").splitlines()[0]
+    demande = re.match(r"# demande : (.+)", premiere)
+    noms = demande.group(1).split(", ") if demande else []
+    return [n for n in noms if importlib.util.find_spec({"scikit-learn": "sklearn"}.get(n, n)) is None]
+
+
+def main():
+    options = {a for a in sys.argv[1:] if a.startswith("--")}
+    choisis = [a for a in sys.argv[1:] if not a.startswith("--")]
+    programmes = [p for p in sorted(ESSAIS.glob("*.feron")) if not choisis or p.stem in choisis]
+    a_faire, echecs = [], 0
+    for p in programmes:
+        absentes = manquantes(p)
+        if absentes and "--tout" not in options:
+            print(f"sauté   {p.stem} : il manque {', '.join(absentes)}")
+        else:
+            a_faire.append(p)
+    with ThreadPoolExecutor(2) as fils:
+        for p, obtenu in zip(a_faire, fils.map(executer, a_faire)):
+            attendu = p.with_suffix(".attendu")
+            if "--ecrire" in options:
+                attendu.write_text(obtenu, encoding="utf-8", newline="\n")
+                print(f"écrit   {p.stem}")
+            elif obtenu == attendu.read_text(encoding="utf-8"):
+                print(f"réussi  {p.stem}")
+            else:
+                echecs += 1
+                print(f"ÉCHEC   {p.stem}\n--- obtenu\n{obtenu}--- attendu\n{attendu.read_text(encoding='utf-8')}")
+    print(f"{len(a_faire) - echecs} programmes réussis sur {len(a_faire)}")
+    return 1 if echecs or not a_faire else 0
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

@@ -1,8 +1,9 @@
 //! Console interactive : lit une instruction, l'exécute, montre sa valeur.
 //! Les variables et les fonctions restent connues jusqu'à la fermeture.
 
-use crate::{Contexte, Session};
-use std::io::{self, BufRead, Write};
+use crate::erreurs::Genre;
+use crate::Session;
+use std::io;
 
 const AIDE: &str = "\
 Écrivez une expression ou une instruction puis Entrée, par exemple : 2 + 3 * 4
@@ -10,14 +11,13 @@ Un bloc (si, pour, fonction...) se termine par une ligne vide.
   :aide      montre cette aide
   :quitter   ferme la console";
 
-/// Lance la console jusqu'à `:quitter` ou la fin de l'entrée.
-pub fn lancer(entree: &mut dyn BufRead, sortie: &mut dyn Write) -> io::Result<()> {
-    writeln!(
-        sortie,
-        "Feron {}. Tapez :aide ou :quitter.",
+/// Lance la console jusqu'à `:quitter` ou la fin de l'entrée, et renvoie le
+/// code de sortie.
+pub fn lancer(session: &mut Session) -> io::Result<i32> {
+    session.ecrire(&format!(
+        "Feron {}. Tapez :aide ou :quitter.\n",
         env!("CARGO_PKG_VERSION")
-    )?;
-    let mut session = Session::default();
+    ))?;
     let mut source = String::new();
     loop {
         let invite = if source.is_empty() {
@@ -25,26 +25,31 @@ pub fn lancer(entree: &mut dyn BufRead, sortie: &mut dyn Write) -> io::Result<()
         } else {
             "  ...> "
         };
-        write!(sortie, "{invite}")?;
-        sortie.flush()?;
-
-        let mut octets = Vec::new();
-        let fin = entree.read_until(b'\n', &mut octets)? == 0;
+        let lue = match session.demander(invite) {
+            Ok(lue) => lue,
+            // Ctrl+C abandonne la saisie sans fermer la console.
+            Err(cause) if cause.kind() == io::ErrorKind::Interrupted => {
+                session.ecrire("\n")?;
+                source.clear();
+                continue;
+            }
+            Err(cause) => return Err(cause),
+        };
+        let fin = lue.is_none();
         if fin {
-            writeln!(sortie)?;
+            session.ecrire("\n")?;
         }
-        // Une saisie qui n'est pas de l'UTF-8 ne doit pas fermer la console.
-        let ligne = String::from_utf8_lossy(&octets);
+        let ligne = lue.unwrap_or_default();
         let ligne = ligne.trim_end_matches(['\n', '\r']);
         let vide = ligne.trim().is_empty();
 
         if source.is_empty() {
             match ligne.trim() {
-                "" if fin => return Ok(()),
+                "" if fin => return Ok(0),
                 "" => continue,
-                ":quitter" => return Ok(()),
+                ":quitter" => return Ok(0),
                 ":aide" => {
-                    writeln!(sortie, "{AIDE}")?;
+                    session.ecrire(&format!("{AIDE}\n"))?;
                     continue;
                 }
                 _ => {}
@@ -54,28 +59,32 @@ pub fn lancer(entree: &mut dyn BufRead, sortie: &mut dyn Write) -> io::Result<()
         }
         source.push_str(ligne);
 
-        let analyse = crate::analyser(&source);
+        let analyse = session.analyser(&source);
         if !vide && continue_ensuite(&source, analyse.as_ref().err()) {
             continue;
         }
-        let resultat = analyse.and_then(|programme| {
-            let contexte = Contexte {
-                sortie: &mut *sortie,
-                entree: Some(&mut *entree),
-                tours_max: u64::MAX,
-            };
-            session.executer_arbre(programme, &source, contexte)
-        });
+        let resultat = analyse
+            .and_then(|programme| session.executer_arbre(programme, &source))
+            .and_then(|valeur| match valeur {
+                Some(v) if !v.est_rien() => session.representation(&v).map(Some),
+                _ => Ok(None),
+            });
         match resultat {
-            Ok(Some(valeur)) if !valeur.est_rien() => {
-                writeln!(sortie, "{}", valeur.representation())?;
+            Ok(Some(texte)) => session.ecrire(&format!("{texte}\n"))?,
+            Ok(None) => {}
+            Err(erreur) => {
+                if let Some(code) = erreur.code_de_sortie() {
+                    return Ok(i32::try_from(code).unwrap_or(1));
+                }
+                if erreur.genre == Genre::Sortie {
+                    return Err(io::Error::other(erreur.message));
+                }
+                session.ecrire(&format!("{}\n", erreur.afficher(&source, "console")))?;
             }
-            Ok(_) => {}
-            Err(erreur) => writeln!(sortie, "{}", erreur.afficher(&source, "console"))?,
         }
         source.clear();
         if fin {
-            return Ok(());
+            return Ok(0);
         }
     }
 }

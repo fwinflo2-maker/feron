@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Console } from "@/components/Console";
 
 export const metadata: Metadata = {
   title: "Console",
-  description: "Écrivez et exécutez du code Feron dans votre navigateur, et observez les jetons et l'arbre.",
+  description: "Écrivez et exécutez un programme Feron dans votre navigateur, puis partagez-le par un lien.",
 };
 
 export default function PageConsole() {
@@ -12,8 +13,13 @@ export default function PageConsole() {
       <div className="cadre">
         <h1>Console</h1>
         <p>
-          Écrivez un programme et exécutez-le ; la valeur de sa dernière ligne s'affiche aussi. Les vues Jetons et Arbre montrent comment l'interpréteur a compris votre
-          programme. Votre code reste sur votre appareil ; Partager crée un lien qui le contient.
+          Écrivez un programme, puis exécutez-le. Si sa dernière ligne est une expression, sa valeur s'affiche aussi.
+          Les vues Jetons et Arbre montrent comment l'interpréteur a lu votre programme. Votre code reste sur votre
+          appareil ; Partager crée un lien qui le contient.
+        </p>
+        <p>
+          La console n'ouvre pas de fichiers et n'importe pas de bibliothèques Python. Pour cela,{" "}
+          <Link href="/#installer">installez Feron</Link>.
         </p>
         <Console lignes={10} partage />
       </div>

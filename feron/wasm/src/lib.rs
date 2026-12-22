@@ -7,11 +7,11 @@
 
 use feron::ast::Arbre;
 use feron::erreurs::Erreur;
-use feron::valeurs::Valeur;
 use feron::{lexer, parser, Contexte, Session};
 use std::cell::RefCell;
 use std::fmt::Write;
 use std::io;
+use std::rc::Rc;
 
 /// Tours de boucle et appels permis : une boucle sans fin s'arrête au bout de
 /// quelques secondes, avec un message et ce qu'elle avait déjà affiché.
@@ -50,15 +50,16 @@ pub extern "C" fn lire(position: u32) -> u32 {
 
 /// Garde ce que le programme affiche, jusqu'à une limite raisonnable pour une
 /// page web.
-#[derive(Default)]
-struct Ecran(Vec<u8>);
+#[derive(Default, Clone)]
+struct Ecran(Rc<RefCell<Vec<u8>>>);
 
 impl io::Write for Ecran {
     fn write(&mut self, octets: &[u8]) -> io::Result<usize> {
-        if self.0.len() + octets.len() > SORTIE_MAX {
+        let mut affiche = self.0.borrow_mut();
+        if affiche.len() + octets.len() > SORTIE_MAX {
             return Err(io::Error::other("le navigateur en montre 512 Kio au plus"));
         }
-        self.0.extend_from_slice(octets);
+        affiche.extend_from_slice(octets);
         Ok(octets.len())
     }
 
@@ -71,19 +72,20 @@ impl io::Write for Ecran {
 /// une erreur restent présentes.
 pub fn analyser(source: &str) -> String {
     let mut json = String::from("{");
-    let mut affiche = Ecran::default();
-    let resultat = etapes(source, &mut json, &mut affiche);
+    let affiche = Ecran::default();
+    let resultat = etapes(source, &mut json, &affiche);
     json.push_str("\"sortie\":");
-    texte(&mut json, &String::from_utf8_lossy(&affiche.0));
+    texte(&mut json, &String::from_utf8_lossy(&affiche.0.borrow()));
     match resultat {
-        Ok(valeur) => {
-            if let Some(v) = valeur.filter(|v| !v.est_rien()) {
-                json.push_str(",\"valeur\":");
-                texte(&mut json, &v.representation());
-                json.push_str(",\"type\":");
-                texte(&mut json, v.nom_type());
-            }
+        Ok(None) => {}
+        Ok(Some((valeur, genre))) => {
+            json.push_str(",\"valeur\":");
+            texte(&mut json, &valeur);
+            json.push_str(",\"type\":");
+            texte(&mut json, &genre);
         }
+        // quitter() termine le programme sans erreur.
+        Err(e) if e.code_de_sortie().is_some() => {}
         Err(e) => {
             json.push_str(",\"erreur\":{\"genre\":");
             texte(&mut json, &e.genre.to_string());
@@ -106,7 +108,12 @@ pub fn analyser(source: &str) -> String {
     json
 }
 
-fn etapes(source: &str, json: &mut String, affiche: &mut Ecran) -> Result<Option<Valeur>, Erreur> {
+/// Renvoie la dernière valeur et son type, déjà écrits.
+fn etapes(
+    source: &str,
+    json: &mut String,
+    affiche: &Ecran,
+) -> Result<Option<(String, String)>, Erreur> {
     let jetons = lexer::decouper(source)?;
     json.push_str("\"jetons\":[");
     for (i, jeton) in jetons.iter().enumerate() {
@@ -128,12 +135,14 @@ fn etapes(source: &str, json: &mut String, affiche: &mut Ecran) -> Result<Option
     }
     json.push_str("],");
 
-    let contexte = Contexte {
-        sortie: affiche,
-        entree: None,
+    let mut session = Session::nouvelle(Contexte {
         tours_max: TOURS_MAX,
-    };
-    Session::default().executer_arbre(programme, source, contexte)
+        ..Contexte::nouveau(affiche.clone())
+    });
+    match session.executer_arbre(programme, source)? {
+        Some(v) if !v.est_rien() => Ok(Some((session.representation(&v)?, v.nom_type()))),
+        _ => Ok(None),
+    }
 }
 
 fn arbre(json: &mut String, a: &Arbre) {

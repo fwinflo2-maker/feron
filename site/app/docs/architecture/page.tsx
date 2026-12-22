@@ -1,26 +1,36 @@
+import { statSync } from "node:fs";
+import { join } from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Architecture } from "@/components/Architecture";
 import { Code } from "@/components/Code";
+import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Architecture",
   description: "Comment l'interpréteur Feron transforme un texte en résultat : lexer, parser, arbre, évaluateur.",
 };
+export const dynamic = "force-static";
 
 const MODULES = [
-  ["lexer", "Découpe le texte en jetons, gère l'indentation"],
-  ["parser", "Vérifie la grammaire, applique les priorités, construit l'arbre"],
-  ["ast", "Définit l'arbre syntaxique"],
-  ["portee", "Trouve où vit chaque variable, avant l'exécution"],
-  ["valeurs", "Définit les types : nombres, textes, listes, dictionnaires"],
-  ["internes", "Contient les fonctions et les méthodes fournies"],
-  ["eval", "Parcourt l'arbre, exécute les instructions et calcule les valeurs"],
-  ["erreurs", "Met en forme la ligne, la colonne, l'extrait et l'aide"],
-  ["repl", "Console interactive"],
+  ["`lexer`", "Découpe le texte en jetons, gère l'indentation"],
+  ["`parser`", "Vérifie la grammaire, applique les priorités, construit l'arbre"],
+  ["`ast`", "Définit l'arbre syntaxique"],
+  ["`portee`", "Trouve où vit chaque variable, avant l'exécution"],
+  ["`eval`", "Parcourt l'arbre, exécute les instructions et les appels"],
+  ["`operations`", "Calcule, compare et lit les éléments des collections"],
+  ["`valeurs`", "Définit les types : nombres, textes, listes, dictionnaires"],
+  ["`objets`", "Gère les classes, les objets, les attributs et les modules"],
+  ["`internes`", "Contient les fonctions et les méthodes fournies"],
+  ["`format`", "Met en forme les textes `f\"...\"`"],
+  ["`monde`", "Relie le programme à l'écran, au clavier, aux fichiers et à Python"],
+  ["`erreurs`", "Met en forme la ligne, la colonne, l'extrait et l'aide"],
+  ["`repl`", "Console interactive"],
+  ["`projet`, `python`", "Créent un projet, installent des bibliothèques, trouvent Python"],
 ];
 
 export default function PageArchitecture() {
+  const poids = Math.round(statSync(join(process.cwd(), "public/feron.wasm")).size / 1024);
   return (
     <>
       <h1>Architecture</h1>
@@ -55,28 +65,26 @@ export default function PageArchitecture() {
       </div>
 
       <h2>Les modules Rust</h2>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Module</th>
-              <th>Rôle</th>
-            </tr>
-          </thead>
-          <tbody>
-            {MODULES.map(([nom, role]) => (
-              <tr key={nom}>
-                <td>
-                  <code>{nom}</code>
-                </td>
-                <td>{role}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Tableau titres={["Module", "Rôle"]} lignes={MODULES} />
 
-      <h2>Pourquoi l'interpréteur ne plante pas</h2>
+      <h2>Le lien avec Python</h2>
+      <p>
+        Avant de lancer un programme, Feron regarde s'il a besoin de Python : import d'une bibliothèque,{" "}
+        <code>ouvrir</code>, <code>attendre</code>. Sinon, Python n'est pas démarré.
+      </p>
+      <p>
+        Quand il en a besoin, la commande <code>feron</code> trouve le Python du projet et lui fait charger un second
+        fichier, le pont. Ce pont contient le même interpréteur Rust, relié à CPython par{" "}
+        <a href="https://pyo3.rs">PyO3</a>. Les deux langages travaillent alors dans le même programme : un tableau NumPy
+        reste à sa place, et Feron le désigne sans le recopier.
+      </p>
+      <p>
+        Pourquoi CPython et pas PyPy ? Les bibliothèques de calcul sont écrites pour l'interface C de CPython. Avec un
+        autre interpréteur, beaucoup ne fonctionneraient pas. Les règles de conversion sont dans{" "}
+        <Link href="/docs/python-echanges">Échanges et limites</Link>.
+      </p>
+
+      <h2>Ce qui protège des plantages</h2>
       <ul>
         <li>Le code « unsafe » est interdit à la compilation dans le noyau.</li>
         <li>Les débordements, les divisions par zéro et les mélanges de types deviennent des erreurs Feron.</li>
@@ -86,7 +94,7 @@ export default function PageArchitecture() {
 
       <h2>Dans le navigateur</h2>
       <p>
-        La console de ce site utilise le même code Rust, compilé en WebAssembly. Le module pèse environ 330 Ko et
+        La console de ce site utilise le même code Rust, compilé en WebAssembly. Le module pèse {poids} Ko et
         s'exécute entièrement sur votre appareil.
       </p>
     </>

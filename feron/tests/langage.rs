@@ -1,6 +1,7 @@
 //! Comportement du langage, de bout en bout.
 
 use feron::erreurs::{Erreur, Genre};
+use feron::monde::{lire_ligne, Memoire};
 use feron::{repl, Contexte, Session};
 
 fn valeur(source: &str) -> Result<String, Erreur> {
@@ -373,11 +374,10 @@ fn verifier_programmes_formes() {
             }
         }
         let contexte = Contexte {
-            sortie: &mut std::io::sink(),
-            entree: None,
             tours_max: 60,
+            ..Contexte::nouveau(std::io::sink())
         };
-        match Session::default().executer(&source, contexte) {
+        match Session::nouvelle(contexte).executer(&source) {
             Ok(_) => reussis += 1,
             Err(e) => {
                 let lignes = source.split('\n').count();
@@ -391,9 +391,14 @@ fn verifier_programmes_formes() {
 }
 
 fn console(entree: &str) -> String {
-    let mut sortie = Vec::new();
-    repl::lancer(&mut entree.as_bytes(), &mut sortie).unwrap();
-    String::from_utf8(sortie).unwrap()
+    let sortie = Memoire::default();
+    let mut entree = std::io::Cursor::new(entree.to_string());
+    let contexte = Contexte {
+        entree: Some(Box::new(move || lire_ligne(&mut entree))),
+        ..Contexte::nouveau(sortie.clone())
+    };
+    repl::lancer(&mut Session::nouvelle(contexte)).unwrap();
+    String::from_utf8(sortie.octets()).unwrap()
 }
 
 #[test]

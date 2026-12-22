@@ -47,7 +47,7 @@ export async function construirePlan(source: string, executer: Executer): Promis
   if (total.jetons)
     etapes.push({
       genre: "jetons",
-      titre: "Le lexer découpe",
+      titre: "Le texte est découpé",
       texte: "Les caractères se regroupent en jetons. Chacun reçoit une famille : nombre, symbole, mot-clé.",
     });
   if (!total.arbres?.length) {
@@ -99,7 +99,7 @@ export async function construirePlan(source: string, executer: Executer): Promis
 
   etapes.push({
     genre: "arbre",
-    titre: "Le parser construit",
+    titre: "L'arbre est construit",
     texte: noeuds.length === 1
       ? "Un seul jeton porte une valeur : l'arbre n'a qu'un nœud."
       : pieces.some((p) => p.famille === "symbole" && p.texte === "(") && !noeuds.some(estAppel)

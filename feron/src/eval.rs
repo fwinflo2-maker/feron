@@ -1,27 +1,23 @@
-//! Exécution de l'arbre : instructions, appels, calculs et comparaisons.
+//! Exécution de l'arbre : instructions, appels et évaluation.
 //!
 //! Aucun programme ne peut interrompre l'interpréteur : les débordements, les
 //! mélanges de types, les rangs hors limites et la récursion sans fin
 //! deviennent des erreurs Feron, que `essayer` peut rattraper.
 
 use crate::ast::{
-    Action, Adresse, Bloc, Cible, Definition, Expression, Instruction, Noeud, OpBinaire,
-    OpComparaison, OpUnaire, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Essai, Expression, Instruction,
+    Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
-use crate::internes::{equivalent, mauvais_nombre, ordre_ou_erreur, proche};
-use crate::portee::Globales;
-use crate::valeurs::{egal, Case, Cle, Dico, Fonction, Intervalle, Liste, Tuple, Valeur};
-use crate::valeurs::{ELEMENTS_MAX, TEXTE_MAX};
-use crate::Contexte;
-use std::cmp::Ordering;
-use std::io::{BufRead, Write};
+use crate::internes::{equivalent, mauvais_nombre, proche, Interne, FONCTIONS_PYTHON};
+use crate::monde::{Module, Monde, Nommee, Pont};
+use crate::operations::cle;
+use crate::parser::nom_affiche;
+pub(crate) use crate::valeurs::Resultat;
+use crate::valeurs::{Case, Dico, Fonction, Intervalle, Liste, Tuple, Valeur};
+use std::cell::RefCell;
 use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
-
-/// L'erreur est rangée hors de la pile : les résultats restent petits et les
-/// appels imbriqués prennent moins de place.
-pub(crate) type Resultat<T> = Result<T, Box<Erreur>>;
 
 /// Place disponible pour les appels imbriqués. L'unité est un niveau de
 /// l'arbre d'une fonction ; [`crate::PILE`] est calculée pour la contenir.
@@ -34,19 +30,41 @@ pub(crate) const PLACE_MAX: usize = 4_000;
 const PLACE_APPEL: usize = 3;
 
 /// Ce qui suit une instruction.
-enum Flux {
+pub(crate) enum Flux {
     Suite,
     Arreter,
     Continuer,
     Retour(Valeur),
 }
 
-pub struct Evaluateur<'s, 'g> {
-    pub(crate) sortie: &'s mut dyn Write,
-    pub(crate) entree: Option<&'s mut dyn BufRead>,
-    globales: &'g mut Globales,
-    /// Tours de boucle et appels encore permis.
-    tours: u64,
+/// Valeurs données à une fonction.
+#[derive(Default)]
+pub struct Donnees {
+    pub positions: Vec<Valeur>,
+    pub nommes: Vec<Nommee>,
+}
+
+impl Donnees {
+    pub fn simples(positions: Vec<Valeur>) -> Self {
+        Self {
+            positions,
+            nommes: Vec::new(),
+        }
+    }
+}
+
+/// Ce qu'une compréhension ou une classe accumule pendant son exécution.
+enum Recolte {
+    Liste(Vec<Valeur>),
+    Dictionnaire(Valeur),
+    /// Types des attributs ; le nombre est le début des variables de la classe.
+    Classe(usize, Vec<Nommee>),
+}
+
+pub struct Evaluateur {
+    pub(crate) monde: Rc<Monde>,
+    /// Module du code en cours.
+    pub(crate) module: Rc<Module>,
     /// Variables locales de tous les appels en cours, bout à bout.
     locales: Vec<Option<Valeur>>,
     /// Début des variables de l'appel courant.
@@ -54,19 +72,41 @@ pub struct Evaluateur<'s, 'g> {
     /// Variables que l'appel courant partage avec d'autres fonctions.
     cases: Vec<Case>,
     place: usize,
+    /// Adresse sous laquelle il faut changer de pile ; 0 si `place` suffit.
+    plancher: usize,
+    recoltes: Vec<Recolte>,
+    /// Erreurs traitées par les blocs `sauf` en cours.
+    pub(crate) traitees: Vec<Erreur>,
 }
 
-impl<'s, 'g> Evaluateur<'s, 'g> {
-    pub fn nouveau(contexte: Contexte<'s>, globales: &'g mut Globales) -> Self {
+/// Adresse approximative du sommet de la pile.
+#[inline(never)]
+fn sommet() -> usize {
+    let repere = 0_u8;
+    std::hint::black_box(std::ptr::from_ref(&repere)) as usize
+}
+
+/// Donne un endroit à une erreur venue de Python ou d'une comparaison.
+pub(crate) fn situe<T>(resultat: Resultat<T>, e: Etendue) -> Resultat<T> {
+    resultat.map_err(|mut erreur| {
+        erreur.situer(e);
+        erreur
+    })
+}
+
+impl Evaluateur {
+    pub fn nouveau(monde: Rc<Monde>, module: Rc<Module>) -> Self {
+        let plancher = monde.pont.as_ref().map_or(0, |p| p.plancher());
         Self {
-            sortie: contexte.sortie,
-            entree: contexte.entree,
-            globales,
-            tours: contexte.tours_max,
+            monde,
+            module,
             locales: Vec::new(),
             base: 0,
             cases: Vec::new(),
             place: 0,
+            plancher,
+            recoltes: Vec::new(),
+            traitees: Vec::new(),
         }
     }
 
@@ -85,9 +125,53 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         Ok(derniere)
     }
 
+    /// Appelle une valeur depuis Python. `defaut` sert aux valeurs qui
+    /// n'appartiennent à aucun module.
+    pub fn rappeler(f: &Valeur, defaut: &Rc<Module>, donnees: Donnees) -> Resultat<Valeur> {
+        let module = match f {
+            Valeur::Fonction(f) => &f.module,
+            _ => defaut,
+        };
+        let Some(monde) = module.monde.upgrade() else {
+            return Err(Erreur::ailleurs(Genre::Interruption, "le programme est terminé").into());
+        };
+        // Sans ligne : c'est Python qui appelle.
+        let nulle_part = Etendue::nouvelle(0, 0, 0);
+        let mut evaluateur = Self::nouveau(monde, module.clone());
+        match f {
+            // Une fonction asynchrone est appelée ici pour exécuter son corps.
+            Valeur::Fonction(f) => evaluateur.appeler_fonction(f, donnees, nulle_part),
+            autre => evaluateur.appeler(autre, donnees, nulle_part),
+        }
+    }
+
+    pub(crate) fn pont(&self) -> Option<Rc<dyn Pont>> {
+        self.monde.pont.clone()
+    }
+
+    /// Le pont, ou une erreur si le programme s'exécute sans Python.
+    pub(crate) fn pont_requis(&self, quoi: &str, e: Etendue) -> Resultat<Rc<dyn Pont>> {
+        self.pont().ok_or_else(|| {
+            Erreur::nouvelle(Genre::Import, format!("{quoi} a besoin de Python"), e)
+                .avec_aide("tapez « feron python » pour savoir comment l'installer")
+                .into()
+        })
+    }
+
     /// À appeler à chaque tour de boucle et à chaque appel.
+    #[inline]
     pub(crate) fn tour(&mut self, e: Etendue) -> Resultat<()> {
-        if self.tours == 0 {
+        let reste = self.monde.tours.get();
+        if reste & 1023 == 0 {
+            self.souffler(reste, e)?;
+        }
+        self.monde.tours.set(reste.wrapping_sub(1));
+        Ok(())
+    }
+
+    #[inline(never)]
+    fn souffler(&mut self, reste: u64, e: Etendue) -> Resultat<()> {
+        if reste == 0 {
             return Err(Erreur::nouvelle(
                 Genre::Interruption,
                 "le programme a été arrêté : il dure trop longtemps",
@@ -96,11 +180,13 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             .avec_aide("vérifiez que chaque boucle finit par s'arrêter")
             .into());
         }
-        self.tours -= 1;
-        Ok(())
+        match self.pont() {
+            Some(pont) => situe(pont.respirer(), e),
+            None => Ok(()),
+        }
     }
 
-    fn bloc(&mut self, instructions: &Bloc) -> Resultat<Flux> {
+    pub(crate) fn bloc(&mut self, instructions: &Bloc) -> Resultat<Flux> {
         for instruction in instructions {
             match self.instruction(instruction)? {
                 Flux::Suite => {}
@@ -119,9 +205,10 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
                 let valeur = self.evaluer(e)?;
                 self.affecter(cible, valeur)?;
             }
+            Action::Modifier(cible, op, e) => self.modifier(cible, *op, e, i.etendue)?,
             Action::Si(branches, sinon) => {
                 for (condition, corps) in branches {
-                    if self.evaluer(condition)?.est_vrai() {
+                    if self.condition(condition)? {
                         return self.bloc(corps);
                     }
                 }
@@ -130,7 +217,7 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
                 }
             }
             Action::TantQue(condition, corps) => {
-                while self.evaluer(condition)?.est_vrai() {
+                while self.condition(condition)? {
                     self.tour(i.etendue)?;
                     match self.bloc(corps)? {
                         Flux::Suite | Flux::Continuer => {}
@@ -142,27 +229,79 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             Action::Pour(cible, e, corps) => return self.pour(cible, e, corps, i.etendue),
             Action::Arreter => return Ok(Flux::Arreter),
             Action::Continuer => return Ok(Flux::Continuer),
-            Action::Fonction(variable, definition) => self.definir(variable, definition),
             Action::Retourner(None) => return Ok(Flux::Retour(Rien)),
             Action::Retourner(Some(e)) => return Ok(Flux::Retour(self.evaluer(e)?)),
-            Action::Essayer(corps, nom, sauf) => {
-                let taille = self.locales.len();
-                match self.bloc(corps) {
-                    // Une sortie fermée ou un arrêt demandé de l'extérieur
-                    // doivent terminer le programme.
-                    Err(e) if !matches!(e.genre, Genre::Interruption | Genre::Sortie) => {
-                        self.locales.truncate(taille);
-                        if let Some(variable) = nom {
-                            self.ranger(variable, Valeur::texte(e.message.as_str()));
-                        }
-                        drop(e);
-                        return self.bloc(sauf);
-                    }
-                    autre => return autre,
-                }
-            }
+            Action::Essayer(essai) => return self.essayer(essai, i.etendue),
+            Action::Avec(ressources, corps) => return self.avec(ressources, corps),
+            Action::Recolter(a, b) => self.recolter(a, b.as_ref())?,
+            autre => self.definir(autre, i.etendue)?,
         }
         Ok(Flux::Suite)
+    }
+
+    /// Les instructions qui définissent un nom.
+    #[inline(never)]
+    fn definir(&mut self, action: &Action, e: Etendue) -> Resultat<()> {
+        match action {
+            Action::Annotation(variable, annotation, valeur) => {
+                if let Some(valeur) = valeur {
+                    let valeur = self.evaluer(valeur)?;
+                    self.ranger(variable, valeur);
+                }
+                // Le type d'un attribut sert à des bibliothèques Python ;
+                // celui d'une variable ordinaire n'est là que pour le lecteur.
+                let base = self.base;
+                if self.monde.pont.is_some()
+                    && matches!(self.recoltes.last(), Some(Recolte::Classe(b, _)) if *b == base)
+                {
+                    let annotation = self.evaluer(annotation)?;
+                    if let Some(Recolte::Classe(_, types)) = self.recoltes.last_mut() {
+                        types.push((variable.nom.clone(), annotation));
+                    }
+                }
+            }
+            Action::Supprimer(cibles) => {
+                for cible in cibles {
+                    self.supprimer(cible, e)?;
+                }
+            }
+            Action::Fonction(variable, definition) => {
+                let fonction = self.creer_fonction(definition)?;
+                let fonction = self.decorer(&definition.decorateurs, fonction)?;
+                self.ranger(variable, fonction);
+            }
+            Action::Classe(variable, d) => {
+                let donnees = self.donnees(&d.bases)?;
+                let (membres, annotations) = self.corps_de_classe(&d.definition, e)?;
+                let classe =
+                    self.creer_classe(&d.definition.nom, donnees, membres, annotations, e)?;
+                self.ranger(&d.secrete, classe.clone());
+                let classe = self.decorer(&d.definition.decorateurs, classe)?;
+                self.ranger(variable, classe);
+            }
+            Action::Importer(modules) => {
+                for m in modules {
+                    let module = self.importer(&m.module, m.renomme, m.etendue)?;
+                    self.ranger(&m.variable, module);
+                }
+            }
+            Action::Depuis(module, noms) => {
+                for (nom, variable) in noms {
+                    let valeur = self.importer_depuis(module, nom, e)?;
+                    self.ranger(variable, valeur);
+                }
+            }
+            _ => unreachable!("les autres actions sont traitées par instruction"),
+        }
+        Ok(())
+    }
+
+    fn condition(&mut self, e: &Expression) -> Resultat<bool> {
+        let valeur = self.evaluer(e)?;
+        match valeur.est_vrai() {
+            Some(vrai) => Ok(vrai),
+            None => self.vrai(&valeur, e.etendue),
+        }
     }
 
     #[inline(never)]
@@ -174,7 +313,8 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         etendue: Etendue,
     ) -> Resultat<Flux> {
         let valeur = self.evaluer(e)?;
-        for element in self.parcours(valeur, "pour", e.etendue)? {
+        let mut parcours = self.parcours(valeur, "pour", e.etendue)?;
+        while let Some(element) = parcours.suivant(e.etendue)? {
             self.tour(etendue)?;
             self.affecter(cible, element)?;
             match self.bloc(corps)? {
@@ -187,23 +327,215 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
     }
 
     #[inline(never)]
-    fn definir(&mut self, variable: &Variable, definition: &Rc<Definition>) {
+    fn essayer(&mut self, essai: &Essai, e: Etendue) -> Resultat<Flux> {
+        let taille = self.locales.len();
+        let resultat = match self.bloc(&essai.corps) {
+            // Une sortie fermée ou un arrêt demandé de l'extérieur doivent
+            // terminer le programme.
+            Err(erreur) if !matches!(erreur.genre, Genre::Interruption | Genre::Sortie) => {
+                self.locales.truncate(taille);
+                self.rattraper(essai, erreur, e)
+            }
+            autre => autre,
+        };
+        if let Some(corps) = &essai.finalement {
+            self.locales.truncate(taille);
+            match self.bloc(corps)? {
+                Flux::Suite => {}
+                autre => return Ok(autre),
+            }
+        }
+        resultat
+    }
+
+    fn rattraper(&mut self, essai: &Essai, erreur: Box<Erreur>, e: Etendue) -> Resultat<Flux> {
+        for sauf in &essai.saufs {
+            if let Some(types) = &sauf.types {
+                let valeur = self.evaluer(types)?;
+                if !self.correspond(&erreur, &valeur, types.etendue)? {
+                    continue;
+                }
+            }
+            if let Some(variable) = &sauf.nom {
+                // L'objet donné à échouer(), sinon un objet qui porte le message.
+                let valeur = match &erreur.exception {
+                    Some(exception) => exception.valeur.clone(),
+                    None => self.monde.erreur_en_objet(&erreur),
+                };
+                self.ranger(variable, valeur);
+            }
+            self.traitees.push(*erreur);
+            let resultat = self.bloc(&sauf.corps);
+            self.traitees.pop();
+            return situe(resultat, e);
+        }
+        Err(erreur)
+    }
+
+    #[inline(never)]
+    fn avec(&mut self, ressources: &[(Expression, Option<Cible>)], corps: &Bloc) -> Resultat<Flux> {
+        let Some(((ressource, cible), suite)) = ressources.split_first() else {
+            return self.bloc(corps);
+        };
+        let e = ressource.etendue;
+        let ressource = self.evaluer(ressource)?;
+        let ouverte = self.entrer(&ressource, e)?;
+        let taille = self.locales.len();
+        let resultat = match cible {
+            Some(cible) => self.affecter(cible, ouverte),
+            None => Ok(()),
+        }
+        .and_then(|()| self.avec(suite, corps));
+        self.locales.truncate(taille);
+        let absorbee = self.sortir(&ressource, resultat.as_ref().err().map(|e| &**e), e)?;
+        match resultat {
+            Err(_) if absorbee => Ok(Flux::Suite),
+            autre => autre,
+        }
+    }
+
+    fn recolter(&mut self, a: &Expression, b: Option<&Expression>) -> Resultat<()> {
+        let premiere = self.evaluer(a)?;
+        let Some(b) = b else {
+            if let Some(Recolte::Liste(valeurs)) = self.recoltes.last_mut() {
+                valeurs.push(premiere);
+                if valeurs.len() > crate::valeurs::ELEMENTS_MAX {
+                    return Err(crate::operations::trop_d_elements(a.etendue).into());
+                }
+            }
+            return Ok(());
+        };
+        let valeur = self.evaluer(b)?;
+        if let Some(Recolte::Dictionnaire(d)) = self.recoltes.last() {
+            let d = d.clone();
+            self.changer_element(&d, &premiere, valeur, a.etendue)?;
+        }
+        Ok(())
+    }
+
+    fn decorer(&mut self, decorateurs: &[Expression], mut valeur: Valeur) -> Resultat<Valeur> {
+        // Le décorateur le plus proche s'applique en premier.
+        let mut fonctions = Vec::with_capacity(decorateurs.len());
+        for d in decorateurs {
+            fonctions.push((self.evaluer(d)?, d.etendue));
+        }
+        for (decorateur, e) in fonctions.into_iter().rev() {
+            valeur = self.appeler(&decorateur, Donnees::simples(vec![valeur]), e)?;
+        }
+        Ok(valeur)
+    }
+
+    #[inline(never)]
+    fn creer_fonction(&mut self, definition: &Rc<Definition>) -> Resultat<Valeur> {
         let captures = definition
             .captures
             .iter()
             .map(|case| self.cases[*case].clone())
             .collect();
-        let fonction = Fonction {
+        let mut defauts = Vec::new();
+        if !definition.simple {
+            for parametre in &definition.parametres {
+                defauts.push(match &parametre.defaut {
+                    Some(e) => Some(self.evaluer(e)?),
+                    None => None,
+                });
+            }
+        }
+        // Des bibliothèques Python lisent les types ; Feron s'en passe.
+        let mut annotations = Vec::new();
+        if self.monde.pont.is_some() {
+            for parametre in &definition.parametres {
+                if let Some(e) = &parametre.annotation {
+                    annotations.push((parametre.nom.clone(), self.evaluer(e)?));
+                }
+            }
+            if let Some(e) = &definition.retour {
+                annotations.push(("return".into(), self.evaluer(e)?));
+            }
+        }
+        Ok(Valeur::Fonction(Rc::new(Fonction {
             definition: definition.clone(),
             captures,
+            defauts,
+            annotations,
+            module: self.module.clone(),
+            jumelle: RefCell::default(),
+        })))
+    }
+
+    /// Exécute le corps d'une classe et renvoie ses membres.
+    fn corps_de_classe(
+        &mut self,
+        d: &Rc<Definition>,
+        e: Etendue,
+    ) -> Resultat<(Vec<Nommee>, Vec<Nommee>)> {
+        let fonction = Fonction {
+            definition: d.clone(),
+            captures: d.captures.iter().map(|c| self.cases[*c].clone()).collect(),
+            defauts: Vec::new(),
+            annotations: Vec::new(),
+            module: self.module.clone(),
+            jumelle: RefCell::default(),
         };
-        self.ranger(variable, Valeur::Fonction(Rc::new(fonction)));
+        let base = self.locales.len();
+        self.recoltes.push(Recolte::Classe(base, Vec::new()));
+        let mut membres = Vec::new();
+        if let Some(texte) = d.documentation() {
+            membres.push(("__doc__".into(), Texte(texte.clone())));
+        }
+        let resultat = self.executer_corps(&fonction, base, e, |ev| {
+            for (nom, valeur) in d.locales.iter().zip(&mut ev.locales[base..]) {
+                if let Some(valeur) = valeur.take() {
+                    membres.push((nom.clone(), valeur));
+                }
+            }
+        });
+        let annotations = match self.recoltes.pop() {
+            Some(Recolte::Classe(_, annotations)) => annotations,
+            _ => Vec::new(),
+        };
+        resultat?;
+        Ok((membres, annotations))
+    }
+
+    #[inline(never)]
+    fn comprehension(
+        &mut self,
+        source: &Expression,
+        d: &Rc<Definition>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let source = self.evaluer(source)?;
+        let Valeur::Fonction(fonction) = self.creer_fonction(d)? else {
+            return Ok(Rien);
+        };
+        let recolte = match d.sorte {
+            Sorte::Comprehension { dictionnaire: true } => {
+                Recolte::Dictionnaire(Valeur::dictionnaire(Dico::default()))
+            }
+            _ => Recolte::Liste(Vec::new()),
+        };
+        self.recoltes.push(recolte);
+        let base = self.locales.len();
+        self.locales.push(Some(source));
+        let resultat = self.executer_fonction(&fonction, base, e);
+        let recolte = self.recoltes.pop();
+        resultat?;
+        Ok(match recolte {
+            Some(Recolte::Liste(valeurs)) => Valeur::liste(valeurs),
+            Some(Recolte::Dictionnaire(d)) => d,
+            _ => Rien,
+        })
     }
 
     /// Valeurs successives d'une collection.
-    pub(crate) fn parcours(&self, v: Valeur, qui: &str, e: Etendue) -> Resultat<Parcours> {
+    pub(crate) fn parcours(&mut self, v: Valeur, qui: &str, e: Etendue) -> Resultat<Parcours> {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+            let iterateur = situe(pont.iterer(x), e)?;
+            return Ok(Parcours::Externe(pont, iterateur));
+        }
         Ok(match v {
-            Valeur::Liste(l) => Parcours::Liste(l, 0),
+            Valeur::Liste(l) => Parcours::Liste(l, 0, self.pont()),
             Valeur::Tuple(t) => Parcours::Tuple(t, 0),
             Texte(t) => Parcours::Texte(t, 0),
             Valeur::Intervalle(i) => {
@@ -214,6 +546,25 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             Valeur::Dictionnaire(d) => {
                 let cles: Vec<Valeur> = d.0.borrow().paires().map(|(c, _)| c.clone()).collect();
                 Parcours::Cles(cles.into_iter())
+            }
+            Valeur::Objet(ref o) if o.classe.membre("__iter__").is_some() => {
+                let suite = self.methode_de(&v, "__iter__", Donnees::default(), e)?;
+                if let (Valeur::Objet(s), false) = (&suite, suite.est_ailleurs()) {
+                    // Un parcours fait à la main, avec __suivant__, suit les
+                    // règles de Python.
+                    if let (Some(pont), Some(_)) = (self.pont(), s.classe.membre("__next__")) {
+                        let iterateur = situe(pont.iterer(&suite), e)?;
+                        return Ok(Parcours::Externe(pont, iterateur));
+                    }
+                    // Un objet qui en renvoie un autre pourrait tourner sans fin.
+                    return Err(Erreur::nouvelle(
+                        Genre::Type,
+                        "__parcourir__() doit renvoyer une collection",
+                        e,
+                    )
+                    .into());
+                }
+                return self.parcours(suite, qui, e);
             }
             autre => {
                 let quoi = if qui == "pour" {
@@ -232,24 +583,30 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         })
     }
 
-    fn ranger(&mut self, variable: &Variable, valeur: Valeur) {
-        match variable.adresse {
-            Adresse::Locale(rang) => self.locales[self.base + rang] = Some(valeur),
-            Adresse::Partagee(rang) => {
-                // L'ancienne valeur est libérée une fois la case rendue.
-                let ancienne = self.cases[rang].replace(Some(valeur));
-                drop(ancienne);
-            }
-            Adresse::Globale(rang) => self.globales.valeurs[rang] = Some(valeur),
-            Adresse::Inconnue => unreachable!("la portée donne une adresse à chaque variable"),
-        }
+    pub(crate) fn ranger(&mut self, variable: &Variable, valeur: Valeur) {
+        self.remplacer(variable, Some(valeur));
     }
 
-    fn lire(&self, variable: &Variable, e: Etendue) -> Resultat<Valeur> {
+    fn remplacer(&mut self, variable: &Variable, valeur: Option<Valeur>) {
+        // L'ancienne valeur est libérée une fois la place rendue : sa
+        // disparition peut exécuter du code Python.
+        let ancienne = match variable.adresse {
+            Adresse::Locale(rang) => std::mem::replace(&mut self.locales[self.base + rang], valeur),
+            Adresse::Partagee(rang) => self.cases[rang].replace(valeur),
+            Adresse::Globale(rang) => {
+                let mut globales = self.module.globales.borrow_mut();
+                std::mem::replace(&mut globales.valeurs[rang], valeur)
+            }
+            Adresse::Inconnue => unreachable!("la portée donne une adresse à chaque variable"),
+        };
+        drop(ancienne);
+    }
+
+    pub(crate) fn lire(&self, variable: &Variable, e: Etendue) -> Resultat<Valeur> {
         let valeur = match variable.adresse {
             Adresse::Locale(rang) => self.locales[self.base + rang].clone(),
             Adresse::Partagee(rang) => self.cases[rang].borrow().clone(),
-            Adresse::Globale(rang) => self.globales.valeurs[rang].clone(),
+            Adresse::Globale(rang) => self.module.globales.borrow().valeurs[rang].clone(),
             Adresse::Inconnue => None,
         };
         match valeur {
@@ -261,13 +618,14 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
     #[inline(never)]
     fn sans_valeur(&self, variable: &Variable, e: Etendue) -> Box<Erreur> {
         let nom = &variable.nom;
+        let globales = self.module.globales.borrow();
         if !matches!(variable.adresse, Adresse::Globale(_) | Adresse::Inconnue) {
             let erreur = Erreur::nouvelle(
                 Genre::Nom,
                 format!("« {nom} » n'a pas encore de valeur à cet endroit"),
                 e,
             );
-            return Box::new(if self.globales.est_definie(nom) {
+            return Box::new(if globales.est_definie(nom) {
                 erreur.avec_aide(format!(
                     "« {nom} » reçoit une valeur dans la fonction, elle y est donc locale ; \
                      passez-la en paramètre"
@@ -277,13 +635,18 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             });
         }
         let erreur = Erreur::nouvelle(Genre::Nom, format!("le nom « {nom} » n'est pas défini"), e);
-        Box::new(if let Some(feron) = equivalent(nom) {
+        let resultat = if let Some(feron) = equivalent(nom) {
             erreur.avec_aide(format!("écrivez {feron}"))
-        } else if let Some(proche) = proche(nom, self.globales.noms()) {
+        } else if FONCTIONS_PYTHON.contains(&&**nom) {
+            erreur.avec_aide(format!(
+                "c'est une fonction de Python : depuis builtins importer {nom}"
+            ))
+        } else if let Some(proche) = proche(nom, globales.noms()) {
             erreur.avec_aide(format!("vouliez-vous écrire « {proche} » ?"))
         } else {
             erreur.avec_aide(format!("donnez-lui d'abord une valeur : {nom} = ..."))
-        })
+        };
+        Box::new(resultat)
     }
 
     fn affecter(&mut self, cible: &Cible, valeur: Valeur) -> Resultat<()> {
@@ -296,19 +659,92 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
                 let e = rang.etendue;
                 let objet = self.evaluer(objet)?;
                 let rang = self.evaluer(rang)?;
-                changer_element(&objet, &rang, valeur, e)
+                self.changer_element(&objet, &rang, valeur, e)
+            }
+            Cible::Attribut(objet, nom, e) => {
+                let objet = self.evaluer(objet)?;
+                self.changer_attribut(&objet, nom, Some(valeur), *e)
             }
             Cible::Plusieurs(cibles, e) => self.repartir(cibles, valeur, *e),
+        }
+    }
+
+    #[inline(never)]
+    fn supprimer(&mut self, cible: &Cible, e: Etendue) -> Resultat<()> {
+        match cible {
+            Cible::Nom(variable) => {
+                self.lire(variable, e)?;
+                self.remplacer(variable, None);
+            }
+            Cible::Element(objet, rang) => {
+                let e = rang.etendue;
+                let objet = self.evaluer(objet)?;
+                let rang = self.evaluer(rang)?;
+                self.retirer_element(&objet, &rang, e)?;
+            }
+            Cible::Attribut(objet, nom, e) => {
+                let objet = self.evaluer(objet)?;
+                self.changer_attribut(&objet, nom, None, *e)?;
+            }
+            Cible::Plusieurs(cibles, e) => {
+                for cible in cibles {
+                    self.supprimer(cible, *e)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `x += 1` ; l'objet et le rang ne sont évalués qu'une fois.
+    #[inline(never)]
+    fn modifier(
+        &mut self,
+        cible: &Cible,
+        op: OpBinaire,
+        valeur: &Expression,
+        e: Etendue,
+    ) -> Resultat<()> {
+        match cible {
+            Cible::Nom(variable) => {
+                let avant = self.lire(variable, e)?;
+                let droite = self.evaluer(valeur)?;
+                let apres = self.binaire_en_place(op, avant, droite, e)?;
+                self.ranger(variable, apres);
+                Ok(())
+            }
+            Cible::Element(objet, rang) => {
+                let objet = self.evaluer(objet)?;
+                let r = self.evaluer(rang)?;
+                let avant = self.element(&objet, &r, rang.etendue)?;
+                let droite = self.evaluer(valeur)?;
+                let apres = self.binaire_en_place(op, avant, droite, e)?;
+                self.changer_element(&objet, &r, apres, rang.etendue)
+            }
+            Cible::Attribut(objet, nom, place) => {
+                let objet = self.evaluer(objet)?;
+                let avant = self.attribut(&objet, nom, *place)?;
+                let droite = self.evaluer(valeur)?;
+                let apres = self.binaire_en_place(op, avant, droite, e)?;
+                self.changer_attribut(&objet, nom, Some(apres), *place)
+            }
+            Cible::Plusieurs(_, place) => Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("« {op}= » modifie une seule variable à la fois"),
+                *place,
+            )
+            .into()),
         }
     }
 
     /// `a, b = valeur`
     #[inline(never)]
     fn repartir(&mut self, cibles: &[Cible], valeur: Valeur, e: Etendue) -> Resultat<()> {
-        if !matches!(
-            valeur,
-            Valeur::Liste(_) | Valeur::Tuple(_) | Valeur::Intervalle(_)
-        ) {
+        if !valeur.est_ailleurs()
+            && !matches!(
+                valeur,
+                Valeur::Liste(_) | Valeur::Tuple(_) | Valeur::Intervalle(_)
+            )
+        {
             return Err(Erreur::nouvelle(
                 Genre::Type,
                 format!(
@@ -320,10 +756,14 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             )
             .into());
         }
-        let valeurs: Vec<Valeur> = self
-            .parcours(valeur, "pour", e)?
-            .take(cibles.len() + 1)
-            .collect();
+        let mut parcours = self.parcours(valeur, "pour", e)?;
+        let mut valeurs = Vec::with_capacity(cibles.len());
+        while valeurs.len() <= cibles.len() {
+            match parcours.suivant(e)? {
+                Some(v) => valeurs.push(v),
+                None => break,
+            }
+        }
         if valeurs.len() != cibles.len() {
             let recu = if valeurs.len() > cibles.len() {
                 "davantage de valeurs".to_string()
@@ -349,7 +789,7 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         Ok(())
     }
 
-    fn evaluer(&mut self, e: &Expression) -> Resultat<Valeur> {
+    pub(crate) fn evaluer(&mut self, e: &Expression) -> Resultat<Valeur> {
         match &e.noeud {
             Noeud::Entier(n) => Ok(Entier(*n)),
             Noeud::Decimal(d) => Ok(Decimal(*d)),
@@ -359,12 +799,16 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             Noeud::Nom(variable) => self.lire(variable, e.etendue),
             Noeud::Unaire(op, operande) => {
                 let valeur = self.evaluer(operande)?;
-                unaire(*op, valeur, e.etendue)
+                self.unaire(*op, valeur, e.etendue)
             }
             // `et` et `ou` n'évaluent la droite que si elle est utile.
             Noeud::Binaire(op @ (OpBinaire::Et | OpBinaire::Ou), a, b) => {
                 let gauche = self.evaluer(a)?;
-                if gauche.est_vrai() == (*op == OpBinaire::Ou) {
+                let vraie = match gauche.est_vrai() {
+                    Some(vraie) => vraie,
+                    None => self.vrai(&gauche, a.etendue)?,
+                };
+                if vraie == (*op == OpBinaire::Ou) {
                     Ok(gauche)
                 } else {
                     self.evaluer(b)
@@ -373,29 +817,90 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             Noeud::Binaire(op, a, b) => {
                 let gauche = self.evaluer(a)?;
                 let droite = self.evaluer(b)?;
-                binaire(*op, gauche, droite, e.etendue)
+                self.binaire(*op, gauche, droite, e.etendue)
             }
             Noeud::Comparaison(premier, suites) => self.comparaison(premier, suites),
+            Noeud::Selon(s) => {
+                let choisie = if self.condition(&s.0)? { &s.1 } else { &s.2 };
+                self.evaluer(choisie)
+            }
             Noeud::Appel(cible, arguments) => self.appel(cible, arguments, e.etendue),
-            Noeud::Methode(objet, methode, arguments) => {
+            Noeud::Methode(objet, nom, methode, arguments) => {
                 let objet = self.evaluer(objet)?;
-                let arguments = self.liste(arguments)?;
-                self.methode(&objet, *methode, &arguments, e.etendue)
+                if let (Some(m), true, false) = (methode, arguments.simples, objet.est_ailleurs()) {
+                    let mut positions = Vec::with_capacity(arguments.valeurs.len());
+                    self.positions(arguments, &mut positions)?;
+                    return self.methode(
+                        &objet,
+                        nom,
+                        Some(*m),
+                        Donnees::simples(positions),
+                        e.etendue,
+                    );
+                }
+                let donnees = self.donnees(arguments)?;
+                self.methode(&objet, nom, *methode, donnees, e.etendue)
+            }
+            Noeud::Attribut(objet, nom) => {
+                let objet = self.evaluer(objet)?;
+                self.attribut(&objet, nom, e.etendue)
             }
             Noeud::Element(objet, rang) => {
                 let objet = self.evaluer(objet)?;
                 let rang = self.evaluer(rang)?;
-                element(&objet, &rang, e.etendue)
-            }
-            Noeud::Tranche(objet, debut, fin) => {
-                let objet = self.evaluer(objet)?;
-                let debut = self.borne(debut)?;
-                let fin = self.borne(fin)?;
-                tranche(&objet, &debut, &fin, e.etendue)
+                self.element(&objet, &rang, e.etendue)
             }
             Noeud::Liste(elements) => Ok(Valeur::liste(self.liste(elements)?)),
             Noeud::Tuple(elements) => Ok(Valeur::tuple(self.liste(elements)?)),
             Noeud::Dictionnaire(paires) => self.dictionnaire(paires),
+            Noeud::Comprehension(source, d) => self.comprehension(source, d, e.etendue),
+            autre => self.evaluer_rare(autre, e.etendue),
+        }
+    }
+
+    /// Les nœuds moins fréquents, à part pour que les appels imbriqués
+    /// prennent moins de pile.
+    #[inline(never)]
+    fn evaluer_rare(&mut self, noeud: &Noeud, e: Etendue) -> Resultat<Valeur> {
+        match noeud {
+            Noeud::Points => Ok(Valeur::Points),
+            Noeud::Format(morceaux) => {
+                let mut texte = String::new();
+                for morceau in morceaux {
+                    match morceau {
+                        Morceau::Texte(t) => texte.push_str(t),
+                        Morceau::Valeur(expression, format) => {
+                            let valeur = self.evaluer(expression)?;
+                            texte.push_str(&self.formater(&valeur, format, expression.etendue)?);
+                        }
+                    }
+                    if texte.len() > crate::valeurs::TEXTE_MAX {
+                        return Err(crate::operations::texte_trop_long(e).into());
+                    }
+                }
+                Ok(Valeur::texte(texte))
+            }
+            Noeud::Tranche(bornes) => {
+                let mut valeurs = [Rien, Rien, Rien];
+                for (valeur, borne) in valeurs.iter_mut().zip(bornes.iter()) {
+                    if let Some(borne) = borne {
+                        *valeur = self.evaluer(borne)?;
+                    }
+                }
+                Ok(Valeur::Tranche(Rc::new(valeurs)))
+            }
+            Noeud::Anonyme(d) => self.creer_fonction(d),
+            Noeud::Parent(classe, objet) => {
+                let classe = self.lire(classe, e)?;
+                let objet = self.lire(objet, e)?;
+                match self.pont() {
+                    Some(pont) if classe.est_ailleurs() || objet.est_ailleurs() => {
+                        situe(pont.parent(&classe, &objet), e)
+                    }
+                    _ => Ok(Valeur::Parent(Rc::new((classe, objet)))),
+                }
+            }
+            _ => unreachable!("les autres nœuds sont traités par evaluer"),
         }
     }
 
@@ -408,19 +913,23 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         Ok(valeurs)
     }
 
-    fn borne(&mut self, e: &Option<Box<Expression>>) -> Resultat<Valeur> {
-        match e {
-            Some(e) => self.evaluer(e),
-            None => Ok(Rien),
-        }
-    }
-
     #[inline(never)]
     fn dictionnaire(&mut self, paires: &[(Expression, Expression)]) -> Resultat<Valeur> {
         let mut dico = Dico::default();
-        for (c, v) in paires {
+        for (i, (c, v)) in paires.iter().enumerate() {
             let originale = self.evaluer(c)?;
             let valeur = self.evaluer(v)?;
+            if originale.est_ailleurs() {
+                // Python seul sait comparer cette clé.
+                let d = Valeur::dictionnaire(dico);
+                self.changer_element(&d, &originale, valeur, c.etendue)?;
+                for (c, v) in &paires[i + 1..] {
+                    let cle = self.evaluer(c)?;
+                    let valeur = self.evaluer(v)?;
+                    self.changer_element(&d, &cle, valeur, c.etendue)?;
+                }
+                return Ok(d);
+            }
             dico.inserer(cle(&originale, c.etendue)?, originale, valeur);
         }
         Ok(Valeur::dictionnaire(dico))
@@ -433,49 +942,147 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         suites: &[(OpComparaison, Etendue, Expression)],
     ) -> Resultat<Valeur> {
         let mut gauche = self.evaluer(premier)?;
-        for (op, etendue, suivant) in suites {
+        let mut resultat = Booleen(true);
+        for (i, (op, etendue, suivant)) in suites.iter().enumerate() {
             let droite = self.evaluer(suivant)?;
-            if !comparer(*op, &gauche, &droite, *etendue)? {
-                return Ok(Booleen(false));
+            // Comparer deux tableaux donne un tableau, pas un booléen.
+            resultat = self.comparer(*op, &gauche, &droite, *etendue)?;
+            if i + 1 < suites.len() && !self.vrai(&resultat, *etendue)? {
+                return Ok(resultat);
             }
             gauche = droite;
         }
-        Ok(Booleen(true))
+        Ok(resultat)
+    }
+
+    fn positions(&mut self, arguments: &Arguments, positions: &mut Vec<Valeur>) -> Resultat<()> {
+        for argument in &arguments.valeurs {
+            if let Argument::Simple(e) = argument {
+                positions.push(self.evaluer(e)?);
+            }
+        }
+        Ok(())
     }
 
     #[inline(never)]
-    fn appel(
-        &mut self,
-        cible: &Expression,
-        arguments: &[Expression],
-        e: Etendue,
-    ) -> Resultat<Valeur> {
-        match self.evaluer(cible)? {
-            Valeur::Interne(f) => {
-                let arguments = self.liste(arguments)?;
-                self.interne(f, &arguments, e)
+    fn donnees(&mut self, arguments: &Arguments) -> Resultat<Donnees> {
+        let mut d = Donnees::default();
+        if arguments.simples {
+            self.positions(arguments, &mut d.positions)?;
+            return Ok(d);
+        }
+        for argument in &arguments.valeurs {
+            match argument {
+                Argument::Simple(e) => d.positions.push(self.evaluer(e)?),
+                Argument::Nomme(nom, e) => {
+                    let valeur = self.evaluer(e)?;
+                    self.nommer(&mut d, nom.clone(), valeur, e.etendue)?;
+                }
+                Argument::Etoile(e) => {
+                    let valeur = self.evaluer(e)?;
+                    let mut parcours = self.parcours(valeur, "pour", e.etendue)?;
+                    while let Some(v) = parcours.suivant(e.etendue)? {
+                        self.tour(e.etendue)?;
+                        d.positions.push(v);
+                    }
+                }
+                Argument::Etoiles(e) => {
+                    let valeur = self.evaluer(e)?;
+                    for (cle, v) in self.paires(&valeur, e.etendue)? {
+                        let Texte(nom) = &cle else {
+                            return Err(Erreur::nouvelle(
+                                Genre::Type,
+                                format!("un nom de paramètre est un texte, pas {}", cle.article()),
+                                e.etendue,
+                            )
+                            .into());
+                        };
+                        self.nommer(&mut d, nom.as_str().into(), v, e.etendue)?;
+                    }
+                }
             }
-            Valeur::Fonction(f) => {
-                let attendus = f.definition.parametres.len();
-                if attendus != arguments.len() {
-                    return Err(mauvais_nombre(
-                        &f.definition.nom,
-                        &attendus.to_string(),
-                        attendus,
-                        arguments.len(),
-                        e,
-                    )
-                    .into());
+        }
+        Ok(d)
+    }
+
+    fn nommer(&self, d: &mut Donnees, nom: Rc<str>, valeur: Valeur, e: Etendue) -> Resultat<()> {
+        if d.nommes.iter().any(|(n, _)| *n == nom) {
+            let message = format!("« {nom} » est donné deux fois");
+            return Err(Erreur::nouvelle(Genre::Type, message, e).into());
+        }
+        d.nommes.push((nom, valeur));
+        Ok(())
+    }
+
+    /// Clés et valeurs d'un dictionnaire, natif ou venu de Python.
+    fn paires(&mut self, v: &Valeur, e: Etendue) -> Resultat<Vec<(Valeur, Valeur)>> {
+        if let (Valeur::Dictionnaire(d), false) = (v, v.est_ailleurs()) {
+            return Ok(d.0.borrow().paires().cloned().collect());
+        }
+        if !v.est_ailleurs() {
+            return Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("« ** » attend un dictionnaire, pas {}", v.article()),
+                e,
+            )
+            .into());
+        }
+        let mut paires = Vec::new();
+        let mut parcours = self.parcours(v.clone(), "pour", e)?;
+        while let Some(cle) = parcours.suivant(e)? {
+            let valeur = self.element(v, &cle, e)?;
+            paires.push((cle, valeur));
+        }
+        Ok(paires)
+    }
+
+    #[inline(never)]
+    fn appel(&mut self, cible: &Expression, arguments: &Arguments, e: Etendue) -> Resultat<Valeur> {
+        let cible = self.evaluer(cible)?;
+        if let (Valeur::Fonction(f), true) = (&cible, arguments.simples) {
+            let d = &f.definition;
+            if d.simple && d.sorte == Sorte::Fonction {
+                let attendus = d.parametres.len();
+                if attendus != arguments.valeurs.len() {
+                    return Err(trop_ou_trop_peu(f, arguments.valeurs.len(), e));
                 }
                 // Les arguments sont posés là où la fonction lira ses
                 // paramètres.
                 let base = self.locales.len();
-                for argument in arguments {
-                    let valeur = self.evaluer(argument)?;
-                    self.locales.push(Some(valeur));
+                for argument in &arguments.valeurs {
+                    if let Argument::Simple(argument) = argument {
+                        let valeur = self.evaluer(argument)?;
+                        self.locales.push(Some(valeur));
+                    }
                 }
-                self.executer_fonction(&f, base, e)
+                return self.executer_fonction(f, base, e);
             }
+        }
+        let donnees = self.donnees(arguments)?;
+        self.appeler(&cible, donnees, e)
+    }
+
+    /// Appelle n'importe quelle valeur qui s'appelle.
+    pub(crate) fn appeler(&mut self, f: &Valeur, mut d: Donnees, e: Etendue) -> Resultat<Valeur> {
+        if let (Some(x), Some(pont)) = (f.ailleurs(), self.pont()) {
+            return situe(pont.appeler(x, &d.positions, &d.nommes), e);
+        }
+        match f {
+            Valeur::Interne(i) => self.interne(*i, d, e),
+            Valeur::Fonction(fonction) if fonction.definition.sorte == Sorte::Asynchrone => {
+                let pont = self.pont_requis("une fonction asynchrone", e)?;
+                situe(pont.appeler(f, &d.positions, &d.nommes), e)
+            }
+            Valeur::Fonction(fonction) => self.appeler_fonction(fonction, d, e),
+            Valeur::Methode(liee) => {
+                d.positions.insert(0, liee.0.clone());
+                self.appeler(&liee.1, d, e)
+            }
+            Valeur::Classe(c) => self.instancier(c, d, e),
+            Valeur::Objet(o) if o.classe.membre("__call__").is_some() => {
+                self.methode_de(f, "__call__", d, e)
+            }
+            Valeur::Descripteur(x) if x.0 == Interne::Statique => self.appeler(&x.1, d, e),
             autre => Err(Erreur::nouvelle(
                 Genre::Type,
                 format!("{} ne s'appelle pas comme une fonction", autre.article()),
@@ -485,7 +1092,37 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         }
     }
 
+    fn appeler_fonction(&mut self, f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Valeur> {
+        let base = self.locales.len();
+        if f.definition.simple && d.nommes.is_empty() {
+            if d.positions.len() != f.definition.parametres.len() {
+                return Err(trop_ou_trop_peu(f, d.positions.len(), e));
+            }
+            self.locales.extend(d.positions.into_iter().map(Some));
+        } else {
+            let valeurs = lier(f, d, e)?;
+            self.locales.extend(valeurs.into_iter().map(Some));
+        }
+        self.executer_fonction(f, base, e)
+    }
+
     fn executer_fonction(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
+        match self.executer_corps(f, base, e, |_| {})? {
+            Flux::Retour(valeur) => Ok(valeur),
+            _ => Ok(Rien),
+        }
+    }
+
+    /// Exécute le corps d'une fonction dont les paramètres sont déjà posés à
+    /// partir de `base`. `fin` s'exécute avant l'effacement des variables.
+    #[inline]
+    fn executer_corps(
+        &mut self,
+        f: &Fonction,
+        base: usize,
+        e: Etendue,
+        fin: impl FnOnce(&mut Self),
+    ) -> Resultat<Flux> {
         let d = &*f.definition;
         self.tour(e)?;
         let place = d.hauteur + PLACE_APPEL;
@@ -499,7 +1136,7 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
             .avec_aide("vérifiez que la fonction finit par ne plus s'appeler elle-même")
             .into());
         }
-        self.locales.resize(base + d.locales, None);
+        self.locales.resize(base + d.locales.len(), None);
         let mut cases = Vec::new();
         if d.captures.len() + d.partagees > 0 {
             cases.extend(f.captures.iter().cloned());
@@ -510,531 +1147,207 @@ impl<'s, 'g> Evaluateur<'s, 'g> {
         }
         let base_appelant = std::mem::replace(&mut self.base, base);
         let cases_appelant = std::mem::replace(&mut self.cases, cases);
+        let module_appelant = if Rc::ptr_eq(&self.module, &f.module) {
+            None
+        } else {
+            Some(std::mem::replace(&mut self.module, f.module.clone()))
+        };
         self.place += place;
 
-        let resultat = self.bloc(&d.corps);
+        // `hauteur` borne la récursion du corps lui-même.
+        let besoin = d.hauteur * (crate::PILE / PLACE_MAX);
+        let resultat = if self.plancher != 0 && sommet() < self.plancher + besoin {
+            self.changer_de_pile(&d.corps)
+        } else {
+            self.bloc(&d.corps)
+        };
+        if resultat.is_ok() {
+            fin(self);
+        }
 
         self.place -= place;
         self.cases = cases_appelant;
         self.base = base_appelant;
-        self.locales.truncate(base);
-        match resultat {
-            Ok(Flux::Retour(valeur)) => Ok(valeur),
-            Ok(_) => Ok(Rien),
-            Err(mut erreur) => {
-                erreur.traverser(&d.nom, &d.source, e.ligne);
-                Err(erreur)
-            }
+        if let Some(module) = module_appelant {
+            self.module = module;
         }
+        self.locales.truncate(base);
+        resultat.map_err(|mut erreur| {
+            if matches!(d.sorte, Sorte::Comprehension { .. }) {
+                erreur.trace_dans(&d.source);
+            } else {
+                erreur.traverser(&d.nom, &d.source, e.ligne);
+            }
+            erreur
+        })
+    }
+
+    #[inline(never)]
+    fn changer_de_pile(&mut self, corps: &Bloc) -> Resultat<Flux> {
+        let Some(pont) = self.pont() else {
+            return self.bloc(corps);
+        };
+        let ancien = self.plancher;
+        let mut resultat = None;
+        pont.relayer(&mut || {
+            self.plancher = pont.plancher();
+            resultat = Some(self.bloc(corps));
+        });
+        self.plancher = ancien;
+        resultat.unwrap_or_else(|| {
+            Err(Erreur::ailleurs(Genre::Limite, "la mémoire manque pour cet appel").into())
+        })
     }
 }
 
-/// Itérateur sur une collection. Une liste modifiée pendant la boucle est
+fn trop_ou_trop_peu(f: &Fonction, recus: usize, e: Etendue) -> Box<Erreur> {
+    let objet = objet_compris(f);
+    let attendus = f.definition.parametres.len() - objet;
+    let recus = recus.saturating_sub(objet);
+    let nom = nom_affiche(&f.definition.nom);
+    mauvais_nombre(nom, &attendus.to_string(), attendus, recus, e).into()
+}
+
+/// 1 si le premier paramètre est l'objet d'une méthode : Feron le donne
+/// lui-même, un message ne doit pas le compter.
+fn objet_compris(f: &Fonction) -> usize {
+    let premier = f.definition.parametres.first();
+    usize::from(premier.is_some_and(|p| &*p.nom == "soi" && p.place == Place::Normale))
+}
+
+/// Associe les valeurs données aux paramètres de `f`.
+#[inline(never)]
+fn lier(f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Vec<Valeur>> {
+    let definition = &f.definition;
+    let nom = nom_affiche(&definition.nom);
+    let parametres = &definition.parametres;
+    let erreur = |message: String| Box::new(Erreur::nouvelle(Genre::Type, message, e));
+    let mut places: Vec<Option<Valeur>> = vec![None; parametres.len()];
+    let normaux: Vec<usize> = (0..parametres.len())
+        .filter(|i| parametres[*i].place == Place::Normale)
+        .collect();
+    let recus = d.positions.len();
+    let mut positions = d.positions.into_iter();
+    for (rang, valeur) in normaux.iter().zip(positions.by_ref()) {
+        places[*rang] = Some(valeur);
+    }
+    let reste: Vec<Valeur> = positions.collect();
+    match parametres.iter().position(|p| p.place == Place::Reste) {
+        Some(rang) => places[rang] = Some(Valeur::tuple(reste)),
+        None if !reste.is_empty() => {
+            let requis = normaux
+                .iter()
+                .filter(|i| parametres[**i].defaut.is_none())
+                .count();
+            // « soi » est donné par Feron : il ne se compte pas.
+            let objet = objet_compris(f);
+            let requis = requis.saturating_sub(objet);
+            let nombre = normaux.len() - objet;
+            let attendu = if requis == nombre {
+                requis.to_string()
+            } else {
+                format!("de {requis} à {nombre}")
+            };
+            return Err(
+                mauvais_nombre(nom, &attendu, nombre, recus.saturating_sub(objet), e).into(),
+            );
+        }
+        None => {}
+    }
+    let options = parametres.iter().position(|p| p.place == Place::Options);
+    let mut dico = Dico::default();
+    for (n, valeur) in d.nommes {
+        let rang = parametres
+            .iter()
+            .position(|p| p.nom == n && matches!(p.place, Place::Normale | Place::Nommee));
+        match rang {
+            Some(rang) if places[rang].is_some() => {
+                return Err(erreur(format!("{nom}() reçoit deux fois « {n} »")))
+            }
+            Some(rang) => places[rang] = Some(valeur),
+            None if options.is_some() => {
+                let originale = Valeur::texte(&*n);
+                dico.inserer(cle(&originale, e)?, originale, valeur);
+            }
+            None => {
+                let mut erreur = erreur(format!("{nom}() n'a pas de paramètre « {n} »"));
+                if let Some(proche) = proche(&n, parametres.iter().map(|p| &*p.nom)) {
+                    erreur.aide = Some(format!("vouliez-vous écrire « {proche} » ?"));
+                }
+                return Err(erreur);
+            }
+        }
+    }
+    if let Some(rang) = options {
+        places[rang] = Some(Valeur::dictionnaire(dico));
+    }
+    for (i, place) in places.iter_mut().enumerate() {
+        if place.is_none() {
+            *place = f.defauts.get(i).cloned().flatten();
+        }
+    }
+    let manquants: Vec<String> = places
+        .iter()
+        .zip(parametres)
+        .filter(|(place, _)| place.is_none())
+        .map(|(_, p)| format!("« {} »", p.nom))
+        .collect();
+    if !manquants.is_empty() {
+        return Err(erreur(format!(
+            "{nom}() attend une valeur pour {}",
+            manquants.join(" et ")
+        )));
+    }
+    Ok(places.into_iter().flatten().collect())
+}
+
+/// Position dans une collection. Une liste modifiée pendant la boucle est
 /// relue à chaque tour, comme en Python.
 pub(crate) enum Parcours {
-    Liste(Rc<Liste>, usize),
+    Liste(Rc<Liste>, usize, Option<Rc<dyn Pont>>),
     Tuple(Rc<Tuple>, usize),
     /// Le nombre est une position en octets.
     Texte(Rc<String>, usize),
     Intervalle(Rc<Intervalle>, usize, usize),
     Cles(std::vec::IntoIter<Valeur>),
+    Externe(Rc<dyn Pont>, Valeur),
 }
 
-impl Iterator for Parcours {
-    type Item = Valeur;
-
-    fn next(&mut self) -> Option<Valeur> {
-        match self {
-            Self::Liste(l, i) => {
-                let valeur = l.0.borrow().get(*i).cloned()?;
+impl Parcours {
+    pub(crate) fn suivant(&mut self, e: Etendue) -> Resultat<Option<Valeur>> {
+        Ok(match self {
+            Self::Liste(l, i, pont) => {
+                // La liste a pu déménager dans Python pendant la boucle.
+                if let (Some(x), Some(pont)) = (l.1.get(), pont) {
+                    let longueur = situe(
+                        pont.interne(Interne::Longueur, std::slice::from_ref(x), &[]),
+                        e,
+                    )?;
+                    if !matches!(longueur, Entier(n) if (*i as i64) < n) {
+                        return Ok(None);
+                    }
+                    *i += 1;
+                    return situe(pont.element(x, &Entier(*i as i64 - 1)), e).map(Some);
+                }
+                let valeur = l.0.borrow().get(*i).cloned();
                 *i += 1;
-                Some(valeur)
+                valeur
             }
             Self::Tuple(t, i) => {
-                let valeur = t.0.get(*i).cloned()?;
+                let valeur = t.0.get(*i).cloned();
                 *i += 1;
-                Some(valeur)
+                valeur
             }
-            Self::Texte(t, i) => {
-                let c = t[*i..].chars().next()?;
+            Self::Texte(t, i) => t[*i..].chars().next().map(|c| {
                 *i += c.len_utf8();
-                Some(Valeur::texte(c))
-            }
-            Self::Intervalle(intervalle, i, longueur) => {
-                if i >= longueur {
-                    return None;
-                }
+                Valeur::texte(c)
+            }),
+            Self::Intervalle(intervalle, i, longueur) => (*i < *longueur).then(|| {
                 *i += 1;
-                Some(Entier(intervalle.element(*i - 1)))
-            }
+                Entier(intervalle.element(*i - 1))
+            }),
             Self::Cles(cles) => cles.next(),
-        }
+            Self::Externe(pont, iterateur) => situe(pont.suivant(iterateur), e)?,
+        })
     }
-}
-
-/// Rang réel d'un élément ; `-1` désigne le dernier.
-pub(crate) fn rang(n: i64, longueur: usize) -> Option<usize> {
-    let place = if n < 0 {
-        longueur.checked_sub(usize::try_from(n.unsigned_abs()).ok()?)?
-    } else {
-        usize::try_from(n).ok()?
-    };
-    (place < longueur).then_some(place)
-}
-
-pub(crate) fn hors_limites(n: i64, longueur: usize, e: Etendue) -> Erreur {
-    let erreur = Erreur::nouvelle(Genre::Acces, format!("aucun élément au rang {n}"), e);
-    erreur.avec_aide(match longueur {
-        0 => "la collection est vide".to_string(),
-        1 => "il n'y a qu'un élément, au rang 0".to_string(),
-        _ => format!("les rangs vont de 0 à {}", longueur - 1),
-    })
-}
-
-pub(crate) fn cle(v: &Valeur, e: Etendue) -> Resultat<Cle> {
-    Cle::depuis(v).ok_or_else(|| {
-        Erreur::nouvelle(
-            Genre::Type,
-            format!("{} ne peut pas servir de clé", v.article()),
-            e,
-        )
-        .avec_aide("une clé est un texte, un nombre, un booléen ou un tuple de ces valeurs")
-        .into()
-    })
-}
-
-pub(crate) fn cle_absente(cle: &Valeur, e: Etendue) -> Erreur {
-    let mut nom: String = cle.representation();
-    if nom.chars().count() > 40 {
-        nom = nom.chars().take(40).chain("...".chars()).collect();
-    }
-    Erreur::nouvelle(Genre::Acces, format!("la clé {nom} est absente"), e)
-        .avec_aide("obtenir(clé, défaut) donne une valeur de remplacement")
-}
-
-fn rang_entier(v: &Valeur, longueur: usize, e: Etendue) -> Resultat<usize> {
-    match v {
-        Entier(n) => rang(*n, longueur).ok_or_else(|| hors_limites(*n, longueur, e).into()),
-        autre => Err(Erreur::nouvelle(
-            Genre::Type,
-            format!("un rang est un entier, pas {}", autre.article()),
-            e,
-        )
-        .into()),
-    }
-}
-
-fn sans_element(v: &Valeur, e: Etendue) -> Box<Erreur> {
-    Erreur::nouvelle(
-        Genre::Type,
-        format!("{} n'a pas d'éléments", v.article()),
-        e,
-    )
-    .into()
-}
-
-fn element(objet: &Valeur, r: &Valeur, e: Etendue) -> Resultat<Valeur> {
-    match objet {
-        Valeur::Liste(l) => {
-            let l = l.0.borrow();
-            Ok(l[rang_entier(r, l.len(), e)?].clone())
-        }
-        Valeur::Tuple(t) => Ok(t.0[rang_entier(r, t.0.len(), e)?].clone()),
-        Valeur::Intervalle(i) => Ok(Entier(i.element(rang_entier(r, i.longueur(), e)?))),
-        Texte(t) => {
-            // Sans accent ni emoji, un caractère est un octet.
-            let ascii = t.is_ascii();
-            let longueur = if ascii { t.len() } else { t.chars().count() };
-            let place = rang_entier(r, longueur, e)?;
-            let caractere = if ascii {
-                t.as_bytes().get(place).map(|o| char::from(*o))
-            } else {
-                t.chars().nth(place)
-            };
-            Ok(caractere.map_or(Rien, Valeur::texte))
-        }
-        Valeur::Dictionnaire(d) => {
-            let cherchee = cle(r, e)?;
-            let d = d.0.borrow();
-            match d.obtenir(&cherchee) {
-                Some(v) => Ok(v.clone()),
-                None => Err(cle_absente(r, e).into()),
-            }
-        }
-        autre => Err(sans_element(autre, e)),
-    }
-}
-
-#[inline(never)]
-fn changer_element(objet: &Valeur, r: &Valeur, valeur: Valeur, e: Etendue) -> Resultat<()> {
-    let ancienne = match objet {
-        Valeur::Liste(l) => {
-            let mut l = l.0.borrow_mut();
-            let place = rang_entier(r, l.len(), e)?;
-            Some(std::mem::replace(&mut l[place], valeur))
-        }
-        Valeur::Dictionnaire(d) => {
-            let c = cle(r, e)?;
-            let mut d = d.0.borrow_mut();
-            if d.longueur() >= ELEMENTS_MAX && d.obtenir(&c).is_none() {
-                return Err(trop_d_elements(e).into());
-            }
-            d.inserer(c, r.clone(), valeur)
-        }
-        Texte(_) | Valeur::Tuple(_) | Valeur::Intervalle(_) => {
-            return Err(Erreur::nouvelle(
-                Genre::Type,
-                format!("{} ne se modifie pas", objet.article()),
-                e,
-            )
-            .avec_aide("une liste se modifie : convertissez avec liste(...)")
-            .into())
-        }
-        autre => return Err(sans_element(autre, e)),
-    };
-    drop(ancienne);
-    Ok(())
-}
-
-/// `objet[debut:fin]` ; les bornes trop grandes sont ramenées aux limites.
-#[inline(never)]
-fn tranche(objet: &Valeur, debut: &Valeur, fin: &Valeur, e: Etendue) -> Resultat<Valeur> {
-    let bornes = |longueur: usize| -> Resultat<(usize, usize)> {
-        let borne = |v: &Valeur, defaut: usize| match v {
-            Rien => Ok(defaut),
-            Entier(n) if *n < 0 => {
-                let recul = usize::try_from(n.unsigned_abs()).unwrap_or(usize::MAX);
-                Ok(longueur.saturating_sub(recul))
-            }
-            Entier(n) => Ok(usize::try_from(*n).unwrap_or(usize::MAX).min(longueur)),
-            autre => Err(Box::new(Erreur::nouvelle(
-                Genre::Type,
-                format!("un rang est un entier, pas {}", autre.article()),
-                e,
-            ))),
-        };
-        let debut = borne(debut, 0)?;
-        Ok((debut, borne(fin, longueur)?.max(debut)))
-    };
-    match objet {
-        Valeur::Liste(l) => {
-            let l = l.0.borrow();
-            let (a, b) = bornes(l.len())?;
-            Ok(Valeur::liste(l[a..b].to_vec()))
-        }
-        Valeur::Tuple(t) => {
-            let (a, b) = bornes(t.0.len())?;
-            Ok(Valeur::tuple(t.0[a..b].to_vec()))
-        }
-        Texte(t) => {
-            let (a, b) = bornes(t.chars().count())?;
-            let extrait: String = t.chars().skip(a).take(b - a).collect();
-            Ok(Valeur::texte(extrait))
-        }
-        Valeur::Intervalle(i) => {
-            let (a, b) = bornes(i.longueur())?;
-            let (debut, fin) = if a == b {
-                (0, 0)
-            } else {
-                (i.element(a), i.element(b - 1) + i.pas.signum())
-            };
-            let pas = i.pas;
-            Ok(Valeur::Intervalle(Rc::new(Intervalle { debut, fin, pas })))
-        }
-        Valeur::Dictionnaire(_) => {
-            Err(
-                Erreur::nouvelle(Genre::Type, "un dictionnaire n'a pas de rangs", e)
-                    .avec_aide("lisez une valeur par sa clé : d[\"nom\"]")
-                    .into(),
-            )
-        }
-        autre => Err(sans_element(autre, e)),
-    }
-}
-
-pub(crate) fn trop_profond(e: Etendue) -> Erreur {
-    Erreur::nouvelle(
-        Genre::Limite,
-        "ces valeurs sont imbriquées trop profondément pour être comparées",
-        e,
-    )
-}
-
-pub(crate) fn trop_d_elements(e: Etendue) -> Erreur {
-    Erreur::nouvelle(Genre::Limite, "la collection devient trop grande", e)
-        .avec_aide(format!("la limite est de {ELEMENTS_MAX} éléments"))
-}
-
-/// Ordre de deux valeurs pour `qui`, ou une erreur si elles n'en ont pas.
-pub(crate) fn comparables(a: &Valeur, b: &Valeur, qui: &str, e: Etendue) -> Resultat<Ordering> {
-    ordre_ou_erreur(a, b, e)?.ok_or_else(|| {
-        Erreur::nouvelle(
-            Genre::Type,
-            format!(
-                "{qui}() ne peut pas comparer {} et {}",
-                a.article(),
-                b.article()
-            ),
-            e,
-        )
-        .into()
-    })
-}
-
-fn unaire(op: OpUnaire, valeur: Valeur, e: Etendue) -> Resultat<Valeur> {
-    match (op, valeur) {
-        (OpUnaire::Non, v) => Ok(Booleen(!v.est_vrai())),
-        (OpUnaire::Plus, v @ (Entier(_) | Decimal(_))) => Ok(v),
-        (OpUnaire::Moins, Entier(n)) => match n.checked_neg() {
-            Some(n) => Ok(Entier(n)),
-            None => Err(trop_grand(e).into()),
-        },
-        (OpUnaire::Moins, Decimal(d)) => Ok(Decimal(-d)),
-        (op, v) => Err(Erreur::nouvelle(
-            Genre::Type,
-            format!("« {op} » attend un nombre, pas {}", v.article()),
-            e,
-        )
-        .into()),
-    }
-}
-
-pub(crate) fn binaire(op: OpBinaire, a: Valeur, b: Valeur, e: Etendue) -> Resultat<Valeur> {
-    Ok(match (op, a, b) {
-        (_, Entier(a), Entier(b)) => entiers(op, a, b, e)?,
-        (_, Decimal(a), Decimal(b)) => decimaux(op, a, b, e)?,
-        (_, Entier(a), Decimal(b)) => decimaux(op, a as f64, b, e)?,
-        (_, Decimal(a), Entier(b)) => decimaux(op, a, b as f64, e)?,
-        (_, a, b) => collections(op, a, b, e)?,
-    })
-}
-
-/// `+` et `*` sur les textes, les listes et les tuples.
-#[inline(never)]
-fn collections(op: OpBinaire, a: Valeur, b: Valeur, e: Etendue) -> Result<Valeur, Erreur> {
-    let reunir = |a: &[Valeur], b: &[Valeur]| {
-        if a.len() + b.len() > ELEMENTS_MAX {
-            return Err(trop_d_elements(e));
-        }
-        Ok([a, b].concat())
-    };
-    let repeter = |v: &[Valeur], n: i64| {
-        let n = usize::try_from(n.max(0)).unwrap_or(usize::MAX);
-        match v.len().checked_mul(n) {
-            Some(taille) if taille <= ELEMENTS_MAX => {
-                Ok(v.iter().cycle().take(taille).cloned().collect::<Vec<_>>())
-            }
-            _ => Err(trop_d_elements(e)),
-        }
-    };
-    match (op, &a, &b) {
-        (OpBinaire::Plus, Texte(a), Texte(b)) => {
-            if a.len() + b.len() > TEXTE_MAX {
-                return Err(texte_trop_long(e));
-            }
-            Ok(Valeur::texte([a.as_str(), b.as_str()].concat()))
-        }
-        (OpBinaire::Fois, Texte(t), Entier(n)) | (OpBinaire::Fois, Entier(n), Texte(t)) => {
-            let n = usize::try_from((*n).max(0)).unwrap_or(usize::MAX);
-            match t.len().checked_mul(n) {
-                Some(0) => Ok(Valeur::texte("")),
-                Some(taille) if taille <= TEXTE_MAX => Ok(Valeur::texte(t.repeat(n))),
-                _ => Err(texte_trop_long(e)),
-            }
-        }
-        (OpBinaire::Plus, Valeur::Liste(a), Valeur::Liste(b)) => {
-            reunir(&a.0.borrow(), &b.0.borrow()).map(Valeur::liste)
-        }
-        (OpBinaire::Plus, Valeur::Tuple(a), Valeur::Tuple(b)) => {
-            reunir(&a.0, &b.0).map(Valeur::tuple)
-        }
-        (OpBinaire::Fois, Valeur::Liste(l), Entier(n))
-        | (OpBinaire::Fois, Entier(n), Valeur::Liste(l)) => {
-            repeter(&l.0.borrow(), *n).map(Valeur::liste)
-        }
-        (OpBinaire::Fois, Valeur::Tuple(t), Entier(n))
-        | (OpBinaire::Fois, Entier(n), Valeur::Tuple(t)) => repeter(&t.0, *n).map(Valeur::tuple),
-        _ => {
-            let erreur = Erreur::nouvelle(
-                Genre::Type,
-                format!(
-                    "« {op} » ne s'applique pas entre {} et {}",
-                    a.article(),
-                    b.article()
-                ),
-                e,
-            );
-            Err(match (op, &a, &b) {
-                (OpBinaire::Plus, Texte(_), _) | (OpBinaire::Plus, _, Texte(_)) => erreur
-                    .avec_aide("convertissez avec texte(...), ou séparez-les : afficher(a, b)"),
-                (OpBinaire::Plus, Valeur::Liste(_), _) => {
-                    erreur.avec_aide("pour ajouter un élément, écrivez liste.ajouter(valeur)")
-                }
-                _ => erreur,
-            })
-        }
-    }
-}
-
-pub(crate) fn texte_trop_long(e: Etendue) -> Erreur {
-    Erreur::nouvelle(Genre::Limite, "le texte produit est trop long", e)
-        .avec_aide("la limite est de 16 Mio")
-}
-
-fn contient(collection: &Valeur, v: &Valeur, e: Etendue) -> Resultat<bool> {
-    let parmi = |valeurs: &[Valeur]| -> Resultat<bool> {
-        for candidate in valeurs {
-            if egal(candidate, v).map_err(|_| trop_profond(e))? {
-                return Ok(true);
-            }
-        }
-        Ok(false)
-    };
-    match (collection, v) {
-        (Valeur::Liste(l), _) => parmi(&l.0.borrow()),
-        (Valeur::Tuple(t), _) => parmi(&t.0),
-        (Valeur::Dictionnaire(d), _) => Ok(d.0.borrow().obtenir(&cle(v, e)?).is_some()),
-        (Valeur::Intervalle(i), _) => Ok(match Cle::depuis(v) {
-            Some(Cle::Entier(n)) => i.contient(n),
-            _ => false,
-        }),
-        (Texte(t), Texte(cherche)) => Ok(t.contains(cherche.as_str())),
-        (Texte(_), _) => Err(Erreur::nouvelle(
-            Genre::Type,
-            format!("un texte ne contient que du texte, pas {}", v.article()),
-            e,
-        )
-        .into()),
-        _ => Err(Erreur::nouvelle(
-            Genre::Type,
-            format!(
-                "« dans » attend une collection à droite, pas {}",
-                collection.article()
-            ),
-            e,
-        )
-        .into()),
-    }
-}
-
-#[inline(never)]
-fn comparer(op: OpComparaison, a: &Valeur, b: &Valeur, e: Etendue) -> Resultat<bool> {
-    use OpComparaison::*;
-    match op {
-        Egal | Different => {
-            let egaux = egal(a, b).map_err(|_| trop_profond(e))?;
-            return Ok(egaux == (op == Egal));
-        }
-        Dans => return contient(b, a, e),
-        _ => {}
-    }
-    let Some(o) = ordre_ou_erreur(a, b, e)? else {
-        return Err(Erreur::nouvelle(
-            Genre::Type,
-            format!("« {op} » ne compare pas {} et {}", a.article(), b.article()),
-            e,
-        )
-        .into());
-    };
-    Ok(match op {
-        Inferieur => o.is_lt(),
-        InferieurEgal => o.is_le(),
-        Superieur => o.is_gt(),
-        _ => o.is_ge(),
-    })
-}
-
-pub(crate) fn trop_grand(e: Etendue) -> Erreur {
-    Erreur::nouvelle(Genre::Calcul, "le résultat est trop grand", e).avec_aide(format!(
-        "un entier va de {} à {} ; ajoutez .0 à un nombre pour calculer en décimal",
-        i64::MIN,
-        i64::MAX
-    ))
-}
-
-fn decimal(d: f64, e: Etendue) -> Result<Valeur, Erreur> {
-    if d.is_finite() {
-        Ok(Decimal(d))
-    } else if d.is_nan() {
-        Err(Erreur::nouvelle(
-            Genre::Calcul,
-            "ce calcul n'a pas de résultat réel",
-            e,
-        ))
-    } else {
-        Err(Erreur::nouvelle(
-            Genre::Calcul,
-            "le résultat dépasse la capacité d'un décimal",
-            e,
-        ))
-    }
-}
-
-fn division_par_zero(e: Etendue) -> Erreur {
-    Erreur::nouvelle(Genre::Calcul, "division par zéro", e)
-}
-
-fn entiers(op: OpBinaire, a: i64, b: i64, e: Etendue) -> Result<Valeur, Erreur> {
-    use OpBinaire::*;
-    if b == 0 && matches!(op, Divise | DiviseEntier | Reste) {
-        return Err(division_par_zero(e));
-    }
-    let resultat = match op {
-        Plus => a.checked_add(b),
-        Moins => a.checked_sub(b),
-        Fois => a.checked_mul(b),
-        Divise => return decimal(a as f64 / b as f64, e),
-        // Arrondi vers le bas, reste du signe du diviseur, comme en Python.
-        DiviseEntier => a.checked_div(b).map(|q| {
-            if a % b != 0 && (a < 0) != (b < 0) {
-                q - 1
-            } else {
-                q
-            }
-        }),
-        Reste => {
-            let r = a.wrapping_rem(b);
-            Some(if r != 0 && (r < 0) != (b < 0) {
-                r + b
-            } else {
-                r
-            })
-        }
-        Puissance if b < 0 => return decimaux(op, a as f64, b as f64, e),
-        Puissance => match (a, u32::try_from(b)) {
-            (0 | 1, _) => Some(if b == 0 { 1 } else { a }),
-            (-1, _) => Some(if b % 2 == 0 { 1 } else { -1 }),
-            (_, Ok(exposant)) => a.checked_pow(exposant),
-            (_, Err(_)) => None,
-        },
-        Et | Ou => unreachable!("« et » et « ou » sont traités par evaluer"),
-    };
-    resultat.map(Entier).ok_or_else(|| trop_grand(e))
-}
-
-fn decimaux(op: OpBinaire, a: f64, b: f64, e: Etendue) -> Result<Valeur, Erreur> {
-    use OpBinaire::*;
-    if b == 0.0 && matches!(op, Divise | DiviseEntier | Reste)
-        || op == Puissance && a == 0.0 && b < 0.0
-    {
-        return Err(division_par_zero(e));
-    }
-    let resultat = match op {
-        Plus => a + b,
-        Moins => a - b,
-        Fois => a * b,
-        Divise => a / b,
-        DiviseEntier => (a / b).floor(),
-        Reste => {
-            let r = a % b;
-            if r != 0.0 && (r < 0.0) != (b < 0.0) {
-                r + b
-            } else {
-                r
-            }
-        }
-        Puissance => a.powf(b),
-        Et | Ou => unreachable!("« et » et « ou » sont traités par evaluer"),
-    };
-    decimal(resultat, e)
 }

@@ -1,6 +1,6 @@
 [package]
 name = "feron"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
 authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
@@ -16,9 +16,16 @@ name = "feron"
 path = "src/main.rs"
 
 [workspace]
-members = ["wasm"]
+members = ["wasm", "python"]
 
 [profile.release]
 lto = true
 codegen-units = 1
 strip = true
+
+# Les tests exécutent des dizaines de milliers de programmes : un peu
+# d'optimisation les rend bien plus rapides, et les numéros de ligne suffisent
+# aux traces.
+[profile.dev]
+opt-level = 1
+debug = "line-tables-only"

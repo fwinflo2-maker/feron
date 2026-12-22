@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.2.0-146cb1?style=flat-square" alt="Version 0.2.0"></a>
-  <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-2%20sur%204-c8401a?style=flat-square" alt="Phase 2 sur 4"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.3.0-146cb1?style=flat-square" alt="Version 0.3.0"></a>
+  <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-3%20sur%204-c8401a?style=flat-square" alt="Phase 3 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>
 </p>
@@ -20,16 +20,13 @@
   <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs"><b>Documentation</b></a>
 </p>
 
-Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son interpréteur est écrit en Rust. À terme, il appellera directement les bibliothèques Python, NumPy en premier.
+Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son interpréteur est écrit en Rust. Il utilise les bibliothèques Python : NumPy, pandas, scikit-learn, TensorFlow et Flask s'importent en une ligne.
 
 Le nom vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble.
 
-> [!NOTE]
-> Feron a franchi sa phase 2 : il exécute des **programmes complets**. L'appel de NumPy et des bibliothèques Python arrive en phase 3.
-
 ## Essayer tout de suite
 
-Rien à installer : la [visite guidée](https://sublime-lightseagreen-crow-93.hostingersite.com/visite) présente le langage en seize courtes leçons. L'interpréteur tourne dans votre navigateur, et votre code n'est envoyé à aucun serveur.
+Rien à installer : la [visite guidée](https://sublime-lightseagreen-crow-93.hostingersite.com/visite) présente le langage en vingt courtes leçons. L'interpréteur tourne dans votre navigateur, et votre code n'est envoyé à aucun serveur.
 
 ```python
 stock = {"cahier": 10, "stylo": 3}
@@ -52,13 +49,48 @@ vendu : 4 cahier
 refusé : il ne reste que 3 stylo
 ```
 
-Le langage comprend aujourd'hui :
+## Avec les bibliothèques Python
 
-- les variables, `si`, `pour`, `tant que`, `arrêter` et `continuer` ;
-- les fonctions, récursives, imbriquées ou données en paramètre ;
-- les listes, les tuples, les dictionnaires et leurs méthodes ;
-- `essayer`, `sauf` et `échouer` pour les erreurs ;
-- une [bibliothèque de fonctions](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/fonctions-fournies), de `longueur` à `arrondir`.
+```sh
+feron installer pandas
+```
+
+```python
+importer pandas comme pd
+
+ventes = pd.DataFrame({
+    "ville": ["Lomé", "Cotonou", "Lomé", "Cotonou"],
+    "montant": [120, 80, 60, 200],
+})
+totaux = ventes.groupby("ville")["montant"].sum()
+
+pour ville, total dans totaux.items():
+    afficher(f"{ville:<8} {total:>5} F")
+
+essayer:
+    ventes["pays"]
+sauf ErreurAccès comme e:
+    afficher("Colonne absente :", e)
+```
+
+```text
+Cotonou    280 F
+Lomé       180 F
+Colonne absente : 'pays'
+```
+
+Les appels, les objets, les fonctions données en paramètre et les erreurs passent d'un langage à l'autre. Les essais du dépôt exécutent NumPy, pandas, scikit-learn, TensorFlow et Flask depuis Feron. La page [Échanges et limites](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/python-echanges) dit aussi ce qui ne passe pas.
+
+## Le langage
+
+- Variables, conditions, boucles, tranches et compréhensions.
+- Fonctions avec valeurs par défaut, arguments nommés, décorateurs et fonctions sans nom.
+- Classes, héritage et méthodes spéciales comme `__texte__` ou `__longueur__`.
+- Modules et paquets, pour répartir un projet sur plusieurs fichiers.
+- `essayer`, `sauf`, `finalement` et `avec` ; `asynchrone` et `attendre`.
+- Listes, tuples, dictionnaires, ensembles et textes formatés comme `f"{total:.2f}"`.
+
+La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte quarante pages.
 
 ## Des erreurs qui aident
 
@@ -75,22 +107,26 @@ Erreur de type : « + » ne s'applique pas entre un texte et un entier
 
 ## Installer
 
-Il faut [Git](https://git-scm.com) et [Rust](https://rustup.rs).
+Des versions prêtes à l'emploi, avec Python compris, sont en préparation pour Windows, Linux et macOS. En attendant, Feron se compile en quelques minutes.
+
+Il faut [Git](https://git-scm.com), [Rust](https://rustup.rs) et [Python](https://www.python.org/downloads/) :
 
 ```sh
 git clone https://github.com/fwinflo2-maker/feron.git
 cd feron/feron
-cargo build --release
+python outils/assembler.py
 ```
 
-L'exécutable se trouve dans `target/release`. Il ne dépend d'aucun autre programme.
+Le dossier `target/feron` contient alors la commande et le pont vers Python, à garder ensemble.
 
 | Commande | Effet |
 | --- | --- |
 | `feron` | Ouvre la console interactive |
 | `feron programme.feron` | Exécute un fichier |
+| `feron nouveau boutique` | Crée un projet |
+| `feron installer flask` | Installe une bibliothèque Python dans le projet |
+| `feron python` | Montre le Python utilisé |
 | `feron -c "2 + 3 * 4"` | Évalue une expression : `14` |
-| `feron --jetons "2 + 3"` | Montre la sortie du lexer |
 | `feron --arbre "2 + 3 * 4"` | Montre l'arbre syntaxique |
 
 ## Comment ça marche
@@ -98,11 +134,11 @@ L'exécutable se trouve dans `target/release`. Il ne dépend d'aucun autre progr
 ```mermaid
 flowchart LR
     A["Fichier .feron<br>ou console"] --> B[Lexer] --> C[Parser] --> D[Arbre] --> E[Évaluateur] --> F[Résultat]
-    E -. "phase 3" .-> G["Pont PyO3"] -.-> H["CPython<br>et NumPy"]
+    E <--> G["Pont PyO3"] <--> H["Python et ses<br>bibliothèques"]
     classDef rust fill:#146cb1,stroke:#112241,color:#ffffff
-    classDef futur fill:#f3f7fb,stroke:#42a8cb,color:#112241,stroke-dasharray:5 4
-    class B,C,D,E rust
-    class G,H futur
+    classDef python fill:#f3f7fb,stroke:#42a8cb,color:#112241
+    class B,C,D,E,G rust
+    class H python
 ```
 
 Pour `2 + 3 * 4`, le parser place la multiplication plus bas dans l'arbre : elle est donc calculée d'abord. L'[atelier](https://sublime-lightseagreen-crow-93.hostingersite.com/atelier) anime ces étapes pour n'importe quelle expression.
@@ -115,31 +151,31 @@ Pour `2 + 3 * 4`, le parser place la multiplication plus bas dans l'arbre : ell
    └─ 4
 ```
 
-Le noyau n'a aucune dépendance et interdit le code `unsafe` à la compilation. Le même code Rust, compilé en WebAssembly, fait tourner la console du site.
+Python n'est lancé que si un programme en a besoin. Le noyau n'a aucune dépendance et interdit le code `unsafe` à la compilation. Le même code Rust, compilé en WebAssembly, fait tourner la console du site.
 
 ## Feuille de route
 
-Chaque phase se termine par une porte : un critère à remplir avant de passer à la suivante.
+Chaque phase a un critère à remplir avant de passer à la suivante.
 
-| Phase | Contenu | Porte |
+| Phase | Contenu | Critère |
 | --- | --- | --- |
 | **1. Fondations** | Lexer, parser, arbre syntaxique, console | ✅ Une expression simple s'évalue |
 | **2. Cœur du langage** | Variables, conditions, boucles, fonctions, listes et dictionnaires | ✅ Un programme complet s'exécute |
-| **3. Pont Python** | Import de modules, appel de NumPy, conversion des types et des erreurs | NumPy est appelé depuis Feron |
-| **4. Version 1** | Messages d'erreur, tests sur Windows, Linux et macOS, documentation | Tous les critères de la version 1 sont remplis |
+| **3. Classes, modules et Python** | Classes, modules, bibliothèques Python, conversion des valeurs et des erreurs | ✅ NumPy est appelé depuis Feron |
+| **4. Version 1** | Langage stabilisé, tests sur Windows, Linux et macOS, comparatif de vitesse | Tous les critères de la version 1 sont remplis |
 
 ## Le dépôt
 
 | Dossier | Contenu |
 | --- | --- |
-| [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples` et module WebAssembly |
+| [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples`, pont Python et module WebAssembly |
 | [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix de conception](feron/docs/GRAMMAIRE.md) |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 
 ```sh
 # Tests de l'interpréteur, depuis feron/
-cargo test --workspace
+cargo test --workspace --exclude feron-python
 
 # Site en local, depuis site/
 npm install

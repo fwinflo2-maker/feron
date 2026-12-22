@@ -1,0 +1,19 @@
+# Programmes asynchrones
+importer asyncio
+
+asynchrone fonction attendre_un_peu(nom, duree):
+    attendre asyncio.sleep(duree)
+    retourner f"{nom} fini"
+
+asynchrone fonction principal():
+    r = attendre asyncio.gather(attendre_un_peu("a", 0.02), attendre_un_peu("b", 0.01))
+    afficher(r)
+    avec asyncio.timeout(5) comme t:
+        afficher(attendre attendre_un_peu("c", 0.001))
+    essayer:
+        attendre asyncio.wait_for(asyncio.sleep(5), 0.01)
+    sauf asyncio.TimeoutError:
+        afficher("trop long")
+
+asyncio.run(principal())
+afficher(attendre attendre_un_peu("d", 0))

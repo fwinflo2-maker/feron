@@ -1,38 +1,233 @@
 # Grammaire de Feron
 
-La grammaire formelle est dans [grammaire.ebnf](grammaire.ebnf). Elle couvre les
-expressions et les instructions des phases 1 et 2. L'import de modules viendra avec
-la phase 3 : ses mots-clés sont déjà réservés.
+Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
+[grammaire.ebnf](grammaire.ebnf). La dernière partie liste les différences avec Python.
 
-## Choix validés avant la phase 2
+## Écriture d'un programme
 
-| Sujet | Choix | Écart avec Python |
+- Un fichier porte l'extension `.feron` et s'écrit en UTF-8.
+- Un bloc commence par `:` et continue à la ligne suivante, en retrait. Le retrait se
+  fait avec des espaces ; une tabulation est une erreur.
+- Une instruction occupe une ligne. Elle ne peut continuer sur la suivante qu'entre
+  parenthèses, crochets ou accolades, ou dans un texte entre triples guillemets.
+- `#` commence un commentaire.
+- `rien` seul sur sa ligne sert de bloc vide.
+
+### Mots-clés
+
+`si`, `sinon si`, `sinon`, `pour`, `dans`, `tant que`, `arrêter`, `continuer`,
+`fonction`, `retourner`, `importer`, `comme`, `depuis`, `essayer`, `sauf`, `vrai`,
+`faux`, `rien`, `et`, `ou`, `non`.
+
+`classe`, `avec`, `supprimer`, `asynchrone`, `attendre`, `finalement` et `parent` n'ont
+un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raison,
+`avec`, `supprimer` et `attendre` doivent être suivis d'un nom : `avec (f()):` est refusé,
+`avec f():` est accepté.
+
+Après un point, un mot-clé est un nom comme un autre : `regle.si`.
+
+## Instructions
+
+| Instruction | Écriture |
+| --- | --- |
+| Affecter | `x = 1`, `a, b = b, a`, `a, (b, c) = 1, (2, 3)`, `soi.x = 1`, `l[0] = 1`, `l[1:3] = [9]` |
+| Modifier | `x += 1`, et de même `-=` `*=` `/=` `//=` `%=` `**=` `@=` `&=` `\|=` `^=` `<<=` `>>=` |
+| Indiquer un type | `âge: entier = 30` ; le type n'est pas vérifié |
+| Supprimer | `supprimer x`, `supprimer d["a"], l[0], soi.x`, `supprimer l[1:3]` |
+| Choisir | `si …:`, `sinon si …:`, `sinon:` |
+| Répéter | `tant que …:`, `pour x dans …:`, `pour i, x dans énumérer(l):`, avec `arrêter` et `continuer` |
+| Définir | `fonction nom(…):`, `retourner …`, `classe Nom(Base):` |
+| Décorer | `@décorateur` sur la ligne au-dessus d'une fonction ou d'une classe |
+| Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` |
+| Ouvrir puis fermer | `avec ressource() comme r:`, `avec a() comme x, b() comme y:` |
+| Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)` |
+
+Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
+
+## Priorité des opérateurs
+
+De la plus faible à la plus forte. Sur une même ligne, le calcul va de gauche à droite.
+
+| Rang | Opérateurs | Remarque |
 | --- | --- | --- |
-| Fichiers | extension `.feron`, encodage UTF-8 | |
-| Indentation | espaces seulement ; une tabulation est une erreur | Python accepte les deux |
-| Mots composés | `tant que` et `sinon si` forment un seul mot-clé | |
-| Accents | `arrêter` s'écrit avec son accent | |
-| `afficher` | fonction ordinaire, pas un mot-clé | |
-| Entiers | 64 bits ; un dépassement est une erreur claire | Python n'a pas de limite |
-| Division | `/` donne toujours un décimal, `//` arrondit vers le bas | |
-| Booléens | `vrai + 1` est une erreur, `vrai == 1` est faux | Python traite `True` comme 1 |
-| `et`, `ou` | renvoient l'un des opérandes, évaluation paresseuse | |
-| Comparaisons | enchaînables : `0 <= x < 10` | |
-| Décimaux | jamais d'infini ni de NaN : le calcul signale une erreur | Python peut produire `inf` |
+| 1 | `a si c sinon b`, `fonction(x): …` | `sinon` peut contenir un autre choix |
+| 2 | `ou` | renvoie l'une des deux valeurs |
+| 3 | `et` | renvoie l'une des deux valeurs |
+| 4 | `non` | |
+| 5 | `==` `!=` `<` `<=` `>` `>=` `dans` | s'enchaînent : `0 <= x < 10` |
+| 6 | `\|` | bits, ou booléens |
+| 7 | `^` | bits, ou booléens |
+| 8 | `&` | bits, ou booléens |
+| 9 | `<<` `>>` | |
+| 10 | `+` `-` | |
+| 11 | `*` `/` `//` `%` `@` | |
+| 12 | `+x` `-x` `~x` | |
+| 13 | `**` | de droite à gauche ; `-2 ** 2` vaut `-4`, `2 ** -1` vaut `0.5` |
+| 14 | `f(…)` `x.nom` `x[…]` | |
 
-## Choix ajoutés pendant la phase 2
+`@` appelle les méthodes `__matmul__` et `__rmatmul__` d'un objet. Aucune valeur de Feron ne
+le définit.
 
-| Sujet | Choix | Écart avec Python |
+## Fonctions
+
+```
+fonction f(a, b=2, *reste, c, d=4, **options):
+```
+
+- `a` est obligatoire, `b` a une valeur par défaut, calculée une seule fois, à la définition.
+- `*reste` reçoit dans un tuple les valeurs en trop. Ce qui suit se donne par son nom.
+- `*` seule oblige à nommer la suite : `fonction f(a, *, précis):`.
+- `**options` reçoit dans un dictionnaire les valeurs nommées en trop.
+- `a: entier` et `-> texte` sont des indications : elles ne sont pas vérifiées.
+
+À l'appel : `f(1, c=3)`, `f(*liste, **dictionnaire)`. Les valeurs sans nom viennent avant les
+valeurs nommées. Un mot-clé peut servir de nom : `f(si=1)`.
+
+`fonction(x): x * 2` est une fonction anonyme. Elle contient une seule expression. Elle ne peut
+pas commencer une ligne : donnez-lui un nom, ou placez-la entre parenthèses.
+
+Une fonction lit les variables qui l'entourent, mais ne peut pas les remplacer.
+
+## Classes
+
+```
+classe Chien(Animal):
+    fonction __créer__(soi, nom):
+        parent().__créer__(nom)
+```
+
+- Le premier paramètre d'une méthode reçoit l'objet ; `soi` est l'usage, pas une obligation.
+- Une classe peut avoir plusieurs bases. L'ordre de recherche est celui de Python.
+- `parent()` donne accès aux méthodes et aux attributs des bases. Il s'écrit toujours sans valeur.
+- `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée.
+- `@statique` : la méthode ne reçoit pas l'objet. `@de_classe` : elle reçoit la classe.
+
+### Méthodes spéciales
+
+| Nom en Feron | Nom Python | Sert à |
 | --- | --- | --- |
-| Affectation | `=` seulement ; `a, b = b, a` est permis | pas de `+=` |
-| `dans` | sert aussi à tester l'appartenance ; le contraire s'écrit `non x dans l` | pas de `not in` |
-| `sauf` | un seul bloc, qui rattrape toutes les erreurs ; `sauf comme e` donne le message en texte | pas de classes d'exceptions |
-| `échouer(message)` | fonction qui signale une erreur | remplace `raise` |
-| Portée | une fonction lit les variables qui l'entourent, sans pouvoir les remplacer | ni `global` ni `nonlocal` |
-| Tranches | `x[début:fin]`, sans pas ; en lecture seulement | Python accepte un pas |
-| `position` | donne `rien` si la valeur est absente | `index` lève une erreur |
-| `arrondir` | la moitié s'éloigne de zéro : `arrondir(2.5)` vaut 3 | `round(2.5)` vaut 2 |
-| Égalité des clés | `1` et `1.0` sont la même clé, `vrai` en est une autre | |
+| `__créer__` | `__init__` | `Classe(…)` |
+| `__texte__` | `__str__` | `afficher(x)`, `texte(x)` |
+| `__représentation__` | `__repr__` | affichage dans une liste ou dans la console |
+| `__longueur__` | `__len__` | `longueur(x)` ; un objet de longueur 0 est faux |
+| `__booléen__` | `__bool__` | `si x`, `booléen(x)` |
+| `__appeler__` | `__call__` | `x(…)` |
+| `__parcourir__` | `__iter__` | `pour … dans x` ; renvoie une collection |
+| `__contient__` | `__contains__` | `… dans x` |
+| `__élément__` | `__getitem__` | `x[i]` |
+| `__changer_élément__` | `__setitem__` | `x[i] = v` |
+| `__retirer_élément__` | `__delitem__` | `supprimer x[i]` |
+| `__entrer__` | `__enter__` | entrée du bloc `avec` |
+| `__sortir__` | `__exit__` | sortie du bloc `avec` ; `vrai` absorbe l'erreur |
+| `__égal__` | `__eq__` | `==` et `!=` |
+| `__inférieur__` | `__lt__` | `<`, `>`, `trier`, `minimum`, `maximum` |
+| `__plus__`, `__moins__` | `__add__`, `__sub__` | `+`, `-` |
+| `__fois__`, `__divisé__` | `__mul__`, `__truediv__` | `*`, `/` |
+| `__opposé__` | `__neg__` | `-x` |
+
+Les autres opérateurs utilisent le nom Python : `__floordiv__`, `__le__`, `__radd__`, etc.
+
+`__sortir__(soi, genre, valeur, trace)` reçoit trois fois `rien` si tout s'est bien passé. Sinon
+`genre` est un texte comme `"Erreur de calcul"`, `valeur` est l'erreur et `trace` vaut `rien`.
+
+## Erreurs
+
+`échouer("message")` ou `échouer(MonErreur(…))` signale une erreur. `échouer()` sans valeur, pendant
+un bloc `sauf`, relance l'erreur en cours.
+
+`Erreur` accepte toutes les erreurs. Les classes plus précises sont `ErreurType`, `ErreurNom`,
+`ErreurCalcul`, `ErreurAccès`, `ErreurAttribut`, `ErreurImport`, `ErreurFichier`, `ErreurValeur` et
+`ErreurLimite`, et `ErreurPython` pour une erreur venue de Python. Une classe du programme peut s'appuyer sur chacune d'elles.
+
+Avec `sauf … comme e`, `e` est l'objet donné à `échouer`. Pour une erreur signalée par Feron
+lui-même, comme une division par zéro, `e` est le texte du message.
+
+Le bloc `finalement` s'exécute dans tous les cas, même après `retourner`, `arrêter` ou `quitter()`.
+`quitter()` n'est jamais retenu par `sauf`.
+
+## Collections et textes
+
+- **Tranches** : `x[début:fin:pas]` sur une liste, un tuple, un texte ou un intervalle. Chaque partie
+  est facultative, un nombre négatif compte depuis la fin, une borne trop grande est ramenée au bord.
+  On peut remplacer ou supprimer une tranche de liste, sans pas.
+- **Compréhensions** : `[x * 2 pour x dans l si x > 0]`, `{clé: v pour clé, v dans paires}`. Plusieurs
+  `pour` et `si` se suivent. Les variables n'existent qu'à l'intérieur.
+- **Textes** : `"…"` ou `'…'`, et `"""…"""` sur plusieurs lignes. Échappements : `\n`, `\t`, `\r`, `\\`,
+  `\"`, `\'`, `\u{e9}`. Avec le préfixe `r`, `\` est un caractère ordinaire.
+- **Textes formatés** : `f"{nom} : {prix:>10,.2f}"`. Pour une accolade, doublez-la : `{{`.
+
+Le format suit cet ordre, chaque partie étant facultative :
+
+| Partie | Exemple | Résultat |
+| --- | --- | --- |
+| remplissage et alignement `<` `>` `^` `=` | `f"{'ab':*^6}"` | `**ab**` |
+| signe `+` `-` ou espace | `f"{5:+}"` | `+5` |
+| `0` pour compléter par des zéros | `f"{42:06}"` | `000042` |
+| largeur | `f"{42:6}"` | `    42` |
+| milliers `,` ou `_` | `f"{1234567:,}"` | `1,234,567` |
+| précision | `f"{3.14159:.2f}"` | `3.14` |
+| type `d` `f` `e` `%` `x` `X` `b` `o` `s` | `f"{0.256:.1%}"` | `25.6%` |
+
+## Modules
+
+`importer outils` lit `outils.feron` dans le dossier du programme. Un dossier est aussi un module :
+`importer outils.texte` lit `outils/texte.feron`. S'il contient `__init__.feron`, ce fichier est
+exécuté d'abord. Un module n'est exécuté qu'une fois, sauf si son exécution a échoué.
+
+Si deux modules s'importent l'un l'autre, le second voit le premier tel qu'il est à ce moment-là :
+importez le module entier plutôt que ses noms.
+
+## Fonctions asynchrones
+
+La grammaire accepte `asynchrone fonction` et `attendre x`. Leur exécution demande Python : sans lui,
+Feron signale une erreur. La console du site ne peut pas importer de bibliothèque Python.
+
+## Différences avec Python
+
+### Ce qui se comporte autrement
+
+| Sujet | Feron | Python |
+| --- | --- | --- |
+| Entiers | 64 bits ; un dépassement est une erreur claire | sans limite |
+| Décimaux | jamais d'infini ni de NaN : le calcul signale une erreur | peut produire `inf` |
+| Booléens | `vrai + 1` est une erreur, `vrai == 1` est faux, `~vrai` est `faux` | `True` vaut 1 |
+| Clés | `1` et `1.0` sont la même clé, `vrai` en est une autre | les trois sont égales |
+| `arrondir(2.5)` | 3 : la moitié s'éloigne de zéro | 2 |
+| `position` | `rien` si la valeur est absente | `index` lève une erreur |
+| `sauf … comme e` | un texte pour les erreurs de Feron ; `e` existe encore après le bloc | un objet, effacé ensuite |
+| `(x pour x dans l)` | une liste | un générateur |
+| `énumérer`, `associer` | des listes | des itérateurs |
+| `__parcourir__` | renvoie une collection ; ne suffit pas pour `x dans objet` | renvoie un itérateur |
+| Objets dans un dictionnaire | toujours permis comme clés | interdits si `__eq__` est défini sans `__hash__` |
+
+### Ce qui s'écrit autrement
+
+| Python | Feron |
+| --- | --- |
+| `x not in l` | `non x dans l` |
+| `x is None` | `x == rien` |
+| `raise Exception("…")` | `échouer("…")` |
+| `lambda x: x + 1` | `fonction(x): x + 1` |
+| `pass` | `rien` |
+| `"a" "b"` | `"a" + "b"` |
+| `"\x41"`, `"\u0041"` | `"\u{41}"` |
+| `0x1f`, `0b101` | `31`, `5` |
+
+### Ce qui n'existe pas
+
+- `yield` et les générateurs, ainsi que `__next__`.
+- `global` et `nonlocal`. Pour partager une valeur, utilisez une liste, un dictionnaire ou un objet.
+- `assert`, `match`, `:=`, et `else` après une boucle ou un `essayer`.
+- Les ensembles `{1, 2}`.
+- `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.
+- Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.
+- La barre oblique inverse en fin de ligne, sauf entre triples guillemets.
+- L'indication de type sur un attribut : `soi.x: entier = 1`.
+- L'écriture d'une propriété (`setter`).
+- `depuis m importer *` et les imports relatifs.
+- Dans un texte formaté : `{x!r}`, `{x=}`, un format calculé `{x:{largeur}}`, et le même guillemet que
+  celui du texte. Écrivez `f"{d['a']}"`.
+- Une tranche avec un pas ne se remplace pas et ne se supprime pas.
 
 ## Limites de sécurité
 

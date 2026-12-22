@@ -3,12 +3,13 @@
 //! dans `docs/grammaire.ebnf`.
 
 use crate::ast::{
-    Action, Bloc, Cible, Definition, Expression, Instruction, Noeud, OpBinaire, OpComparaison,
-    OpUnaire, Variable,
+    Action, Argument, Arguments, Bloc, Cible, Definition, DefinitionClasse, Essai, Expression,
+    Importation, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Parametre, Place,
+    Sauf, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, Methode};
-use crate::lexer::{Jeton, MotCle, TypeJeton};
+use crate::lexer::{Fragment, Jeton, MotCle, TypeJeton};
 use std::rc::Rc;
 
 /// Imbrication maximale (parenthèses, `non`, signes, puissances).
@@ -19,14 +20,23 @@ pub const HAUTEUR_MAX: usize = 1000;
 pub const BLOCS_MAX: usize = 100;
 
 // Priorités, de la plus faible à la plus forte.
-const OU: u8 = 1;
-const ET: u8 = 2;
-const NON: u8 = 3;
-const COMPARAISON: u8 = 4;
-const SOMME: u8 = 5;
-const PRODUIT: u8 = 6;
-const SIGNE: u8 = 7;
-const PUISSANCE: u8 = 8;
+const TOUT: u8 = 1;
+const OU: u8 = 2;
+const ET: u8 = 3;
+const NON: u8 = 4;
+const COMPARAISON: u8 = 5;
+const OU_BINAIRE: u8 = 6;
+const OU_EXCLUSIF: u8 = 7;
+const ET_BINAIRE: u8 = 8;
+const DECALAGE: u8 = 9;
+const SOMME: u8 = 10;
+const PRODUIT: u8 = 11;
+const SIGNE: u8 = 12;
+const PUISSANCE: u8 = 13;
+
+/// Paramètre caché d'une compréhension : la collection qu'elle parcourt. Le
+/// point médian empêche un programme d'utiliser ce nom.
+const COLLECTION: &str = "·collection";
 
 pub fn analyser(jetons: &[Jeton]) -> Result<Bloc, Erreur> {
     let mut parser = Parser {
@@ -36,6 +46,9 @@ pub fn analyser(jetons: &[Jeton]) -> Result<Bloc, Erreur> {
         blocs: 0,
         boucles: 0,
         dans_fonction: false,
+        classe: None,
+        objet: None,
+        directement_dans_classe: false,
     };
     let mut programme = Vec::new();
     while !matches!(parser.genre(), Some(TypeJeton::Fin) | None) {
@@ -52,6 +65,58 @@ struct Parser<'a> {
     /// Boucles ouvertes dans la fonction en cours.
     boucles: usize,
     dans_fonction: bool,
+    /// Variable cachée de la classe en cours, et premier paramètre de la
+    /// méthode en cours : `parent()` a besoin des deux.
+    classe: Option<Rc<str>>,
+    objet: Option<Rc<str>>,
+    directement_dans_classe: bool,
+}
+
+/// Nom à montrer dans un message : `__init__` s'écrit `__créer__` en Feron.
+pub fn nom_affiche(nom: &str) -> &str {
+    match nom {
+        "__init__" => "__créer__",
+        "__str__" => "__texte__",
+        "__repr__" => "__représentation__",
+        "__len__" => "__longueur__",
+        "__bool__" => "__booléen__",
+        "__call__" => "__appeler__",
+        "__iter__" => "__parcourir__",
+        "__contains__" => "__contient__",
+        "__getitem__" => "__élément__",
+        "__setitem__" => "__changer_élément__",
+        "__delitem__" => "__retirer_élément__",
+        "__enter__" => "__entrer__",
+        "__exit__" => "__sortir__",
+        autre => autre,
+    }
+}
+
+/// Nom Python d'une méthode spéciale écrite en français.
+pub fn nom_special(nom: &str) -> &str {
+    match nom {
+        "__créer__" => "__init__",
+        "__texte__" => "__str__",
+        "__représentation__" => "__repr__",
+        "__longueur__" => "__len__",
+        "__booléen__" => "__bool__",
+        "__appeler__" => "__call__",
+        "__parcourir__" => "__iter__",
+        "__contient__" => "__contains__",
+        "__élément__" => "__getitem__",
+        "__changer_élément__" => "__setitem__",
+        "__retirer_élément__" => "__delitem__",
+        "__entrer__" => "__enter__",
+        "__sortir__" => "__exit__",
+        "__égal__" => "__eq__",
+        "__inférieur__" => "__lt__",
+        "__plus__" => "__add__",
+        "__moins__" => "__sub__",
+        "__fois__" => "__mul__",
+        "__divisé__" => "__truediv__",
+        "__opposé__" => "__neg__",
+        autre => autre,
+    }
 }
 
 impl<'a> Parser<'a> {
@@ -74,6 +139,47 @@ impl<'a> Parser<'a> {
         matches!(self.genre(), Some(TypeJeton::Mot(m)) if *m == mot)
     }
 
+    /// Genre du jeton placé `n` rangs plus loin.
+    fn plus_loin(&self, n: usize) -> Option<&'a TypeJeton> {
+        self.jetons.get(self.pos + n).map(|j| &j.genre)
+    }
+
+    /// Vrai devant `mot` suivi d'un nom : ces mots ne sont réservés que dans
+    /// cette position, et restent utilisables comme noms de variables.
+    fn est_debut(&self, mot: &str) -> bool {
+        matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == mot)
+            && matches!(self.plus_loin(1), Some(TypeJeton::Nom(_)))
+    }
+
+    /// Vrai devant un bloc `avec`. Après ce mot, une parenthèse, un crochet ou un texte
+    /// n'ouvre un bloc que si la ligne contient `:` hors des parenthèses :
+    /// `avec(x)` reste l'appel d'une fonction nommée « avec ».
+    fn est_avec(&self) -> bool {
+        if self.est_debut("avec") {
+            return true;
+        }
+        let mot = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "avec");
+        if !mot
+            || !matches!(
+                self.plus_loin(1),
+                Some(TypeJeton::Symbole("(" | "[") | TypeJeton::Texte(_) | TypeJeton::Format(_))
+            )
+        {
+            return false;
+        }
+        let mut profondeur = 0;
+        for jeton in &self.jetons[self.pos + 1..] {
+            match &jeton.genre {
+                TypeJeton::Symbole("(" | "[" | "{") => profondeur += 1,
+                TypeJeton::Symbole(")" | "]" | "}") => profondeur -= 1,
+                TypeJeton::Symbole(":") if profondeur == 0 => return true,
+                TypeJeton::NouvelleLigne | TypeJeton::Fin => return false,
+                _ => {}
+            }
+        }
+        false
+    }
+
     /// Passe le symbole s'il est là.
     fn passer(&mut self, symbole: &str) -> bool {
         let present = self.est_symbole(symbole);
@@ -91,8 +197,12 @@ impl<'a> Parser<'a> {
                 Action::TantQue(condition, self.boucle("tant que")?)
             }
             Some(TypeJeton::Mot(MotCle::Pour)) => self.pour()?,
-            Some(TypeJeton::Mot(MotCle::Fonction)) => self.fonction()?,
+            Some(TypeJeton::Mot(MotCle::Fonction)) => self.fonction(Vec::new())?,
             Some(TypeJeton::Mot(MotCle::Essayer)) => self.essayer()?,
+            Some(TypeJeton::Symbole("@")) => self.decoree()?,
+            Some(TypeJeton::Nom(_)) if self.est_asynchrone() => self.fonction(Vec::new())?,
+            Some(TypeJeton::Nom(_)) if self.est_debut("classe") => self.classe(Vec::new())?,
+            Some(TypeJeton::Nom(_)) if self.est_avec() => self.avec()?,
             _ => {
                 let action = self.simple()?;
                 match self.genre() {
@@ -134,18 +244,236 @@ impl<'a> Parser<'a> {
                     _ => Some(self.valeurs()?),
                 }))
             }
+            Some(TypeJeton::Mot(MotCle::Importer)) => self.importer(),
+            Some(TypeJeton::Mot(MotCle::Depuis)) => self.depuis(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("supprimer") => {
+                self.pos += 1;
+                let mut cibles = Vec::new();
+                loop {
+                    cibles.push(cible(self.expression(SIGNE)?)?);
+                    if !self.passer(",") {
+                        return Ok(Action::Supprimer(cibles));
+                    }
+                }
+            }
             _ => self.affectation(),
         }
+    }
+
+    fn est_asynchrone(&self) -> bool {
+        matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "asynchrone")
+            && matches!(self.plus_loin(1), Some(TypeJeton::Mot(MotCle::Fonction)))
+    }
+
+    /// `@decorateur` sur les lignes qui précèdent une fonction ou une classe.
+    fn decoree(&mut self) -> Result<Action, Erreur> {
+        let mut decorateurs = Vec::new();
+        while self.passer("@") {
+            decorateurs.push(self.expression(TOUT)?);
+            if !matches!(self.genre(), Some(TypeJeton::NouvelleLigne)) {
+                return Err(self.suite_inattendue());
+            }
+            self.pos += 1;
+        }
+        if self.est_mot(MotCle::Fonction) || self.est_asynchrone() {
+            self.fonction(decorateurs)
+        } else if self.est_debut("classe") {
+            self.classe(decorateurs)
+        } else {
+            let erreur = self
+                .erreur("fonction ou classe attendue après « @ »")
+                .avec_aide("un décorateur se place juste au-dessus de ce qu'il décore");
+            Err(self.incomplete_a_la_fin(erreur))
+        }
+    }
+
+    /// `a.b.c`, avec des points au début pour un module voisin.
+    fn module(&mut self) -> Result<Rc<str>, Erreur> {
+        let mut chemin = String::new();
+        if self.est_symbole(".") || self.est_symbole("...") {
+            return Err(self
+                .erreur("le nom du module manque avant le point")
+                .avec_aide("écrivez le chemin depuis le dossier du programme : outils.texte"));
+        }
+        loop {
+            chemin.push_str(&self.membre("nom de module attendu")?);
+            if !self.passer(".") {
+                return Ok(chemin.into());
+            }
+            chemin.push('.');
+        }
+    }
+
+    /// Un nom placé après un point : les mots-clés y sont permis.
+    fn membre(&mut self, message: &str) -> Result<Rc<str>, Erreur> {
+        let nom: Rc<str> = match self.genre() {
+            Some(TypeJeton::Nom(nom)) => nom_special(nom).into(),
+            Some(TypeJeton::Mot(m)) if !m.texte().contains(' ') => m.texte().into(),
+            _ => {
+                return Err(self
+                    .erreur(message)
+                    .avec_aide("par exemple : liste.ajouter(3)"))
+            }
+        };
+        self.pos += 1;
+        Ok(nom)
+    }
+
+    fn importer(&mut self) -> Result<Action, Erreur> {
+        self.pos += 1;
+        let mut modules = Vec::new();
+        loop {
+            let etendue = self.etendue();
+            let module = self.module()?;
+            let renomme = self.est_mot(MotCle::Comme);
+            let nom = if renomme {
+                self.pos += 1;
+                self.nom(
+                    "nom attendu après « comme »",
+                    "écrivez : importer numpy comme np",
+                )?
+            } else {
+                module.split('.').next().unwrap_or_default().into()
+            };
+            modules.push(Importation {
+                module,
+                variable: Variable::nouvelle(&nom),
+                renomme,
+                etendue,
+            });
+            if !self.passer(",") {
+                return Ok(Action::Importer(modules));
+            }
+        }
+    }
+
+    fn depuis(&mut self) -> Result<Action, Erreur> {
+        self.pos += 1;
+        let module = self.module()?;
+        if !self.est_mot(MotCle::Importer) {
+            return Err(self
+                .erreur("« importer » attendu")
+                .avec_aide(format!("écrivez : depuis {module} importer nom")));
+        }
+        self.pos += 1;
+        if self.est_symbole("*") {
+            return Err(self
+                .erreur("nommez ce que vous importez")
+                .avec_aide(format!("ou écrivez : importer {module}")));
+        }
+        let parenthese = self.passer("(");
+        let mut noms = Vec::new();
+        loop {
+            let nom = self.membre("nom à importer attendu")?;
+            let variable = if self.est_mot(MotCle::Comme) {
+                self.pos += 1;
+                self.nom("nom attendu après « comme »", "choisissez un autre nom")?
+            } else {
+                nom.clone()
+            };
+            noms.push((nom, Variable::nouvelle(&variable)));
+            if !self.passer(",") || parenthese && self.est_symbole(")") {
+                break;
+            }
+        }
+        if parenthese {
+            self.fermer(")")?;
+        }
+        Ok(Action::Depuis(module, noms))
+    }
+
+    fn avec(&mut self) -> Result<Action, Erreur> {
+        self.pos += 1;
+        let mut ressources = Vec::new();
+        loop {
+            let ressource = self.expression(TOUT)?;
+            let variable = if self.est_mot(MotCle::Comme) {
+                self.pos += 1;
+                Some(cible(self.expression(SIGNE)?)?)
+            } else {
+                None
+            };
+            ressources.push((ressource, variable));
+            if !self.passer(",") {
+                break;
+            }
+        }
+        Ok(Action::Avec(ressources, self.bloc("avec")?))
+    }
+
+    fn classe(&mut self, decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
+        let ici = self.etendue();
+        self.pos += 1;
+        let nom = self.nom("nom de la classe attendu", "écrivez : classe Compte:")?;
+        let bases = if self.passer("(") {
+            self.arguments()?
+        } else {
+            Arguments::default()
+        };
+        // Deux classes du même nom ne doivent pas se confondre.
+        let secrete: Rc<str> = format!("·{nom}·{}·{}", ici.ligne, ici.colonne).into();
+        let boucles = std::mem::take(&mut self.boucles);
+        let dans_fonction = std::mem::take(&mut self.dans_fonction);
+        let classe = self.classe.replace(secrete.clone());
+        let objet = self.objet.take();
+        let directement = std::mem::replace(&mut self.directement_dans_classe, true);
+        let corps = self.bloc("classe");
+        self.boucles = boucles;
+        self.dans_fonction = dans_fonction;
+        self.classe = classe;
+        self.objet = objet;
+        self.directement_dans_classe = directement;
+        let definition = Definition {
+            nom: nom.clone(),
+            sorte: Sorte::Classe,
+            simple: true,
+            decorateurs,
+            corps: corps?,
+            ..Definition::default()
+        };
+        Ok(Action::Classe(
+            Variable::nouvelle(&nom),
+            Rc::new(DefinitionClasse {
+                definition: Rc::new(definition),
+                bases,
+                secrete: Variable::nouvelle(&secrete),
+            }),
+        ))
     }
 
     /// Une affectation, ou une simple expression s'il n'y a pas de « = ».
     fn affectation(&mut self) -> Result<Action, Erreur> {
         let debut = self.etendue();
-        let premiere = self.expression(OU)?;
+        let premiere = self.expression(TOUT)?;
+        if let Some(TypeJeton::Symbole(symbole)) = self.genre() {
+            if let Some(op) = operation_affectee(symbole) {
+                self.pos += 1;
+                let cible = cible(premiere)?;
+                return Ok(Action::Modifier(cible, op, self.valeurs()?));
+            }
+        }
+        if let (true, Noeud::Nom(v)) = (self.est_symbole(":"), &premiere.noeud) {
+            let suite = self.plus_loin(1);
+            if equivalent(&v.nom).is_none()
+                && !matches!(
+                    suite,
+                    Some(TypeJeton::NouvelleLigne | TypeJeton::Fin) | None
+                )
+            {
+                self.pos += 1;
+                let variable = Variable::nouvelle(&v.nom);
+                let annotation = self.expression(TOUT)?;
+                let valeur = match self.passer("=") {
+                    true => Some(self.valeurs()?),
+                    false => None,
+                };
+                return Ok(Action::Annotation(variable, annotation, valeur));
+            }
+        }
         let virgule = self.pos;
         let mut gauche = vec![premiere];
         while self.passer(",") && !self.est_symbole("=") {
-            gauche.push(self.expression(OU)?);
+            gauche.push(self.expression(TOUT)?);
         }
         if !self.est_symbole("=") {
             if self.pos > virgule {
@@ -177,7 +505,7 @@ impl<'a> Parser<'a> {
     /// `a` ou `a, b`, qui forme alors un tuple.
     fn valeurs(&mut self) -> Result<Expression, Erreur> {
         let etendue = self.etendue();
-        let premiere = self.expression(OU)?;
+        let premiere = self.expression(TOUT)?;
         if !self.est_symbole(",") {
             return Ok(premiere);
         }
@@ -189,7 +517,7 @@ impl<'a> Parser<'a> {
             ) {
                 break;
             }
-            elements.push(self.expression(OU)?);
+            elements.push(self.expression(TOUT)?);
         }
         noeud(Noeud::Tuple(elements), etendue)
     }
@@ -216,7 +544,7 @@ impl<'a> Parser<'a> {
     }
 
     fn condition(&mut self) -> Result<Expression, Erreur> {
-        let condition = self.expression(OU)?;
+        let condition = self.expression(TOUT)?;
         if self.est_symbole("=") {
             return Err(self
                 .erreur("« = » donne une valeur, il ne compare pas")
@@ -226,12 +554,19 @@ impl<'a> Parser<'a> {
     }
 
     fn pour(&mut self) -> Result<Action, Erreur> {
+        let cible = self.variables_de_boucle()?;
+        let suite = self.valeurs()?;
+        Ok(Action::Pour(cible, suite, self.boucle("pour")?))
+    }
+
+    /// `pour a, b dans`
+    fn variables_de_boucle(&mut self) -> Result<Cible, Erreur> {
         self.pos += 1;
         let debut = self.etendue();
         let mut cibles = Vec::new();
         let mut plusieurs = false;
         loop {
-            // La priorité SOMME s'arrête devant « dans ».
+            // Cette priorité s'arrête devant « dans ».
             cibles.push(cible(self.expression(SOMME)?)?);
             if !self.passer(",") {
                 break;
@@ -247,60 +582,61 @@ impl<'a> Parser<'a> {
                 .avec_aide("une boucle s'écrit : pour x dans liste:"));
         }
         self.pos += 1;
-        let cible = if plusieurs {
+        Ok(if plusieurs {
             Cible::Plusieurs(cibles, debut)
         } else {
             cibles.swap_remove(0)
-        };
-        let suite = self.expression(OU)?;
-        Ok(Action::Pour(cible, suite, self.boucle("pour")?))
+        })
     }
 
-    fn fonction(&mut self) -> Result<Action, Erreur> {
+    fn fonction(&mut self, decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
+        let sorte = if self.est_asynchrone() {
+            self.pos += 1;
+            Sorte::Asynchrone
+        } else {
+            Sorte::Fonction
+        };
         self.pos += 1;
         let nom = self.nom(
             "nom de la fonction attendu",
             "écrivez : fonction doubler(n):",
         )?;
+        let nom: Rc<str> = if self.directement_dans_classe {
+            nom_special(&nom).into()
+        } else {
+            nom
+        };
         if !self.passer("(") {
             return Err(self
                 .erreur(format!("« ( » attendu après « {nom} »"))
                 .avec_aide(format!("même sans paramètre, écrivez : fonction {nom}():")));
         }
-        let mut parametres: Vec<Rc<str>> = Vec::new();
-        while !self.est_symbole(")") {
-            let etendue = self.etendue();
-            let parametre = self.nom(
-                "nom de paramètre attendu",
-                "séparez les paramètres par des virgules",
-            )?;
-            if parametres.contains(&parametre) {
-                return Err(Erreur::nouvelle(
-                    Genre::Syntaxe,
-                    format!("le paramètre « {parametre} » apparaît deux fois"),
-                    etendue,
-                ));
-            }
-            parametres.push(parametre);
-            if self.est_symbole("=") {
-                return Err(self
-                    .erreur("un paramètre n'a pas de valeur par défaut en Feron")
-                    .avec_aide("donnez toutes les valeurs à chaque appel"));
-            }
-            if !self.passer(",") {
-                break;
-            }
-        }
-        self.fermer(")")?;
+        let parametres = self.parametres()?;
+        let retour = if self.passer("->") {
+            Some(self.expression(TOUT)?)
+        } else {
+            None
+        };
         // Une boucle autour de la fonction ne compte pas à l'intérieur.
         let boucles = std::mem::take(&mut self.boucles);
         let dans_fonction = std::mem::replace(&mut self.dans_fonction, true);
+        let directement = std::mem::take(&mut self.directement_dans_classe);
+        let objet = self.objet.clone();
+        if directement {
+            self.objet = parametres.first().map(|p| p.nom.clone());
+        }
         let corps = self.bloc("fonction");
         self.boucles = boucles;
         self.dans_fonction = dans_fonction;
+        self.directement_dans_classe = directement;
+        self.objet = objet;
         let definition = Definition {
             nom: nom.clone(),
+            sorte,
+            simple: sont_simples(&parametres),
             parametres,
+            retour,
+            decorateurs,
             corps: corps?,
             ..Definition::default()
         };
@@ -310,31 +646,238 @@ impl<'a> Parser<'a> {
         ))
     }
 
+    /// Paramètres d'une fonction, jusqu'à la parenthèse fermante comprise.
+    fn parametres(&mut self) -> Result<Vec<Parametre>, Erreur> {
+        let mut parametres: Vec<Parametre> = Vec::new();
+        let mut place = Place::Normale;
+        while !self.est_symbole(")") {
+            let etendue = self.etendue();
+            if parametres.last().is_some_and(|p| p.place == Place::Options) {
+                return Err(self.erreur("rien ne peut suivre le paramètre « ** »"));
+            }
+            let ici = if self.passer("**") {
+                Place::Options
+            } else if self.passer("*") {
+                if place == Place::Nommee {
+                    return Err(Erreur::nouvelle(
+                        Genre::Syntaxe,
+                        "une fonction n'a qu'un seul paramètre « * »",
+                        etendue,
+                    ));
+                }
+                place = Place::Nommee;
+                // « * » seule : les paramètres suivants se donnent par leur nom.
+                if self.passer(",") {
+                    if self.est_symbole(")") {
+                        return Err(self
+                            .erreur("un paramètre est attendu après « * »")
+                            .avec_aide(
+                                "« * » seule précède les paramètres à nommer : f(a, *, b)",
+                            ));
+                    }
+                    continue;
+                }
+                Place::Reste
+            } else {
+                place
+            };
+            let nom = self.nom(
+                "nom de paramètre attendu",
+                "séparez les paramètres par des virgules",
+            )?;
+            if parametres.iter().any(|p| p.nom == nom) {
+                return Err(Erreur::nouvelle(
+                    Genre::Syntaxe,
+                    format!("le paramètre « {nom} » apparaît deux fois"),
+                    etendue,
+                ));
+            }
+            // Dans une fonction anonyme, « : » introduit la valeur renvoyée,
+            // mais seulement après la parenthèse fermante.
+            let annotation = if self.passer(":") {
+                Some(self.expression(TOUT)?)
+            } else {
+                None
+            };
+            let defaut = if matches!(ici, Place::Normale | Place::Nommee) && self.passer("=") {
+                Some(self.expression(TOUT)?)
+            } else {
+                None
+            };
+            let avant_facultatif = parametres.last().is_some_and(|p| p.defaut.is_some());
+            if ici == Place::Normale && defaut.is_none() && avant_facultatif {
+                return Err(Erreur::nouvelle(
+                    Genre::Syntaxe,
+                    format!("« {nom} » a besoin d'une valeur par défaut"),
+                    etendue,
+                )
+                .avec_aide("les paramètres obligatoires viennent avant les facultatifs"));
+            }
+            parametres.push(Parametre {
+                nom,
+                place: ici,
+                defaut,
+                annotation,
+            });
+            if !self.passer(",") {
+                break;
+            }
+        }
+        self.fermer(")")?;
+        Ok(parametres)
+    }
+
+    /// `fonction(x): x + 1`, sans nom et sur une seule ligne.
+    fn anonyme(&mut self) -> Result<Expression, Erreur> {
+        let etendue = self.etendue();
+        self.pos += 2;
+        let parametres = self.parametres()?;
+        if !self.passer(":") {
+            return Err(self
+                .erreur("« : » attendu après les paramètres")
+                .avec_aide("une fonction sans nom s'écrit : fonction(x): x + 1"));
+        }
+        let ici = self.etendue();
+        let resultat = self.expression(TOUT)?;
+        let definition = Definition {
+            nom: "anonyme".into(),
+            simple: sont_simples(&parametres),
+            parametres,
+            corps: vec![Instruction {
+                action: Action::Retourner(Some(resultat)),
+                etendue: ici,
+            }],
+            ..Definition::default()
+        };
+        noeud(Noeud::Anonyme(Rc::new(definition)), etendue)
+    }
+
+    /// La suite d'une compréhension, à partir du premier « pour ».
+    fn comprehension(
+        &mut self,
+        premiere: Expression,
+        seconde: Option<Expression>,
+        etendue: Etendue,
+    ) -> Result<Expression, Erreur> {
+        // L'étape vit le temps de cette fonction : sa taille ne coûte rien.
+        #[allow(clippy::large_enum_variant)]
+        enum Etape {
+            Pour(Cible, Expression),
+            Si(Expression),
+        }
+        let mut etapes = Vec::new();
+        loop {
+            let ici = self.etendue();
+            if self.est_mot(MotCle::Pour) {
+                let cible = self.variables_de_boucle()?;
+                etapes.push((Etape::Pour(cible, self.expression(OU)?), ici));
+            } else if self.est_mot(MotCle::Si) {
+                self.pos += 1;
+                etapes.push((Etape::Si(self.expression(OU)?), ici));
+            } else {
+                break;
+            }
+        }
+        let dictionnaire = seconde.is_some();
+        let mut corps = vec![Instruction {
+            action: Action::Recolter(premiere, seconde),
+            etendue,
+        }];
+        let mut source = None;
+        for (rang, (etape, ici)) in etapes.into_iter().enumerate().rev() {
+            let action = match etape {
+                Etape::Si(condition) => Action::Si(vec![(condition, corps)], None),
+                // La première collection est évaluée à l'extérieur.
+                Etape::Pour(cible, collection) if rang == 0 => {
+                    let place = collection.etendue;
+                    source = Some(collection);
+                    let nom = Noeud::Nom(Variable::nouvelle(COLLECTION));
+                    Action::Pour(cible, noeud(nom, place)?, corps)
+                }
+                Etape::Pour(cible, collection) => Action::Pour(cible, collection, corps),
+            };
+            corps = vec![Instruction {
+                action,
+                etendue: ici,
+            }];
+        }
+        let Some(source) = source else {
+            return Err(self.suite_inattendue());
+        };
+        let definition = Definition {
+            nom: "compréhension".into(),
+            sorte: Sorte::Comprehension { dictionnaire },
+            simple: true,
+            parametres: vec![Parametre {
+                nom: COLLECTION.into(),
+                place: Place::Normale,
+                defaut: None,
+                annotation: None,
+            }],
+            corps,
+            ..Definition::default()
+        };
+        noeud(
+            Noeud::Comprehension(Box::new(source), Rc::new(definition)),
+            etendue,
+        )
+    }
+
     fn essayer(&mut self) -> Result<Action, Erreur> {
         self.pos += 1;
         let corps = self.bloc("essayer")?;
-        if !self.est_mot(MotCle::Sauf) {
+        let mut saufs: Vec<Sauf> = Vec::new();
+        while self.est_mot(MotCle::Sauf) {
+            if saufs.last().is_some_and(|s| s.types.is_none()) {
+                return Err(self
+                    .erreur("ce bloc ne servirait jamais : le précédent accepte toutes les erreurs")
+                    .avec_aide("placez les « sauf » précis avant le « sauf » général"));
+            }
+            self.pos += 1;
+            let types = if self.est_mot(MotCle::Comme) || self.est_symbole(":") {
+                None
+            } else if matches!(
+                self.genre(),
+                Some(TypeJeton::Nom(_) | TypeJeton::Symbole("("))
+            ) {
+                Some(self.valeurs()?)
+            } else {
+                return Err(self
+                    .erreur("« : » ou « comme » attendu après « sauf »")
+                    .avec_aide("pour lire le message, écrivez : sauf comme erreur:"));
+            };
+            let nom = if self.est_mot(MotCle::Comme) {
+                self.pos += 1;
+                let nom = self.nom(
+                    "nom attendu après « comme »",
+                    "écrivez : sauf comme erreur:",
+                )?;
+                Some(Variable::nouvelle(&nom))
+            } else {
+                None
+            };
+            let corps = self.bloc("sauf")?;
+            saufs.push(Sauf { types, nom, corps });
+        }
+        let est_finalement = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "finalement")
+            && matches!(self.plus_loin(1), Some(TypeJeton::Symbole(":")));
+        let finalement = if est_finalement {
+            self.pos += 1;
+            Some(self.bloc("finalement")?)
+        } else {
+            None
+        };
+        if saufs.is_empty() && finalement.is_none() {
             let erreur = self
                 .erreur("« sauf » attendu après le bloc « essayer »")
                 .avec_aide("écrivez sauf: puis ce qu'il faut faire en cas d'erreur");
             return Err(self.incomplete_a_la_fin(erreur));
         }
-        self.pos += 1;
-        let nom = if self.est_mot(MotCle::Comme) {
-            self.pos += 1;
-            let nom = self.nom(
-                "nom attendu après « comme »",
-                "écrivez : sauf comme erreur:",
-            )?;
-            Some(Variable::nouvelle(&nom))
-        } else if !self.est_symbole(":") {
-            return Err(self
-                .erreur("« : » ou « comme » attendu après « sauf »")
-                .avec_aide("pour lire le message, écrivez : sauf comme erreur:"));
-        } else {
-            None
-        };
-        Ok(Action::Essayer(corps, nom, self.bloc("sauf")?))
+        Ok(Action::Essayer(Box::new(Essai {
+            corps,
+            saufs,
+            finalement,
+        })))
     }
 
     fn nom(&mut self, message: &str, aide: &str) -> Result<Rc<str>, Erreur> {
@@ -447,9 +990,21 @@ impl<'a> Parser<'a> {
                 while let Some(op) = self.operateur_comparaison() {
                     let e = self.etendue();
                     self.pos += 1;
-                    suites.push((op, e, self.expression(SOMME)?));
+                    suites.push((op, e, self.expression(OU_BINAIRE)?));
                 }
                 gauche = noeud(Noeud::Comparaison(Box::new(gauche), suites), etendue)?;
+            } else if self.est_mot(MotCle::Si) && TOUT >= minimum {
+                let etendue = self.etendue();
+                self.pos += 1;
+                let condition = self.expression(OU)?;
+                if !self.est_mot(MotCle::Sinon) {
+                    return Err(self
+                        .erreur("« sinon » attendu")
+                        .avec_aide("un choix s'écrit : a si condition sinon b"));
+                }
+                self.pos += 1;
+                let sinon = self.expression(TOUT)?;
+                gauche = noeud(Noeud::Selon(Box::new((condition, gauche, sinon))), etendue)?;
             } else {
                 return Ok(gauche);
             }
@@ -467,6 +1022,12 @@ impl<'a> Parser<'a> {
             TypeJeton::Symbole("//") => (OpBinaire::DiviseEntier, PRODUIT),
             TypeJeton::Symbole("%") => (OpBinaire::Reste, PRODUIT),
             TypeJeton::Symbole("**") => (OpBinaire::Puissance, PUISSANCE),
+            TypeJeton::Symbole("@") => (OpBinaire::Matrices, PRODUIT),
+            TypeJeton::Symbole("&") => (OpBinaire::EtBinaire, ET_BINAIRE),
+            TypeJeton::Symbole("|") => (OpBinaire::OuBinaire, OU_BINAIRE),
+            TypeJeton::Symbole("^") => (OpBinaire::OuExclusif, OU_EXCLUSIF),
+            TypeJeton::Symbole("<<") => (OpBinaire::DecalerGauche, DECALAGE),
+            TypeJeton::Symbole(">>") => (OpBinaire::DecalerDroite, DECALAGE),
             _ => return None,
         })
     }
@@ -494,6 +1055,25 @@ impl<'a> Parser<'a> {
             }
             Some(TypeJeton::Symbole("+")) => (OpUnaire::Plus, SIGNE),
             Some(TypeJeton::Symbole("-")) => (OpUnaire::Moins, SIGNE),
+            Some(TypeJeton::Symbole("~")) => (OpUnaire::Inverse, SIGNE),
+            Some(TypeJeton::Mot(MotCle::Fonction))
+                if minimum <= TOUT
+                    && matches!(self.plus_loin(1), Some(TypeJeton::Symbole("("))) =>
+            {
+                return self.anonyme()
+            }
+            // `attendre x` est une autre écriture de `attendre(x)`.
+            Some(TypeJeton::Nom(_)) if self.est_debut("attendre") => {
+                let etendue = self.etendue();
+                self.pos += 1;
+                let attendue = self.postfixe()?;
+                let nom = noeud(Noeud::Nom(Variable::nouvelle("attendre")), etendue)?;
+                let arguments = Arguments {
+                    valeurs: vec![Argument::Simple(attendue)],
+                    simples: true,
+                };
+                return noeud(Noeud::Appel(Box::new(nom), arguments), etendue);
+            }
             _ => return self.postfixe(),
         };
         let etendue = self.etendue();
@@ -511,15 +1091,57 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Mot(MotCle::Vrai)) => Noeud::Booleen(true),
             Some(TypeJeton::Mot(MotCle::Faux)) => Noeud::Booleen(false),
             Some(TypeJeton::Mot(MotCle::Rien)) => Noeud::Rien,
-            Some(TypeJeton::Nom(nom)) => Noeud::Nom(Variable::nouvelle(nom)),
+            Some(TypeJeton::Symbole("...")) => Noeud::Points,
+            Some(TypeJeton::Format(fragments)) => {
+                let mut morceaux = Vec::with_capacity(fragments.len());
+                for fragment in fragments {
+                    morceaux.push(match fragment {
+                        Fragment::Texte(t) => Morceau::Texte(t.as_str().into()),
+                        Fragment::Valeur(jetons, format) => Morceau::Valeur(
+                            self.expression_interieure(jetons)?,
+                            format.as_str().into(),
+                        ),
+                    });
+                }
+                Noeud::Format(morceaux)
+            }
+            Some(TypeJeton::Nom(nom)) => {
+                let vide = matches!(self.plus_loin(1), Some(TypeJeton::Symbole("(")))
+                    && matches!(self.plus_loin(2), Some(TypeJeton::Symbole(")")));
+                match (&self.classe, &self.objet) {
+                    (Some(classe), Some(objet)) if nom == "parent" && vide => {
+                        let parent =
+                            Noeud::Parent(Variable::nouvelle(classe), Variable::nouvelle(objet));
+                        self.pos += 2;
+                        parent
+                    }
+                    _ => Noeud::Nom(Variable::nouvelle(nom)),
+                }
+            }
             Some(TypeJeton::Symbole("(")) => return self.parentheses(),
             Some(TypeJeton::Symbole("[")) => {
                 self.pos += 1;
-                return noeud(Noeud::Liste(self.suite("]")?), etendue);
+                if !self.est_symbole("]") {
+                    let premiere = self.expression(TOUT)?;
+                    if self.est_mot(MotCle::Pour) {
+                        let liste = self.comprehension(premiere, None, etendue)?;
+                        self.fermer("]")?;
+                        return Ok(liste);
+                    }
+                    let mut elements = vec![premiere];
+                    if self.passer(",") {
+                        elements.extend(self.suite("]")?);
+                    } else {
+                        self.fermer("]")?;
+                    }
+                    return noeud(Noeud::Liste(elements), etendue);
+                }
+                self.pos += 1;
+                return noeud(Noeud::Liste(Vec::new()), etendue);
             }
             Some(TypeJeton::Symbole("{")) => {
                 self.pos += 1;
-                return noeud(Noeud::Dictionnaire(self.paires()?), etendue);
+                return self.dictionnaire(etendue);
             }
             _ => return Err(self.expression_attendue()),
         };
@@ -533,7 +1155,7 @@ impl<'a> Parser<'a> {
         loop {
             let etendue = self.etendue();
             if self.passer("(") {
-                let arguments = self.suite(")")?;
+                let arguments = self.arguments()?;
                 // Un appel par son nom montre ce nom en cas d'erreur.
                 let place = match &e.noeud {
                     Noeud::Nom(_) => e.etendue,
@@ -543,76 +1165,147 @@ impl<'a> Parser<'a> {
             } else if self.passer("[") {
                 e = self.element(e, etendue)?;
             } else if self.passer(".") {
-                e = self.methode(e)?;
+                let etendue = self.etendue();
+                let nom = self.membre("nom attendu après « . »")?;
+                e = if self.passer("(") {
+                    let methode = Methode::depuis_nom(&nom);
+                    let arguments = self.arguments()?;
+                    noeud(
+                        Noeud::Methode(Box::new(e), nom, methode, arguments),
+                        etendue,
+                    )?
+                } else {
+                    noeud(Noeud::Attribut(Box::new(e), nom), etendue)?
+                };
             } else {
                 return Ok(e);
             }
         }
     }
 
-    /// `[rang]` ou `[début:fin]`, après le crochet ouvrant.
+    /// `[rang]`, `[début:fin:pas]` ou plusieurs rangs séparés par des
+    /// virgules, après le crochet ouvrant.
     fn element(&mut self, objet: Expression, etendue: Etendue) -> Result<Expression, Erreur> {
         if self.est_symbole("]") {
             return Err(self
                 .erreur("rang ou clé attendu entre les crochets")
                 .avec_aide("le premier élément s'écrit liste[0]"));
         }
-        let objet = Box::new(objet);
-        let debut = if self.est_symbole(":") {
-            None
-        } else {
-            Some(Box::new(self.expression(OU)?))
-        };
-        if !self.passer(":") {
-            self.fermer("]")?;
-            return match debut {
-                Some(rang) => noeud(Noeud::Element(objet, rang), etendue),
-                None => Err(self.expression_attendue()),
-            };
-        }
-        let fin = if self.est_symbole("]") {
-            None
-        } else {
-            Some(Box::new(self.expression(OU)?))
-        };
-        if self.est_symbole(":") {
-            return Err(self.erreur("un extrait n'a pas de pas en Feron").avec_aide(
-                "écrivez liste[début:fin], ou parcourez un intervalle(début, fin, pas)",
-            ));
+        let ici = self.etendue();
+        let mut rang = self.rang()?;
+        if self.est_symbole(",") {
+            let mut rangs = vec![rang];
+            while self.passer(",") && !self.est_symbole("]") {
+                rangs.push(self.rang()?);
+            }
+            rang = noeud(Noeud::Tuple(rangs), ici)?;
         }
         self.fermer("]")?;
-        noeud(Noeud::Tranche(objet, debut, fin), etendue)
+        noeud(Noeud::Element(Box::new(objet), Box::new(rang)), etendue)
     }
 
-    fn methode(&mut self, objet: Expression) -> Result<Expression, Erreur> {
+    fn rang(&mut self) -> Result<Expression, Erreur> {
         let etendue = self.etendue();
-        let nom = self.nom(
-            "nom de méthode attendu après « . »",
-            "par exemple : liste.ajouter(3)",
-        )?;
-        let methode = Methode::depuis_nom(&nom);
-        if !self.est_symbole("(") {
-            return Err(Erreur::nouvelle(
-                Genre::Syntaxe,
-                format!("« .{nom} » doit être suivi de parenthèses"),
-                etendue,
-            )
-            .avec_aide(format!("écrivez .{nom}(...)")));
+        let mut bornes = [None, None, None];
+        let mut deux_points = 0;
+        loop {
+            if !(self.est_symbole(":") || self.est_symbole("]") || self.est_symbole(",")) {
+                bornes[deux_points] = Some(self.expression(TOUT)?);
+            }
+            if deux_points == 2 || !self.passer(":") {
+                break;
+            }
+            deux_points += 1;
         }
-        self.pos += 1;
-        let arguments = self.suite(")")?;
-        let Some(methode) = methode else {
-            let erreur = Erreur::nouvelle(
-                Genre::Nom,
-                format!("la méthode « {nom} » n'existe pas"),
-                etendue,
-            );
-            return Err(match Methode::suggestion(&nom) {
-                Some(proche) => erreur.avec_aide(format!("écrivez .{proche}(...)")),
-                None => erreur,
-            });
+        if deux_points == 0 {
+            let [rang, ..] = bornes;
+            return rang.ok_or_else(|| self.expression_attendue());
+        }
+        noeud(Noeud::Tranche(Box::new(bornes)), etendue)
+    }
+
+    /// Valeurs données à une fonction, jusqu'à la parenthèse comprise.
+    fn arguments(&mut self) -> Result<Arguments, Erreur> {
+        let mut valeurs = Vec::new();
+        let mut simples = true;
+        while !self.est_symbole(")") {
+            let etendue = self.etendue();
+            let nom: Option<Rc<str>> = match (self.genre(), self.plus_loin(1)) {
+                (Some(TypeJeton::Nom(n)), Some(TypeJeton::Symbole("="))) => Some(n.as_str().into()),
+                (Some(TypeJeton::Mot(m)), Some(TypeJeton::Symbole("="))) => Some(m.texte().into()),
+                _ => None,
+            };
+            let argument = if let Some(nom) = nom {
+                self.pos += 2;
+                if valeurs
+                    .iter()
+                    .any(|a| matches!(a, Argument::Nomme(n, _) if *n == nom))
+                {
+                    return Err(Erreur::nouvelle(
+                        Genre::Syntaxe,
+                        format!("« {nom} » est donné deux fois"),
+                        etendue,
+                    ));
+                }
+                Argument::Nomme(nom, self.expression(TOUT)?)
+            } else if self.passer("**") {
+                Argument::Etoiles(self.expression(OU_BINAIRE)?)
+            } else if self.passer("*") {
+                Argument::Etoile(self.expression(OU_BINAIRE)?)
+            } else {
+                let valeur = self.expression(TOUT)?;
+                if self.est_mot(MotCle::Pour) {
+                    Argument::Simple(self.comprehension(valeur, None, etendue)?)
+                } else {
+                    Argument::Simple(valeur)
+                }
+            };
+            let simple = matches!(argument, Argument::Simple(_));
+            if simple
+                && valeurs
+                    .iter()
+                    .any(|a| matches!(a, Argument::Nomme(..) | Argument::Etoiles(_)))
+            {
+                return Err(Erreur::nouvelle(
+                    Genre::Syntaxe,
+                    "une valeur sans nom ne peut pas suivre une valeur nommée",
+                    etendue,
+                )
+                .avec_aide("placez les valeurs nommées à la fin"));
+            }
+            if self.est_symbole("=") {
+                return Err(self.erreur("« = » ne s'emploie pas ici").avec_aide(
+                    "une valeur nommée s'écrit nom=valeur ; pour comparer, écrivez ==",
+                ));
+            }
+            simples &= simple;
+            valeurs.push(argument);
+            if !self.passer(",") {
+                break;
+            }
+        }
+        self.fermer(")")?;
+        Ok(Arguments { valeurs, simples })
+    }
+
+    /// Analyse les jetons placés entre les accolades d'un texte formaté.
+    fn expression_interieure(&mut self, jetons: &[Jeton]) -> Result<Expression, Erreur> {
+        let mut interieur = Parser {
+            jetons,
+            pos: 0,
+            imbrication: self.imbrication,
+            blocs: 0,
+            boucles: 0,
+            dans_fonction: false,
+            classe: self.classe.clone(),
+            objet: self.objet.clone(),
+            directement_dans_classe: false,
         };
-        noeud(Noeud::Methode(Box::new(objet), methode, arguments), etendue)
+        let expression = interieur.expression(TOUT)?;
+        match interieur.genre() {
+            Some(TypeJeton::Fin) | None => Ok(expression),
+            Some(_) => Err(interieur.suite_inattendue()),
+        }
     }
 
     /// Une expression entre parenthèses, ou un tuple.
@@ -622,7 +1315,12 @@ impl<'a> Parser<'a> {
         if self.passer(")") {
             return noeud(Noeud::Tuple(Vec::new()), etendue);
         }
-        let interieur = self.expression(OU)?;
+        let interieur = self.expression(TOUT)?;
+        if self.est_mot(MotCle::Pour) {
+            let liste = self.comprehension(interieur, None, etendue)?;
+            self.fermer(")")?;
+            return Ok(liste);
+        }
         if !self.passer(",") {
             self.fermer(")")?;
             return Ok(interieur);
@@ -636,11 +1334,11 @@ impl<'a> Parser<'a> {
     fn suite(&mut self, fermant: &str) -> Result<Vec<Expression>, Erreur> {
         let mut elements = Vec::new();
         while !self.est_symbole(fermant) {
-            elements.push(self.expression(OU)?);
+            elements.push(self.expression(TOUT)?);
             if self.est_symbole("=") {
                 return Err(self
                     .erreur("« = » ne s'emploie pas ici")
-                    .avec_aide("donnez les valeurs dans l'ordre ; pour comparer, écrivez =="));
+                    .avec_aide("pour comparer, écrivez =="));
             }
             if !self.passer(",") {
                 break;
@@ -650,22 +1348,28 @@ impl<'a> Parser<'a> {
         Ok(elements)
     }
 
-    fn paires(&mut self) -> Result<Vec<(Expression, Expression)>, Erreur> {
+    fn dictionnaire(&mut self, etendue: Etendue) -> Result<Expression, Erreur> {
         let mut paires = Vec::new();
         while !self.est_symbole("}") {
-            let cle = self.expression(OU)?;
+            let cle = self.expression(TOUT)?;
             if !self.passer(":") {
                 return Err(self
                     .erreur("« : » attendu entre une clé et sa valeur")
                     .avec_aide("un dictionnaire s'écrit {\"nom\": \"Awa\", \"âge\": 30}"));
             }
-            paires.push((cle, self.expression(OU)?));
+            let valeur = self.expression(TOUT)?;
+            if paires.is_empty() && self.est_mot(MotCle::Pour) {
+                let dictionnaire = self.comprehension(cle, Some(valeur), etendue)?;
+                self.fermer("}")?;
+                return Ok(dictionnaire);
+            }
+            paires.push((cle, valeur));
             if !self.passer(",") {
                 break;
             }
         }
         self.fermer("}")?;
-        Ok(paires)
+        noeud(Noeud::Dictionnaire(paires), etendue)
     }
 
     fn fermer(&mut self, symbole: &str) -> Result<(), Erreur> {
@@ -679,23 +1383,12 @@ impl<'a> Parser<'a> {
         Erreur::nouvelle(Genre::Syntaxe, message, self.etendue())
     }
 
-    /// Le jeton précédent, s'il touche le jeton courant.
-    fn colle_a_gauche(&self) -> Option<&'a TypeJeton> {
-        let precedent = self.jetons.get(self.pos.checked_sub(1)?)?;
-        let (avant, ici) = (precedent.etendue, self.etendue());
-        (avant.ligne == ici.ligne && avant.colonne + avant.longueur == ici.colonne)
-            .then_some(&precedent.genre)
-    }
-
     /// Une expression devait commencer ici.
     fn expression_attendue(&self) -> Erreur {
         match self.genre() {
             Some(TypeJeton::Indentation) => self
                 .erreur("indentation inattendue")
                 .avec_aide("supprimez les espaces en début de ligne"),
-            Some(TypeJeton::Mot(MotCle::Importer | MotCle::Depuis)) => self
-                .erreur("l'import de modules n'est pas encore disponible")
-                .avec_aide("il arrive en phase 3, avec le pont Python"),
             Some(TypeJeton::Mot(m @ (MotCle::Sinon | MotCle::SinonSi))) => self
                 .erreur(format!("« {} » sans « si » au même niveau", m.texte()))
                 .avec_aide("alignez-le sur le « si » qu'il complète"),
@@ -710,6 +1403,8 @@ impl<'a> Parser<'a> {
                 | MotCle::Essayer
                 | MotCle::Retourner
                 | MotCle::Arreter
+                | MotCle::Importer
+                | MotCle::Depuis
                 | MotCle::Continuer),
             )) => self
                 .erreur(format!(
@@ -717,12 +1412,7 @@ impl<'a> Parser<'a> {
                     m.texte()
                 ))
                 .avec_aide("placez-le au début de sa propre ligne"),
-            Some(TypeJeton::Symbole("=")) => match self.colle_a_gauche() {
-                Some(TypeJeton::Symbole(op @ ("+" | "-" | "*" | "/" | "//" | "%" | "**"))) => self
-                    .erreur(format!("« {op}= » n'existe pas en Feron"))
-                    .avec_aide(format!("écrivez x = x {op} 1")),
-                _ => self.erreur("valeur attendue, « = » trouvé"),
-            },
+            Some(TypeJeton::Symbole("=")) => self.erreur("valeur attendue, « = » trouvé"),
             Some(TypeJeton::NouvelleLigne | TypeJeton::Fin) | None => {
                 self.erreur("expression incomplète : il manque une valeur à la fin")
             }
@@ -772,15 +1462,44 @@ impl<'a> Parser<'a> {
     }
 }
 
+fn sont_simples(parametres: &[Parametre]) -> bool {
+    parametres
+        .iter()
+        .all(|p| p.place == Place::Normale && p.defaut.is_none())
+}
+
+fn operation_affectee(symbole: &str) -> Option<OpBinaire> {
+    Some(match symbole {
+        "+=" => OpBinaire::Plus,
+        "-=" => OpBinaire::Moins,
+        "*=" => OpBinaire::Fois,
+        "/=" => OpBinaire::Divise,
+        "//=" => OpBinaire::DiviseEntier,
+        "%=" => OpBinaire::Reste,
+        "**=" => OpBinaire::Puissance,
+        "@=" => OpBinaire::Matrices,
+        "&=" => OpBinaire::EtBinaire,
+        "|=" => OpBinaire::OuBinaire,
+        "^=" => OpBinaire::OuExclusif,
+        "<<=" => OpBinaire::DecalerGauche,
+        ">>=" => OpBinaire::DecalerDroite,
+        _ => return None,
+    })
+}
+
 /// Transforme une expression lue à gauche de « = » en cible.
 fn cible(e: Expression) -> Result<Cible, Erreur> {
     match e.noeud {
         Noeud::Nom(v) => Ok(Cible::Nom(v)),
         Noeud::Element(objet, rang) => Ok(Cible::Element(*objet, *rang)),
+        Noeud::Attribut(objet, nom) => Ok(Cible::Attribut(*objet, nom, e.etendue)),
+        Noeud::Tuple(elements) if !elements.is_empty() => Ok(Cible::Plusieurs(
+            elements.into_iter().map(cible).collect::<Result<_, _>>()?,
+            e.etendue,
+        )),
         autre => {
             let quoi = match autre {
                 Noeud::Appel(..) | Noeud::Methode(..) => "un appel de fonction",
-                Noeud::Tranche(..) => "un extrait",
                 Noeud::Comparaison(..) | Noeud::Unaire(..) | Noeud::Binaire(..) => "un calcul",
                 _ => "une valeur",
             };
@@ -812,26 +1531,78 @@ fn noeud(noeud: Noeud, etendue: Etendue) -> Result<Expression, Erreur> {
     })
 }
 
+/// Hauteur des expressions d'un bloc construit par une compréhension ou une
+/// fonction anonyme.
+fn hauteur_corps(corps: &Bloc) -> usize {
+    corps
+        .iter()
+        .map(|i| match &i.action {
+            Action::Retourner(Some(e)) => e.hauteur,
+            Action::Recolter(a, b) => a.hauteur.max(b.as_ref().map_or(0, |b| b.hauteur)),
+            Action::Pour(_, e, corps) => 1 + e.hauteur.max(hauteur_corps(corps)),
+            Action::Si(branches, _) => branches
+                .iter()
+                .map(|(c, corps)| 1 + c.hauteur.max(hauteur_corps(corps)))
+                .max()
+                .unwrap_or(0),
+            _ => 0,
+        })
+        .max()
+        .unwrap_or(0)
+}
+
 fn hauteur_enfants(noeud: &Noeud) -> usize {
     let plus_haut = |es: &[Expression]| es.iter().map(|e| e.hauteur).max().unwrap_or(0);
-    let option = |e: &Option<Box<Expression>>| e.as_ref().map_or(0, |e| e.hauteur);
+    let arguments = |a: &Arguments| {
+        a.valeurs
+            .iter()
+            .map(|a| match a {
+                Argument::Simple(e)
+                | Argument::Nomme(_, e)
+                | Argument::Etoile(e)
+                | Argument::Etoiles(e) => e.hauteur,
+            })
+            .max()
+            .unwrap_or(0)
+    };
     match noeud {
-        Noeud::Unaire(_, a) => a.hauteur,
+        Noeud::Unaire(_, a) | Noeud::Attribut(a, _) => a.hauteur,
         Noeud::Binaire(_, a, b) | Noeud::Element(a, b) => a.hauteur.max(b.hauteur),
         Noeud::Comparaison(a, suites) => suites
             .iter()
             .map(|(_, _, e)| e.hauteur)
             .fold(a.hauteur, usize::max),
-        Noeud::Appel(a, arguments) | Noeud::Methode(a, _, arguments) => {
-            a.hauteur.max(plus_haut(arguments))
+        Noeud::Selon(s) => s.0.hauteur.max(s.1.hauteur).max(s.2.hauteur),
+        Noeud::Appel(a, valeurs) | Noeud::Methode(a, _, _, valeurs) => {
+            a.hauteur.max(arguments(valeurs))
         }
-        Noeud::Tranche(a, debut, fin) => a.hauteur.max(option(debut)).max(option(fin)),
+        Noeud::Tranche(bornes) => bornes
+            .iter()
+            .flatten()
+            .map(|e| e.hauteur)
+            .max()
+            .unwrap_or(0),
+        Noeud::Format(morceaux) => morceaux
+            .iter()
+            .map(|m| match m {
+                Morceau::Texte(_) => 0,
+                Morceau::Valeur(e, _) => e.hauteur,
+            })
+            .max()
+            .unwrap_or(0),
         Noeud::Liste(e) | Noeud::Tuple(e) => plus_haut(e),
         Noeud::Dictionnaire(paires) => paires
             .iter()
             .map(|(c, v)| c.hauteur.max(v.hauteur))
             .max()
             .unwrap_or(0),
+        Noeud::Comprehension(source, d) => source.hauteur.max(hauteur_corps(&d.corps)),
+        Noeud::Anonyme(d) => d
+            .parametres
+            .iter()
+            .filter_map(|p| p.defaut.as_ref())
+            .map(|e| e.hauteur)
+            .fold(hauteur_corps(&d.corps), usize::max),
         _ => 0,
     }
 }
@@ -893,6 +1664,25 @@ mod tests {
         for (source, attendu) in [
             ("l[0]", "([] l 0)"),
             ("l[1:]", "([:] l 1 fin)"),
+            ("l[::-1]", "([:] l début fin (- 1))"),
+            ("m[:, 0]", "([] m (tuple (: début fin) 0))"),
+            ("a.b.c(1).d", "(.d (.c() (.b a) 1))"),
+            ("f(1, x=2, *l, **d)", "(f() 1 (x= 2) (* l) (** d))"),
+            (
+                "a si b sinon c si d sinon e",
+                "(si sinon b a (si sinon d c e))",
+            ),
+            ("(a > 1) & ~b | c", "(| (& (> a 1) (~ b)) c)"),
+            (
+                "[x * 2 pour x dans l si x]",
+                "(compréhension l (pour x ·collection (répéter (si x (alors (garder (* x 2)))))))",
+            ),
+            (
+                "f = fonction(x): x + 1",
+                "(= f (fonction anonyme(x) (retourner (+ x 1))))",
+            ),
+            ("f\"a{b:.2f}\"", "(texte formaté \"a\" (:.2f b))"),
+            ("attendre a.b()", "(attendre() (.b() a))"),
             ("-l[0] ** 2", "(- (** ([] l 0) 2))"),
             ("l.ajouter(1 + 2)", "(.ajouter() l (+ 1 2))"),
             ("f(1)(2)", "(appel (f() 1) 2)"),
@@ -913,6 +1703,25 @@ mod tests {
             ("x = 1 + 2", "(= x (+ 1 2))"),
             ("a, b = b, a", "(= (tuple a b) (tuple b a))"),
             ("l[0] = 1", "(= ([] l 0) 1)"),
+            ("x += 1", "(+= x 1)"),
+            ("a.b = 1", "(= (.b a) 1)"),
+            ("n: entier = 1", "(: n entier 1)"),
+            ("importer a.b comme c, d", "(importer a.b d)"),
+            (
+                "depuis a importer (b, c comme d)",
+                "(depuis a importer b c)",
+            ),
+            ("avec f() comme g:\n  1", "(avec f() g (corps 1))"),
+            (
+                "@d\nclasse A(B):\n  fonction __créer__(soi):\n    parent().f()",
+                "(classe A B (membres (fonction __init__(soi) (.f() parent()))))",
+            ),
+            (
+                "essayer:\n  1\nsauf E:\n  2\nfinalement:\n  3",
+                "(essayer (essai 1) (sauf E 2) (finalement 3))",
+            ),
+            // Ces mots restent des noms ordinaires ailleurs.
+            ("avec = classe + attendre", "(= avec (+ classe attendre))"),
             (
                 "si a:\n  1\nsinon si b:\n  2\nsinon:\n  3",
                 "(si a (alors 1) (sinon si b (alors 2)) (sinon 3))",
@@ -968,23 +1777,34 @@ mod tests {
                 "hors d'une boucle",
             ),
             ("fonction f(a, a):\n  1", 1, 15, "deux fois"),
-            ("fonction f(a=1):\n  1", 1, 13, "par défaut"),
+            ("fonction f(a=1, b):\n  1", 1, 17, "par défaut"),
+            ("fonction f(**a, b):\n  1", 1, 17, "rien ne peut suivre"),
+            ("x = 1 si y", 1, 11, "« sinon » attendu"),
+            ("depuis x importer *", 1, 19, "nommez"),
+            ("depuis x", 1, 9, "« importer » attendu"),
+            ("@f\nx = 1", 2, 1, "fonction ou classe"),
+            ("classe C:\n  retourner 1", 2, 3, "hors d'une fonction"),
+            ("essayer:\n  1\nsauf:\n  2\nsauf E:\n  3", 5, 1, "jamais"),
+            ("f(a=1, 2)", 1, 8, "valeur nommée"),
+            ("f(a=1, a=2)", 1, 8, "deux fois"),
+            ("f\"{1 +}\"", 1, 7, "incomplète"),
+            ("f\"{}\"", 1, 3, "entre les accolades"),
+            ("f\"{x\"", 1, 3, "n'est pas refermée"),
+            ("\"\"\"abc", 1, 1, "jamais refermé"),
+            ("class A:\n  1", 1, 1, "« class » n'existe pas"),
+            ("import numpy", 1, 1, "« import » n'existe pas"),
             ("fonction si():\n  1", 1, 10, "mot-clé"),
             ("pour x l:\n  1", 1, 8, "« dans » attendu"),
             ("3 = x", 1, 1, "ne peut pas recevoir"),
             ("f() = x", 1, 1, "un appel"),
             ("a = b = 3", 1, 7, "une seule affectation"),
-            ("x += 1", 1, 4, "« += » n'existe pas"),
+            ("1 += 1", 1, 1, "ne peut pas recevoir"),
             ("x = si", 1, 5, "dans une expression"),
             ("def f():\n  1", 1, 1, "« def » n'existe pas"),
             ("while vrai:\n  1", 1, 1, "« while » n'existe pas"),
-            ("l.append(1)", 1, 3, "« append » n'existe pas"),
-            ("l.ajouter", 1, 3, "parenthèses"),
-            ("l[1:2:3]", 1, 6, "pas de pas"),
             ("l[]", 1, 3, "rang"),
             ("{1, 2}", 1, 3, "entre une clé"),
-            ("f(a=1)", 1, 4, "ne s'emploie pas ici"),
-            ("importer numpy comme np", 1, 1, "import"),
+            ("[a = 1]", 1, 4, "ne s'emploie pas ici"),
             ("1, 2", 1, 2, "inattendu"),
             ("1 + non vrai", 1, 5, "parenthèses"),
             ("* 3", 1, 1, "valeur attendue"),

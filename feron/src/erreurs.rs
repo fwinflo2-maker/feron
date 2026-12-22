@@ -1,5 +1,7 @@
 //! Erreurs du langage : ligne, colonne, extrait du code et explication.
 
+use crate::ast::Source;
+use crate::valeurs::Valeur;
 use std::fmt;
 use std::rc::Rc;
 
@@ -23,7 +25,7 @@ impl Etendue {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Genre {
     Lexicale,
     Syntaxe,
@@ -32,12 +34,18 @@ pub enum Genre {
     Calcul,
     /// Rang hors d'une liste ou clé absente d'un dictionnaire.
     Acces,
+    /// Attribut ou méthode absents d'un objet.
+    Attribut,
+    Import,
+    Fichier,
     /// Bon type, mais contenu inutilisable.
     Valeur,
     /// Taille ou profondeur que l'interpréteur refuse de dépasser.
     Limite,
     /// Erreur signalée par le programme lui-même, avec échouer(...).
     Programme,
+    /// Exception d'une bibliothèque Python sans équivalent en Feron.
+    Python,
     /// Exécution arrêtée de l'extérieur ; `sauf` ne la rattrape pas.
     Interruption,
     Sortie,
@@ -52,6 +60,10 @@ impl fmt::Display for Genre {
             Genre::Nom => "Erreur de nom",
             Genre::Calcul => "Erreur de calcul",
             Genre::Acces => "Erreur d'accès",
+            Genre::Attribut => "Erreur d'attribut",
+            Genre::Import => "Erreur d'import",
+            Genre::Fichier => "Erreur de fichier",
+            Genre::Python => "Erreur Python",
             Genre::Valeur => "Erreur de valeur",
             Genre::Limite => "Limite atteinte",
             Genre::Programme => "Erreur signalée",
@@ -73,18 +85,44 @@ pub struct Erreur {
     /// Présente dès que l'erreur est sortie d'une fonction. Elle est rangée à
     /// part : l'erreur reste petite, et chaque appel prend moins de pile.
     pub trace: Option<Box<Trace>>,
+    pub exception: Option<Box<Exception>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// L'objet qui accompagne une erreur : celui donné à `échouer`, ou une
+/// exception Python.
+#[derive(Debug, Clone)]
+pub struct Exception {
+    pub valeur: Valeur,
+    /// Nom de la classe Python, montré avec l'erreur.
+    pub python: Option<String>,
+}
+
+impl PartialEq for Exception {
+    fn eq(&self, autre: &Self) -> bool {
+        self.python == autre.python && self.valeur.representation() == autre.valeur.representation()
+    }
+}
+
+impl Eq for Exception {}
+
+#[derive(Debug, Clone)]
 pub struct Trace {
     /// Texte où se trouve l'erreur : il diffère du programme en cours pour
     /// une fonction écrite plus tôt dans la console, par exemple.
-    source: Rc<str>,
+    source: Rc<Source>,
     /// Fonctions traversées, de la plus proche à la plus lointaine, avec la
     /// ligne de chaque appel. Seules les premières sont gardées.
     pub appels: Vec<(Rc<str>, usize)>,
     pub omis: usize,
 }
+
+impl PartialEq for Trace {
+    fn eq(&self, autre: &Self) -> bool {
+        self.appels == autre.appels && self.omis == autre.omis
+    }
+}
+
+impl Eq for Trace {}
 
 impl Erreur {
     pub fn nouvelle(genre: Genre, message: impl Into<String>, etendue: Etendue) -> Self {
@@ -95,6 +133,35 @@ impl Erreur {
             etendue,
             incomplet: false,
             trace: None,
+            exception: None,
+        }
+    }
+
+    /// Erreur dont l'endroit sera précisé par [`Erreur::situer`].
+    pub fn ailleurs(genre: Genre, message: impl Into<String>) -> Self {
+        Self::nouvelle(genre, message, Etendue::nouvelle(0, 0, 0))
+    }
+
+    /// Donne un endroit à une erreur qui n'en a pas encore.
+    pub fn situer(&mut self, etendue: Etendue) {
+        if self.etendue.ligne == 0 {
+            self.etendue = etendue;
+        }
+    }
+
+    pub fn avec_exception(mut self, valeur: Valeur, python: Option<String>) -> Self {
+        self.exception = Some(Box::new(Exception { valeur, python }));
+        self
+    }
+
+    /// Code demandé par `quitter`, si l'erreur vient de là.
+    pub fn code_de_sortie(&self) -> Option<i64> {
+        match (self.genre, &self.exception) {
+            (Genre::Interruption, Some(e)) => match e.valeur {
+                Valeur::Entier(code) => Some(code),
+                _ => None,
+            },
+            _ => None,
         }
     }
 
@@ -109,20 +176,25 @@ impl Erreur {
     }
 
     /// Note que l'erreur est sortie d'une fonction.
-    pub fn traverser(&mut self, fonction: &Rc<str>, source: &Rc<str>, ligne: usize) {
+    pub fn traverser(&mut self, fonction: &Rc<str>, source: &Rc<Source>, ligne: usize) {
         const GARDES: usize = 4;
-        let trace = self.trace.get_or_insert_with(|| {
-            Box::new(Trace {
-                source: source.clone(),
-                appels: Vec::new(),
-                omis: 0,
-            })
-        });
+        let trace = self.trace_dans(source);
         if trace.appels.len() < GARDES {
             trace.appels.push((fonction.clone(), ligne));
         } else {
             trace.omis += 1;
         }
+    }
+
+    /// Note le texte où se trouve l'erreur, s'il n'est pas déjà connu.
+    pub fn trace_dans(&mut self, source: &Rc<Source>) -> &mut Trace {
+        self.trace.get_or_insert_with(|| {
+            Box::new(Trace {
+                source: source.clone(),
+                appels: Vec::new(),
+                omis: 0,
+            })
+        })
     }
 
     /// Met l'erreur en forme avec l'extrait du code concerné.
@@ -132,7 +204,15 @@ impl Erreur {
             colonne,
             longueur,
         } = self.etendue;
-        let texte = self.trace.as_ref().map_or(source, |t| &t.source);
+        if ligne == 0 {
+            return format!("{} : {}", self.genre, self.message);
+        }
+        let ailleurs = self.trace.as_ref().map(|t| &t.source);
+        let texte = ailleurs.map_or(source, |s| &s.texte);
+        let origine = match ailleurs {
+            Some(s) if !s.nom.is_empty() => &s.nom,
+            _ => origine,
+        };
         let texte = texte
             .strip_prefix('\u{feff}')
             .unwrap_or(texte)
@@ -163,14 +243,18 @@ impl Erreur {
             " ".repeat(decalage),
             "^".repeat(longueur.clamp(1, disponible)),
         );
+        if let Some(python) = self.exception.as_ref().and_then(|e| e.python.as_ref()) {
+            rendu.push_str(&format!("\n{marge} = python : {python}"));
+        }
         if let Some(aide) = &self.aide {
             rendu.push_str(&format!("\n{marge} = aide : {aide}"));
         }
         if let Some(trace) = &self.trace {
             for (fonction, ligne) in &trace.appels {
-                rendu.push_str(&format!(
-                    "\n{marge} = dans {fonction}(), appelée à la ligne {ligne}"
-                ));
+                rendu.push_str(&match ligne {
+                    0 => format!("\n{marge} = dans {fonction}(), appelée par Python"),
+                    _ => format!("\n{marge} = dans {fonction}(), appelée à la ligne {ligne}"),
+                });
             }
             if trace.omis > 0 {
                 rendu.push_str(&format!("\n{marge} = et {} autres appels", trace.omis));

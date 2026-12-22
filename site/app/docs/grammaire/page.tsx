@@ -1,59 +1,52 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Code } from "@/components/Code";
+import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
-  title: "Grammaire",
+  title: "Grammaire et limites",
   description: "Grammaire formelle (EBNF) du langage Feron, choix de conception et limites.",
 };
 export const dynamic = "force-static";
 
 const CHOIX = [
   ["Indentation", "Espaces seulement ; une tabulation est une erreur"],
-  ["Entiers", "64 bits ; un dépassement est signalé (Python n'a pas de limite)"],
-  ["Booléens", "vrai + 1 est une erreur, vrai == 1 est faux (Python traite True comme 1)"],
+  ["Entiers", "64 bits, avec une erreur au-delà ; sans limite dans un programme qui utilise Python"],
+  ["Booléens", "`vrai + 1` est une erreur, `vrai == 1` est faux"],
   ["Décimaux", "Jamais d'infini : le calcul signale une erreur"],
-  ["Accents", "arrêter s'écrit avec son accent"],
-  ["Affectation", "= seulement, une cible à la fois ou plusieurs séparées par des virgules ; pas de +="],
-  ["Bloc sauf", "Un seul par essayer ; il rattrape toutes les erreurs et peut nommer le message"],
+  ["Accents", "Obligatoires dans les mots du langage"],
   ["Portée", "Une fonction lit les variables qui l'entourent, sans pouvoir les remplacer"],
-  ["position", "Donne rien si la valeur est absente (index lève une erreur en Python)"],
-  ["Arrondi", "arrondir(2.5) vaut 3 (round(2.5) vaut 2 en Python)"],
+  ["Import", "Chaque nom est écrit ; `depuis m importer *` est refusé"],
+  ["`position`", "Donne `rien` si la valeur est absente"],
+  ["Arrondi", "`arrondir(2.5)` vaut 3"],
+  ["`énumérer`, `associer`", "Donnent une liste, pas une suite calculée à la demande"],
 ];
 
 export default function Grammaire() {
   const ebnf = readFileSync(join(process.cwd(), "contenu/grammaire.ebnf"), "utf8").trimEnd();
   return (
     <>
-      <h1>Grammaire</h1>
+      <h1>Grammaire et limites</h1>
       <p className="chapo">
-        La définition formelle du langage, en notation EBNF. Les choix de base ont été validés avant la phase 2.
+        La définition formelle du langage, pour qui écrit un outil ou veut trancher un cas douteux. Pour apprendre Feron,
+        commencez plutôt par la <Link href="/visite">visite guidée</Link>.
+      </p>
+      <p>
+        La notation est l'EBNF : une barre sépare des choix, les crochets entourent ce qui est facultatif, les accolades
+        ce qui peut se répéter.
       </p>
       <Code langue="texte" titre="grammaire.ebnf">
         {ebnf}
       </Code>
 
       <h2>Les écarts avec Python</h2>
-      <p>Feron suit Python, sauf sur ces points.</p>
-      <div className="tableau">
-        <table>
-          <thead>
-            <tr>
-              <th>Sujet</th>
-              <th>Choix de Feron</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CHOIX.map(([sujet, choix]) => (
-              <tr key={sujet}>
-                <td>{sujet}</td>
-                <td>{choix}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <p>
+        Feron suit Python, sauf sur ces points. <Link href="/docs/depuis-python">Venir de Python</Link> donne la liste de
+        ce qui n'existe pas.
+      </p>
+      <Tableau titres={["Sujet", "Choix de Feron"]} lignes={CHOIX} />
 
       <h2>Les limites</h2>
       <p>

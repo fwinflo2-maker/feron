@@ -308,7 +308,7 @@ export function Forge({
     function defiler() {
       const r = bloc.current!.getBoundingClientRect();
       const course = r.height - window.innerHeight;
-      const t = borner((74 - r.top) / Math.max(1, course + 74)) * fin;
+      const t = borner(-r.top / Math.max(1, course)) * fin;
       // Chaque étape tient un moment avant de laisser place à la suivante.
       const k = Math.floor(t);
       viser.current(k + borner((t - k - 0.22) / 0.62));
@@ -356,7 +356,7 @@ export function Forge({
     <div
       ref={bloc}
       className={`forge ${mode}`}
-      style={mode === "defilement" ? { height: `calc(100svh + ${fin * 58}svh)` } : undefined}
+      style={mode === "defilement" ? { height: `calc(100svh + ${fin * 36}svh)` } : undefined}
     >
       <div className="forge-vue">
         <div className="forge-texte">

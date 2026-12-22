@@ -1,11 +1,25 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { executer, type Arbre, type Resultat } from "@/lib/feron";
 import { colorer } from "./Code";
 import { Signe } from "./Logo";
 
 const EXEMPLES = [
+  {
+    nom: "Notes",
+    code: `notes = {"Awa": 16, "Boris": 9, "Chantal": 13}
+
+pour nom, note dans notes.éléments():
+    si note >= 10:
+        afficher(f"{nom} a réussi avec {note}")
+    sinon:
+        afficher(f"{nom} doit réessayer")
+
+moyenne = somme(notes.valeurs()) / longueur(notes)
+afficher(f"Moyenne : {moyenne:.1f}")`,
+  },
   {
     nom: "Fonction",
     code: `fonction factorielle(n):
@@ -14,38 +28,29 @@ const EXEMPLES = [
     retourner n * factorielle(n - 1)
 
 pour n dans [3, 5, 10]:
-    afficher(n, "! =", factorielle(n))`,
+    afficher(f"{n}! = {factorielle(n)}")`,
   },
   {
-    nom: "Notes",
-    code: `notes = {"Awa": 16, "Boris": 9, "Chantal": 13}
+    nom: "Classe",
+    code: `classe Compte:
+    fonction __créer__(soi, nom, solde=0):
+        soi.nom = nom
+        soi.solde = solde
 
-pour nom, note dans notes.éléments():
-    si note >= 10:
-        afficher(nom, "a réussi")
-    sinon:
-        afficher(nom, "doit réessayer")
+    fonction déposer(soi, montant):
+        soi.solde += montant
 
-arrondir(somme(notes.valeurs()) / longueur(notes), 1)`,
-  },
-  {
-    nom: "Boucle",
-    code: `# Combien de fois faut-il plier une feuille
-# de 0.1 mm pour dépasser le mont Everest ?
-épaisseur = 0.1
-plis = 0
-tant que épaisseur < 8849 * 1000:
-    épaisseur = épaisseur * 2
-    plis = plis + 1
-plis`,
+compte = Compte("Awa")
+compte.déposer(1500)
+afficher(f"{compte.nom} possède {compte.solde} F")`,
   },
   {
     nom: "Erreur",
     code: `prix = {"pain": 150, "lait": 600}
 total = 0
 pour article dans ["pain", "beurre"]:
-    total = total + prix[article]
-total`,
+    total += prix[article]
+afficher(total)`,
   },
 ];
 
@@ -70,11 +75,14 @@ export function Console({
   lignes = 9,
   depart,
   partage = false,
+  simple = false,
 }: {
   lignes?: number;
   /** Programme de départ ; sans lui, la console propose les exemples. */
   depart?: string;
   partage?: boolean;
+  /** Sans les vues Jetons et Arbre : le programme et son résultat suffisent. */
+  simple?: boolean;
 }) {
   const initial = depart ?? EXEMPLES[0].code;
   const [code, setCode] = useState(initial);
@@ -193,13 +201,19 @@ export function Console({
       </div>
 
       <div className="console-barre">
-        <div className="vues" role="group" aria-label="Étape à montrer">
-          {VUES.map((v) => (
-            <button key={v} type="button" aria-pressed={vue === v} onClick={() => setVue(v)}>
-              {v}
-            </button>
-          ))}
-        </div>
+        {simple ? (
+          <Link className="discret" href={`/console#code=${encodeURIComponent(code)}`}>
+            Ouvrir en grand
+          </Link>
+        ) : (
+          <div className="vues" role="group" aria-label="Vue à afficher">
+            {VUES.map((v) => (
+              <button key={v} type="button" aria-pressed={vue === v} onClick={() => setVue(v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="console-actions">
           {partage && (
             <button type="button" className="discret" onClick={() => void partager()}>
@@ -218,7 +232,7 @@ export function Console({
             L'interpréteur n'a pas pu être chargé. Vérifiez votre connexion, puis appuyez sur Exécuter.
           </p>
         ) : encours && resultat ? (
-          <p className="console-note">Le programme tourne...</p>
+          <p className="console-note">Le programme s'exécute...</p>
         ) : !resultat ? (
           <p className="console-note">
             {code === initial ? "Chargement de l'interpréteur..." : "Appuyez sur Exécuter pour voir le résultat."}

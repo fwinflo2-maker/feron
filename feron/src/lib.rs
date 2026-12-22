@@ -4,13 +4,19 @@
 //! texte → [`lexer`] → jetons → [`parser`] → arbre ([`ast`]) → [`portee`]
 //! (emplacement des variables) → [`eval`] → effets et valeur.
 //! Toutes les étapes signalent leurs problèmes par une [`erreurs::Erreur`].
+//! Python n'est connu qu'à travers l'interface [`monde::Pont`].
 #![forbid(unsafe_code)]
 
 pub mod ast;
+pub mod commande;
 pub mod erreurs;
 pub mod eval;
+pub mod format;
 pub mod internes;
 pub mod lexer;
+pub mod monde;
+mod objets;
+mod operations;
 pub mod parser;
 pub mod portee;
 pub mod repl;
@@ -24,49 +30,75 @@ pub mod valeurs;
 /// mémoire qu'au fur et à mesure de son utilisation.
 pub const PILE: usize = 512 * 1024 * 1024;
 
-use erreurs::Erreur;
+use erreurs::{Erreur, Genre};
 use eval::Evaluateur;
-use portee::Globales;
-use std::io::{BufRead, Write};
+pub use monde::Contexte;
+use monde::{Memoire, Module, Monde};
+use std::io::{self, Write};
+use std::path::Path;
+use std::rc::Rc;
 use valeurs::Valeur;
 
-/// Ce que le programme peut utiliser du monde extérieur.
-pub struct Contexte<'s> {
-    pub sortie: &'s mut dyn Write,
-    /// Source des réponses à `demander` ; `None` s'il n'y a pas de clavier.
-    pub entree: Option<&'s mut dyn BufRead>,
-    /// Nombre de tours de boucle et d'appels avant un arrêt forcé.
-    pub tours_max: u64,
-}
-
-impl<'s> Contexte<'s> {
-    /// Un contexte sans clavier ni limite de durée.
-    pub fn nouveau(sortie: &'s mut dyn Write) -> Self {
-        Self {
-            sortie,
-            entree: None,
-            tours_max: u64::MAX,
-        }
-    }
-}
-
 /// Variables et fonctions connues, d'une exécution à la suivante.
-#[derive(Default)]
 pub struct Session {
-    globales: Globales,
+    monde: Rc<Monde>,
+    principal: Rc<Module>,
 }
 
 impl Session {
+    pub fn nouvelle(contexte: Contexte) -> Self {
+        let monde = Monde::nouveau(contexte);
+        let principal = monde.module("__main__");
+        Self { monde, principal }
+    }
+
+    pub fn monde(&self) -> &Rc<Monde> {
+        &self.monde
+    }
+
+    /// Présente le programme à Python, s'il est là.
+    pub fn preparer(&self, fichier: Option<&Path>) -> Result<(), Erreur> {
+        match &self.monde.pont {
+            Some(pont) => pont.preparer(&self.principal, fichier).map_err(|e| *e),
+            None => Ok(()),
+        }
+    }
+
+    /// Indique le fichier du programme.
+    pub fn programme(&self, fichier: &Path) {
+        let _ = self.monde.programme.set(fichier.to_path_buf());
+        let nom = Valeur::texte(fichier.to_string_lossy());
+        let mut globales = self.principal.globales.borrow_mut();
+        globales.ranger(&"__file__".into(), Some(nom));
+    }
+
     /// Analyse puis exécute un programme complet.
     ///
     /// Renvoie la valeur de la dernière instruction si c'est une expression.
     /// Une erreur de syntaxe est signalée avant toute exécution.
-    pub fn executer(
-        &mut self,
-        source: &str,
-        contexte: Contexte<'_>,
-    ) -> Result<Option<Valeur>, Erreur> {
-        self.executer_arbre(analyser(source)?, source, contexte)
+    pub fn executer(&mut self, source: &str) -> Result<Option<Valeur>, Erreur> {
+        let programme = self.analyser(source)?;
+        self.executer_arbre(programme, source)
+    }
+
+    /// Comme [`analyser`], avec une pile assez grande quand le fil en cours est
+    /// celui de Python.
+    pub fn analyser(&self, source: &str) -> Result<ast::Bloc, Erreur> {
+        let mut resultat = None;
+        self.au_large(&mut || resultat = Some(analyser(source)));
+        resultat.unwrap_or_else(|| {
+            Err(Erreur::ailleurs(
+                Genre::Limite,
+                "la mémoire manque pour lire ce programme",
+            ))
+        })
+    }
+
+    fn au_large(&self, travail: &mut dyn FnMut()) {
+        match &self.monde.pont {
+            Some(pont) => pont.relayer(travail),
+            None => travail(),
+        }
     }
 
     /// Exécute un programme déjà analysé, dont le texte est `source`.
@@ -74,10 +106,75 @@ impl Session {
         &mut self,
         mut programme: ast::Bloc,
         source: &str,
-        contexte: Contexte<'_>,
     ) -> Result<Option<Valeur>, Erreur> {
-        portee::resoudre(&mut programme, &source.into(), &mut self.globales);
-        Evaluateur::nouveau(contexte, &mut self.globales).programme(&programme)
+        let source = Rc::new(ast::Source {
+            nom: String::new(),
+            texte: source.into(),
+        });
+        let principal = self.principal.clone();
+        self.au_large(&mut || {
+            let mut globales = principal.globales.borrow_mut();
+            portee::resoudre(&mut programme, &source, &mut globales);
+        });
+        Evaluateur::nouveau(self.monde.clone(), self.principal.clone()).programme(&programme)
+    }
+
+    /// Forme d'une valeur dans la console.
+    pub fn representation(&self, v: &Valeur) -> Result<String, Erreur> {
+        Evaluateur::nouveau(self.monde.clone(), self.principal.clone()).representation(v)
+    }
+
+    /// Écrit au même endroit que `afficher`.
+    pub fn ecrire(&self, texte: &str) -> io::Result<()> {
+        match &self.monde.pont {
+            Some(pont) => pont.ecrire(texte).map_err(|e| io::Error::other(e.message)),
+            None => self.monde.sortie.borrow_mut().write_all(texte.as_bytes()),
+        }
+    }
+
+    /// Pose une question et lit une ligne ; `None` à la fin de l'entrée.
+    pub fn demander(&self, question: &str) -> io::Result<Option<String>> {
+        if let Some(pont) = &self.monde.pont {
+            return match pont.demander(question) {
+                Ok(ligne) => Ok(Some(ligne)),
+                Err(e) if e.genre == Genre::Interruption => Err(io::ErrorKind::Interrupted.into()),
+                Err(_) => Ok(None),
+            };
+        }
+        self.ecrire(question)?;
+        self.vider_la_sortie()?;
+        let octets = match self.monde.entree.borrow_mut().as_mut() {
+            Some(clavier) => clavier()?,
+            None => Vec::new(),
+        };
+        // Une saisie qui n'est pas de l'UTF-8 ne doit pas fermer la console.
+        Ok((!octets.is_empty()).then(|| String::from_utf8_lossy(&octets).into_owned()))
+    }
+
+    pub fn vider_la_sortie(&self) -> io::Result<()> {
+        match &self.monde.pont {
+            Some(pont) => pont.vider().map_err(|e| io::Error::other(e.message)),
+            None => self.monde.sortie.borrow_mut().flush(),
+        }
+    }
+}
+
+/// Un module contient ses fonctions, qui retiennent leur module : ce cercle
+/// est défait ici pour rendre la mémoire.
+impl Drop for Session {
+    fn drop(&mut self) {
+        // Python peut encore appeler le programme après sa dernière ligne :
+        // fils en cours, fonctions données à `atexit`.
+        if self.monde.pont.is_some() {
+            std::mem::forget(self.monde.clone());
+            std::mem::forget(self.principal.clone());
+            return;
+        }
+        let modules = std::mem::take(&mut *self.monde.modules.borrow_mut());
+        for module in modules.values().chain([&self.principal]) {
+            let valeurs = std::mem::take(&mut module.globales.borrow_mut().valeurs);
+            drop(valeurs);
+        }
     }
 }
 
@@ -86,7 +183,11 @@ pub fn analyser(source: &str) -> Result<ast::Bloc, Erreur> {
     parser::analyser(&lexer::decouper(source)?)
 }
 
-/// Exécute un programme isolé.
+/// Exécute un programme isolé et écrit dans `sortie` ce qu'il affiche.
 pub fn executer(source: &str, sortie: &mut dyn Write) -> Result<Option<Valeur>, Erreur> {
-    Session::default().executer(source, Contexte::nouveau(sortie))
+    let memoire = Memoire::default();
+    let resultat = Session::nouvelle(Contexte::nouveau(memoire.clone())).executer(source);
+    // Écrire en mémoire n'échoue pas ; une sortie fermée n'a plus de lecteur.
+    let _ = sortie.write_all(&memoire.octets());
+    resultat
 }

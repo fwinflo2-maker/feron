@@ -2,26 +2,55 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
+
+/**
+ * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
+ * explique seulement comment compiler Feron.
+ */
+export const TELECHARGEMENT: string | undefined = undefined;
 
 export const DOCS = [
   { groupe: "Apprendre", href: "/docs", titre: "Présentation" },
-  { groupe: "Apprendre", href: "/docs/demarrer", titre: "Démarrer" },
+  { groupe: "Apprendre", href: "/docs/demarrer", titre: "Installer et démarrer" },
+  { groupe: "Apprendre", href: "/docs/premier-projet", titre: "Un premier vrai projet" },
   { groupe: "Apprendre", href: "/docs/depuis-python", titre: "Venir de Python" },
   { groupe: "Apprendre", href: "/docs/faq", titre: "Questions fréquentes" },
-  { groupe: "Référence", href: "/docs/expressions", titre: "Valeurs et opérateurs" },
-  { groupe: "Référence", href: "/docs/instructions", titre: "Variables et blocs" },
-  { groupe: "Référence", href: "/docs/fonctions", titre: "Fonctions" },
-  { groupe: "Référence", href: "/docs/collections", titre: "Listes et dictionnaires" },
-  { groupe: "Référence", href: "/docs/fonctions-fournies", titre: "Fonctions fournies" },
+  { groupe: "Langage", href: "/docs/expressions", titre: "Valeurs et opérateurs" },
+  { groupe: "Langage", href: "/docs/textes", titre: "Textes et formats" },
+  { groupe: "Langage", href: "/docs/instructions", titre: "Variables, choix et boucles" },
+  { groupe: "Langage", href: "/docs/collections", titre: "Listes et dictionnaires" },
+  { groupe: "Langage", href: "/docs/comprehensions", titre: "Tranches et compréhensions" },
+  { groupe: "Langage", href: "/docs/fonctions", titre: "Fonctions" },
+  { groupe: "Langage", href: "/docs/parametres", titre: "Paramètres et arguments" },
+  { groupe: "Langage", href: "/docs/classes", titre: "Classes et objets" },
+  { groupe: "Langage", href: "/docs/decorateurs", titre: "Décorateurs" },
+  { groupe: "Langage", href: "/docs/exceptions", titre: "Gérer les erreurs" },
+  { groupe: "Langage", href: "/docs/avec", titre: "Le bloc avec" },
+  { groupe: "Langage", href: "/docs/modules", titre: "Modules et paquets" },
+  { groupe: "Bibliothèques Python", href: "/docs/python", titre: "Utiliser une bibliothèque" },
+  { groupe: "Bibliothèques Python", href: "/docs/python-exemples", titre: "Choisir une bibliothèque" },
+  { groupe: "Bibliothèques Python", href: "/docs/python-echanges", titre: "Échanges et limites" },
+  { groupe: "Bibliothèques Python", href: "/docs/fichiers", titre: "Lire et écrire des fichiers" },
+  { groupe: "Bibliothèques Python", href: "/docs/asynchrone", titre: "Programmes asynchrones" },
+  { groupe: "Projets et outils", href: "/docs/projets", titre: "Créer un projet" },
+  { groupe: "Projets et outils", href: "/docs/commandes", titre: "La commande feron" },
+  { groupe: "Guides pratiques", href: "/docs/guides/donnees", titre: "Analyser des données" },
+  { groupe: "Guides pratiques", href: "/docs/guides/graphiques", titre: "Tracer un graphique" },
+  { groupe: "Guides pratiques", href: "/docs/guides/site-web", titre: "Créer un site web" },
+  { groupe: "Guides pratiques", href: "/docs/guides/fichiers", titre: "Automatiser des fichiers" },
+  { groupe: "Guides pratiques", href: "/docs/guides/base-de-donnees", titre: "Interroger une base de données" },
+  { groupe: "Guides pratiques", href: "/docs/guides/apprentissage-automatique", titre: "Apprentissage automatique" },
+  { groupe: "Guides pratiques", href: "/docs/guides/enseigner", titre: "Enseigner avec Feron" },
   { groupe: "Référence", href: "/docs/mots-cles", titre: "Mots-clés" },
+  { groupe: "Référence", href: "/docs/operateurs", titre: "Opérateurs" },
+  { groupe: "Référence", href: "/docs/fonctions-fournies", titre: "Fonctions fournies" },
   { groupe: "Référence", href: "/docs/erreurs", titre: "Lire une erreur" },
-  { groupe: "Référence", href: "/docs/grammaire", titre: "Grammaire" },
+  { groupe: "Référence", href: "/docs/grammaire", titre: "Grammaire et limites" },
   { groupe: "Référence", href: "/docs/glossaire", titre: "Glossaire" },
-  { groupe: "Projet", href: "/docs/architecture", titre: "Architecture" },
-  { groupe: "Projet", href: "/docs/python", titre: "Pont Python" },
-  { groupe: "Projet", href: "/docs/feuille-de-route", titre: "Feuille de route" },
-  { groupe: "Projet", href: "/docs/nouveautes", titre: "Notes de version" },
+  { groupe: "Le projet Feron", href: "/docs/architecture", titre: "Architecture" },
+  { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
+  { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
@@ -30,7 +59,7 @@ export const phasesFaites = () => ["aucune", "une", "deux", "trois", "quatre"][P
 export const PHASES = [
   {
     nom: "Fondations",
-    contenu: "Lexer, parser, arbre syntaxique et console interactive.",
+    contenu: "Lecture du texte, vérification de la grammaire et console interactive.",
     porte: "Une expression simple s'évalue",
     faite: true,
   },
@@ -41,30 +70,38 @@ export const PHASES = [
     faite: true,
   },
   {
-    nom: "Pont Python",
-    contenu: "Import de modules, appel de NumPy, conversion des types et des erreurs.",
+    nom: "Classes, modules et Python",
+    contenu: "Classes, modules, bibliothèques Python, conversion des valeurs et des erreurs.",
     porte: "NumPy est appelé depuis Feron",
-    faite: false,
+    faite: true,
   },
   {
     nom: "Version 1",
-    contenu: "Messages d'erreur, tests sur Windows, Linux et macOS, documentation.",
+    contenu: "Langage stabilisé, tests sur Windows, Linux et macOS, comparatif de vitesse.",
     porte: "Tous les critères de la version 1 sont remplis",
     faite: false,
   },
 ];
 
-export const MOTS_CLES: [string, string, string][] = [
-  ["si / sinon si / sinon", "if / elif / else", "Disponible"],
-  ["pour ... dans", "for ... in", "Disponible"],
-  ["tant que", "while", "Disponible"],
-  ["arrêter / continuer", "break / continue", "Disponible"],
-  ["fonction", "def", "Disponible"],
-  ["retourner", "return", "Disponible"],
-  ["essayer / sauf", "try / except", "Disponible"],
-  ["importer ... comme", "import ... as", "Phase 3"],
-  ["depuis", "from", "Phase 3"],
-  ["vrai / faux / rien", "True / False / None", "Disponible"],
-  ["et / ou / non", "and / or / not", "Disponible"],
-  ["afficher", "print", "Disponible"],
+/** Écriture Feron, écriture Python, rôle. */
+export const MOTS_CLES: [feron: string, python: string, role: string][] = [
+  ["si / sinon si / sinon", "if / elif / else", "Choisir un bloc"],
+  ["a si condition sinon b", "a if condition else b", "Choisir une valeur"],
+  ["pour ... dans", "for ... in", "Parcourir une collection"],
+  ["tant que", "while", "Répéter sous condition"],
+  ["arrêter / continuer", "break / continue", "Quitter la boucle, passer au tour suivant"],
+  ["fonction", "def / lambda", "Définir une fonction, avec ou sans nom"],
+  ["retourner", "return", "Donner le résultat d'une fonction"],
+  ["asynchrone fonction", "async def", "Définir une fonction asynchrone"],
+  ["attendre", "await", "Attendre un résultat asynchrone"],
+  ["classe", "class", "Définir une classe"],
+  ["essayer / sauf / finalement", "try / except / finally", "Rattraper une erreur"],
+  ["avec ... comme", "with ... as", "Ouvrir une ressource et la refermer"],
+  ["importer ... comme", "import ... as", "Charger un module"],
+  ["depuis ... importer", "from ... import", "Prendre des noms dans un module"],
+  ["supprimer", "del", "Effacer une variable ou un élément"],
+  ["et / ou / non", "and / or / not", "Combiner des conditions"],
+  ["dans", "in", "Tester une appartenance"],
+  ["vrai / faux", "True / False", "Les deux booléens"],
+  ["rien", "None / pass", "L'absence de valeur, ou un bloc vide"],
 ];

@@ -1,0 +1,245 @@
+//! Commandes qui préparent un projet : `nouveau`, `installer` et `python`.
+
+use crate::python::{self, Python};
+use feron::commande::{signaler, ECHEC, SUCCES, USAGE};
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+/// Écrit une ligne ; une sortie fermée n'arrête pas la commande.
+macro_rules! dire {
+    ($($texte:tt)*) => {{
+        use std::io::Write;
+        let _ = writeln!(io::stdout(), $($texte)*);
+    }};
+}
+
+/// Liste des bibliothèques du projet, au format que `pip` sait lire.
+const DEPENDANCES: &str = "dependances.txt";
+const ENVIRONNEMENT: &str = ".venv";
+
+const PRINCIPAL: &str = r#"fonction saluer(nom: texte):
+    retourner f"Bonjour, {nom} !"
+
+
+afficher(saluer("tout le monde"))
+"#;
+
+/// Crée le dossier d'un nouveau projet.
+pub fn nouveau(nom: &str) -> i32 {
+    let dossier = Path::new(nom);
+    let occupe = match fs::read_dir(dossier) {
+        Ok(mut contenu) => contenu.next().is_some(),
+        Err(e) => e.kind() != io::ErrorKind::NotFound,
+    };
+    if occupe {
+        return signaler(&format!(
+            "Erreur de fichier : « {nom} » existe déjà\n   = aide : choisissez un autre nom"
+        ));
+    }
+    let titre = dossier
+        .file_name()
+        .map_or(nom.into(), |n| n.to_string_lossy().into_owned());
+    let presentation = format!(
+        "# {titre}\n\nProjet écrit en Feron.\n\n```\nferon installer\nferon principal.feron\n```\n"
+    );
+    let ecrire = || -> io::Result<()> {
+        fs::create_dir_all(dossier)?;
+        fs::write(dossier.join("principal.feron"), PRINCIPAL)?;
+        fs::write(dossier.join(DEPENDANCES), "")?;
+        fs::write(dossier.join("LISEZMOI.md"), presentation)?;
+        fs::write(dossier.join(".gitignore"), ".venv/\n__pycache__/\n")
+    };
+    if let Err(cause) = ecrire() {
+        return signaler(&format!(
+            "Erreur de fichier : impossible de créer « {nom} » ({cause})"
+        ));
+    }
+    dire!("Projet « {titre} » créé. Pour l'exécuter :");
+    dire!("  cd {}", entre_guillemets(nom));
+    dire!("  feron principal.feron");
+    SUCCES
+}
+
+fn entre_guillemets(nom: &str) -> String {
+    if nom.contains(' ') {
+        format!("\"{nom}\"")
+    } else {
+        nom.into()
+    }
+}
+
+/// Installe des bibliothèques Python dans le projet et les note.
+pub fn installer(paquets: &[&str]) -> i32 {
+    if let Some(option) = paquets.iter().find(|p| p.starts_with('-')) {
+        signaler(&format!(
+            "« {option} » n'est pas un nom de bibliothèque\n   = aide : feron installer flask requests"
+        ));
+        return USAGE;
+    }
+    match installer_dans(&racine_du_projet(), paquets) {
+        Ok(()) => SUCCES,
+        Err(message) => signaler(&message),
+    }
+}
+
+/// Le dossier en cours, ou le dossier parent qui contient déjà le projet.
+fn racine_du_projet() -> PathBuf {
+    let ici = std::env::current_dir().unwrap_or_else(|_| ".".into());
+    let projet = ici
+        .ancestors()
+        .find(|d| d.join(DEPENDANCES).is_file() || d.join(ENVIRONNEMENT).is_dir());
+    projet.unwrap_or(&ici).to_path_buf()
+}
+
+fn installer_dans(racine: &Path, paquets: &[&str]) -> Result<(), String> {
+    let liste = racine.join(DEPENDANCES);
+    let connus = match fs::read_to_string(&liste) {
+        Ok(texte) => texte,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(e) => {
+            return Err(format!(
+                "Erreur de fichier : impossible de lire « {DEPENDANCES} » ({e})"
+            ))
+        }
+    };
+    if paquets.is_empty() && connus.trim().is_empty() {
+        dire!("Aucune bibliothèque à installer.");
+        dire!("Exemple : feron installer flask requests");
+        return Ok(());
+    }
+    let environnement = racine.join(ENVIRONNEMENT);
+    let executable = python::dans_environnement(&environnement);
+    // Une création interrompue laisse un environnement sans pip.
+    let pret = executable.is_file()
+        && python::exact(executable.clone())
+            .demander("import pip; print(1)")
+            .is_some();
+    if !pret {
+        let base = base()?;
+        dire!("Création de l'environnement du projet dans {ENVIRONNEMENT}, une minute environ...");
+        let statut = base
+            .commande()
+            .args(["-m", "venv"])
+            .arg(&environnement)
+            .status();
+        if !statut.is_ok_and(|s| s.success()) {
+            return Err(
+                "Erreur de Python : l'environnement du projet n'a pas pu être créé\n   = aide : sous Debian et Ubuntu, installez d'abord le paquet python3-venv"
+                    .into(),
+            );
+        }
+    }
+    let mut pip = std::process::Command::new(&executable);
+    pip.args(["-m", "pip", "install", "--disable-pip-version-check"]);
+    if paquets.is_empty() {
+        pip.arg("-r").arg(&liste);
+    } else {
+        pip.args(paquets);
+    }
+    if !pip.status().is_ok_and(|s| s.success()) {
+        return Err(
+            "Erreur de Python : l'installation a échoué, le détail est affiché plus haut".into(),
+        );
+    }
+    noter(&liste, connus, paquets).map_err(|e| {
+        format!("Erreur de fichier : impossible d'écrire dans « {DEPENDANCES} » ({e})")
+    })
+}
+
+fn base() -> Result<Python, String> {
+    python::choisi()
+        .or_else(python::installe)
+        .ok_or_else(sans_python)
+}
+
+fn sans_python() -> String {
+    format!(
+        "Erreur de Python : Python est introuvable\n   = aide : installez Python {} ou plus récent depuis https://www.python.org/downloads/",
+        python::VERSION_MINIMALE
+    )
+}
+
+/// Ajoute à la liste les bibliothèques qui n'y sont pas ; une version précisée
+/// remplace l'ancienne.
+fn noter(liste: &Path, connus: String, paquets: &[&str]) -> io::Result<()> {
+    if paquets.is_empty() {
+        return Ok(());
+    }
+    let mut lignes: Vec<&str> = connus.lines().collect();
+    for paquet in paquets {
+        match lignes.iter_mut().find(|l| nom_seul(l) == nom_seul(paquet)) {
+            Some(ligne) if nom_seul(paquet) != normaliser(paquet) => *ligne = paquet,
+            Some(_) => {}
+            None => lignes.push(paquet),
+        }
+    }
+    fs::write(liste, lignes.join("\n") + "\n")
+}
+
+/// Nom d'une bibliothèque, sans la version ni les options qui le suivent.
+fn nom_seul(ligne: &str) -> String {
+    let fin = ligne
+        .find(|c: char| !(c.is_alphanumeric() || "-_.".contains(c)))
+        .unwrap_or(ligne.len());
+    normaliser(&ligne[..fin])
+}
+
+fn normaliser(nom: &str) -> String {
+    nom.trim().to_lowercase().replace(['_', '.'], "-")
+}
+
+/// Dit quel Python sera employé et s'il sait charger le pont.
+pub fn diagnostic() -> i32 {
+    let ici = std::env::current_dir().unwrap_or_else(|_| ".".into());
+    let Some(p) = python::trouver(&ici) else {
+        dire!("Python : introuvable");
+        dire!("Feron exécute vos programmes, sans les bibliothèques Python.");
+        return signaler(&sans_python());
+    };
+    dire!("Python : {}", p.executable.display());
+    dire!("Origine : {}", p.origine);
+    match p.demander("import platform; print(platform.python_version(), platform.machine())") {
+        Some(version) => dire!("Version : {version}"),
+        None => return signaler("Erreur de Python : ce programme ne répond pas"),
+    }
+    let Some(pont) = python::pont() else {
+        return signaler(&sans_pont());
+    };
+    dire!("Pont : {}", pont.display());
+    let essai = python::preparer(&p, &pont, &["-c", ""]).status();
+    if !essai.is_ok_and(|s| s.success()) {
+        return ECHEC;
+    }
+    dire!("Tout est prêt : les bibliothèques Python peuvent être importées.");
+    SUCCES
+}
+
+pub fn sans_pont() -> String {
+    let nom = if cfg!(windows) {
+        "_feron.pyd"
+    } else {
+        "_feron.abi3.so"
+    };
+    format!(
+        "Erreur de Python : le fichier « {nom} » manque\n   = aide : placez-le dans le même dossier que la commande feron"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::nom_seul;
+
+    #[test]
+    fn nom_des_bibliotheques() {
+        for (ligne, nom) in [
+            ("flask", "flask"),
+            ("Flask==3.1", "flask"),
+            ("ruamel.yaml >= 0.18", "ruamel-yaml"),
+            ("uvicorn[standard]", "uvicorn"),
+            ("# note", ""),
+        ] {
+            assert_eq!(nom_seul(ligne), nom, "{ligne}");
+        }
+    }
+}

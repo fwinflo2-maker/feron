@@ -56,8 +56,8 @@ export default async function PageLecon({ params }: Props) {
               Continuer : {apres.titre.toLowerCase()}
             </Link>
           ) : (
-            <Link className="bouton" href="/docs/instructions">
-              Approfondir dans la documentation
+            <Link className="bouton" href="/docs">
+              Continuer dans la documentation
             </Link>
           )}
           {avant && (

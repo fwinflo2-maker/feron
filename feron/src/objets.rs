@@ -1,0 +1,736 @@
+//! Classes, objets, attributs, modules et erreurs du programme.
+
+use crate::ast::Source;
+use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::eval::{situe, Donnees, Evaluateur};
+use crate::internes::{proche, Interne, Methode};
+use crate::monde::{chercher, Module, Nommee};
+use crate::valeurs::{Classe, Objet, Resultat, Table, Valeur};
+use std::cell::{OnceCell, RefCell};
+use std::path::PathBuf;
+use std::rc::Rc;
+use Valeur::{Entier, Rien, Texte};
+
+impl Evaluateur {
+    /// `objet.nom`
+    #[inline(never)]
+    pub(crate) fn attribut(&mut self, objet: &Valeur, nom: &str, e: Etendue) -> Resultat<Valeur> {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+            return situe(pont.attribut(x, nom), e);
+        }
+        if let Some(resultat) = self.attribut_feron(objet, nom, e) {
+            return resultat;
+        }
+        // Les valeurs simples ont les attributs que Python leur connaît.
+        if let (Some(pont), false) = (
+            self.pont(),
+            matches!(
+                objet,
+                Valeur::Objet(_) | Valeur::Module(_) | Valeur::Parent(_)
+            ),
+        ) {
+            return situe(pont.attribut(objet, nom), e);
+        }
+        Err(self.sans_attribut(objet, nom, e))
+    }
+
+    /// Attribut d'une valeur de Feron, s'il existe.
+    fn attribut_feron(
+        &mut self,
+        objet: &Valeur,
+        nom: &str,
+        e: Etendue,
+    ) -> Option<Resultat<Valeur>> {
+        match objet {
+            Valeur::Objet(o) => {
+                if let Some(v) = o.attributs.borrow().obtenir(nom) {
+                    return Some(Ok(v.clone()));
+                }
+                if let Some(membre) = o.classe.membre(nom) {
+                    return Some(self.lier_membre(membre, objet, &o.classe, e));
+                }
+                match nom {
+                    "__class__" => Some(Ok(Valeur::Classe(o.classe.clone()))),
+                    "message" if o.classe.genre.is_some() => {
+                        Some(self.en_texte(objet, e).map(Valeur::texte))
+                    }
+                    _ => {
+                        let secours = o.classe.membre("__getattr__")?;
+                        let valeurs = vec![objet.clone(), Valeur::texte(nom)];
+                        Some(self.appeler(&secours, Donnees::simples(valeurs), e))
+                    }
+                }
+            }
+            Valeur::Classe(c) => match c.membre(nom) {
+                Some(Valeur::Descripteur(d)) if d.0 == Interne::DeClasse => {
+                    Some(Ok(Valeur::Methode(Rc::new((objet.clone(), d.1.clone())))))
+                }
+                Some(Valeur::Descripteur(d)) if d.0 == Interne::Statique => Some(Ok(d.1.clone())),
+                Some(membre) => Some(Ok(membre)),
+                None if nom == "__name__" => Some(Ok(Valeur::texte(&*c.nom))),
+                None => None,
+            },
+            Valeur::Module(m) => m.globales.borrow().propre(nom).cloned().map(Ok),
+            Valeur::Parent(p) => {
+                let (classe, origine) = match &**p {
+                    (Valeur::Classe(classe), Valeur::Objet(o)) => (classe, &o.classe),
+                    // Dans une méthode de classe, l'objet est la classe.
+                    (Valeur::Classe(classe), Valeur::Classe(c)) => (classe, c),
+                    _ => return None,
+                };
+                let membre = origine
+                    .lignee()
+                    .skip_while(|c| !Rc::ptr_eq(c, classe))
+                    .skip(1)
+                    .find_map(|c| c.membres.borrow().obtenir(nom).cloned())?;
+                Some(match (&p.1, &membre) {
+                    (Valeur::Classe(_), Valeur::Descripteur(d)) if d.0 == Interne::DeClasse => {
+                        Ok(Valeur::Methode(Rc::new((p.1.clone(), d.1.clone()))))
+                    }
+                    (Valeur::Classe(_), Valeur::Descripteur(d)) if d.0 == Interne::Statique => {
+                        Ok(d.1.clone())
+                    }
+                    (Valeur::Classe(_), _) => Ok(membre),
+                    _ => self.lier_membre(membre, &p.1, origine, e),
+                })
+            }
+            Valeur::Fonction(f) if nom == "__name__" => Some(Ok(Valeur::texte(&*f.definition.nom))),
+            _ => None,
+        }
+    }
+
+    /// Ce que devient un membre de classe lu à travers un objet.
+    fn lier_membre(
+        &mut self,
+        membre: Valeur,
+        objet: &Valeur,
+        classe: &Rc<Classe>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        Ok(match &membre {
+            Valeur::Fonction(_) => Valeur::Methode(Rc::new((objet.clone(), membre))),
+            Valeur::Descripteur(d) => match d.0 {
+                Interne::Propriete => {
+                    let donnees = Donnees::simples(vec![objet.clone()]);
+                    return self.appeler(&d.1, donnees, e);
+                }
+                Interne::DeClasse => {
+                    Valeur::Methode(Rc::new((Valeur::Classe(classe.clone()), d.1.clone())))
+                }
+                _ => d.1.clone(),
+            },
+            _ => membre,
+        })
+    }
+
+    fn sans_attribut(&self, objet: &Valeur, nom: &str, e: Etendue) -> Box<Erreur> {
+        let mut connus: Vec<String> = Vec::new();
+        let mut ajouter = |table: &Table| connus.extend(table.0.iter().map(|(n, _)| n.to_string()));
+        match objet {
+            Valeur::Objet(o) => {
+                ajouter(&o.attributs.borrow());
+                o.classe.lignee().for_each(|c| ajouter(&c.membres.borrow()));
+            }
+            Valeur::Classe(c) => c.lignee().for_each(|c| ajouter(&c.membres.borrow())),
+            Valeur::Module(m) => {
+                connus.extend(m.globales.borrow().propres().map(str::to_string));
+                let erreur = Erreur::nouvelle(
+                    Genre::Attribut,
+                    format!("le module {} ne contient pas « {nom} »", m.nom),
+                    e,
+                );
+                return avec_proche(erreur, nom, &connus).into();
+            }
+            _ => {
+                let erreur = Erreur::nouvelle(
+                    Genre::Attribut,
+                    format!("{} n'a pas d'attribut « {nom} »", objet.article()),
+                    e,
+                );
+                return match Methode::depuis_nom(nom)
+                    .map(Methode::nom)
+                    .or_else(|| Methode::suggestion(nom))
+                {
+                    Some(methode) => erreur
+                        .avec_aide(format!(
+                            "une méthode s'appelle avec des parenthèses : .{methode}()"
+                        ))
+                        .into(),
+                    None => erreur.into(),
+                };
+            }
+        }
+        let erreur = Erreur::nouvelle(
+            Genre::Attribut,
+            format!("{} n'a pas d'attribut « {nom} »", objet.article()),
+            e,
+        );
+        avec_proche(erreur, nom, &connus).into()
+    }
+
+    /// `objet.nom = valeur`, ou `supprimer objet.nom` sans valeur.
+    #[inline(never)]
+    pub(crate) fn changer_attribut(
+        &mut self,
+        objet: &Valeur,
+        nom: &Rc<str>,
+        valeur: Option<Valeur>,
+        e: Etendue,
+    ) -> Resultat<()> {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+            return situe(pont.changer_attribut(x, nom, valeur.as_ref()), e);
+        }
+        let retire = valeur.is_none();
+        let ancienne = match objet {
+            Valeur::Objet(o) => {
+                if matches!(o.classe.membre(nom), Some(Valeur::Descripteur(d)) if d.0 == Interne::Propriete)
+                {
+                    return Err(Erreur::nouvelle(
+                        Genre::Attribut,
+                        format!("« {nom} » est une propriété : elle se calcule, elle ne reçoit pas de valeur"),
+                        e,
+                    )
+                    .into());
+                }
+                changer(&mut o.attributs.borrow_mut(), nom, valeur)
+            }
+            Valeur::Classe(c) if !c.fournie => changer(&mut c.membres.borrow_mut(), nom, valeur),
+            Valeur::Module(m) => m.globales.borrow_mut().ranger(nom, valeur),
+            Valeur::Fonction(_) if self.monde.pont.is_some() => {
+                let pont = self.pont_requis("cet attribut", e)?;
+                return situe(pont.changer_attribut(objet, nom, valeur.as_ref()), e);
+            }
+            autre => {
+                return Err(Erreur::nouvelle(
+                    Genre::Attribut,
+                    format!("{} ne reçoit pas d'attribut", autre.article()),
+                    e,
+                )
+                .into())
+            }
+        };
+        if retire && ancienne.is_none() {
+            return Err(self.sans_attribut(objet, nom, e));
+        }
+        drop(ancienne);
+        Ok(())
+    }
+
+    /// Appelle la méthode `nom` d'une valeur quelconque.
+    pub(crate) fn methode_de(
+        &mut self,
+        objet: &Valeur,
+        nom: &str,
+        donnees: Donnees,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        self.methode(objet, nom, None, donnees, e)
+    }
+
+    /// `objet.nom(...)` ; `connue` est la méthode de Feron qui porte ce nom.
+    #[inline(never)]
+    pub(crate) fn methode(
+        &mut self,
+        objet: &Valeur,
+        nom: &str,
+        connue: Option<Methode>,
+        mut d: Donnees,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+            return situe(pont.methode(x, nom, &d.positions, &d.nommes), e);
+        }
+        match objet {
+            Valeur::Objet(o) => {
+                // Cas courant : la fonction est appelée sans créer de méthode.
+                if o.attributs.borrow().obtenir(nom).is_none() {
+                    if let Some(membre @ Valeur::Fonction(_)) = o.classe.membre(nom) {
+                        d.positions.insert(0, objet.clone());
+                        return self.appeler(&membre, d, e);
+                    }
+                }
+                let membre = self.attribut(objet, nom, e)?;
+                self.appeler(&membre, d, e)
+            }
+            Valeur::Parent(p) => match self.attribut_feron(objet, nom, e) {
+                Some(membre) => {
+                    let membre = membre?;
+                    self.appeler(&membre, d, e)
+                }
+                // La classe Erreur garde ce qu'on lui donne.
+                None => match &p.1 {
+                    Valeur::Objet(o) if nom == "__init__" => {
+                        if o.classe.genre.is_some() {
+                            let args = Valeur::tuple(d.positions);
+                            let ancienne = o.attributs.borrow_mut().ranger(&"args".into(), args);
+                            drop(ancienne);
+                        }
+                        Ok(Rien)
+                    }
+                    _ => Err(self.sans_attribut(&p.1, nom, e)),
+                },
+            },
+            Valeur::Classe(_) | Valeur::Module(_) => {
+                let membre = self.attribut(objet, nom, e)?;
+                self.appeler(&membre, d, e)
+            }
+            _ => {
+                if let Some(m) = connue {
+                    if let Some(resultat) = self.methode_connue(objet, m, &d, e)? {
+                        return Ok(resultat);
+                    }
+                }
+                if let Some(pont) = self.pont() {
+                    return situe(pont.methode(objet, nom, &d.positions, &d.nommes), e);
+                }
+                let erreur = Erreur::nouvelle(
+                    Genre::Type,
+                    format!("{} n'a pas de méthode « {nom} »", objet.article()),
+                    e,
+                );
+                Err(match Methode::suggestion(nom) {
+                    Some(feron) if connue.is_none() => {
+                        erreur.avec_aide(format!("écrivez .{feron}(...)"))
+                    }
+                    _ => erreur,
+                }
+                .into())
+            }
+        }
+    }
+
+    #[inline(never)]
+    pub(crate) fn creer_classe(
+        &mut self,
+        nom: &Rc<str>,
+        bases: Donnees,
+        membres: Vec<Nommee>,
+        annotations: Vec<Nommee>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let mut feron = Vec::new();
+        for base in &bases.positions {
+            match base {
+                Valeur::Classe(c) if !base.est_ailleurs() => feron.push(c.clone()),
+                _ => {}
+            }
+        }
+        let membres = Table(membres);
+        if feron.len() < bases.positions.len() || !bases.nommes.is_empty() {
+            let Some(pont) = self.pont() else {
+                let fautive = bases
+                    .positions
+                    .iter()
+                    .find(|b| !matches!(b, Valeur::Classe(_)));
+                let quoi = fautive.map_or("cette classe".into(), Valeur::article);
+                return Err(Erreur::nouvelle(
+                    Genre::Type,
+                    format!("une classe s'appuie sur une autre classe, pas sur {quoi}"),
+                    e,
+                )
+                .into());
+            };
+            let classe =
+                pont.creer_classe(nom, &bases.positions, &bases.nommes, &membres, &annotations);
+            return situe(classe, e);
+        }
+        let Some(ancetres) = Classe::ordonner(&feron) else {
+            return Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("les bases de la classe {nom} se contredisent"),
+                e,
+            )
+            .into());
+        };
+        Ok(Valeur::Classe(Rc::new(Classe {
+            fournie: false,
+            nom: nom.clone(),
+            genre: ancetres.iter().find_map(|c| c.genre),
+            bases: feron,
+            ancetres,
+            membres: RefCell::new(membres),
+            annotations,
+            ailleurs: OnceCell::new(),
+        })))
+    }
+
+    /// Crée un objet : `Compte("Awa", 100)`.
+    #[inline(never)]
+    pub(crate) fn instancier(
+        &mut self,
+        classe: &Rc<Classe>,
+        mut d: Donnees,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let mut attributs = Table::default();
+        if classe.genre.is_some() {
+            attributs.ranger(&"args".into(), Valeur::tuple(d.positions.clone()));
+        }
+        let objet = Valeur::Objet(Rc::new(Objet {
+            classe: classe.clone(),
+            attributs: RefCell::new(attributs),
+            ailleurs: OnceCell::new(),
+        }));
+        if let Some(creer) = classe.membre("__init__") {
+            d.positions.insert(0, objet.clone());
+            self.appeler(&creer, d, e)?;
+        } else if classe.genre.is_none() && d.positions.len() + d.nommes.len() > 0 {
+            return Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("{}() n'attend aucune valeur", classe.nom),
+                e,
+            )
+            .avec_aide("pour en recevoir, définissez : fonction __créer__(soi, ...):")
+            .into());
+        }
+        Ok(objet)
+    }
+
+    /// `est_un(v, type)` ; un tuple propose plusieurs types.
+    pub(crate) fn est_un(&mut self, v: &Valeur, types: &Valeur, e: Etendue) -> Resultat<bool> {
+        if let Valeur::Tuple(t) = types {
+            for un in &t.0 {
+                if self.est_un(v, un, e)? {
+                    return Ok(true);
+                }
+            }
+            return Ok(false);
+        }
+        if let (Some(pont), true) = (self.pont(), v.est_ailleurs() || types.est_ailleurs()) {
+            let resultat = pont.interne(Interne::EstUn, &[v.clone(), types.clone()], &[]);
+            let resultat = situe(resultat, e)?;
+            return self.vrai(&resultat, e);
+        }
+        match (v, types) {
+            (Valeur::Objet(o), Valeur::Classe(c)) => Ok(o.classe.descend_de(c)),
+            (_, Valeur::Classe(_)) => Ok(false),
+            (_, Valeur::Interne(i)) if i.est_type() => Ok(v.nom_type() == i.nom()),
+            (_, Rien) => Ok(v.est_rien()),
+            _ => Err(Erreur::nouvelle(
+                Genre::Type,
+                format!(
+                    "est_un() attend une classe ou un type, pas {}",
+                    types.article()
+                ),
+                e,
+            )
+            .into()),
+        }
+    }
+
+    /// Vrai si `sauf types` traite cette erreur.
+    pub(crate) fn correspond(
+        &mut self,
+        erreur: &Erreur,
+        types: &Valeur,
+        e: Etendue,
+    ) -> Resultat<bool> {
+        match types {
+            Valeur::Tuple(t) => {
+                for un in &t.0 {
+                    if self.correspond(erreur, un, e)? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+            Valeur::Classe(c) if c.genre.is_some() => {
+                if let Some(Valeur::Objet(o)) = erreur.exception.as_ref().map(|x| &x.valeur) {
+                    if o.classe.descend_de(c) {
+                        return Ok(true);
+                    }
+                }
+                if c.fournie {
+                    return Ok(&*c.nom == "Erreur" || c.genre == Some(erreur.genre));
+                }
+                match (self.pont(), types.est_ailleurs()) {
+                    (Some(pont), true) => situe(pont.correspond(erreur, types), e),
+                    _ => Ok(false),
+                }
+            }
+            _ if types.est_ailleurs() => {
+                let pont = self.pont_requis("cette classe", e)?;
+                situe(pont.correspond(erreur, types), e)
+            }
+            autre => Err(Erreur::nouvelle(
+                Genre::Type,
+                format!(
+                    "« sauf » attend une classe d'erreur, pas {}",
+                    autre.article()
+                ),
+                e,
+            )
+            .avec_aide("par exemple : sauf ErreurValeur comme e:")
+            .into()),
+        }
+    }
+
+    /// Erreur signalée par `échouer(...)`.
+    pub(crate) fn echouer(&mut self, v: Option<&Valeur>, e: Etendue) -> Box<Erreur> {
+        let Some(v) = v else {
+            return match self.traitees.last() {
+                Some(erreur) => erreur.clone().into(),
+                None => Erreur::nouvelle(Genre::Programme, "échouer() a besoin d'un message", e)
+                    .avec_aide("sans message, échouer() ne s'emploie que dans un bloc « sauf »")
+                    .into(),
+            };
+        };
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+            let mut erreur = pont.lever(x);
+            erreur.situer(e);
+            return erreur;
+        }
+        let cree = match v {
+            Valeur::Classe(c) if c.genre.is_some() => {
+                match self.instancier(c, Donnees::default(), e) {
+                    Ok(objet) => objet,
+                    Err(erreur) => return erreur,
+                }
+            }
+            autre => autre.clone(),
+        };
+        let message = match self.en_texte(&cree, e) {
+            Ok(message) => message,
+            Err(erreur) => return erreur,
+        };
+        match &cree {
+            Valeur::Objet(o) if o.classe.genre.is_some() => {
+                let genre = o.classe.genre.unwrap_or(Genre::Programme);
+                let message = match message.as_str() {
+                    "" => o.classe.nom.to_string(),
+                    m if o.classe.fournie => m.to_string(),
+                    m => format!("{} : {m}", o.classe.nom),
+                };
+                Erreur::nouvelle(genre, message, e)
+                    .avec_exception(cree, None)
+                    .into()
+            }
+            _ => Erreur::nouvelle(Genre::Programme, message, e).into(),
+        }
+    }
+
+    pub(crate) fn entrer(&mut self, v: &Valeur, e: Etendue) -> Resultat<Valeur> {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+            return situe(pont.entrer(x), e);
+        }
+        // Vérifié avant d'entrer : la ressource ouverte ne pourrait pas se fermer.
+        let fermable = !matches!(v, Valeur::Objet(o) if o.classe.membre("__exit__").is_none());
+        let ouverte = match fermable {
+            true => self.appeler_speciale(v, "__enter__", &[], e),
+            false => None,
+        };
+        ouverte.unwrap_or_else(|| {
+            Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("« avec » ne s'emploie pas avec {}", v.article()),
+                e,
+            )
+            .avec_aide("il attend un objet qui a les méthodes __entrer__ et __sortir__")
+            .into())
+        })
+    }
+
+    pub(crate) fn sortir(
+        &mut self,
+        v: &Valeur,
+        erreur: Option<&Erreur>,
+        e: Etendue,
+    ) -> Resultat<bool> {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+            return situe(pont.sortir(x, erreur), e);
+        }
+        let valeurs = match erreur {
+            None => [Rien, Rien, Rien],
+            Some(erreur) => {
+                let valeur = match &erreur.exception {
+                    Some(exception) => exception.valeur.clone(),
+                    None => Valeur::texte(erreur.message.as_str()),
+                };
+                [Valeur::texte(erreur.genre.to_string()), valeur, Rien]
+            }
+        };
+        match self.appeler_speciale(v, "__exit__", &valeurs, e) {
+            Some(resultat) => {
+                let resultat = resultat?;
+                self.vrai(&resultat, e)
+            }
+            None => Ok(false),
+        }
+    }
+
+    /// `importer a.b` donne `a` ; avec « comme », il donne `a.b`.
+    pub(crate) fn importer(&mut self, chemin: &str, dernier: bool, e: Etendue) -> Resultat<Valeur> {
+        if let Some(module) = self.module_feron(chemin, e)? {
+            if dernier || !chemin.contains('.') {
+                return Ok(module);
+            }
+            let premier = chemin.split('.').next().unwrap_or_default();
+            if let Some(premier) = self.module_feron(premier, e)? {
+                return Ok(premier);
+            }
+        }
+        let Some(pont) = self.pont() else {
+            return Err(sans_module(chemin, e));
+        };
+        let module = situe(pont.importer(chemin), e)?;
+        match chemin.split_once('.') {
+            Some((premier, _)) if !dernier => situe(pont.importer(premier), e),
+            _ => Ok(module),
+        }
+    }
+
+    pub(crate) fn importer_depuis(
+        &mut self,
+        chemin: &str,
+        nom: &str,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        if let Some(module) = self.module_feron(chemin, e)? {
+            if let Some(valeur) = self.attribut_feron(&module, nom, e) {
+                return valeur;
+            }
+            if let Some(module) = self.module_feron(&format!("{chemin}.{nom}"), e)? {
+                return Ok(module);
+            }
+            let mut erreur = self.sans_attribut(&module, nom, e);
+            erreur.genre = Genre::Import;
+            return Err(erreur);
+        }
+        match self.pont() {
+            Some(pont) => situe(pont.depuis(chemin, nom), e),
+            None => Err(sans_module(chemin, e)),
+        }
+    }
+
+    /// Module écrit en Feron, exécuté à son premier import.
+    fn module_feron(&mut self, chemin: &str, e: Etendue) -> Resultat<Option<Valeur>> {
+        if let Some(module) = self.monde.modules.borrow().get(chemin) {
+            return Ok(Some(Valeur::Module(module.clone())));
+        }
+        let Some(fichier) = self.monde.racine.as_ref().and_then(|r| chercher(r, chemin)) else {
+            return Ok(None);
+        };
+        if fichier.is_some() && fichier.as_ref() == self.monde.programme.get() {
+            return Ok(None);
+        }
+        let parent = match chemin.rsplit_once('.') {
+            Some((parent, nom)) => match self.module_feron(parent, e)? {
+                Some(module) => Some((module, nom)),
+                None => return Ok(None),
+            },
+            None => None,
+        };
+        let module = self.monde.module(chemin);
+        self.monde
+            .modules
+            .borrow_mut()
+            .insert(chemin.to_string(), module.clone());
+        if let Some(fichier) = fichier {
+            if let Err(erreur) = self.executer_module(&module, &fichier, e) {
+                self.monde.modules.borrow_mut().remove(chemin);
+                return Err(erreur);
+            }
+        }
+        let module = Valeur::Module(module);
+        if let Some((Valeur::Module(parent), nom)) = parent {
+            let ancienne = parent
+                .globales
+                .borrow_mut()
+                .ranger(&nom.into(), Some(module.clone()));
+            drop(ancienne);
+        }
+        Ok(Some(module))
+    }
+
+    fn executer_module(
+        &mut self,
+        module: &Rc<Module>,
+        fichier: &PathBuf,
+        e: Etendue,
+    ) -> Resultat<()> {
+        let illisible = |cause: String| {
+            let nom = fichier.display();
+            Erreur::nouvelle(
+                Genre::Fichier,
+                format!("impossible de lire « {nom} » ({cause})"),
+                e,
+            )
+        };
+        let octets = std::fs::read(fichier).map_err(|cause| illisible(cause.to_string()))?;
+        let texte = String::from_utf8(octets)
+            .map_err(|_| illisible("il n'est pas encodé en UTF-8".into()))?;
+        let nom = match self.monde.racine.as_ref().map(|r| fichier.strip_prefix(r)) {
+            Some(Ok(court)) => court.display().to_string(),
+            _ => fichier.display().to_string(),
+        };
+        let source = Rc::new(Source { nom, texte });
+        let nom = Valeur::texte(fichier.to_string_lossy());
+        module
+            .globales
+            .borrow_mut()
+            .ranger(&"__file__".into(), Some(nom));
+        let mut resultat = None;
+        let mut lire = || {
+            resultat = Some(crate::analyser(&source.texte).map(|mut programme| {
+                let mut globales = module.globales.borrow_mut();
+                crate::portee::resoudre(&mut programme, &source, &mut globales);
+                programme
+            }));
+        };
+        match self.pont() {
+            Some(pont) => pont.relayer(&mut lire),
+            None => lire(),
+        }
+        let resultat = resultat
+            .unwrap_or_else(|| Err(illisible("la mémoire manque".into())))
+            .and_then(|programme| {
+                Evaluateur::nouveau(self.monde.clone(), module.clone())
+                    .programme(&programme)
+                    .map(drop)
+            });
+        resultat.map_err(|mut erreur| {
+            // Une erreur du module montre le texte du module.
+            erreur.trace_dans(&source);
+            erreur.into()
+        })
+    }
+
+    pub(crate) fn quitter(&mut self, v: &Valeur, e: Etendue) -> Box<Erreur> {
+        let code = match v {
+            Entier(n) => *n,
+            Rien => 0,
+            Texte(_) => 1,
+            _ => 1,
+        };
+        Erreur::nouvelle(Genre::Interruption, "quitter() a été appelé", e)
+            .avec_exception(Entier(code), None)
+            .into()
+    }
+}
+
+fn changer(table: &mut Table, nom: &Rc<str>, valeur: Option<Valeur>) -> Option<Valeur> {
+    match valeur {
+        Some(valeur) => table.ranger(nom, valeur),
+        None => table.retirer(nom),
+    }
+}
+
+fn avec_proche(erreur: Erreur, nom: &str, connus: &[String]) -> Erreur {
+    match proche(nom, connus.iter().map(String::as_str)) {
+        Some(proche) => erreur.avec_aide(format!("vouliez-vous écrire « {proche} » ?")),
+        None => erreur,
+    }
+}
+
+fn sans_module(chemin: &str, e: Etendue) -> Box<Erreur> {
+    Erreur::nouvelle(
+        Genre::Import,
+        format!("le module « {chemin} » est introuvable"),
+        e,
+    )
+    .avec_aide(format!(
+        "créez {}.feron, ou installez Python pour utiliser ses bibliothèques",
+        chemin.replace('.', "/")
+    ))
+    .into()
+}

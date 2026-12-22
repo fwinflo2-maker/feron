@@ -6,16 +6,23 @@ const MOTS = {
   feron:
     "si sinon pour dans arrêter continuer fonction retourner importer comme depuis essayer sauf vrai faux rien et ou non",
   python:
-    "if elif else for in while break continue def return import as from try except True False None and or not",
+    "if elif else for in while break continue def return import as from try except finally with class lambda del raise async await True False None and or not",
 };
+// Ces mots ne sont réservés qu'en tête d'instruction : `classe = 3` reste permis.
+const EN_TETE = new Set("classe avec finalement supprimer asynchrone".split(" "));
 const FONCTIONS = new Set(
   (
     "print afficher demander longueur type entier décimal texte booléen liste tuple intervalle minimum maximum somme " +
-    "arrondir absolu échouer"
+    "arrondir absolu échouer dictionnaire trier énumérer associer est_un parent ouvrir quitter"
   ).split(" "),
 );
 const MORCEAUX =
-  /(#.*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gu;
+  /(#.*)|((?<![\p{L}\p{N}_])[fFrR]{0,2}(?:"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gu;
+
+function ouvreInstruction(code: string, debut: number, mot: string) {
+  const ligne = code.slice(code.lastIndexOf("\n", debut - 1) + 1, debut);
+  return ligne.trim() === "" && !/^\s*(=|\.|\[|,|\()/.test(code.slice(debut + mot.length));
+}
 
 /** Découpe le code en éléments colorés ; le texte est rendu tel quel. */
 export function colorer(code: string, langue: Langue): ReactNode[] {
@@ -31,7 +38,10 @@ export function colorer(code: string, langue: Langue): ReactNode[] {
         ? "c-txt"
         : nombre
           ? "c-num"
-          : mots.has(texte) || /^tant\s/.test(texte)
+          : mots.has(texte) ||
+              /^tant\s/.test(texte) ||
+              (langue === "feron" && EN_TETE.has(texte) && ouvreInstruction(code, m.index, texte)) ||
+              (langue === "feron" && texte === "attendre" && /^ +[\p{L}_]/u.test(code.slice(m.index + texte.length)))
             ? "c-mot"
             : FONCTIONS.has(texte) && code[m.index + texte.length] === "("
               ? "c-fon"

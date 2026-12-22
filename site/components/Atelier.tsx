@@ -52,7 +52,7 @@ export function Atelier({ depart }: { depart: Plan }) {
   return (
     <div className="atelier" ref={bloc}>
       <form onSubmit={envoyer}>
-        <label htmlFor="expression">Votre expression</label>
+        <label htmlFor="expression">Votre calcul</label>
         <div className="atelier-saisie">
           <input
             id="expression"
@@ -64,11 +64,11 @@ export function Atelier({ depart }: { depart: Plan }) {
             spellCheck={false}
           />
           <button type="submit" className="executer">
-            Forger
+            Animer
           </button>
         </div>
       </form>
-      <div className="suggestions" role="group" aria-label="Expressions proposées">
+      <div className="suggestions" role="group" aria-label="Calculs proposés">
         {SUGGESTIONS.map((s) => (
           <button key={s} type="button" aria-pressed={plan.source === s} onClick={() => void forger(s)}>
             {s}

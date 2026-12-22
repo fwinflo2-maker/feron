@@ -49,16 +49,34 @@ export const LECONS: Lecon[] = [
     titre: "Retenir une valeur",
     texte: [
       "Le signe = range une valeur sous un nom. Ce nom s'utilise ensuite partout où la valeur est utile.",
-      "Un nom peut recevoir une nouvelle valeur, calculée à partir de l'ancienne. Les accents sont permis.",
+      "Un nom peut recevoir une nouvelle valeur : total -= 500 retire 500 à l'ancienne. Les accents sont permis.",
     ],
     code: `prix = 1500
 quantité = 4
 total = prix * quantité
 afficher("Total :", total)
 
-total = total - 500
+total -= 500
 afficher("Après remise :", total)`,
     essayez: "Changez la quantité, puis exécutez : les deux lignes suivent.",
+  },
+  {
+    id: "textes-formates",
+    titre: "Placer des valeurs dans un texte",
+    texte: [
+      "Un texte précédé de la lettre f est un texte formaté. Ce que vous écrivez entre accolades est calculé, puis placé dans le texte.",
+      "Après un deux-points, on choisit la présentation : .2f garde deux décimales, >8 aligne à droite sur huit caractères.",
+    ],
+    code: `nom = "Awa"
+prix = 1250.5
+quantité = 3
+
+afficher(f"{nom} achète {quantité} cahiers.")
+afficher(f"Total : {prix * quantité:.2f} F")
+
+pour article, montant dans [("stylo", 150), ("cahier", 1250)]:
+    afficher(f"{article:<8}{montant:>8}")`,
+    essayez: "Remplacez .2f par .0f, puis >8 par >12.",
   },
   {
     id: "comparer",
@@ -74,7 +92,7 @@ afficher("Après remise :", total)`,
     id: "combiner",
     titre: "Combiner des conditions",
     texte: [
-      "Le mot et demande que les deux conditions soient vraies, ou qu'une seule le soit. Quant à non, il inverse une réponse.",
+      "Avec « et », les deux conditions doivent être vraies. Avec « ou », une seule suffit. « non » inverse une réponse.",
       "Feron s'arrête dès que la réponse est connue : dans la dernière ligne, la division par zéro n'est jamais calculée.",
     ],
     code: "afficher(5 > 3 et 5 < 10)\nafficher(non vrai ou 1 == 1)\nfaux et 1 / 0",
@@ -122,8 +140,8 @@ pour lettre dans "fer":
 épargne = 1000
 années = 0
 tant que épargne < 2000:
-    épargne = épargne * 1.05
-    années = années + 1
+    épargne *= 1.05
+    années += 1
 
 afficher(années, "ans")`,
     essayez: "Passez le taux de 5 à 10 %, avec 1.10.",
@@ -154,13 +172,29 @@ notes[1:3]`,
     ],
     code: `stock = {"pain": 12, "lait": 3}
 stock["œufs"] = 30
-stock["pain"] = stock["pain"] - 2
+stock["pain"] -= 2
 
 pour produit, nombre dans stock.éléments():
     afficher(produit, ":", nombre)
 
 "beurre" dans stock`,
     essayez: "Remplacez la dernière ligne par stock[\"beurre\"], puis par stock.obtenir(\"beurre\", 0).",
+  },
+  {
+    id: "comprehensions",
+    titre: "Construire une liste en une ligne",
+    texte: [
+      "Une compréhension fabrique une liste à partir d'une autre. Elle se lit presque comme une phrase : la valeur, pour chaque élément, dans la liste.",
+      "Un si placé à la fin ne garde que certains éléments. Entre accolades, on construit un dictionnaire.",
+    ],
+    code: `notes = {"Awa": 16, "Boris": 9, "Chantal": 13}
+
+admis = [nom pour nom, note dans notes.éléments() si note >= 10]
+afficher("Admis :", admis)
+
+afficher([n * n pour n dans intervalle(1, 6)])
+{nom: note + 1 pour nom, note dans notes.éléments()}`,
+    essayez: "Affichez les noms des élèves qui ont moins de 10.",
   },
   {
     id: "fonctions",
@@ -179,6 +213,54 @@ pour n dans [3, 5, 10]:
     essayez: "Écrivez une fonction carré(n) et affichez carré(12).",
   },
   {
+    id: "classes",
+    titre: "Créer ses propres objets",
+    texte: [
+      "Une classe réunit des valeurs et les fonctions qui les utilisent. La méthode __créer__ prépare chaque nouvel objet ; soi désigne l'objet lui-même.",
+      "Ici, awa et boris ont chacun leur solde. Un appel comme awa.déposer(500) ne change que le compte d'Awa.",
+    ],
+    code: `classe Compte:
+    fonction __créer__(soi, titulaire, solde=0):
+        soi.titulaire = titulaire
+        soi.solde = solde
+
+    fonction déposer(soi, montant):
+        soi.solde += montant
+
+awa = Compte("Awa", 1000)
+boris = Compte("Boris")
+awa.déposer(500)
+
+pour compte dans [awa, boris]:
+    afficher(compte.titulaire, ":", compte.solde, "F")`,
+    essayez: "Ajoutez une méthode retirer, puis retirez 200 F à Awa.",
+  },
+  {
+    id: "heritage",
+    titre: "Partir d'une classe existante",
+    texte: [
+      "Une classe peut hériter d'une autre : elle en reprend les méthodes, puis change celles qu'elle veut. Le nom de la classe de départ se met entre parenthèses.",
+      "La méthode __texte__ choisit ce que montre afficher quand on lui donne l'objet.",
+    ],
+    code: `classe Animal:
+    fonction __créer__(soi, nom):
+        soi.nom = nom
+
+    fonction cri(soi):
+        retourner "..."
+
+    fonction __texte__(soi):
+        retourner f"{soi.nom} dit {soi.cri()}"
+
+classe Chien(Animal):
+    fonction cri(soi):
+        retourner "ouaf"
+
+afficher(Animal("Ombre"))
+afficher(Chien("Rex"))`,
+    essayez: "Créez une classe Chat, puis affichez un chat.",
+  },
+  {
     id: "erreurs",
     titre: "Lire une erreur",
     texte: [
@@ -193,7 +275,7 @@ pour n dans [3, 5, 10]:
     titre: "Rattraper une erreur",
     texte: [
       "Le mot essayer lance un bloc. S'il échoue, le bloc sauf prend le relais et le programme continue.",
-      "Écrire sauf comme e garde le message dans le nom e. La fonction échouer signale une erreur à vous.",
+      "Écrire sauf comme e donne à l'erreur le nom e : afficher montre son message. La fonction échouer signale une erreur à vous.",
     ],
     code: `fonction partager(somme, personnes):
     si personnes < 1:

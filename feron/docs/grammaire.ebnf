@@ -1,58 +1,144 @@
-(* Grammaire de Feron, phases 1 et 2 : expressions et instructions. *)
+(* Grammaire de Feron 0.3 : expressions et instructions.
+
+   Les mots entre guillemets sont des mots-clés, sauf ceux-ci, qui restent
+   des noms ordinaires ailleurs qu'à la place montrée ici :
+     classe, avec, supprimer   devant un nom, en début d'instruction ;
+     asynchrone                devant « fonction », en début d'instruction ;
+     attendre                  devant un nom ;
+     finalement                devant « : », après un bloc essayer ou sauf ;
+     parent                    suivi de « () », dans une méthode.
+   Les conditions entre « ? » ne s'écrivent pas en EBNF. *)
 
 programme    = { NOUVELLE_LIGNE | instruction } ;
 
 instruction  = simple NOUVELLE_LIGNE
-             | si | tant_que | pour | fonction | essayer ;
+             | si | tant_que | pour | essayer | avec
+             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) ;
 
 simple       = expression
-             | cible { "," cible } "=" valeurs
-             | "arrêter" | "continuer"
-             | "retourner" [ valeurs ] ;
-cible        = NOM | postfixe "[" expression "]" ;
-valeurs      = expression { "," expression } [ "," ] ;
+             | cibles "=" valeurs
+             | cible operation "=" valeurs            (* sans espace : += *)
+             | NOM ":" expression [ "=" valeurs ]     (* type indicatif *)
+             | "supprimer" cible { "," cible }
+             | "retourner" [ valeurs ]                (* dans une fonction *)
+             | "arrêter" | "continuer"                (* dans une boucle *)
+             | importer | depuis ;
+
+operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
+             | "&" | "|" | "^" | "<<" | ">>" ;
+
+cibles       = cible { "," cible } [ "," ] ;
+cible        = NOM
+             | postfixe "." MEMBRE
+             | postfixe "[" rangs "]"
+             | "(" cibles ")" ;
+valeurs      = expression { "," expression } [ "," ] ;   (* avec virgule : tuple *)
+
+importer     = "importer" module [ "comme" NOM ]
+               { "," module [ "comme" NOM ] } ;
+depuis       = "depuis" module "importer"
+               ( noms | "(" noms [ "," ] ")" ) ;
+noms         = MEMBRE [ "comme" NOM ] { "," MEMBRE [ "comme" NOM ] } ;
+module       = MEMBRE { "." MEMBRE } ;
+
+(* Instructions à blocs. *)
+bloc         = ":" NOUVELLE_LIGNE INDENTATION instruction { instruction }
+               DESINDENTATION ;
 
 si           = "si" expression bloc
                { "sinon si" expression bloc }
                [ "sinon" bloc ] ;
 tant_que     = "tant que" expression bloc ;
-pour         = "pour" cible { "," cible } "dans" expression bloc ;
-fonction     = "fonction" NOM "(" [ NOM { "," NOM } [ "," ] ] ")" bloc ;
-essayer      = "essayer" bloc "sauf" [ "comme" NOM ] bloc ;
-bloc         = ":" NOUVELLE_LIGNE INDENTATION instruction { instruction }
-               DESINDENTATION ;
+pour         = "pour" cibles "dans" valeurs bloc ;
 
-(* De la priorité la plus faible à la plus forte. *)
-expression   = conjonction { "ou" conjonction } ;
+essayer      = "essayer" bloc { sauf } [ "finalement" bloc ] ;
+               (* ? au moins un « sauf » ou « finalement » ? *)
+sauf         = "sauf" [ valeurs ] [ "comme" NOM ] bloc ;
+               (* ? « sauf » sans classe d'erreur est le dernier ? ;
+                  ? « valeurs » commence par un nom ou une parenthèse ? *)
+
+avec         = "avec" ressource { "," ressource } bloc ;
+ressource    = expression [ "comme" cible ] ;
+
+classe       = "classe" NOM [ "(" [ arguments ] ")" ] bloc ;
+
+fonction     = [ "asynchrone" ] "fonction" NOM
+               "(" [ parametres ] ")" [ "->" expression ] bloc ;
+parametres   = parametre { "," parametre } [ "," ] ;
+parametre    = NOM [ ":" expression ] [ "=" expression ]
+             | "*" [ NOM [ ":" expression ] ]
+             | "**" NOM [ ":" expression ] ;
+               (* ? une seule étoile ; « ** » en dernier ; avant l'étoile, les
+                  paramètres sans valeur par défaut viennent en premier ? *)
+
+(* Expressions, de la priorité la plus faible à la plus forte. *)
+expression   = anonyme | choix ;
+anonyme      = "fonction" "(" [ parametres ] ")" ":" expression ;
+choix        = disjonction [ "si" disjonction "sinon" expression ] ;
+disjonction  = conjonction { "ou" conjonction } ;
 conjonction  = negation { "et" negation } ;
 negation     = "non" negation | comparaison ;
-comparaison  = somme { comparateur somme } ;
+comparaison  = ou_bits { comparateur ou_bits } ;
 comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | "dans" ;
+ou_bits      = ou_exclusif { "|" ou_exclusif } ;
+ou_exclusif  = et_bits { "^" et_bits } ;
+et_bits      = decalage { "&" decalage } ;
+decalage     = somme { ( "<<" | ">>" ) somme } ;
 somme        = produit { ( "+" | "-" ) produit } ;
-produit      = signe { ( "*" | "/" | "//" | "%" ) signe } ;
-signe        = ( "+" | "-" ) signe | puissance ;
-puissance    = postfixe [ "**" signe ] ;
+produit      = signe { ( "*" | "/" | "//" | "%" | "@" ) signe } ;
+signe        = ( "+" | "-" | "~" ) signe | puissance ;
+puissance    = ( postfixe | attente ) [ "**" signe ] ;
+attente      = "attendre" postfixe ;
 
-postfixe     = primaire { appel | methode | element } ;
-appel        = "(" [ expression { "," expression } [ "," ] ] ")" ;
-methode      = "." NOM appel ;
-element      = "[" expression "]"
-             | "[" [ expression ] ":" [ expression ] "]" ;
+postfixe     = primaire { "(" [ arguments ] ")" | "." MEMBRE | "[" rangs "]" } ;
+arguments    = argument { "," argument } [ "," ] ;
+argument     = expression [ suite_comp ]
+             | ( NOM | MOT_CLE ) "=" expression
+             | "*" ou_bits
+             | "**" ou_bits ;
+               (* ? une valeur sans nom ne suit ni « nom= » ni « ** » ? *)
+rangs        = rang { "," rang } [ "," ] ;             (* avec virgule : tuple *)
+rang         = expression
+             | [ expression ] ":" [ expression ] [ ":" [ expression ] ] ;
 
-primaire     = litteral | NOM | "(" expression ")"
+primaire     = litteral | NOM | "parent" "(" ")"
+             | "(" expression [ suite_comp ] ")"
              | tuple | liste | dictionnaire ;
 tuple        = "(" ")" | "(" expression "," [ expression { "," expression } [ "," ] ] ")" ;
-liste        = "[" [ expression { "," expression } [ "," ] ] "]" ;
-dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}" ;
+liste        = "[" [ expression { "," expression } [ "," ] ] "]"
+             | "[" expression suite_comp "]" ;
+dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}"
+             | "{" paire suite_comp "}" ;
 paire        = expression ":" expression ;
-litteral     = ENTIER | DECIMAL | TEXTE | "vrai" | "faux" | "rien" ;
+suite_comp   = pour_comp { pour_comp | "si" disjonction } ;
+pour_comp    = "pour" cibles "dans" disjonction ;
+litteral     = ENTIER | DECIMAL | TEXTE | FORMAT
+             | "vrai" | "faux" | "rien" | "..." ;
 
-(* Jetons produits par le lexer. *)
+(* Jetons produits par le lexer. Entre parenthèses, crochets ou accolades,
+   les fins de ligne et l'indentation ne comptent pas. *)
 ENTIER       = chiffres ;
 DECIMAL      = chiffres "." chiffres [ exposant ] | chiffres exposant ;
 exposant     = ( "e" | "E" ) [ "+" | "-" ] chiffres ;
 chiffres     = chiffre { [ "_" ] chiffre } ;
-TEXTE        = '"' { caractere | echappement } '"'
-             | "'" { caractere | echappement } "'" ;
-echappement  = "\" ( "n" | "t" | "r" | "\" | '"' | "'" | "u{" hexa { hexa } "}" ) ;
-NOM          = ( lettre | "_" ) { lettre | chiffre | "_" } ;
+
+TEXTE        = [ "r" | "R" ] guillemets ;
+FORMAT       = ( "f" | "F" ) guillemets                (* « f » et « r » se *)
+             | ( "rf" | "fr" ) guillemets ;            (* combinent *)
+guillemets   = '"' { caractere } '"' | "'" { caractere } "'"
+             | '"""' { caractere | FIN_DE_LIGNE } '"""'
+             | "'''" { caractere | FIN_DE_LIGNE } "'''" ;
+               (* Sans « r », un caractère peut être un échappement. *)
+echappement  = "\" ( "n" | "t" | "r" | "\" | '"' | "'" | "u{" hexa { hexa } "}" )
+             | "\" FIN_DE_LIGNE ;                      (* triples guillemets *)
+               (* Dans FORMAT : *)
+insertion    = "{" expression [ ":" format ] "}" ;     (* sur une seule ligne *)
+accolade     = "{{" | "}}" ;
+format       = [ [ remplissage ] ( "<" | ">" | "^" | "=" ) ]
+               [ "+" | "-" | " " ] [ "0" ] [ largeur ]
+               [ "," | "_" ] [ "." precision ]
+               [ "d" | "f" | "F" | "e" | "%" | "x" | "X" | "b" | "o" | "s" ] ;
+
+NOM          = ( lettre | "_" ) { lettre | chiffre | "_" } ;   (* accents permis *)
+MEMBRE       = NOM | MOT_CLE ;                         (* sauf « tant que » *)
+COMMENTAIRE  = "#" { caractere } ;                     (* et « sinon si » *)

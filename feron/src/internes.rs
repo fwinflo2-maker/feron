@@ -2,20 +2,21 @@
 //! un nom n'existe pas.
 
 use crate::erreurs::{Erreur, Etendue, Genre};
-use crate::eval::{
-    cle, comparables, trop_d_elements, trop_grand, trop_profond, Evaluateur, Resultat,
+use crate::eval::{situe, Donnees, Evaluateur, Resultat};
+use crate::monde::Nommee;
+use crate::operations::{
+    cle, cle_absente, hors_limites, texte_trop_long, trop_d_elements, trop_grand,
 };
-use crate::valeurs::{egal, ordre, Cle, Dictionnaire, Intervalle, Liste, Valeur};
+use crate::valeurs::{Cle, Dico, Dictionnaire, Intervalle, Liste, Valeur};
 use crate::valeurs::{ELEMENTS_MAX, TEXTE_MAX};
 use std::cmp::Ordering;
-use std::io::BufRead;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Déclare une énumération dont chaque cas porte un nom écrit en Feron.
 macro_rules! noms {
     ($(#[$doc:meta])* $type:ident { $($cas:ident = $nom:literal,)* }) => {
         $(#[$doc])*
-        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
         pub enum $type { $($cas,)* }
 
         impl $type {
@@ -48,6 +49,17 @@ noms! {
         Arrondir = "arrondir",
         Absolu = "absolu",
         Echouer = "échouer",
+        Dictionnaire = "dictionnaire",
+        Trier = "trier",
+        Enumerer = "énumérer",
+        Associer = "associer",
+        EstUn = "est_un",
+        Propriete = "propriété",
+        Statique = "statique",
+        DeClasse = "de_classe",
+        Attendre = "attendre",
+        Ouvrir = "ouvrir",
+        Quitter = "quitter",
     }
 }
 
@@ -81,13 +93,59 @@ impl Interne {
     /// Nombre minimal et maximal de valeurs acceptées.
     fn arite(self) -> (usize, usize) {
         match self {
-            Self::Afficher => (0, usize::MAX),
+            Self::Afficher | Self::Associer => (0, usize::MAX),
             Self::Minimum | Self::Maximum => (1, usize::MAX),
-            Self::Demander | Self::Liste | Self::Tuple => (0, 1),
+            Self::Demander
+            | Self::Liste
+            | Self::Tuple
+            | Self::Dictionnaire
+            | Self::Echouer
+            | Self::Quitter => (0, 1),
+            Self::Enumerer | Self::Ouvrir => (1, 2),
+            Self::EstUn => (2, 2),
             Self::Intervalle => (1, 3),
             Self::Arrondir => (1, 2),
             _ => (1, 1),
         }
+    }
+
+    /// Vrai si le nom désigne aussi un type, à écrire dans une annotation.
+    pub fn est_type(self) -> bool {
+        matches!(
+            self,
+            Self::Entier
+                | Self::Decimal
+                | Self::Texte
+                | Self::Booleen
+                | Self::Liste
+                | Self::Tuple
+                | Self::Dictionnaire
+        )
+    }
+
+    /// Noms des valeurs facultatives.
+    fn options(self) -> &'static [&'static str] {
+        match self {
+            Self::Afficher => &["séparateur", "fin"],
+            Self::Trier => &["clé", "inverse"],
+            Self::Minimum | Self::Maximum => &["clé"],
+            _ => &[],
+        }
+    }
+
+    /// Fonctions que Python calcule pour ses propres objets.
+    fn pour_python(self) -> bool {
+        matches!(
+            self,
+            Self::Longueur
+                | Self::Entier
+                | Self::Decimal
+                | Self::Minimum
+                | Self::Maximum
+                | Self::Somme
+                | Self::Arrondir
+                | Self::Absolu
+        )
     }
 }
 
@@ -143,6 +201,32 @@ impl Methode {
     }
 }
 
+/// Fonctions que Python connaît sans import et que Feron ne traduit pas.
+pub const FONCTIONS_PYTHON: [&str; 22] = [
+    "all",
+    "any",
+    "bytearray",
+    "bytes",
+    "callable",
+    "chr",
+    "complex",
+    "delattr",
+    "dir",
+    "filter",
+    "frozenset",
+    "getattr",
+    "hasattr",
+    "hash",
+    "iter",
+    "map",
+    "next",
+    "object",
+    "ord",
+    "reversed",
+    "set",
+    "setattr",
+];
+
 /// Écriture Feron d'un mot de Python, ou d'un mot-clé sans son accent.
 pub fn equivalent(nom: &str) -> Option<&'static str> {
     Some(match nom {
@@ -174,7 +258,29 @@ pub fn equivalent(nom: &str) -> Option<&'static str> {
         "str" => "texte(...)",
         "bool" => "booléen(...)",
         "list" => "liste(...)",
-        "dict" => "{} pour un dictionnaire vide",
+        "dict" => "dictionnaire(...)",
+        "class" => "classe Nom:",
+        "import" => "importer module",
+        "from" => "depuis module importer nom",
+        "with" => "avec ... comme nom:",
+        "as" => "comme",
+        "lambda" => "fonction(x): x + 1",
+        "async" => "asynchrone fonction nom():",
+        "await" => "attendre ...",
+        "finally" => "finalement:",
+        "del" => "supprimer nom",
+        "self" => "soi",
+        "super" => "parent()",
+        "sorted" => "trier(...)",
+        "enumerate" => "énumérer(...)",
+        "zip" => "associer(...)",
+        "isinstance" => "est_un(valeur, type)",
+        "open" => "ouvrir(...)",
+        "exit" | "quit" => "quitter()",
+        "property" => "propriété",
+        "staticmethod" => "statique",
+        "classmethod" => "de_classe",
+        "Exception" => "Erreur",
         "min" => "minimum(...)",
         "max" => "maximum(...)",
         "sum" => "somme(...)",
@@ -264,7 +370,10 @@ pub(crate) fn mauvais_nombre(
         ""
     };
     let r = if recu > 1 { "s" } else { "" };
-    let attendu = if attendu == "0" { "aucune" } else { attendu };
+    let attendu = match attendu {
+        "0" => "n'attend aucune".to_string(),
+        n => format!("attend {n}"),
+    };
     let recu = if recu == 0 {
         "aucune".to_string()
     } else {
@@ -272,7 +381,7 @@ pub(crate) fn mauvais_nombre(
     };
     Erreur::nouvelle(
         Genre::Type,
-        format!("{nom}() attend {attendu} valeur{s}, {recu} reçue{r}"),
+        format!("{nom}() {attendu} valeur{s}, {recu} reçue{r}"),
         e,
     )
 }
@@ -291,7 +400,7 @@ fn erreur_de_valeur(message: impl Into<String>, e: Etendue) -> Erreur {
 
 fn texte_produit(t: String, e: Etendue) -> Resultat<Valeur> {
     if t.len() > TEXTE_MAX {
-        return Err(crate::eval::texte_trop_long(e).into());
+        return Err(texte_trop_long(e).into());
     }
     Ok(Valeur::texte(t))
 }
@@ -322,6 +431,19 @@ fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
         })?,
         _ => return Err(attendu("entier", "un nombre ou un texte", v, e).into()),
     }))
+}
+
+/// Vrai pour un nombre entier que 64 bits ne suffisent pas à écrire.
+fn est_long(v: &Valeur) -> bool {
+    match v {
+        Decimal(d) => d.is_finite(),
+        Texte(t) => {
+            let t = t.trim();
+            let chiffres = t.strip_prefix(['-', '+']).unwrap_or(t);
+            !chiffres.is_empty() && chiffres.bytes().all(|c| c.is_ascii_digit())
+        }
+        _ => false,
+    }
 }
 
 fn tronquer(d: f64, e: Etendue) -> Result<i64, Erreur> {
@@ -376,60 +498,131 @@ fn arrondir(v: &Valeur, chiffres: Option<&Valeur>, e: Etendue) -> Resultat<Valeu
     }
 }
 
-/// Tri par fusion : stable, et il s'arrête à la première paire de valeurs
-/// qui ne se comparent pas.
-fn trier(valeurs: &[Valeur], e: Etendue) -> Resultat<Vec<Valeur>> {
-    let mut rangs: Vec<usize> = (0..valeurs.len()).collect();
-    let mut largeur = 1;
-    while largeur < rangs.len() {
-        let mut suivants = Vec::with_capacity(rangs.len());
-        for paire in rangs.chunks(2 * largeur) {
-            let (mut gauche, mut droite) = paire.split_at(largeur.min(paire.len()));
-            while let ([a, reste_a @ ..], [b, reste_b @ ..]) = (gauche, droite) {
-                if comparables(&valeurs[*b], &valeurs[*a], "trier", e)? == Ordering::Less {
-                    suivants.push(*b);
-                    droite = reste_b;
-                } else {
-                    suivants.push(*a);
-                    gauche = reste_a;
-                }
-            }
-            suivants.extend_from_slice(gauche);
-            suivants.extend_from_slice(droite);
-        }
-        rangs = suivants;
-        largeur *= 2;
-    }
-    Ok(rangs.into_iter().map(|r| valeurs[r].clone()).collect())
+/// Retire une valeur facultative de la liste.
+fn option(nommes: &mut Vec<Nommee>, nom: &str) -> Option<Valeur> {
+    let rang = nommes.iter().position(|(n, _)| &**n == nom)?;
+    Some(nommes.remove(rang).1)
 }
 
-impl Evaluateur<'_, '_> {
-    pub(crate) fn interne(
+impl Evaluateur {
+    /// Tri par fusion : stable, et il s'arrête à la première paire de valeurs
+    /// qui ne se comparent pas.
+    fn trier(
         &mut self,
-        f: Interne,
-        arguments: &[Valeur],
+        valeurs: Vec<Valeur>,
+        cle: Option<Valeur>,
+        inverse: bool,
         e: Etendue,
-    ) -> Resultat<Valeur> {
+    ) -> Resultat<Vec<Valeur>> {
+        let cles = match cle {
+            Some(f) if !f.est_rien() => {
+                let mut cles = Vec::with_capacity(valeurs.len());
+                for v in &valeurs {
+                    cles.push(self.appeler(&f, Donnees::simples(vec![v.clone()]), e)?);
+                }
+                cles
+            }
+            _ => valeurs.clone(),
+        };
+        let mut rangs: Vec<usize> = (0..valeurs.len()).collect();
+        let mut largeur = 1;
+        while largeur < rangs.len() {
+            let mut suivants = Vec::with_capacity(rangs.len());
+            for paire in rangs.chunks(2 * largeur) {
+                let (mut gauche, mut droite) = paire.split_at(largeur.min(paire.len()));
+                while let ([a, reste_a @ ..], [b, reste_b @ ..]) = (gauche, droite) {
+                    let (premiere, seconde) = if inverse { (a, b) } else { (b, a) };
+                    let ordre = self.comparables(&cles[*premiere], &cles[*seconde], "trier", e)?;
+                    if ordre == Ordering::Less {
+                        suivants.push(*b);
+                        droite = reste_b;
+                    } else {
+                        suivants.push(*a);
+                        gauche = reste_a;
+                    }
+                }
+                suivants.extend_from_slice(gauche);
+                suivants.extend_from_slice(droite);
+            }
+            rangs = suivants;
+            largeur *= 2;
+        }
+        Ok(rangs.into_iter().map(|r| valeurs[r].clone()).collect())
+    }
+
+    /// Tous les éléments d'une collection.
+    fn elements(&mut self, v: &Valeur, qui: &str, e: Etendue) -> Resultat<Vec<Valeur>> {
+        let mut elements = Vec::new();
+        let mut parcours = self.parcours(v.clone(), qui, e)?;
+        while let Some(v) = parcours.suivant(e)? {
+            self.tour(e)?;
+            if elements.len() >= ELEMENTS_MAX {
+                return Err(trop_d_elements(e).into());
+            }
+            elements.push(v);
+        }
+        Ok(elements)
+    }
+
+    pub(crate) fn interne(&mut self, f: Interne, d: Donnees, e: Etendue) -> Resultat<Valeur> {
+        let Donnees {
+            positions,
+            mut nommes,
+        } = d;
+        let arguments = &positions[..];
+        if let Some(pont) = self.pont() {
+            // `ouvrir` et `dictionnaire` acceptent ce que Python accepte.
+            let python = match f {
+                Interne::Ouvrir | Interne::Attendre => true,
+                Interne::Dictionnaire => true,
+                _ => f.pour_python() && arguments.iter().any(Valeur::est_ailleurs),
+            };
+            if python {
+                return situe(pont.interne(f, arguments, &nommes), e);
+            }
+        }
+        let inconnue = nommes.iter().find(|(n, _)| !f.options().contains(&&**n));
+        if let (Some((nom, _)), true) = (inconnue, f != Interne::Dictionnaire) {
+            let erreur = Erreur::nouvelle(
+                Genre::Type,
+                format!("{}() n'a pas de paramètre « {nom} »", f.nom()),
+                e,
+            );
+            return Err(match f.options() {
+                [] => erreur,
+                options => erreur.avec_aide(format!("elle accepte : {}", options.join(", "))),
+            }
+            .into());
+        }
         verifier_nombre(f.nom(), f.arite(), arguments.len(), e)?;
         let premier = arguments.first().unwrap_or(&Rien);
         match f {
             Interne::Afficher => {
+                let mut texte = |nom, defaut: &str| match option(&mut nommes, nom) {
+                    Some(v) if !v.est_rien() => self.en_texte(&v, e),
+                    _ => Ok(defaut.to_string()),
+                };
+                let (separateur, fin) = (texte("séparateur", " ")?, texte("fin", "\n")?);
                 let mut ligne = String::new();
                 for (i, v) in arguments.iter().enumerate() {
                     if i > 0 {
-                        ligne.push(' ');
+                        ligne.push_str(&separateur);
                     }
-                    ligne.push_str(&en_texte(v, e)?);
+                    ligne.push_str(&self.en_texte(v, e)?);
                 }
-                ligne.push('\n');
+                ligne.push_str(&fin);
                 self.ecrire(&ligne, e)?;
                 Ok(Rien)
             }
             Interne::Demander => {
-                if !arguments.is_empty() {
-                    let question = en_texte(premier, e)?;
-                    self.ecrire(&question, e)?;
+                let question = match arguments {
+                    [] => String::new(),
+                    _ => self.en_texte(premier, e)?,
+                };
+                if let Some(pont) = self.pont() {
+                    return situe(pont.demander(&question), e).map(Valeur::texte);
                 }
+                self.ecrire(&question, e)?;
                 self.lire_ligne(e)
             }
             Interne::Longueur => {
@@ -439,6 +632,9 @@ impl Evaluateur<'_, '_> {
                     Valeur::Tuple(t) => t.0.len(),
                     Valeur::Dictionnaire(d) => d.0.borrow().longueur(),
                     Valeur::Intervalle(i) => i.longueur(),
+                    objet @ Valeur::Objet(o) if o.classe.membre("__len__").is_some() => {
+                        return self.methode_de(objet, "__len__", Donnees::default(), e)
+                    }
                     _ => {
                         return Err(
                             attendu("longueur", "un texte ou une collection", premier, e).into(),
@@ -448,21 +644,21 @@ impl Evaluateur<'_, '_> {
                 Ok(Entier(i64::try_from(n).map_err(|_| trop_grand(e))?))
             }
             Interne::Type => Ok(Valeur::texte(premier.nom_type())),
-            Interne::Entier => en_entier(premier, e),
-            Interne::Decimal => en_decimal(premier, e),
-            Interne::Texte => Ok(Valeur::texte(en_texte(premier, e)?)),
-            Interne::Booleen => Ok(Booleen(premier.est_vrai())),
-            Interne::Liste | Interne::Tuple => {
-                let mut elements = Vec::new();
-                if !arguments.is_empty() {
-                    for v in self.parcours(premier.clone(), f.nom(), e)? {
-                        self.tour(e)?;
-                        if elements.len() >= ELEMENTS_MAX {
-                            return Err(trop_d_elements(e).into());
-                        }
-                        elements.push(v);
-                    }
+            Interne::Entier => match (en_entier(premier, e), self.pont()) {
+                // Python n'a pas de limite de taille pour les entiers.
+                (Err(_), Some(pont)) if est_long(premier) => {
+                    situe(pont.interne(f, arguments, &[]), e)
                 }
+                (resultat, _) => resultat,
+            },
+            Interne::Decimal => en_decimal(premier, e),
+            Interne::Texte => Ok(Valeur::texte(self.en_texte(premier, e)?)),
+            Interne::Booleen => Ok(Booleen(self.vrai(premier, e)?)),
+            Interne::Liste | Interne::Tuple => {
+                let elements = match arguments {
+                    [] => Vec::new(),
+                    _ => self.elements(premier, f.nom(), e)?,
+                };
                 Ok(if f == Interne::Liste {
                     Valeur::liste(elements)
                 } else {
@@ -494,33 +690,39 @@ impl Evaluateur<'_, '_> {
                 } else {
                     Ordering::Greater
                 };
-                let mut meilleur: Option<Valeur> = None;
                 let valeurs = match arguments {
-                    [seul] => self.parcours(seul.clone(), f.nom(), e)?,
-                    plusieurs => self.parcours(Valeur::tuple(plusieurs.to_vec()), f.nom(), e)?,
+                    [seul] => self.elements(seul, f.nom(), e)?,
+                    plusieurs => plusieurs.to_vec(),
                 };
+                let cle = option(&mut nommes, "clé").filter(|c| !c.est_rien());
+                let mut meilleur: Option<(Valeur, Valeur)> = None;
                 for v in valeurs {
-                    self.tour(e)?;
+                    let c = match &cle {
+                        Some(f) => self.appeler(f, Donnees::simples(vec![v.clone()]), e)?,
+                        None => v.clone(),
+                    };
                     let remplace = match &meilleur {
                         None => true,
-                        Some(m) => comparables(&v, m, f.nom(), e)? == voulu,
+                        Some((_, m)) => self.comparables(&c, m, f.nom(), e)? == voulu,
                     };
                     if remplace {
-                        meilleur = Some(v);
+                        meilleur = Some((v, c));
                     }
                 }
-                meilleur.ok_or_else(|| {
+                meilleur.map(|(v, _)| v).ok_or_else(|| {
                     erreur_de_valeur(format!("{}() d'une collection vide", f.nom()), e).into()
                 })
             }
             Interne::Somme => {
                 let mut total = Entier(0);
-                for v in self.parcours(premier.clone(), "somme", e)? {
+                let mut parcours = self.parcours(premier.clone(), "somme", e)?;
+                while let Some(v) = parcours.suivant(e)? {
                     self.tour(e)?;
-                    if !matches!(v, Entier(_) | Decimal(_)) {
+                    let objet = matches!(v, Valeur::Objet(_)) || v.est_ailleurs();
+                    if !objet && !matches!(v, Entier(_) | Decimal(_)) {
                         return Err(attendu("somme", "des nombres", &v, e).into());
                     }
-                    total = crate::eval::binaire(crate::ast::OpBinaire::Plus, total, v, e)?;
+                    total = self.binaire(crate::ast::OpBinaire::Plus, total, v, e)?;
                 }
                 Ok(total)
             }
@@ -530,14 +732,114 @@ impl Evaluateur<'_, '_> {
                 Decimal(d) => Ok(Decimal(d.abs())),
                 v => Err(attendu("absolu", "un nombre", v, e).into()),
             },
-            Interne::Echouer => {
-                Err(Erreur::nouvelle(Genre::Programme, en_texte(premier, e)?, e).into())
+            Interne::Echouer => Err(self.echouer(arguments.first(), e)),
+            Interne::Dictionnaire => {
+                let mut dico = match arguments {
+                    [] => Dico::default(),
+                    [Valeur::Dictionnaire(d)] => d.0.borrow().copier(),
+                    _ => {
+                        let mut dico = Dico::default();
+                        for paire in self.elements(premier, f.nom(), e)? {
+                            let paire = self.elements(&paire, f.nom(), e)?;
+                            let [c, v] = &paire[..] else {
+                                return Err(erreur_de_valeur(
+                                    "dictionnaire() attend des paires (clé, valeur)",
+                                    e,
+                                )
+                                .into());
+                            };
+                            dico.inserer(cle(c, e)?, c.clone(), v.clone());
+                        }
+                        dico
+                    }
+                };
+                for (nom, valeur) in nommes {
+                    let originale = Valeur::texte(&*nom);
+                    dico.inserer(cle(&originale, e)?, originale, valeur);
+                }
+                Ok(Valeur::dictionnaire(dico))
+            }
+            Interne::Trier => {
+                let valeurs = self.elements(premier, "trier", e)?;
+                self.trier_avec(valeurs, nommes, e).map(Valeur::liste)
+            }
+            Interne::Enumerer => {
+                let depart = match arguments.get(1) {
+                    None => 0,
+                    Some(Entier(n)) => *n,
+                    Some(autre) => return Err(attendu("énumérer", "un entier", autre, e).into()),
+                };
+                let valeurs = self.elements(premier, "énumérer", e)?;
+                let mut paires = Vec::with_capacity(valeurs.len());
+                for (i, v) in (0_i64..).zip(valeurs) {
+                    let rang = depart.checked_add(i).ok_or_else(|| trop_grand(e))?;
+                    paires.push(Valeur::tuple(vec![Entier(rang), v]));
+                }
+                Ok(Valeur::liste(paires))
+            }
+            Interne::Associer => {
+                let mut colonnes = Vec::with_capacity(arguments.len());
+                for collection in arguments {
+                    colonnes.push(self.elements(collection, "associer", e)?.into_iter());
+                }
+                let mut lignes = Vec::new();
+                while !colonnes.is_empty() {
+                    let ligne: Option<Vec<Valeur>> =
+                        colonnes.iter_mut().map(|c| c.next()).collect();
+                    match ligne {
+                        Some(ligne) => lignes.push(Valeur::tuple(ligne)),
+                        None => break,
+                    }
+                }
+                Ok(Valeur::liste(lignes))
+            }
+            Interne::EstUn => self.est_un(premier, &arguments[1], e).map(Booleen),
+            Interne::Propriete | Interne::Statique | Interne::DeClasse => {
+                Ok(Valeur::Descripteur((f, premier.clone()).into()))
+            }
+            Interne::Attendre | Interne::Ouvrir => {
+                self.pont_requis(&format!("{}()", f.nom()), e).map(|_| Rien)
+            }
+            Interne::Quitter => {
+                if let Texte(message) = premier {
+                    let message = format!("{message}\n");
+                    self.ecrire(&message, e)?;
+                }
+                Err(self.quitter(premier, e))
             }
         }
     }
 
+    /// Trie selon les options `clé` et `inverse`.
+    fn trier_avec(
+        &mut self,
+        valeurs: Vec<Valeur>,
+        mut nommes: Vec<Nommee>,
+        e: Etendue,
+    ) -> Resultat<Vec<Valeur>> {
+        let cle = option(&mut nommes, "clé");
+        let inverse = match option(&mut nommes, "inverse") {
+            Some(v) => self.vrai(&v, e)?,
+            None => false,
+        };
+        if let Some((nom, _)) = nommes.first() {
+            return Err(Erreur::nouvelle(
+                Genre::Type,
+                format!("trier() n'a pas de paramètre « {nom} »"),
+                e,
+            )
+            .avec_aide("elle accepte : clé, inverse")
+            .into());
+        }
+        self.trier(valeurs, cle, inverse, e)
+    }
+
     fn ecrire(&mut self, texte: &str, e: Etendue) -> Resultat<()> {
-        self.sortie.write_all(texte.as_bytes()).map_err(|cause| {
+        if let Some(pont) = self.pont() {
+            return situe(pont.ecrire(texte), e);
+        }
+        let resultat = self.monde.sortie.borrow_mut().write_all(texte.as_bytes());
+        resultat.map_err(|cause| {
             Erreur::nouvelle(
                 Genre::Sortie,
                 format!("impossible d'écrire le résultat ({cause})"),
@@ -548,49 +850,74 @@ impl Evaluateur<'_, '_> {
     }
 
     fn lire_ligne(&mut self, e: Etendue) -> Resultat<Valeur> {
-        // Une ligne sans fin ne doit pas remplir la mémoire.
-        const LIGNE_MAX: u64 = 1024 * 1024;
-        let _ = self.sortie.flush();
-        let Some(entree) = self.entree.as_mut() else {
+        let _ = self.monde.sortie.borrow_mut().flush();
+        let mut entree = self.monde.entree.borrow_mut();
+        let Some(entree) = entree.as_mut() else {
             return Err(erreur_de_valeur("demander() a besoin d'un clavier", e)
                 .avec_aide("ici, donnez plutôt une valeur : nom = \"Awa\"")
                 .into());
         };
-        let mut octets = Vec::new();
-        let lus = std::io::Read::take(&mut **entree, LIGNE_MAX)
-            .read_until(b'\n', &mut octets)
-            .map_err(|cause| {
-                erreur_de_valeur(format!("impossible de lire la réponse ({cause})"), e)
-            })?;
-        if lus == 0 {
+        let octets = entree().map_err(|cause| {
+            erreur_de_valeur(format!("impossible de lire la réponse ({cause})"), e)
+        })?;
+        if octets.is_empty() {
             return Err(erreur_de_valeur("demander() n'a plus rien à lire", e).into());
         }
         let ligne = String::from_utf8_lossy(&octets);
         Ok(Valeur::texte(ligne.trim_end_matches(['\n', '\r'])))
     }
 
-    pub(crate) fn methode(
+    /// Méthode que Feron fournit pour ses propres valeurs, ou `None` si ce
+    /// type ne l'a pas.
+    pub(crate) fn methode_connue(
         &mut self,
         objet: &Valeur,
         m: Methode,
-        arguments: &[Valeur],
+        d: &Donnees,
         e: Etendue,
-    ) -> Resultat<Valeur> {
-        let resultat = match objet {
-            Valeur::Liste(l) => methode_liste(l, m, arguments, e)?,
-            Valeur::Tuple(t) => methode_suite(&t.0, m, arguments, e)?,
-            Valeur::Dictionnaire(d) => methode_dictionnaire(d, m, arguments, e)?,
+    ) -> Resultat<Option<Valeur>> {
+        let arguments = &d.positions[..];
+        if m == Methode::Trier {
+            let Valeur::Liste(l) = objet else {
+                return Ok(None);
+            };
+            verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;
+            let valeurs = l.0.borrow().clone();
+            let triees = self.trier_avec(valeurs, d.nommes.clone(), e)?;
+            let anciennes = l.0.replace(triees);
+            drop(anciennes);
+            return Ok(Some(Rien));
+        }
+        if let Some((nom, _)) = d.nommes.first() {
+            if self.monde.pont.is_some() {
+                return Ok(None);
+            }
+            let message = format!("{}() n'a pas de paramètre « {nom} »", m.nom());
+            return Err(Erreur::nouvelle(Genre::Type, message, e).into());
+        }
+        match objet {
+            // Python seul sait comparer cette clé ou ce texte.
+            Valeur::Dictionnaire(_) | Texte(_) if arguments.iter().any(Valeur::est_ailleurs) => {
+                Ok(None)
+            }
+            Valeur::Liste(_) | Valeur::Tuple(_)
+                if matches!(m, Methode::Position | Methode::Compter) =>
+            {
+                self.chercher(objet, m, arguments, e).map(Some)
+            }
+            Valeur::Liste(l) => methode_liste(l, m, arguments, e),
+            Valeur::Dictionnaire(d) => methode_dictionnaire(d, m, arguments, e),
             Texte(t) if m == Methode::Joindre => {
                 verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;
                 let mut sortie = String::new();
-                for (i, v) in self
-                    .parcours(arguments[0].clone(), "joindre", e)?
-                    .enumerate()
-                {
+                let mut parcours = self.parcours(arguments[0].clone(), "joindre", e)?;
+                let mut premier = true;
+                while let Some(v) = parcours.suivant(e)? {
                     self.tour(e)?;
-                    if i > 0 {
+                    if !premier {
                         sortie.push_str(t);
                     }
+                    premier = false;
                     let Texte(morceau) = &v else {
                         return Err(attendu("joindre", "des textes", &v, e)
                             .avec_aide("convertissez chaque valeur avec texte(...)")
@@ -598,27 +925,42 @@ impl Evaluateur<'_, '_> {
                     };
                     sortie.push_str(morceau);
                     if sortie.len() > TEXTE_MAX {
-                        return Err(crate::eval::texte_trop_long(e).into());
+                        return Err(texte_trop_long(e).into());
                     }
                 }
-                Some(Valeur::texte(sortie))
+                Ok(Some(Valeur::texte(sortie)))
             }
-            Texte(t) => methode_texte(t, m, arguments, e)?,
-            _ => None,
-        };
-        resultat.ok_or_else(|| {
-            Erreur::nouvelle(
-                Genre::Type,
-                format!("{} n'a pas de méthode « {} »", objet.article(), m.nom()),
-                e,
-            )
-            .into()
+            Texte(t) => methode_texte(t, m, arguments, e),
+            _ => Ok(None),
+        }
+    }
+
+    /// `position` et `compter`, communes aux listes et aux tuples.
+    fn chercher(
+        &mut self,
+        collection: &Valeur,
+        m: Methode,
+        arguments: &[Valeur],
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;
+        let (mut rang, mut nombre) = (0, 0);
+        let mut parcours = self.parcours(collection.clone(), "pour", e)?;
+        while let Some(v) = parcours.suivant(e)? {
+            if self.egaux(&v, &arguments[0], e)? {
+                if m == Methode::Position {
+                    return Ok(Entier(rang));
+                }
+                nombre += 1;
+            }
+            rang += 1;
+        }
+        Ok(if m == Methode::Position {
+            Rien
+        } else {
+            Entier(nombre)
         })
     }
-}
-
-pub(crate) fn en_texte(v: &Valeur, e: Etendue) -> Result<String, Erreur> {
-    v.en_texte().ok_or_else(|| crate::eval::texte_trop_long(e))
 }
 
 /// Position d'un élément à insérer ou à retirer. Un rang négatif part de la
@@ -627,34 +969,7 @@ fn rang(v: &Valeur, longueur: usize, nom: &str, e: Etendue) -> Resultat<usize> {
     let Entier(n) = v else {
         return Err(attendu(nom, "une position entière", v, e).into());
     };
-    crate::eval::rang(*n, longueur).ok_or_else(|| crate::eval::hors_limites(*n, longueur, e).into())
-}
-
-/// Méthodes communes aux listes et aux tuples, qui ne modifient rien.
-fn methode_suite(
-    valeurs: &[Valeur],
-    m: Methode,
-    arguments: &[Valeur],
-    e: Etendue,
-) -> Resultat<Option<Valeur>> {
-    if !matches!(m, Methode::Position | Methode::Compter) {
-        return Ok(None);
-    }
-    verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;
-    let mut nombre = 0;
-    for (i, v) in valeurs.iter().enumerate() {
-        if egal(v, &arguments[0]).map_err(|_| trop_profond(e))? {
-            if m == Methode::Position {
-                return Ok(Some(Entier(i as i64)));
-            }
-            nombre += 1;
-        }
-    }
-    Ok(Some(if m == Methode::Position {
-        Rien
-    } else {
-        Entier(nombre)
-    }))
+    crate::operations::rang(*n, longueur).ok_or_else(|| hors_limites(*n, longueur, e).into())
 }
 
 fn methode_liste(
@@ -664,15 +979,11 @@ fn methode_liste(
     e: Etendue,
 ) -> Resultat<Option<Valeur>> {
     match m {
-        Methode::Position | Methode::Compter => {
-            return methode_suite(&l.0.borrow(), m, arguments, e)
-        }
         Methode::Ajouter
         | Methode::Inserer
         | Methode::Retirer
         | Methode::Copier
-        | Methode::Inverser
-        | Methode::Trier => verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?,
+        | Methode::Inverser => verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?,
         _ => return Ok(None),
     }
     let longueur = l.0.borrow().len();
@@ -705,11 +1016,7 @@ fn methode_liste(
             return Ok(Some(l.0.borrow_mut().remove(place)));
         }
         Methode::Copier => return Ok(Some(Valeur::liste(l.0.borrow().clone()))),
-        Methode::Inverser => l.0.borrow_mut().reverse(),
-        _ => {
-            let triee = trier(&l.0.borrow(), e)?;
-            *l.0.borrow_mut() = triee;
-        }
+        _ => l.0.borrow_mut().reverse(),
     }
     Ok(Some(Rien))
 }
@@ -748,7 +1055,7 @@ fn methode_dictionnaire(
             drop(dico);
             let cherchee: Cle = cle(&arguments[0], e)?;
             let retiree = d.0.borrow_mut().retirer(&cherchee);
-            retiree.ok_or_else(|| crate::eval::cle_absente(&arguments[0], e))?
+            retiree.ok_or_else(|| cle_absente(&arguments[0], e))?
         }
     }))
 }
@@ -816,7 +1123,7 @@ fn methode_texte(
                 .checked_mul(b.len())
                 .filter(|ajout| *ajout <= TEXTE_MAX);
             if taille.is_none() {
-                return Err(crate::eval::texte_trop_long(e).into());
+                return Err(texte_trop_long(e).into());
             }
             texte_produit(t.replace(a, b), e)?
         }
@@ -828,13 +1135,4 @@ fn methode_texte(
         Methode::CommencePar => Booleen(t.starts_with(a)),
         _ => Booleen(t.ends_with(a)),
     }))
-}
-
-/// Ordre de deux valeurs, sans message : utilisé par les comparaisons.
-pub(crate) fn ordre_ou_erreur(
-    a: &Valeur,
-    b: &Valeur,
-    e: Etendue,
-) -> Result<Option<Ordering>, Erreur> {
-    ordre(a, b).map_err(|_| trop_profond(e))
 }

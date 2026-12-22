@@ -1,6 +1,7 @@
 //! Variables, conditions, boucles, fonctions et collections.
 
 use feron::erreurs::{Erreur, Genre};
+use feron::monde::Memoire;
 use feron::{Contexte, Session};
 
 fn executer(source: &str) -> (String, Result<(), Erreur>) {
@@ -166,7 +167,7 @@ fn appels_incorrects() {
         "fonction f():\n    rien\nf(1, 2)",
         Genre::Type,
         3,
-        "f() attend aucune valeur, 2 reçues",
+        "f() n'attend aucune valeur, 2 reçues",
     );
     echoue(
         "longueur()",
@@ -422,14 +423,13 @@ fn une_boucle_sans_fin_peut_etre_arretee() {
         "afficher(1)\nessayer:\n    somme(intervalle(9000000000000000000))\nsauf:\n    afficher(2)",
         "afficher(1)\nl = [1]\npour x dans l:\n    l.ajouter(x)",
     ] {
-        let mut sortie = Vec::new();
+        let sortie = Memoire::default();
         let contexte = Contexte {
-            sortie: &mut sortie,
-            entree: None,
             tours_max: 1_000,
+            ..Contexte::nouveau(sortie.clone())
         };
-        let e = Session::default().executer(source, contexte).unwrap_err();
+        let e = Session::nouvelle(contexte).executer(source).unwrap_err();
         assert_eq!(e.genre, Genre::Interruption, "{source}");
-        assert_eq!(sortie, b"1\n");
+        assert_eq!(sortie.octets(), b"1\n");
     }
 }

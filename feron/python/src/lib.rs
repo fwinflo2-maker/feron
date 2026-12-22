@@ -1,0 +1,107 @@
+//! `_feron` : l'interpréteur Feron chargé dans Python.
+//!
+//! La commande `feron` lance le Python du projet et lui fait charger ce
+//! module. Feron s'exécute alors dans le même processus que NumPy ou Flask et
+//! se sert directement de leurs objets.
+//!
+//! Le bloc `unsafe` n'est permis que dans ce crate, à la frontière de Python.
+
+mod conversion;
+mod outils;
+mod pile;
+mod pont;
+
+use conversion::{appeler as appeler_valeur, vers_python, Opaque};
+use feron::commande;
+use feron::valeurs::Valeur;
+use feron::Contexte;
+use pyo3::exceptions::PyKeyError;
+use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyTuple};
+use std::path::Path;
+use std::rc::Rc;
+
+/// Appelle une fonction Feron ; employée par `prelude.py`.
+#[pyfunction]
+fn appeler<'py>(
+    py: Python<'py>,
+    f: &Bound<'py, Opaque>,
+    positions: &Bound<'py, PyTuple>,
+    nommes: &Bound<'py, PyDict>,
+) -> PyResult<Bound<'py, PyAny>> {
+    appeler_valeur(py, &f.get().valeur(), positions, Some(nommes))
+}
+
+/// Lit une variable d'un module Feron.
+#[pyfunction]
+fn lire<'py>(
+    py: Python<'py>,
+    module: &Bound<'py, Opaque>,
+    nom: &str,
+) -> PyResult<Bound<'py, PyAny>> {
+    let trouvee = match module.get().valeur() {
+        Valeur::Module(m) => m.globales.borrow().obtenir(nom).cloned(),
+        _ => None,
+    };
+    match trouvee {
+        Some(v) => vers_python(py, &v),
+        None => Err(PyKeyError::new_err(nom.to_string())),
+    }
+}
+
+#[pyfunction]
+fn noms(module: &Bound<'_, Opaque>) -> Vec<String> {
+    match module.get().valeur() {
+        Valeur::Module(m) => {
+            let globales = m.globales.borrow();
+            // « · » marque les noms que l'interpréteur se réserve.
+            let propres = globales.propres().filter(|n| !n.contains('·'));
+            propres.map(String::from).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// Exécute la commande `feron` et renvoie son code de sortie.
+#[pyfunction]
+fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
+    outils::charger(py)?;
+    let contexte = |arguments: &[String], racine: Option<&Path>| Contexte {
+        racine: racine.map(Path::to_path_buf),
+        pont: Some(Rc::new(pont::AccesPython {
+            arguments: arguments.to_vec(),
+        })),
+        ..Contexte::nouveau(std::io::sink())
+    };
+    let ici = std::env::current_dir().ok();
+    Ok(match arguments.first().map(String::as_str) {
+        None => commande::console(contexte(&[String::new()], ici.as_deref())),
+        Some("-c") => {
+            let source = arguments.get(1).map_or("", String::as_str);
+            let mut vus = arguments[1..].to_vec();
+            if let Some(premier) = vus.first_mut() {
+                *premier = "-c".into();
+            }
+            let contexte = contexte(&vus, ici.as_deref());
+            commande::executer(contexte, source, "commande", None, true)
+        }
+        Some(chemin) => match commande::lire(chemin) {
+            Ok(source) => {
+                let fichier = Path::new(chemin);
+                let contexte = contexte(&arguments, fichier.parent());
+                commande::executer(contexte, &source, chemin, Some(fichier), false)
+            }
+            Err(message) => commande::signaler(&message),
+        },
+    })
+}
+
+#[pymodule(gil_used = true)]
+fn _feron(m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_class::<Opaque>()?;
+    m.add_function(wrap_pyfunction!(appeler, m)?)?;
+    m.add_function(wrap_pyfunction!(lire, m)?)?;
+    m.add_function(wrap_pyfunction!(noms, m)?)?;
+    m.add_function(wrap_pyfunction!(lancer, m)?)?;
+    m.add("__version__", env!("CARGO_PKG_VERSION"))
+}

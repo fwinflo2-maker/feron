@@ -1,0 +1,20 @@
+[package]
+name = "feron-python"
+version = "0.3.0"
+edition = "2021"
+description = "Pont entre Feron et Python : il donne accès aux bibliothèques Python."
+publish = false
+
+[lib]
+name = "_feron"
+crate-type = ["cdylib"]
+
+[build-dependencies]
+pyo3-build-config = "0.30"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
+[dependencies]
+feron = { path = ".." }
+pyo3 = { version = "0.30", features = ["abi3-py39"] }
