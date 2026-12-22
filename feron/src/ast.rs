@@ -31,6 +31,10 @@ pub enum Action {
     Fonction(Variable, Rc<Definition>),
     Classe(Variable, Rc<DefinitionClasse>),
     Retourner(Option<Expression>),
+    /// `toujours x = formule` : la formule est relue à chaque usage.
+    Toujours(Variable, Rc<Definition>),
+    /// `pourquoi x` : montre d'où vient une valeur.
+    Pourquoi(Expression),
     Essayer(Box<Essai>),
     Avec(Vec<(Expression, Option<Cible>)>, Bloc),
     Importer(Vec<Importation>),
@@ -41,6 +45,8 @@ pub enum Action {
 }
 
 pub struct Essai {
+    /// Vrai pour `tout ou rien` : une erreur défait ce que le bloc a changé.
+    pub atomique: bool,
     pub corps: Bloc,
     pub saufs: Vec<Sauf>,
     pub finalement: Option<Bloc>,
@@ -120,6 +126,8 @@ pub enum Sorte {
     Fonction,
     /// Fonction dont le corps s'exécute dans la boucle d'événements de Python.
     Asynchrone,
+    /// Formule d'une variable `toujours`.
+    Formule,
     /// Corps d'une classe : ses noms deviennent les membres de la classe.
     Classe,
     Comprehension {
@@ -591,8 +599,15 @@ impl Instruction {
                 "retourner",
                 e.iter().map(Expression::arbre).collect::<Vec<_>>(),
             ),
+            Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
+            Action::Pourquoi(e) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
             Action::Essayer(essai) => {
                 let mut enfants = vec![bloc("essai", &essai.corps)];
+                let titre = if essai.atomique {
+                    "tout ou rien"
+                } else {
+                    "essayer"
+                };
                 for sauf in &essai.saufs {
                     let titre = match &sauf.nom {
                         Some(v) => format!("sauf comme {}", v.nom),
@@ -605,7 +620,7 @@ impl Instruction {
                     enfants.push(arbre);
                 }
                 enfants.extend(essai.finalement.as_ref().map(|f| bloc("finalement", f)));
-                Arbre::nouveau("essayer", enfants)
+                Arbre::nouveau(titre, enfants)
             }
             Action::Avec(ressources, corps) => {
                 let mut enfants = Vec::new();

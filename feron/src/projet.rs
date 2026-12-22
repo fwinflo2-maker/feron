@@ -1,7 +1,9 @@
 //! Commandes qui préparent un projet : `nouveau`, `installer` et `python`.
 
+use crate::paquets;
 use crate::python::{self, Python};
 use feron::commande::{signaler, ECHEC, SUCCES, USAGE};
+use feron::monde::LISTE_DES_PAQUETS;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -84,11 +86,13 @@ pub fn installer(paquets: &[&str]) -> i32 {
 }
 
 /// Le dossier en cours, ou le dossier parent qui contient déjà le projet.
-fn racine_du_projet() -> PathBuf {
+pub fn racine_du_projet() -> PathBuf {
     let ici = std::env::current_dir().unwrap_or_else(|_| ".".into());
-    let projet = ici
-        .ancestors()
-        .find(|d| d.join(DEPENDANCES).is_file() || d.join(ENVIRONNEMENT).is_dir());
+    let projet = ici.ancestors().find(|d| {
+        d.join(DEPENDANCES).is_file()
+            || d.join(LISTE_DES_PAQUETS).is_file()
+            || d.join(ENVIRONNEMENT).is_dir()
+    });
     projet.unwrap_or(&ici).to_path_buf()
 }
 
@@ -103,7 +107,11 @@ fn installer_dans(racine: &Path, paquets: &[&str]) -> Result<(), String> {
             ))
         }
     };
+    let installes = paquets.is_empty() && paquets::installer_la_liste(racine)?;
     if paquets.is_empty() && connus.trim().is_empty() {
+        if installes {
+            return Ok(());
+        }
         dire!("Aucune bibliothèque à installer.");
         dire!("Exemple : feron installer flask requests");
         return Ok(());

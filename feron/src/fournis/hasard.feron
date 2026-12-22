@@ -1,0 +1,24 @@
+# Le hasard de Feron. `nombre`, `fraction` et `graine` sont écrites en Rust.
+# Il convient à un jeu ou à un tirage, pas à un mot de passe.
+
+
+fonction choisir(valeurs):
+    valeurs = liste(valeurs)
+    si longueur(valeurs) == 0:
+        échouer(ErreurValeur("choisir() ne peut rien prendre dans une collection vide"))
+    retourner valeurs[nombre(0, longueur(valeurs) - 1)]
+
+
+fonction mélanger(valeurs):
+    résultat = liste(valeurs)
+    pour i dans intervalle(longueur(résultat) - 1, 0, -1):
+        j = nombre(0, i)
+        résultat[i], résultat[j] = résultat[j], résultat[i]
+    retourner résultat
+
+
+fonction tirer(valeurs, combien):
+    valeurs = liste(valeurs)
+    si combien < 0 ou combien > longueur(valeurs):
+        échouer(ErreurValeur(f"tirer() ne peut pas prendre {combien} valeurs parmi {longueur(valeurs)}"))
+    retourner mélanger(valeurs)[:combien]

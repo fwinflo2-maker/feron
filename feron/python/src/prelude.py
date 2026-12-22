@@ -19,6 +19,7 @@ import sys
 import threading
 import traceback
 import types
+import weakref
 from asyncio import events
 
 # --- Fonctions -------------------------------------------------------------
@@ -101,6 +102,10 @@ def fonction(opaque, nom, module, doc, parametres, defauts, annotations, asynchr
 # --- Classes et modules ----------------------------------------------------
 
 
+# Classes écrites en Feron, tant qu'elles servent.
+CLASSES = weakref.WeakSet()
+
+
 def classe(nom, module, bases, options, membres, annotations):
     def remplir(espace):
         espace["__module__"] = module
@@ -116,7 +121,16 @@ def classe(nom, module, bases, options, membres, annotations):
             if isinstance(f, types.FunctionType) and "__feron__" in f.__dict__:
                 f.__qualname__ = f"{nom}.{f.__name__}"
 
-    return types.new_class(nom, bases, options, remplir)
+    nouvelle = types.new_class(nom, bases, options, remplir)
+    CLASSES.add(nouvelle)
+    return nouvelle
+
+
+def copiable(o):
+    """Vrai si tout l'état de `o` tient dans son `__dict__` : c'est un objet
+    d'une classe écrite en Feron, sans base écrite en C."""
+    cls = type(o)
+    return cls.__new__ is object.__new__ and any(c in CLASSES for c in cls.__mro__)
 
 
 def vide(cls):

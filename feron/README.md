@@ -5,7 +5,7 @@ français, un noyau écrit en Rust.
 
 Créateur : Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES.
 
-## État : version 0.3, phase 3
+## État : version 0.4, phase 3
 
 Un programme Feron s'écrit sur plusieurs fichiers, avec des classes, des décorateurs et
 des erreurs à rattraper, et importe les bibliothèques Python installées.
@@ -50,6 +50,7 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/portee.rs` | arbre → place de chaque variable |
 | `src/valeurs.rs` | types, égalité, ordre et affichage |
 | `src/internes.rs` | fonctions et méthodes fournies |
+| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard` et `maths` |
 | `src/eval.rs` | exécution des instructions et des expressions |
 | `src/erreurs.rs` | ligne, colonne, extrait et aide |
 | `src/repl.rs` | console interactive |
@@ -57,6 +58,8 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/monde.rs` | ce qui entoure un programme, et l'interface `Pont` |
 | `src/python.rs` | recherche et lancement de Python |
 | `src/projet.rs` | commandes `nouveau`, `installer` et `python` |
+| `src/paquets.rs` | commande `paquet` : modules écrits en Feron, à partager |
+| `src/heure.rs` | heure locale de l'ordinateur |
 | `python/` | le pont, une extension Python écrite avec PyO3 |
 | `outils/` | assemblage, essais du pont, installateur Windows |
 | `wasm/` | le même interpréteur pour le navigateur (console du site) |

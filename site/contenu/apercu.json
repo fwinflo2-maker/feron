@@ -1,0 +1,14 @@
+{
+  "pourquoi": {
+    "code": "prix = 35\nquantité = 4\nremise = 10\ntotal = prix * quantité - remise\n\npourquoi total",
+    "sortie": "total vaut 130, ligne 4 : total = prix * quantité - remise\n├─ prix valait 35, ligne 1\n├─ quantité valait 4, ligne 2\n└─ remise valait 10, ligne 3"
+  },
+  "toujours": {
+    "code": "prix = 35\nquantité = 4\ntoujours total = prix * quantité\n\nafficher(total)\nquantité = 10\nafficher(total)",
+    "sortie": "140\n350"
+  },
+  "toutOuRien": {
+    "code": "soldes = {\"Awa\": 100, \"Koffi\": 50}\n\ntout ou rien:\n    soldes[\"Koffi\"] += 500\n    échouer(\"solde insuffisant\")\nsauf comme erreur:\n    afficher(\"Annulé :\", erreur)\n\nafficher(soldes)",
+    "sortie": "Annulé : solde insuffisant\n{\"Awa\": 100, \"Koffi\": 50}"
+  }
+}

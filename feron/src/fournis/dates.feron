@@ -1,0 +1,127 @@
+# Les dates de Feron. `horloge` et `secondes` sont écrites en Rust.
+
+JOURS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
+
+
+fonction bissextile(année):
+    retourner année % 4 == 0 et (année % 100 != 0 ou année % 400 == 0)
+
+
+fonction jours_du_mois(année, mois):
+    si mois == 2:
+        retourner 29 si bissextile(année) sinon 28
+    retourner 30 si mois dans [4, 6, 9, 11] sinon 31
+
+
+# Jours écoulés depuis le 1er janvier 1970. L'année commence en mars : le jour
+# ajouté aux années bissextiles tombe alors à la fin.
+fonction vers_rang(année, mois, jour):
+    si mois <= 2:
+        année = année - 1
+    siècle = année // 400
+    reste = année - siècle * 400
+    jour_année = (153 * ((mois + 9) % 12) + 2) // 5 + jour - 1
+    retourner siècle * 146097 + reste * 365 + reste // 4 - reste // 100 + jour_année - 719468
+
+
+fonction depuis_rang(rang):
+    rang = rang + 719468
+    siècle = rang // 146097
+    reste = rang - siècle * 146097
+    années = (reste - reste // 1460 + reste // 36524 - reste // 146096) // 365
+    jour_année = reste - (365 * années + années // 4 - années // 100)
+    m = (5 * jour_année + 2) // 153
+    jour = jour_année - (153 * m + 2) // 5 + 1
+    mois = m + 3 si m < 10 sinon m - 9
+    année = années + siècle * 400
+    si mois <= 2:
+        année = année + 1
+    retourner Date(année, mois, jour)
+
+
+classe Date:
+    fonction __créer__(soi, année, mois, jour):
+        pour partie dans [année, mois, jour]:
+            si type(partie) != "entier":
+                échouer(ErreurType("Date() attend trois entiers : année, mois, jour"))
+        si année < 1 ou année > 9999:
+            échouer(ErreurValeur(f"l'année va de 1 à 9999, pas {année}"))
+        si mois < 1 ou mois > 12:
+            échouer(ErreurValeur(f"le mois va de 1 à 12, pas {mois}"))
+        si jour < 1 ou jour > jours_du_mois(année, mois):
+            échouer(ErreurValeur(f"{MOIS[mois - 1]} {année} n'a pas de jour {jour}"))
+        soi.année = année
+        soi.mois = mois
+        soi.jour = jour
+
+    @propriété
+    fonction rang(soi):
+        retourner vers_rang(soi.année, soi.mois, soi.jour)
+
+    @propriété
+    fonction jour_semaine(soi):
+        retourner JOURS[(soi.rang + 3) % 7]
+
+    fonction plus_jours(soi, jours):
+        retourner depuis_rang(soi.rang + jours)
+
+    # Le 31 janvier plus un mois donne le dernier jour de février.
+    fonction plus_mois(soi, combien):
+        total = soi.année * 12 + soi.mois - 1 + combien
+        année, mois = total // 12, total % 12 + 1
+        retourner Date(année, mois, minimum(soi.jour, jours_du_mois(année, mois)))
+
+    fonction en_lettres(soi):
+        jour = "1er" si soi.jour == 1 sinon soi.jour
+        retourner f"{soi.jour_semaine} {jour} {MOIS[soi.mois - 1]} {soi.année}"
+
+    fonction en_chiffres(soi):
+        retourner f"{soi.jour:02}/{soi.mois:02}/{soi.année:04}"
+
+    fonction __texte__(soi):
+        retourner f"{soi.année:04}-{soi.mois:02}-{soi.jour:02}"
+
+    fonction __représentation__(soi):
+        retourner f"Date({soi.année}, {soi.mois}, {soi.jour})"
+
+    fonction __plus__(soi, jours):
+        retourner soi.plus_jours(jours)
+
+    # Une date moins une date donne des jours ; moins des jours, une date.
+    fonction __moins__(soi, autre):
+        si est_un(autre, Date):
+            retourner soi.rang - autre.rang
+        retourner soi.plus_jours(-autre)
+
+    fonction __égal__(soi, autre):
+        retourner est_un(autre, Date) et soi.rang == autre.rang
+
+    fonction __inférieur__(soi, autre):
+        retourner soi.rang < autre.rang
+
+    fonction __le__(soi, autre):
+        retourner soi.rang <= autre.rang
+
+
+fonction aujourd_hui():
+    maintenant = horloge()
+    retourner Date(maintenant[0], maintenant[1], maintenant[2])
+
+
+# L'heure de l'ordinateur, comme « 14:05 ».
+fonction heure():
+    maintenant = horloge()
+    retourner f"{maintenant[3]:02}:{maintenant[4]:02}"
+
+
+# Lit « 2026-12-22 » ou « 22/12/2026 ».
+fonction lire(écrite):
+    essayer:
+        si "/" dans écrite:
+            jour, mois, année = [entier(p) pour p dans écrite.séparer("/")]
+        sinon:
+            année, mois, jour = [entier(p) pour p dans écrite.séparer("-")]
+    sauf:
+        échouer(ErreurValeur(f"« {écrite} » n'est pas une date : écrivez 2026-12-22 ou 22/12/2026"))
+    retourner Date(année, mois, jour)

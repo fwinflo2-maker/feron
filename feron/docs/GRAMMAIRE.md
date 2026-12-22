@@ -19,7 +19,8 @@ Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
 `fonction`, `retourner`, `importer`, `comme`, `depuis`, `essayer`, `sauf`, `vrai`,
 `faux`, `rien`, `et`, `ou`, `non`.
 
-`classe`, `avec`, `supprimer`, `asynchrone`, `attendre`, `finalement` et `parent` n'ont
+`classe`, `avec`, `supprimer`, `asynchrone`, `attendre`, `finalement`, `parent`, `toujours`,
+`pourquoi` et `tout ou rien` n'ont
 un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raison,
 `avec`, `supprimer` et `attendre` doivent être suivis d'un nom : `avec (f()):` est refusé,
 `avec f():` est accepté.
@@ -40,7 +41,50 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Décorer | `@décorateur` sur la ligne au-dessus d'une fonction ou d'une classe |
 | Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` |
 | Ouvrir puis fermer | `avec ressource() comme r:`, `avec a() comme x, b() comme y:` |
+| Garder à jour | `toujours total = prix * quantité` |
+| Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
+| Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]` |
 | Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)` |
+
+### `toujours`
+
+`toujours total = prix * quantité` lie un nom à une formule. La formule est calculée à chaque lecture :
+elle est donc juste même après `liste.ajouter(…)` ou `compte.solde = …`. Elle se recalcule aussi à chaque
+fois : si elle est longue et relue dans une boucle, copiez son résultat dans une variable ordinaire.
+
+- Le nom ne reçoit pas d'autre valeur : `total = 3` est une erreur. Une nouvelle ligne `toujours total = …`
+  change la formule, `supprimer total` libère le nom.
+- Une erreur dans la formule apparaît à la lecture, pas à la définition.
+- Dans une classe, `toujours aire = soi.l * soi.h` donne une propriété à chaque objet.
+- `depuis boutique importer total` importe la formule : elle reste liée aux variables du module.
+
+### `tout ou rien`
+
+Si une erreur sort du bloc, les variables, listes, dictionnaires, objets et classes redeviennent ce
+qu'ils étaient à l'entrée, même modifiés dans une fonction appelée. Un `sauf` du même bloc s'exécute
+après ce retour. Sans `sauf`, l'erreur continue son chemin. `retourner`, `arrêter` et `continuer` sont des
+sorties normales : ils gardent les changements.
+
+- Ce qui a quitté la mémoire ne revient pas : texte affiché, fichier écrit, requête envoyée.
+- Les listes, dictionnaires et objets de classes Feron partagés avec Python sont remis aussi, sauf si
+  Python les modifie de son côté. Pour un autre objet Python (tableau NumPy, DataFrame…), une modification directe comme
+  `t[0] = 1` est refusée dans le bloc, mais l'effet d'une méthode comme `t.sort()` n'est pas annulé.
+- `attendre` est refusé dans le bloc.
+- Une collection est copiée avant sa première modification : le coût dépend de sa taille.
+
+### `pourquoi`
+
+`pourquoi x` affiche la valeur de `x`, l'instruction qui la lui a donnée, les valeurs que cette instruction
+a lues, les conditions qui y ont mené, et ainsi de suite. L'explication vient de ce qui s'est vraiment passé
+pendant l'exécution. Une instruction répétée, comme `total += x`, compte pour une seule étape.
+
+- Avec `pourquoi`, toute l'exécution est suivie : une longue boucle prend environ dix fois plus de temps.
+  Retirez-le une fois la réponse trouvée. La console suit toujours.
+- L'explication montre au plus 6 niveaux et 25 lignes, et les 5 dernières modifications d'une collection.
+- Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi.
+- Un `retourner` ou un `arrêter` anticipé n'apparaît pas parmi les conditions de ce qui suit.
+
+### Erreurs
 
 Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
 
@@ -176,6 +220,16 @@ exécuté d'abord. Un module n'est exécuté qu'une fois, sauf si son exécution
 
 Si deux modules s'importent l'un l'autre, le second voit le premier tel qu'il est à ce moment-là :
 importez le module entier plutôt que ses noms.
+
+Ordre de recherche : le dossier du programme, `paquets/` à côté du `paquets.txt` le plus proche, les
+modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe avant le module fourni
+`dates`.
+
+Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`. Dans le
+navigateur, `fichiers` signale une erreur.
+
+Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`
+autant de fois qu'il faut) et des fichiers `.feron`. `feron paquet ajouter` le copie sans rien exécuter.
 
 ## Fonctions asynchrones
 

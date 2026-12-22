@@ -146,7 +146,11 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                 bloc(corps, voir);
             }
             Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
-            Action::Retourner(Some(e)) => expression(e, voir),
+            Action::Retourner(Some(e)) | Action::Pourquoi(e) => expression(e, voir),
+            Action::Toujours(v, d) => {
+                definition(d, voir);
+                voir(Visite::Ecrite(v));
+            }
             Action::Fonction(v, d) => {
                 definition(d, voir);
                 voir(Visite::Ecrite(v));
@@ -384,7 +388,7 @@ fn hauteur(instructions: &Bloc) -> usize {
                 .unwrap_or(0),
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
-            Action::Retourner(Some(e)) => e.hauteur,
+            Action::Retourner(Some(e)) | Action::Pourquoi(e) => e.hauteur,
             Action::Essayer(essai) => std::iter::once(&essai.corps)
                 .chain(essai.saufs.iter().map(|s| &s.corps))
                 .chain(&essai.finalement)
@@ -417,6 +421,7 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::Recolter(a, b) => a.hauteur.max(b.as_ref().map_or(0, |b| b.hauteur)),
             Action::Arreter
             | Action::Continuer
+            | Action::Toujours(..)
             | Action::Importer(_)
             | Action::Depuis(..)
             | Action::Retourner(None) => 0,

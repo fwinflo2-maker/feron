@@ -3,11 +3,12 @@
 use crate::ast::Source;
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur};
+use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
-use crate::monde::{chercher, Module, Nommee};
+use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
 use crate::valeurs::{Classe, Objet, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use Valeur::{Entier, Rien, Texte};
 
@@ -70,7 +71,13 @@ impl Evaluateur {
                 None if nom == "__name__" => Some(Ok(Valeur::texte(&*c.nom))),
                 None => None,
             },
-            Valeur::Module(m) => m.globales.borrow().propre(nom).cloned().map(Ok),
+            Valeur::Module(m) => {
+                let valeur = m.globales.borrow().propre(nom).cloned()?;
+                Some(match valeur {
+                    Valeur::Formule(f) => self.calculer(&f, e),
+                    valeur => Ok(valeur),
+                })
+            }
             Valeur::Parent(p) => {
                 let (classe, origine) = match &**p {
                     (Valeur::Classe(classe), Valeur::Objet(o)) => (classe, &o.classe),
@@ -178,7 +185,14 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<()> {
         if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+            self.garder(objet, e)?;
             return situe(pont.changer_attribut(x, nom, valeur.as_ref()), e);
+        }
+        self.garder(objet, e)?;
+        if let (Valeur::Module(m), Some(_)) = (objet, &valeur) {
+            if let Some(Valeur::Formule(_)) = m.globales.borrow().propre(nom) {
+                return Err(formule_fixe(nom, e));
+            }
         }
         let retire = valeur.is_none();
         let ancienne = match objet {
@@ -238,6 +252,7 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Valeur> {
         if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+            self.garder_si_possible(objet, e)?;
             return situe(pont.methode(x, nom, &d.positions, &d.nommes), e);
         }
         match objet {
@@ -586,6 +601,13 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Valeur> {
         if let Some(module) = self.module_feron(chemin, e)? {
+            // Une variable `toujours` reste vivante dans le module qui l'importe.
+            if let Valeur::Module(m) = &module {
+                let formule = m.globales.borrow().propre(nom).cloned();
+                if let Some(formule @ Valeur::Formule(_)) = formule {
+                    return Ok(formule);
+                }
+            }
             if let Some(valeur) = self.attribut_feron(&module, nom, e) {
                 return valeur;
             }
@@ -607,12 +629,10 @@ impl Evaluateur {
         if let Some(module) = self.monde.modules.borrow().get(chemin) {
             return Ok(Some(Valeur::Module(module.clone())));
         }
-        let Some(fichier) = self.monde.racine.as_ref().and_then(|r| chercher(r, chemin)) else {
+        let programme = self.monde.programme.get().map(PathBuf::as_path);
+        let Some(fichier) = trouver(self.monde.racine.as_deref(), programme, chemin) else {
             return Ok(None);
         };
-        if fichier.is_some() && fichier.as_ref() == self.monde.programme.get() {
-            return Ok(None);
-        }
         let parent = match chemin.rsplit_once('.') {
             Some((parent, nom)) => match self.module_feron(parent, e)? {
                 Some(module) => Some((module, nom)),
@@ -642,12 +662,7 @@ impl Evaluateur {
         Ok(Some(module))
     }
 
-    fn executer_module(
-        &mut self,
-        module: &Rc<Module>,
-        fichier: &PathBuf,
-        e: Etendue,
-    ) -> Resultat<()> {
+    fn executer_module(&mut self, module: &Rc<Module>, fichier: &Path, e: Etendue) -> Resultat<()> {
         let illisible = |cause: String| {
             let nom = fichier.display();
             Erreur::nouvelle(
@@ -656,12 +671,23 @@ impl Evaluateur {
                 e,
             )
         };
-        let octets = std::fs::read(fichier).map_err(|cause| illisible(cause.to_string()))?;
+        let octets = fournis::lire(fichier).map_err(|cause| illisible(cause.to_string()))?;
         let texte = String::from_utf8(octets)
             .map_err(|_| illisible("il n'est pas encodé en UTF-8".into()))?;
-        let nom = match self.monde.racine.as_ref().map(|r| fichier.strip_prefix(r)) {
-            Some(Ok(court)) => court.display().to_string(),
-            _ => fichier.display().to_string(),
+        let racine = self.monde.racine.as_deref();
+        let nom = if let Some(fourni) = fournis::module(fichier) {
+            for (nom, fonction) in fournis::natives(fourni) {
+                let mut globales = module.globales.borrow_mut();
+                globales.ranger(&nom.into(), Some(Valeur::Interne(fonction)));
+            }
+            format!("{fourni}.feron (fourni avec Feron)")
+        } else if let Some(court) = racine.and_then(|r| fichier.strip_prefix(r).ok()) {
+            court.display().to_string()
+        } else {
+            let paquets = racine.and_then(dossier_des_paquets);
+            let projet = paquets.as_deref().and_then(Path::parent);
+            let court = projet.and_then(|p| fichier.strip_prefix(p).ok());
+            court.unwrap_or(fichier).display().to_string()
         };
         let source = Rc::new(Source { nom, texte });
         let nom = Valeur::texte(fichier.to_string_lossy());
@@ -669,6 +695,9 @@ impl Evaluateur {
             .globales
             .borrow_mut()
             .ranger(&"__file__".into(), Some(nom));
+        if crate::raisons::demandees(&source.texte) {
+            self.monde.observer.set(true);
+        }
         let mut resultat = None;
         let mut lire = || {
             resultat = Some(crate::analyser(&source.texte).map(|mut programme| {
@@ -684,9 +713,9 @@ impl Evaluateur {
         let resultat = resultat
             .unwrap_or_else(|| Err(illisible("la mémoire manque".into())))
             .and_then(|programme| {
-                Evaluateur::nouveau(self.monde.clone(), module.clone())
-                    .programme(&programme)
-                    .map(drop)
+                let mut evaluateur = Evaluateur::nouveau(self.monde.clone(), module.clone());
+                evaluateur.suivre(&source);
+                evaluateur.programme(&programme).map(drop)
             });
         resultat.map_err(|mut erreur| {
             // Une erreur du module montre le texte du module.
@@ -713,6 +742,18 @@ fn changer(table: &mut Table, nom: &Rc<str>, valeur: Option<Valeur>) -> Option<V
         Some(valeur) => table.ranger(nom, valeur),
         None => table.retirer(nom),
     }
+}
+
+pub(crate) fn formule_fixe(nom: &str, e: Etendue) -> Box<Erreur> {
+    Erreur::nouvelle(
+        Genre::Type,
+        format!("« {nom} » suit toujours sa formule : il ne reçoit pas d'autre valeur"),
+        e,
+    )
+    .avec_aide(format!(
+        "changez les valeurs dont il dépend, ou redonnez-lui une formule : toujours {nom} = ..."
+    ))
+    .into()
 }
 
 fn avec_proche(erreur: Erreur, nom: &str, connus: &[String]) -> Erreur {

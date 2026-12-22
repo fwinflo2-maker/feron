@@ -9,6 +9,7 @@ async function executer(source) {
   });
   // Une mémoire neuve à chaque programme : rien ne reste du précédent.
   const { exports: feron } = await WebAssembly.instantiate(await module);
+  feron.regler_heure?.(Date.now(), -new Date().getTimezoneOffset());
   feron.vider();
   for (const octet of new TextEncoder().encode(source)) feron.ecrire(octet);
   postMessage({ debut: true });

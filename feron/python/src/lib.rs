@@ -44,6 +44,8 @@ fn lire<'py>(
         _ => None,
     };
     match trouvee {
+        // Python lit le résultat d'une variable `toujours`, pas sa formule.
+        Some(v @ Valeur::Formule(_)) => appeler_valeur(py, &v, &PyTuple::empty(py), None),
         Some(v) => vers_python(py, &v),
         None => Err(PyKeyError::new_err(nom.to_string())),
     }
@@ -71,6 +73,15 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
         pont: Some(Rc::new(pont::AccesPython {
             arguments: arguments.to_vec(),
         })),
+        horloge: feron::monde::horloge(|| {
+            Python::attach(|py| {
+                let lire = || -> PyResult<i64> {
+                    let locale = py.import("time")?.call_method0("localtime")?;
+                    locale.getattr("tm_gmtoff")?.extract()
+                };
+                lire().unwrap_or(0) / 60
+            })
+        }),
         ..Contexte::nouveau(std::io::sink())
     };
     let ici = std::env::current_dir().ok();

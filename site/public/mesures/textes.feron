@@ -1,0 +1,8 @@
+compte = {}
+pour n dans intervalle(600000):
+    mot = f"mot{n % 1000}"
+    si mot dans compte:
+        compte[mot] = compte[mot] + 1
+    sinon:
+        compte[mot] = 1
+afficher(longueur(compte), compte["mot42"])

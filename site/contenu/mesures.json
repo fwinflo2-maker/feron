@@ -1,0 +1,59 @@
+{
+  "machine": "un ordinateur portable Intel Core i5-4300U, 8 Go de mémoire",
+  "systeme": "Windows 11",
+  "feron": "Feron 0.3.0",
+  "python": "Python 3.13.18",
+  "essais": 18,
+  "programmes": {
+    "bonjour": {
+      "feron": {
+        "minimum": 36.1,
+        "memoire": 4.9
+      },
+      "python": {
+        "minimum": 73.8,
+        "memoire": 11.2
+      }
+    },
+    "boucle": {
+      "feron": {
+        "minimum": 553.8,
+        "memoire": 4.9
+      },
+      "python": {
+        "minimum": 671.2,
+        "memoire": 11.2
+      }
+    },
+    "fibonacci": {
+      "feron": {
+        "minimum": 239.8,
+        "memoire": 5
+      },
+      "python": {
+        "minimum": 142.7,
+        "memoire": 11.3
+      }
+    },
+    "premiers": {
+      "feron": {
+        "minimum": 352.9,
+        "memoire": 14.1
+      },
+      "python": {
+        "minimum": 420,
+        "memoire": 16
+      }
+    },
+    "textes": {
+      "feron": {
+        "minimum": 880.2,
+        "memoire": 5.1
+      },
+      "python": {
+        "minimum": 646.8,
+        "memoire": 11.4
+      }
+    }
+  }
+}

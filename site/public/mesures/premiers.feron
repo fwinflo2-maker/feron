@@ -1,0 +1,14 @@
+limite = 600000
+est_premier = [vrai] * (limite + 1)
+n = 2
+tant que n * n <= limite:
+    si est_premier[n]:
+        pour multiple dans intervalle(n * n, limite + 1, n):
+            est_premier[multiple] = faux
+    n = n + 1
+
+nombre = 0
+pour n dans intervalle(2, limite + 1):
+    si est_premier[n]:
+        nombre = nombre + 1
+afficher(nombre)

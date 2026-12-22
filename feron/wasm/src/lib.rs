@@ -8,7 +8,7 @@
 use feron::ast::Arbre;
 use feron::erreurs::Erreur;
 use feron::{lexer, parser, Contexte, Session};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::fmt::Write;
 use std::io;
 use std::rc::Rc;
@@ -21,6 +21,8 @@ const SORTIE_MAX: usize = 512 * 1024;
 
 thread_local! {
     static ENTREE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// Heure donnée par la page : WebAssembly n'en a pas.
+    static HEURE: Cell<(i64, i64)> = const { Cell::new((0, 0)) };
     static SORTIE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
@@ -32,6 +34,12 @@ pub extern "C" fn vider() {
 #[no_mangle]
 pub extern "C" fn ecrire(octet: u32) {
     ENTREE.with_borrow_mut(|e| e.push(octet as u8));
+}
+
+/// Millisecondes depuis 1970, et minutes à ajouter pour l'heure locale.
+#[no_mangle]
+pub extern "C" fn regler_heure(ms: f64, decalage: i32) {
+    HEURE.set((ms as i64, decalage.into()));
 }
 
 #[no_mangle]
@@ -137,6 +145,7 @@ fn etapes(
 
     let mut session = Session::nouvelle(Contexte {
         tours_max: TOURS_MAX,
+        horloge: Box::new(|| HEURE.get()),
         ..Contexte::nouveau(affiche.clone())
     });
     match session.executer_arbre(programme, source)? {

@@ -197,6 +197,11 @@ impl Erreur {
         })
     }
 
+    /// Texte où se trouve l'erreur, si elle est sortie d'une fonction.
+    pub(crate) fn source(&self) -> Option<&Rc<Source>> {
+        self.trace.as_ref().map(|t| &t.source)
+    }
+
     /// Met l'erreur en forme avec l'extrait du code concerné.
     pub fn afficher(&self, source: &str, origine: &str) -> String {
         let Etendue {

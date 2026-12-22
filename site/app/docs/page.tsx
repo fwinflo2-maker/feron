@@ -86,8 +86,10 @@ pour élève dans classe_de_sixième:
 
       <h2>Avec ou sans Python</h2>
       <p>
-        Un programme qui n'emploie que le langage et ses fonctions fournies n'a pas besoin de Python. Il en faut un pour importer une bibliothèque, ouvrir un fichier ou écrire une fonction asynchrone : celui qui
-        accompagne Feron suffit. La console de ce site n'a pas Python : ces exemples-là s'exécutent sur votre ordinateur.
+        Un programme qui n'emploie que le langage et ses fonctions fournies n'a pas besoin de Python. Ses propres{" "}
+        <Link href="/docs/bibliotheque">modules</Link> lisent les fichiers et calculent les dates. Il faut Python pour importer
+        une de ses bibliothèques, appeler <code>ouvrir</code> ou écrire une fonction asynchrone : celui qui accompagne Feron
+        suffit. La console de ce site n'a pas Python : ces exemples-là s'exécutent sur votre ordinateur.
       </p>
 
       <h2>Les principes</h2>

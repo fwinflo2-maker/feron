@@ -82,6 +82,10 @@ export default function ParDomaine() {
 
       <h2>La bibliothèque standard</h2>
       <p>Elle est livrée avec Python et couvre déjà beaucoup de besoins courants.</p>
+      <p>
+        Pour les dates, le hasard ou les moyennes, Feron a aussi ses{" "}
+        <Link href="/docs/bibliotheque">propres modules</Link>, en français.
+      </p>
       <ExemplePython nom="statistiques" />
       <ExemplePython nom="dates" />
     </>

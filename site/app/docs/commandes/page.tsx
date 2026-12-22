@@ -22,6 +22,8 @@ export default function Commandes() {
           ["`feron nouveau mon-projet`", "Crée un projet"],
           ["`feron installer flask`", "Installe des bibliothèques Python dans le projet"],
           ["`feron installer`", "Installe celles que `dependances.txt` énumère"],
+          ["`feron paquet`", "Montre, crée, ajoute ou retire des paquets écrits en Feron"],
+          ["`feron verifier`", "Cherche les erreurs du dossier sans l'exécuter ; `feron verifier essai.feron` se limite à un fichier et à ses modules"],
           ["`feron python`", "Montre le Python employé et le vérifie"],
           ["`feron --jetons \"2 + 3\"`", "Montre les jetons produits par le lexer"],
           ["`feron --arbre \"2 + 3\"`", "Montre l'arbre produit par le parser"],
@@ -30,7 +32,8 @@ export default function Commandes() {
       />
       <p>
         <code>nouveau</code>, <code>installer</code> et <code>python</code> sont détaillés dans{" "}
-        <Link href="/docs/projets">Créer un projet</Link>.
+        <Link href="/docs/projets">Créer un projet</Link>. <code>paquet</code> l'est dans{" "}
+        <Link href="/docs/paquets">Partager un paquet Feron</Link>.
       </p>
 
       <h2>La console interactive</h2>

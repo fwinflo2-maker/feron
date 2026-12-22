@@ -26,7 +26,8 @@ export default function Modules() {
         variables.
       </p>
       <p className="note">
-        La console de ce site n'a qu'un seul fichier : essayez ces exemples sur votre ordinateur, avec tous les fichiers
+        La console de ce site n'a qu'un seul fichier. Elle connaît les{" "}
+        <Link href="/docs/bibliotheque">modules fournis avec Feron</Link>, pas les vôtres : essayez ces exemples sur votre ordinateur, avec tous les fichiers
         dans le même dossier.
       </p>
 
@@ -96,6 +97,13 @@ lait           600`}</Code>
       <h2>Où Feron cherche un module</h2>
       <ol>
         <li>Dans le dossier du programme lancé.</li>
+        <li>
+          Dans <code>paquets/</code>, où sont rangés les <Link href="/docs/paquets">paquets Feron</Link> du projet.
+        </li>
+        <li>
+          Parmi les <Link href="/docs/bibliotheque">modules fournis avec Feron</Link>, sauf si un
+          fichier Python du même nom accompagne le programme.
+        </li>
         <li>Parmi les modules de Python : bibliothèque standard et bibliothèques installées.</li>
       </ol>
       <p>

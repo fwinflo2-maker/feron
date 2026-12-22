@@ -59,9 +59,9 @@ export default function Questions() {
       </p>
       <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
-        Ne le choisissez pas pour cela. Aucune mesure n'est encore publiée ; un comparatif fait partie des critères de la
-        version 1. Feron parcourt un arbre, sans compiler le programme. Être écrit en Rust ne suffit pas à rendre un
-        langage rapide.
+        Cela dépend du programme. Dans nos premières <Link href="/docs/mesures">mesures</Link>, Feron démarre plus vite et
+        occupe moins de mémoire, mais Python l'emporte sur les appels de fonction et les textes. Cinq petits programmes ne
+        suffisent pas pour conclure : ne le choisissez pas pour cette raison.
       </p>
       <h3>Et pour de gros calculs ?</h3>
       <p>
@@ -116,8 +116,8 @@ export default function Questions() {
       </p>
       <h3>Faut-il installer Python ?</h3>
       <p>
-        Non, si vous avez téléchargé Feron : Python est compris. Si vous l'avez compilé, il faut Python 3.9 ou plus récent
-        pour importer une bibliothèque, ouvrir un fichier ou employer <code>attendre</code>. Le reste du langage s'en passe.
+        Non, si vous avez téléchargé Feron : Python est compris. Si vous l'avez compilé, il faut Python 3.9 ou plus récent
+        pour importer une bibliothèque, appeler <code>ouvrir</code> ou employer <code>attendre</code>. Le reste du langage s'en passe.
       </p>
       <h3>Toutes les bibliothèques fonctionnent-elles ?</h3>
       <p>
@@ -139,8 +139,8 @@ export default function Questions() {
       </p>
       <h3>Pourquoi importer échoue-t-il dans la console du site ?</h3>
       <p>
-        Le navigateur n'a ni Python ni vos fichiers. Les programmes qui importent un module s'exécutent sur votre
-        ordinateur.
+        Le navigateur n'a ni Python ni vos fichiers. Les <Link href="/docs/bibliotheque">modules fournis avec Feron</Link>,
+        comme <code>dates</code> ou <code>maths</code>, y fonctionnent ; les autres demandent un ordinateur.
       </p>
       <h3>Et si le projet s'arrêtait ?</h3>
       <p>

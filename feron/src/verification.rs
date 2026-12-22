@@ -1,0 +1,1097 @@
+//! `feron verifier` : cherche les erreurs d'un projet sans l'exécuter.
+//!
+//! Seul ce qui est certain est signalé. Un nom qui peut recevoir sa valeur
+//! ailleurs, une fonction définie deux fois ou un objet Python ne donnent
+//! aucun message : une fausse alerte ferait perdre confiance dans les autres.
+
+use crate::ast::{
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, DefinitionClasse, Expression,
+    Morceau, Noeud, Place, Sorte, Source, Variable,
+};
+use crate::commande::{lire, signaler, ECHEC, SUCCES};
+use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::eval::nom_inconnu;
+use crate::fournis;
+use crate::internes::{mauvais_nombre, proche, Interne};
+use crate::monde::{chercher, dossier_des_paquets, Contexte, Monde, LISTE_DES_PAQUETS, PAQUETS};
+use crate::parser::nom_affiche;
+use crate::portee::resoudre;
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::io;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+/// Parmi ces modules, ceux que Python sait trouver ; `None` sans Python.
+pub type ModulesPython<'a> = &'a dyn Fn(&BTreeSet<String>) -> Option<HashSet<String>>;
+
+/// Ce que la vérification a trouvé.
+#[derive(Default)]
+pub struct Bilan {
+    /// Erreurs mises en forme, dans l'ordre des fichiers et des lignes.
+    pub erreurs: Vec<String>,
+    pub fichiers: usize,
+    pub fichiers_fautifs: usize,
+    /// Modules Python impossibles à chercher, faute de Python.
+    pub ignores: Vec<String>,
+}
+
+/// Vérifie un fichier ou un dossier et écrit le résultat.
+pub fn commander(chemin: &str, python: ModulesPython) -> i32 {
+    let bilan = match verifier(Path::new(chemin), python) {
+        Ok(bilan) => bilan,
+        Err(message) => return signaler(&message),
+    };
+    for erreur in &bilan.erreurs {
+        signaler(&format!("{erreur}\n"));
+    }
+    if !bilan.ignores.is_empty() {
+        signaler(&format!(
+            "Python est introuvable, ces modules n'ont pas été cherchés : {}",
+            bilan.ignores.join(", ")
+        ));
+    }
+    let compter = |n: usize, nom: &str| format!("{n} {nom}{}", if n > 1 { "s" } else { "" });
+    let verifies = match bilan.fichiers {
+        1 => "1 fichier vérifié".to_string(),
+        n => format!("{n} fichiers vérifiés"),
+    };
+    if !bilan.erreurs.is_empty() {
+        return signaler(&format!(
+            "{} dans {} ({verifies})",
+            compter(bilan.erreurs.len(), "erreur"),
+            compter(bilan.fichiers_fautifs, "fichier"),
+        ));
+    }
+    let resume = format!("{verifies}, aucune erreur trouvée");
+    match io::Write::write_all(&mut io::stdout(), format!("{resume}\n").as_bytes()) {
+        Ok(()) => SUCCES,
+        Err(_) => ECHEC,
+    }
+}
+
+/// Cherche les erreurs de `chemin`, et des modules Feron qu'il importe.
+pub fn verifier(chemin: &Path, python: ModulesPython) -> Result<Bilan, String> {
+    let nom = chemin.display();
+    let (racine, a_lire) = if chemin.is_dir() {
+        let mut fichiers = Vec::new();
+        lister(chemin, &mut fichiers).map_err(|cause| {
+            format!("Erreur de fichier : impossible de lire « {nom} » ({cause})")
+        })?;
+        if fichiers.is_empty() {
+            return Err(format!(
+                "Erreur de fichier : aucun fichier .feron dans « {nom} »"
+            ));
+        }
+        (chemin.to_path_buf(), fichiers)
+    } else {
+        // Un nom seul désigne un fichier du dossier en cours.
+        let dossier = match chemin.parent() {
+            Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+            _ => PathBuf::from("."),
+        };
+        let fichier = match chemin.file_name() {
+            Some(nom) => dossier.join(nom),
+            None => chemin.to_path_buf(),
+        };
+        (dossier, vec![fichier])
+    };
+    let fichiers = charger(&racine, a_lire)?;
+    let cartes: Vec<Option<Carte>> = fichiers.iter().map(Carte::nouvelle).collect();
+    let rangs = fichiers
+        .iter()
+        .enumerate()
+        .map(|(rang, f)| (f.chemin.clone(), rang))
+        .collect();
+    let mut projet = Projet {
+        fichiers: &fichiers,
+        cartes,
+        rangs,
+        ajouts: HashSet::new(),
+    };
+    projet.noter_les_ajouts();
+    Ok(projet.bilan(python))
+}
+
+/// Fichiers `.feron` d'un dossier, sans ceux des outils et des bibliothèques.
+fn lister(dossier: &Path, fichiers: &mut Vec<PathBuf>) -> io::Result<()> {
+    let mut entrees: Vec<_> = std::fs::read_dir(dossier)?.collect::<Result<_, _>>()?;
+    entrees.sort_by_key(std::fs::DirEntry::file_name);
+    for entree in entrees {
+        let chemin = entree.path();
+        let nom = entree.file_name();
+        let nom = nom.to_string_lossy();
+        if entree.file_type()?.is_dir() {
+            let ignore = nom.starts_with('.')
+                || matches!(&*nom, "node_modules" | "target" | "__pycache__")
+                || (nom == PAQUETS && dossier.join(LISTE_DES_PAQUETS).is_file())
+                || chemin.join("pyvenv.cfg").is_file();
+            if !ignore {
+                lister(&chemin, fichiers)?;
+            }
+        } else if chemin.extension().is_some_and(|x| x == "feron") {
+            fichiers.push(chemin);
+        }
+    }
+    Ok(())
+}
+
+struct Fichier {
+    chemin: PathBuf,
+    /// Dossiers où le programme peut chercher ses modules.
+    racines: Vec<PathBuf>,
+    source: Rc<Source>,
+    /// L'arbre, ou l'erreur qui empêche de le lire.
+    programme: Result<Bloc, Box<Erreur>>,
+    /// Noms fournis à tout programme.
+    fournis: HashSet<Rc<str>>,
+}
+
+/// Où se trouve un module.
+enum Lieu {
+    /// Écrit en Feron ; un dossier peut ne pas avoir de fichier.
+    Feron(Option<PathBuf>),
+    /// Écrit en Python, à côté du programme.
+    Local,
+    Inconnu,
+}
+
+impl Fichier {
+    fn lire(racine: &Path, chemin: PathBuf) -> Result<Self, String> {
+        let nom = chemin.strip_prefix(".").unwrap_or(&chemin);
+        let fourni = fournis::module(&chemin);
+        let texte = match fourni.and_then(|_| fournis::lire(&chemin).ok()) {
+            Some(octets) => String::from_utf8_lossy(&octets).into_owned(),
+            None => lire(&nom.to_string_lossy())?,
+        };
+        let source = Rc::new(Source {
+            nom: nom.display().to_string(),
+            texte,
+        });
+        let monde = Monde::nouveau(Contexte::nouveau(io::sink()));
+        let module = monde.module("__main__");
+        let mut globales = module.globales.borrow_mut();
+        let mut fournis: HashSet<Rc<str>> = globales.noms().map(Into::into).collect();
+        fournis.insert("__file__".into());
+        let natives = fourni.into_iter().flat_map(fournis::natives);
+        fournis.extend(natives.map(|(nom, _)| nom.into()));
+        let programme = crate::analyser(&source.texte)
+            .map(|mut programme| {
+                resoudre(&mut programme, &source, &mut globales);
+                programme
+            })
+            .map_err(Box::new);
+        // Le programme principal d'un projet peut être dans un sous-dossier.
+        let mut racines: Vec<PathBuf> = chemin
+            .ancestors()
+            .skip(1)
+            .take_while(|d| d.starts_with(racine))
+            .map(Path::to_path_buf)
+            .collect();
+        racines.reverse();
+        Ok(Self {
+            racines,
+            chemin,
+            source,
+            programme,
+            fournis,
+        })
+    }
+
+    fn situer(&self, module: &str) -> Lieu {
+        for racine in &self.racines {
+            match chercher(racine, module) {
+                // Un fichier ne s'importe pas lui-même.
+                Some(Some(fichier)) if fichier == self.chemin => {}
+                Some(fichier) => return Lieu::Feron(fichier),
+                None => {}
+            }
+        }
+        // Un paquet du projet cherche aussi ses modules dans ce dossier.
+        let paquets = self.chemin.parent().and_then(dossier_des_paquets);
+        if let Some(fichier) = paquets.and_then(|d| chercher(&d, module)) {
+            return Lieu::Feron(fichier);
+        }
+        let python = self.racines.iter().any(|racine| {
+            let base = module
+                .split('.')
+                .fold(racine.to_path_buf(), |p, m| p.join(m));
+            // Un module compilé s'appelle nom.cp313-win_amd64.pyd, par exemple.
+            let (Some(dossier), Some(nom)) = (base.parent(), base.file_name()) else {
+                return false;
+            };
+            let debut = format!("{}.", nom.to_string_lossy());
+            base.is_dir()
+                || std::fs::read_dir(dossier).is_ok_and(|entrees| {
+                    entrees.flatten().any(|e| {
+                        let nom = e.file_name();
+                        let nom = nom.to_string_lossy();
+                        nom.starts_with(&debut)
+                            && [".py", ".pyd", ".so"].iter().any(|x| nom.ends_with(x))
+                    })
+                })
+        });
+        match fournis::chemin(module) {
+            _ if python => Lieu::Local,
+            Some(fourni) => Lieu::Feron(Some(fourni)),
+            None => Lieu::Inconnu,
+        }
+    }
+
+    /// Modules Feron du dossier où `module` est cherché, pour proposer une
+    /// correction.
+    fn voisins(&self, module: &str) -> Vec<String> {
+        let parent = module.rsplit_once('.').map(|(parent, _)| parent);
+        let mut noms = Vec::new();
+        for racine in &self.racines {
+            let dossier = parent
+                .iter()
+                .flat_map(|p| p.split('.'))
+                .fold(racine.to_path_buf(), |p, m| p.join(m));
+            for entree in std::fs::read_dir(dossier).into_iter().flatten().flatten() {
+                let chemin = entree.path();
+                let Some(nom) = chemin.file_stem().map(|n| n.to_string_lossy()) else {
+                    continue;
+                };
+                let nom = match parent {
+                    Some(parent) => format!("{parent}.{nom}"),
+                    None => nom.into_owned(),
+                };
+                if chemin != self.chemin && matches!(self.situer(&nom), Lieu::Feron(_)) {
+                    noms.push(nom);
+                }
+            }
+        }
+        noms
+    }
+}
+
+/// Lit les fichiers, puis les modules Feron qu'ils importent.
+fn charger(racine: &Path, a_lire: Vec<PathBuf>) -> Result<Vec<Fichier>, String> {
+    let mut vus: HashSet<PathBuf> = a_lire.iter().cloned().collect();
+    let mut a_lire = VecDeque::from(a_lire);
+    let mut fichiers = Vec::new();
+    while let Some(chemin) = a_lire.pop_front() {
+        let fichier = Fichier::lire(racine, chemin)?;
+        let mut importes = Vec::new();
+        if let Ok(programme) = &fichier.programme {
+            parcourir(programme, &mut |vu, _| match vu {
+                Vu::Importe(module, _) => importes.push(module.to_string()),
+                Vu::ImporteNom(module, nom, _) => {
+                    importes.extend([module.to_string(), format!("{module}.{nom}")]);
+                }
+                _ => {}
+            });
+        }
+        for module in importes {
+            // `a.b` exécute aussi `a`.
+            let fins = module.match_indices('.').map(|(i, _)| i);
+            for fin in fins.chain([module.len()]) {
+                if let Lieu::Feron(Some(trouve)) = fichier.situer(&module[..fin]) {
+                    if vus.insert(trouve.clone()) {
+                        a_lire.push_back(trouve);
+                    }
+                }
+            }
+        }
+        fichiers.push(fichier);
+    }
+    Ok(fichiers)
+}
+
+/// D'où vient la valeur d'une variable du programme.
+#[derive(Clone, Copy)]
+enum Origine<'a> {
+    Fonction(&'a Definition),
+    Classe(&'a DefinitionClasse),
+    Module(&'a str),
+    /// `depuis module importer nom`
+    Depuis(&'a str, &'a str),
+    Autre,
+}
+
+/// Variables d'un fichier, au niveau du programme.
+struct Carte<'a> {
+    /// Les valeurs successives, dans l'ordre du texte.
+    origines: HashMap<&'a str, Vec<Origine<'a>>>,
+}
+
+impl<'a> Carte<'a> {
+    fn nouvelle(fichier: &'a Fichier) -> Option<Self> {
+        let programme = fichier.programme.as_ref().ok()?;
+        let mut origines: HashMap<&str, Vec<Origine>> = HashMap::new();
+        parcourir(programme, &mut |vu, _| {
+            if let Vu::Ecrite(variable, origine) = vu {
+                if matches!(variable.adresse, Adresse::Globale(_)) {
+                    origines.entry(&*variable.nom).or_default().push(origine);
+                }
+            }
+        });
+        Some(Self { origines })
+    }
+
+    /// Origine d'un nom qui n'a jamais qu'une seule valeur.
+    fn unique(&self, nom: &str) -> Option<Origine<'a>> {
+        match self.origines.get(nom)?.as_slice() {
+            [Origine::Module(m), suite @ ..]
+                if suite
+                    .iter()
+                    .all(|o| matches!(o, Origine::Module(autre) if autre == m)) =>
+            {
+                Some(Origine::Module(m))
+            }
+            [origine] => Some(*origine),
+            _ => None,
+        }
+    }
+}
+
+struct Projet<'a> {
+    fichiers: &'a [Fichier],
+    /// `None` pour un fichier illisible.
+    cartes: Vec<Option<Carte<'a>>>,
+    rangs: HashMap<PathBuf, usize>,
+    /// Variables qu'un fichier donne à un autre : `reglages.mode = 1`.
+    ajouts: HashSet<(usize, &'a str)>,
+}
+
+impl<'a> Projet<'a> {
+    fn noter_les_ajouts(&mut self) {
+        let mut ajouts = HashSet::new();
+        for (rang, fichier) in self.fichiers.iter().enumerate() {
+            let Ok(programme) = &fichier.programme else {
+                continue;
+            };
+            parcourir(programme, &mut |vu, _| {
+                if let Vu::AttributEcrit(objet, nom) = vu {
+                    // Le module peut avoir été importé dans une fonction :
+                    // toutes ses origines possibles comptent.
+                    for module in self.modules(rang, objet) {
+                        ajouts.insert((module, nom));
+                    }
+                }
+            });
+        }
+        self.ajouts = ajouts;
+    }
+
+    /// Fichiers que la variable peut désigner.
+    fn modules(&self, rang: usize, objet: &str) -> Vec<usize> {
+        let fichier = &self.fichiers[rang];
+        let mut trouves = Vec::new();
+        let Ok(programme) = &fichier.programme else {
+            return trouves;
+        };
+        parcourir(programme, &mut |vu, _| {
+            let module = match vu {
+                Vu::Ecrite(v, Origine::Module(m)) if &*v.nom == objet => m.to_string(),
+                Vu::Ecrite(v, Origine::Depuis(m, nom)) if &*v.nom == objet => format!("{m}.{nom}"),
+                _ => return,
+            };
+            if let Lieu::Feron(Some(chemin)) = fichier.situer(&module) {
+                trouves.extend(self.rangs.get(&chemin));
+            }
+        });
+        trouves
+    }
+
+    fn bilan(&self, python: ModulesPython) -> Bilan {
+        let mut bilan = Bilan {
+            fichiers: self
+                .fichiers
+                .iter()
+                .filter(|f| fournis::module(&f.chemin).is_none())
+                .count(),
+            ..Bilan::default()
+        };
+        // Python n'est lancé qu'une fois, pour tous les modules à la fois.
+        let mut inconnus = BTreeSet::new();
+        for fichier in self.fichiers {
+            self.imports(fichier, &mut |module, _, certain| {
+                if !certain {
+                    inconnus.insert(premier(module).to_string());
+                }
+            });
+        }
+        let trouves = if inconnus.is_empty() {
+            Some(HashSet::new())
+        } else {
+            python(&inconnus)
+        };
+        if trouves.is_none() {
+            bilan.ignores = inconnus.iter().cloned().collect();
+        }
+        for (rang, fichier) in self.fichiers.iter().enumerate() {
+            let mut erreurs = Vec::new();
+            if let Err(erreur) = &fichier.programme {
+                erreurs.push((**erreur).clone());
+            }
+            self.imports(fichier, &mut |module, e, certain| {
+                let absent = certain
+                    || trouves
+                        .as_ref()
+                        .is_some_and(|t| !t.contains(premier(module)));
+                if absent {
+                    erreurs.push(introuvable(fichier, module, certain, e));
+                }
+            });
+            self.noms(rang, &mut erreurs);
+            erreurs.sort_by_key(|e| (e.etendue.ligne, e.etendue.colonne));
+            bilan.fichiers_fautifs += usize::from(!erreurs.is_empty());
+            let source = &fichier.source;
+            let textes = erreurs
+                .iter()
+                .map(|e| e.afficher(&source.texte, &source.nom));
+            bilan.erreurs.extend(textes);
+        }
+        bilan
+    }
+
+    /// Signale les modules qui ne sont pas à côté du programme. Le dernier
+    /// argument est vrai s'ils manquent à coup sûr, faux s'il reste à les
+    /// demander à Python.
+    fn imports(&self, fichier: &Fichier, signaler: &mut dyn FnMut(&str, Etendue, bool)) {
+        let Ok(programme) = &fichier.programme else {
+            return;
+        };
+        parcourir(programme, &mut |vu, garde| {
+            let Vu::Importe(module, e) = vu else {
+                return;
+            };
+            if garde.import || !matches!(fichier.situer(module), Lieu::Inconnu) {
+                return;
+            }
+            match fichier.situer(premier(module)) {
+                // `outils` est un module Feron : `outils.absent` ne peut pas
+                // être une bibliothèque.
+                Lieu::Feron(_) if module.contains('.') => signaler(module, e, true),
+                Lieu::Inconnu => signaler(module, e, false),
+                _ => {}
+            }
+        });
+    }
+
+    fn noms(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
+        let fichier = &self.fichiers[rang];
+        let (Ok(programme), Some(carte)) = (&fichier.programme, &self.cartes[rang]) else {
+            return;
+        };
+        let connu = |nom: &str| {
+            carte.origines.contains_key(nom)
+                || fichier.fournis.contains(nom)
+                || self.ajouts.contains(&(rang, nom))
+        };
+        parcourir(programme, &mut |vu, garde| match vu {
+            Vu::Lue(v, e) => {
+                let globale = matches!(v.adresse, Adresse::Globale(_));
+                if globale && !garde.nom && !v.nom.starts_with('·') && !connu(&v.nom) {
+                    let noms = carte.origines.keys().copied();
+                    let noms = noms.chain(fichier.fournis.iter().map(|n| &**n));
+                    let locaux = garde.fonction.into_iter().flat_map(|d| &d.locales);
+                    let locaux = locaux.map(|n| &**n).filter(|n| !n.starts_with('·'));
+                    erreurs.push(nom_inconnu(&v.nom, noms.chain(locaux), e));
+                }
+            }
+            Vu::ImporteNom(module, nom, e) if !garde.import => {
+                erreurs.extend(self.membre_absent(fichier, module, nom, Genre::Import, e));
+            }
+            Vu::Membre(v, nom, e) if !garde.attribut => {
+                if let Some(module) = module_de(carte, v) {
+                    erreurs.extend(self.membre_absent(fichier, module, nom, Genre::Attribut, e));
+                }
+            }
+            Vu::Appel(v, membre, arguments, e) if !garde.type_ => {
+                if !matches!(v.adresse, Adresse::Globale(_)) {
+                    return;
+                }
+                let (nom, appelee) = match membre {
+                    None if !carte.origines.contains_key(&*v.nom) => {
+                        erreurs.extend(appel_fourni(&v.nom, arguments, e));
+                        return;
+                    }
+                    None => (&*v.nom, self.definition(rang, &v.nom, 0)),
+                    Some(membre) => {
+                        let module = module_de(carte, v).map(|m| fichier.situer(m));
+                        let Some(Lieu::Feron(Some(chemin))) = module else {
+                            return;
+                        };
+                        let Some(rang) = self.rangs.get(&chemin) else {
+                            return;
+                        };
+                        (membre, self.definition(*rang, membre, 0))
+                    }
+                };
+                erreurs.extend(match appelee {
+                    Some(Origine::Fonction(d)) => appel(nom, d, 0, arguments, e),
+                    Some(Origine::Classe(c)) => creation(nom, c, arguments, e),
+                    _ => None,
+                });
+            }
+            _ => {}
+        });
+    }
+
+    /// Fonction ou classe que le nom désigne, à travers les imports.
+    fn definition(&self, rang: usize, nom: &str, detours: usize) -> Option<Origine<'a>> {
+        // Deux modules peuvent s'importer l'un l'autre.
+        if detours > 8 || self.ajouts.iter().any(|(r, n)| *r == rang && *n == nom) {
+            return None;
+        }
+        match self.cartes[rang].as_ref()?.unique(nom)? {
+            Origine::Depuis(module, nom) => match self.fichiers[rang].situer(module) {
+                Lieu::Feron(Some(chemin)) => {
+                    self.definition(*self.rangs.get(&chemin)?, nom, detours + 1)
+                }
+                _ => None,
+            },
+            origine => Some(origine),
+        }
+    }
+
+    /// Erreur si le module Feron ne contient pas ce nom.
+    fn membre_absent(
+        &self,
+        fichier: &Fichier,
+        module: &str,
+        nom: &str,
+        genre: Genre,
+        e: Etendue,
+    ) -> Option<Erreur> {
+        let Lieu::Feron(chemin) = fichier.situer(module) else {
+            return None;
+        };
+        let sous_module = fichier.situer(&format!("{module}.{nom}"));
+        if nom.starts_with("__") || !matches!(sous_module, Lieu::Inconnu) {
+            return None;
+        }
+        let mut noms: Vec<&str> = Vec::new();
+        if let Some(chemin) = chemin {
+            let rang = *self.rangs.get(&chemin)?;
+            let natives = fournis::module(&chemin).into_iter();
+            noms.extend(natives.flat_map(fournis::natives).map(|(nom, _)| nom));
+            noms.extend(self.cartes[rang].as_ref()?.origines.keys());
+            noms.extend(self.ajouts.iter().filter(|a| a.0 == rang).map(|a| a.1));
+        }
+        if noms.contains(&nom) {
+            return None;
+        }
+        let message = format!("le module « {module} » ne contient pas « {nom} »");
+        let erreur = Erreur::nouvelle(genre, message, e);
+        Some(avec_proche(erreur, nom, noms.into_iter()))
+    }
+}
+
+fn premier(module: &str) -> &str {
+    module.split('.').next().unwrap_or(module)
+}
+
+fn module_de<'a>(carte: &Carte<'a>, v: &Variable) -> Option<&'a str> {
+    match (v.adresse, carte.unique(&v.nom)) {
+        (Adresse::Globale(_), Some(Origine::Module(module))) => Some(module),
+        _ => None,
+    }
+}
+
+fn avec_proche<'a>(erreur: Erreur, nom: &str, noms: impl Iterator<Item = &'a str>) -> Erreur {
+    match proche(nom, noms) {
+        Some(proche) => erreur.avec_aide(format!("vouliez-vous écrire « {proche} » ?")),
+        None => erreur,
+    }
+}
+
+fn introuvable(fichier: &Fichier, module: &str, certain: bool, e: Etendue) -> Erreur {
+    let message = format!("le module « {module} » est introuvable");
+    let erreur = Erreur::nouvelle(Genre::Import, message, e);
+    let voisins = fichier.voisins(module);
+    let erreur = avec_proche(erreur, module, voisins.iter().map(String::as_str));
+    if erreur.aide.is_some() {
+        return erreur;
+    }
+    let chemin = module.replace('.', "/");
+    erreur.avec_aide(if certain {
+        format!("créez {chemin}.feron")
+    } else {
+        format!(
+            "si c'est une bibliothèque, installez-la avec feron installer ; \
+             si c'est un module Feron, créez {chemin}.feron"
+        )
+    })
+}
+
+/// Vérifie l'appel d'une fonction fournie par Feron.
+fn appel_fourni(nom: &str, arguments: &Arguments, e: Etendue) -> Option<Erreur> {
+    let interne = Interne::TOUTES.into_iter().find(|i| i.nom() == nom)?;
+    // Python complète ces fonctions quand il est là.
+    if matches!(
+        interne,
+        Interne::Dictionnaire | Interne::Ouvrir | Interne::Attendre
+    ) || !arguments
+        .valeurs
+        .iter()
+        .all(|a| matches!(a, Argument::Simple(_)))
+    {
+        return None;
+    }
+    interne.verifier_nombre(arguments.valeurs.len(), e).err()
+}
+
+/// Vérifie la création d'un objet.
+fn creation(nom: &str, c: &DefinitionClasse, arguments: &Arguments, e: Etendue) -> Option<Erreur> {
+    // Une classe de base peut apporter son propre `__créer__`.
+    if !c.bases.valeurs.is_empty() {
+        return None;
+    }
+    let creer: Vec<&Definition> = c
+        .definition
+        .corps
+        .iter()
+        .filter_map(|i| match &i.action {
+            Action::Fonction(v, d) if &*v.nom == "__init__" => Some(&**d),
+            _ => None,
+        })
+        .collect();
+    match creer.as_slice() {
+        [d] if d.decorateurs.is_empty() => appel(nom, d, 1, arguments, e),
+        [] if !c.definition.locales.iter().any(|n| &**n == "__init__")
+            && arguments
+                .valeurs
+                .iter()
+                .any(|a| matches!(a, Argument::Simple(_) | Argument::Nomme(..))) =>
+        {
+            let message = format!("{nom}() n'attend aucune valeur");
+            Some(
+                Erreur::nouvelle(Genre::Type, message, e)
+                    .avec_aide("pour en recevoir, définissez : fonction __créer__(soi, ...):"),
+            )
+        }
+        _ => None,
+    }
+}
+
+/// Vérifie les valeurs données à une fonction du projet. `objet` vaut 1 si
+/// Feron donne lui-même la première.
+fn appel(
+    nom: &str,
+    d: &Definition,
+    objet: usize,
+    arguments: &Arguments,
+    e: Etendue,
+) -> Option<Erreur> {
+    let nom = nom_affiche(nom);
+    let mut positions = objet;
+    let mut nommes: Vec<&str> = Vec::new();
+    let (mut etoile, mut etoiles) = (false, false);
+    for argument in &arguments.valeurs {
+        match argument {
+            Argument::Simple(_) => positions += 1,
+            Argument::Nomme(n, _) => nommes.push(n),
+            Argument::Etoile(_) => etoile = true,
+            Argument::Etoiles(_) => etoiles = true,
+        }
+    }
+    let a_place = |place| d.parametres.iter().any(|p| p.place == place);
+    let normaux: Vec<_> = d
+        .parametres
+        .iter()
+        .filter(|p| p.place == Place::Normale)
+        .collect();
+    if normaux.len() < objet {
+        return None;
+    }
+    let mauvais = || {
+        let requis = normaux.iter().filter(|p| p.defaut.is_none()).count();
+        let (requis, nombre) = (requis.saturating_sub(objet), normaux.len() - objet);
+        let attendu = if requis == nombre {
+            nombre.to_string()
+        } else {
+            format!("de {requis} à {nombre}")
+        };
+        mauvais_nombre(nom, &attendu, nombre, positions - objet, e)
+    };
+    if positions > normaux.len() && !a_place(Place::Reste) {
+        return Some(mauvais());
+    }
+    let erreur = |message: String| Erreur::nouvelle(Genre::Type, message, e);
+    for n in &nommes {
+        if normaux.iter().take(positions).any(|p| &*p.nom == *n) {
+            return Some(erreur(format!("{nom}() reçoit deux fois « {n} »")));
+        }
+        let existe = d
+            .parametres
+            .iter()
+            .any(|p| &*p.nom == *n && matches!(p.place, Place::Normale | Place::Nommee));
+        if !existe && !a_place(Place::Options) {
+            let erreur = erreur(format!("{nom}() n'a pas de paramètre « {n} »"));
+            let noms = d.parametres.iter().map(|p| &*p.nom);
+            return Some(avec_proche(erreur, n, noms));
+        }
+    }
+    if etoile || etoiles {
+        return None;
+    }
+    let nommees = d.parametres.iter().filter(|p| p.place == Place::Nommee);
+    let manquants: Vec<String> = normaux
+        .iter()
+        .skip(positions)
+        .copied()
+        .chain(nommees)
+        .filter(|p| p.defaut.is_none() && !nommes.contains(&&*p.nom))
+        .map(|p| format!("« {} »", p.nom))
+        .collect();
+    if manquants.is_empty() {
+        None
+    } else if d.simple && nommes.is_empty() {
+        Some(mauvais())
+    } else {
+        Some(erreur(format!(
+            "{nom}() attend une valeur pour {}",
+            manquants.join(" et ")
+        )))
+    }
+}
+
+/// Ce que le parcours rencontre.
+enum Vu<'a> {
+    Ecrite(&'a Variable, Origine<'a>),
+    Lue(&'a Variable, Etendue),
+    /// `nom(...)` ou `nom.membre(...)`
+    Appel(&'a Variable, Option<&'a str>, &'a Arguments, Etendue),
+    /// `nom.membre`
+    Membre(&'a Variable, &'a str, Etendue),
+    /// `nom.membre = ...`
+    AttributEcrit(&'a str, &'a str),
+    Importe(&'a str, Etendue),
+    ImporteNom(&'a str, &'a str, Etendue),
+}
+
+/// Erreurs que le programme attend à cet endroit, et qu'il ne faut donc pas
+/// signaler : `essayer` avec `sauf ErreurNom`, par exemple.
+#[derive(Clone, Copy, Default)]
+struct Garde<'a> {
+    /// Fonction en cours, pour proposer les noms qu'elle connaît.
+    fonction: Option<&'a Definition>,
+    nom: bool,
+    type_: bool,
+    attribut: bool,
+    import: bool,
+}
+
+impl Garde<'_> {
+    /// Ajoute les classes d'erreurs nommées dans `e`.
+    fn avec(mut self, e: &Expression) -> Self {
+        match &e.noeud {
+            Noeud::Tuple(types) => types.iter().fold(self, |g, e| g.avec(e)),
+            Noeud::Nom(v) => {
+                match &*v.nom {
+                    "ErreurNom" | "NameError" => self.nom = true,
+                    "ErreurType" | "TypeError" => self.type_ = true,
+                    "ErreurAttribut" | "AttributeError" => self.attribut = true,
+                    "ErreurImport"
+                    | "ImportError"
+                    | "ModuleNotFoundError"
+                    | "Erreur"
+                    | "Exception" => self.import = true,
+                    _ => {}
+                }
+                self
+            }
+            Noeud::Attribut(_, nom) if matches!(&**nom, "ImportError" | "ModuleNotFoundError") => {
+                self.import = true;
+                self
+            }
+            _ => self,
+        }
+    }
+}
+
+type Voir<'v, 'a> = &'v mut dyn FnMut(Vu<'a>, Garde<'a>);
+
+fn parcourir<'a>(programme: &'a Bloc, voir: Voir<'_, 'a>) {
+    Parcours {
+        voir,
+        garde: Garde::default(),
+    }
+    .bloc(programme);
+}
+
+struct Parcours<'v, 'a> {
+    voir: Voir<'v, 'a>,
+    garde: Garde<'a>,
+}
+
+impl<'a> Parcours<'_, 'a> {
+    fn montrer(&mut self, vu: Vu<'a>) {
+        (self.voir)(vu, self.garde);
+    }
+
+    fn bloc(&mut self, instructions: &'a Bloc) {
+        for instruction in instructions {
+            self.action(&instruction.action, instruction.etendue);
+        }
+    }
+
+    fn action(&mut self, action: &'a Action, e: Etendue) {
+        match action {
+            Action::Expression(x) | Action::Retourner(Some(x)) | Action::Pourquoi(x) => {
+                self.expression(x);
+            }
+            Action::Toujours(v, d) => {
+                self.definition(d);
+                self.montrer(Vu::Ecrite(v, Origine::Autre));
+            }
+            Action::Affectation(c, x) => {
+                self.expression(x);
+                self.cible(c);
+            }
+            Action::Modifier(c, _, x) => {
+                if let Cible::Nom(v) = c {
+                    self.montrer(Vu::Lue(v, e));
+                }
+                self.expression(x);
+                // `total += 1` ne crée pas `total` au niveau du programme.
+                if !matches!(c, Cible::Nom(_)) {
+                    self.cible(c);
+                }
+            }
+            Action::Annotation(v, t, x) => {
+                self.expression(t);
+                if let Some(x) = x {
+                    self.expression(x);
+                }
+                self.montrer(Vu::Ecrite(v, Origine::Autre));
+            }
+            Action::Supprimer(cibles) => cibles.iter().for_each(|c| self.cible(c)),
+            Action::Si(branches, sinon) => {
+                for (condition, corps) in branches {
+                    self.expression(condition);
+                    self.bloc(corps);
+                }
+                if let Some(corps) = sinon {
+                    self.bloc(corps);
+                }
+            }
+            Action::TantQue(condition, corps) => {
+                self.expression(condition);
+                self.bloc(corps);
+            }
+            Action::Pour(c, x, corps) => {
+                self.expression(x);
+                self.cible(c);
+                self.bloc(corps);
+            }
+            Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
+            Action::Fonction(v, d) => {
+                self.definition(d);
+                let simple = d.decorateurs.is_empty();
+                self.montrer(Vu::Ecrite(
+                    v,
+                    if simple {
+                        Origine::Fonction(d)
+                    } else {
+                        Origine::Autre
+                    },
+                ));
+            }
+            Action::Classe(v, d) => {
+                self.arguments(&d.bases);
+                self.definition(&d.definition);
+                let simple = d.definition.decorateurs.is_empty();
+                self.montrer(Vu::Ecrite(
+                    v,
+                    if simple {
+                        Origine::Classe(d)
+                    } else {
+                        Origine::Autre
+                    },
+                ));
+            }
+            Action::Essayer(essai) => {
+                let avant = self.garde;
+                for sauf in &essai.saufs {
+                    match &sauf.types {
+                        Some(types) => self.garde = self.garde.avec(types),
+                        None => self.garde.import = true,
+                    }
+                }
+                self.bloc(&essai.corps);
+                self.garde = avant;
+                for sauf in &essai.saufs {
+                    if let Some(types) = &sauf.types {
+                        self.expression(types);
+                    }
+                    if let Some(v) = &sauf.nom {
+                        self.montrer(Vu::Ecrite(v, Origine::Autre));
+                    }
+                    self.bloc(&sauf.corps);
+                }
+                if let Some(corps) = &essai.finalement {
+                    self.bloc(corps);
+                }
+            }
+            Action::Avec(ressources, corps) => {
+                let avant = self.garde;
+                for (x, c) in ressources {
+                    self.expression(x);
+                    if let Some(c) = c {
+                        self.cible(c);
+                    }
+                }
+                // `avec soi.assertRaises(ErreurType):` attend aussi l'erreur.
+                for (x, _) in ressources {
+                    if let Noeud::Appel(_, a) | Noeud::Methode(_, _, _, a) = &x.noeud {
+                        for argument in &a.valeurs {
+                            if let Argument::Simple(x) = argument {
+                                self.garde = self.garde.avec(x);
+                            }
+                        }
+                    }
+                }
+                self.bloc(corps);
+                self.garde = avant;
+            }
+            Action::Importer(modules) => {
+                for m in modules {
+                    self.montrer(Vu::Importe(&m.module, m.etendue));
+                    let module = if m.renomme {
+                        &m.module
+                    } else {
+                        premier(&m.module)
+                    };
+                    self.montrer(Vu::Ecrite(&m.variable, Origine::Module(module)));
+                }
+            }
+            Action::Depuis(module, noms) => {
+                // Une ligne qui importe trois noms ne signale son module
+                // introuvable qu'une fois.
+                self.montrer(Vu::Importe(module, e));
+                for (nom, v) in noms {
+                    self.montrer(Vu::ImporteNom(module, nom, e));
+                    self.montrer(Vu::Ecrite(v, Origine::Depuis(module, nom)));
+                }
+            }
+            Action::Recolter(a, b) => {
+                self.expression(a);
+                if let Some(b) = b {
+                    self.expression(b);
+                }
+            }
+        }
+    }
+
+    fn definition(&mut self, d: &'a Definition) {
+        for e in d.decorateurs.iter().chain(&d.retour) {
+            self.expression(e);
+        }
+        for parametre in &d.parametres {
+            for e in [&parametre.defaut, &parametre.annotation]
+                .into_iter()
+                .flatten()
+            {
+                self.expression(e);
+            }
+        }
+        let avant = self.garde;
+        // Une compréhension appartient à la fonction qui l'entoure.
+        if matches!(d.sorte, Sorte::Fonction | Sorte::Asynchrone) {
+            self.garde.fonction = Some(d);
+        }
+        self.bloc(&d.corps);
+        self.garde = avant;
+    }
+
+    fn arguments(&mut self, a: &'a Arguments) {
+        for argument in &a.valeurs {
+            match argument {
+                Argument::Simple(e)
+                | Argument::Nomme(_, e)
+                | Argument::Etoile(e)
+                | Argument::Etoiles(e) => self.expression(e),
+            }
+        }
+    }
+
+    fn cible(&mut self, c: &'a Cible) {
+        match c {
+            Cible::Nom(v) => self.montrer(Vu::Ecrite(v, Origine::Autre)),
+            Cible::Element(objet, rang) => {
+                self.expression(objet);
+                self.expression(rang);
+            }
+            Cible::Attribut(objet, nom, _) => {
+                if let Noeud::Nom(v) = &objet.noeud {
+                    self.montrer(Vu::AttributEcrit(&v.nom, nom));
+                }
+                self.expression(objet);
+            }
+            Cible::Plusieurs(cibles, _) => cibles.iter().for_each(|c| self.cible(c)),
+        }
+    }
+
+    fn expression(&mut self, x: &'a Expression) {
+        let e = x.etendue;
+        match &x.noeud {
+            Noeud::Entier(_)
+            | Noeud::Decimal(_)
+            | Noeud::Texte(_)
+            | Noeud::Booleen(_)
+            | Noeud::Rien
+            | Noeud::Points
+            | Noeud::Parent(..) => {}
+            Noeud::Format(morceaux) => {
+                for morceau in morceaux {
+                    if let Morceau::Valeur(x, _) = morceau {
+                        self.expression(x);
+                    }
+                }
+            }
+            Noeud::Nom(v) => self.montrer(Vu::Lue(v, e)),
+            Noeud::Unaire(_, a) => self.expression(a),
+            Noeud::Attribut(a, nom) => {
+                if let Noeud::Nom(v) = &a.noeud {
+                    self.montrer(Vu::Membre(v, nom, e));
+                }
+                self.expression(a);
+            }
+            Noeud::Selon(s) => {
+                self.expression(&s.0);
+                self.expression(&s.1);
+                self.expression(&s.2);
+            }
+            Noeud::Binaire(_, a, b) | Noeud::Element(a, b) => {
+                self.expression(a);
+                self.expression(b);
+            }
+            Noeud::Comparaison(a, suites) => {
+                self.expression(a);
+                suites.iter().for_each(|(_, _, x)| self.expression(x));
+            }
+            Noeud::Appel(a, valeurs) => {
+                if let Noeud::Nom(v) = &a.noeud {
+                    self.montrer(Vu::Appel(v, None, valeurs, e));
+                }
+                self.expression(a);
+                self.arguments(valeurs);
+            }
+            Noeud::Methode(a, nom, _, valeurs) => {
+                if let Noeud::Nom(v) = &a.noeud {
+                    self.montrer(Vu::Membre(v, nom, e));
+                    self.montrer(Vu::Appel(v, Some(nom), valeurs, e));
+                }
+                self.expression(a);
+                self.arguments(valeurs);
+            }
+            Noeud::Tranche(bornes) => bornes.iter().flatten().for_each(|x| self.expression(x)),
+            Noeud::Comprehension(source, d) => {
+                self.expression(source);
+                self.definition(d);
+            }
+            Noeud::Anonyme(d) => self.definition(d),
+            Noeud::Liste(xs) | Noeud::Tuple(xs) => xs.iter().for_each(|x| self.expression(x)),
+            Noeud::Dictionnaire(paires) => {
+                for (cle, valeur) in paires {
+                    self.expression(cle);
+                    self.expression(valeur);
+                }
+            }
+        }
+    }
+}

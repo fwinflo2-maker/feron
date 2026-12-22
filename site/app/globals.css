@@ -52,9 +52,6 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .entete-accueil .cadre { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 80px; }
 .entete-accueil .logo { font-size: 22px; color: #fff; }
 .entete-accueil .logo svg { height: 34px; }
-.entete-accueil nav { display: flex; gap: clamp(12px, 3vw, 30px); }
-.entete-accueil a { display: inline-flex; align-items: center; min-height: 44px; font: 500 15px/1.4 var(--titres); color: #c9d3e2; text-decoration: none; }
-.entete-accueil a:hover { color: #fff; text-decoration: underline; }
 
 .bouton { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; padding: 10px 24px; border: 2px solid var(--bleu); border-radius: 10px; background: var(--bleu); color: #fff; font: 600 15.5px/1.3 var(--titres); text-decoration: none; transition: background .2s, border-color .2s; }
 .bouton:hover { background: var(--marine); border-color: var(--marine); }
@@ -463,14 +460,6 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .essai > pre { padding-right: 20px; padding-bottom: 12px; }
   .essai button { position: static; order: 1; align-self: flex-start; min-height: 44px; margin: 8px 0 16px 20px; }
   .essai-sortie { order: 2; }
-}
-@media (max-width: 640px) {
-  /* Ces liens restent dans la page et dans son pied. */
-  .entete-accueil a:is([data-lien="Installer"], [data-lien="GitHub"], [data-lien="Pourquoi"]) { display: none; }
-}
-@media (max-width: 440px) {
-  .entete-accueil a { font-size: 14px; }
-  .entete-accueil a[data-lien="Console"] { display: none; }
 }
 
 /* Page Pourquoi Feron */

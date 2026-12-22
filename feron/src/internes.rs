@@ -60,6 +60,38 @@ noms! {
         Attendre = "attendre",
         Ouvrir = "ouvrir",
         Quitter = "quitter",
+        // Fonctions des modules fournis, voir fournis.rs. Le point les tient à
+        // l'écart des noms qu'un programme peut écrire sans rien importer.
+        LireFichier = "fichiers.lire",
+        Lignes = "fichiers.lignes",
+        EcrireFichier = "fichiers.écrire",
+        AjouterFichier = "fichiers.ajouter",
+        Existe = "fichiers.existe",
+        EstDossier = "fichiers.est_dossier",
+        Taille = "fichiers.taille",
+        Lister = "fichiers.lister",
+        CreerDossier = "fichiers.créer_dossier",
+        Effacer = "fichiers.effacer",
+        CopierFichier = "fichiers.copier",
+        Renommer = "fichiers.renommer",
+        LireJson = "données.lire_json",
+        EcrireJson = "données.écrire_json",
+        LireCsv = "données.lire_csv",
+        EcrireCsv = "données.écrire_csv",
+        Horloge = "dates.horloge",
+        Secondes = "dates.secondes",
+        Nombre = "hasard.nombre",
+        Fraction = "hasard.fraction",
+        Graine = "hasard.graine",
+        Racine = "maths.racine",
+        Sinus = "maths.sinus",
+        Cosinus = "maths.cosinus",
+        Tangente = "maths.tangente",
+        Exponentielle = "maths.exponentielle",
+        Logarithme = "maths.logarithme",
+        Plancher = "maths.plancher",
+        Plafond = "maths.plafond",
+        Pgcd = "maths.pgcd",
     }
 }
 
@@ -102,11 +134,29 @@ impl Interne {
             | Self::Echouer
             | Self::Quitter => (0, 1),
             Self::Enumerer | Self::Ouvrir => (1, 2),
-            Self::EstUn => (2, 2),
+            Self::EstUn
+            | Self::EcrireFichier
+            | Self::AjouterFichier
+            | Self::CopierFichier
+            | Self::Renommer
+            | Self::Nombre
+            | Self::Pgcd => (2, 2),
+            Self::Horloge | Self::Secondes | Self::Fraction => (0, 0),
+            Self::Logarithme => (1, 2),
             Self::Intervalle => (1, 3),
             Self::Arrondir => (1, 2),
             _ => (1, 1),
         }
+    }
+
+    /// Erreur si `recu` valeurs ne peuvent pas convenir, avec ou sans Python.
+    pub(crate) fn verifier_nombre(self, recu: usize, e: Etendue) -> Result<(), Erreur> {
+        let (min, max) = self.arite();
+        // Pour un objet Python, Python accepte parfois plus de valeurs.
+        if self.pour_python() && recu > max {
+            return Ok(());
+        }
+        verifier_nombre(self.nom(), (min, max), recu, e)
     }
 
     /// Vrai si le nom désigne aussi un type, à écrire dans une annotation.
@@ -129,6 +179,8 @@ impl Interne {
             Self::Afficher => &["séparateur", "fin"],
             Self::Trier => &["clé", "inverse"],
             Self::Minimum | Self::Maximum => &["clé"],
+            Self::EcrireJson => &["retrait"],
+            Self::LireCsv | Self::EcrireCsv => &["séparateur"],
             _ => &[],
         }
     }
@@ -183,6 +235,14 @@ impl Methode {
             }
         };
         Some(methode.nom())
+    }
+
+    /// Vrai si la méthode change la liste ou le dictionnaire.
+    pub(crate) fn modifie(self) -> bool {
+        matches!(
+            self,
+            Self::Ajouter | Self::Inserer | Self::Retirer | Self::Inverser | Self::Trier
+        )
     }
 
     fn arite(self) -> (usize, usize) {
@@ -386,7 +446,7 @@ pub(crate) fn mauvais_nombre(
     )
 }
 
-fn attendu(nom: &str, quoi: &str, recu: &Valeur, e: Etendue) -> Erreur {
+pub(crate) fn attendu(nom: &str, quoi: &str, recu: &Valeur, e: Etendue) -> Erreur {
     Erreur::nouvelle(
         Genre::Type,
         format!("{nom}() attend {quoi}, pas {}", recu.article()),
@@ -394,11 +454,11 @@ fn attendu(nom: &str, quoi: &str, recu: &Valeur, e: Etendue) -> Erreur {
     )
 }
 
-fn erreur_de_valeur(message: impl Into<String>, e: Etendue) -> Erreur {
+pub(crate) fn erreur_de_valeur(message: impl Into<String>, e: Etendue) -> Erreur {
     Erreur::nouvelle(Genre::Valeur, message, e)
 }
 
-fn texte_produit(t: String, e: Etendue) -> Resultat<Valeur> {
+pub(crate) fn texte_produit(t: String, e: Etendue) -> Resultat<Valeur> {
     if t.len() > TEXTE_MAX {
         return Err(texte_trop_long(e).into());
     }
@@ -406,7 +466,7 @@ fn texte_produit(t: String, e: Etendue) -> Resultat<Valeur> {
 }
 
 /// Raccourcit un texte cité dans un message d'erreur.
-fn extrait(t: &str) -> String {
+pub(crate) fn extrait(t: &str) -> String {
     let debut: String = t.chars().take(30).collect();
     if debut.len() < t.len() {
         format!("{debut}...")
@@ -446,7 +506,7 @@ fn est_long(v: &Valeur) -> bool {
     }
 }
 
-fn tronquer(d: f64, e: Etendue) -> Result<i64, Erreur> {
+pub(crate) fn tronquer(d: f64, e: Etendue) -> Result<i64, Erreur> {
     // 2^63 est exact en décimal ; au-delà, la conversion perdrait la valeur.
     if (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&d) {
         Ok(d as i64)
@@ -499,7 +559,7 @@ fn arrondir(v: &Valeur, chiffres: Option<&Valeur>, e: Etendue) -> Resultat<Valeu
 }
 
 /// Retire une valeur facultative de la liste.
-fn option(nommes: &mut Vec<Nommee>, nom: &str) -> Option<Valeur> {
+pub(crate) fn option(nommes: &mut Vec<Nommee>, nom: &str) -> Option<Valeur> {
     let rang = nommes.iter().position(|(n, _)| &**n == nom)?;
     Some(nommes.remove(rang).1)
 }
@@ -551,7 +611,7 @@ impl Evaluateur {
     }
 
     /// Tous les éléments d'une collection.
-    fn elements(&mut self, v: &Valeur, qui: &str, e: Etendue) -> Resultat<Vec<Valeur>> {
+    pub(crate) fn elements(&mut self, v: &Valeur, qui: &str, e: Etendue) -> Resultat<Vec<Valeur>> {
         let mut elements = Vec::new();
         let mut parcours = self.parcours(v.clone(), qui, e)?;
         while let Some(v) = parcours.suivant(e)? {
@@ -570,6 +630,18 @@ impl Evaluateur {
             mut nommes,
         } = d;
         let arguments = &positions[..];
+        self.oublier_arguments();
+        if f == Interne::Attendre && self.monde.niveau.get() > 0 {
+            // Une autre tâche pourrait modifier les mêmes données pendant
+            // l'attente : les remettre effacerait aussi son travail.
+            return Err(Erreur::nouvelle(
+                Genre::Type,
+                "« attendre » ne s'emploie pas dans un bloc « tout ou rien »",
+                e,
+            )
+            .avec_aide("attendez le résultat avant le bloc, puis modifiez vos données dedans")
+            .into());
+        }
         if let Some(pont) = self.pont() {
             // `ouvrir` et `dictionnaire` acceptent ce que Python accepte.
             let python = match f {
@@ -807,6 +879,7 @@ impl Evaluateur {
                 }
                 Err(self.quitter(premier, e))
             }
+            _ => self.native(f, arguments, nommes, e),
         }
     }
 
@@ -834,7 +907,7 @@ impl Evaluateur {
         self.trier(valeurs, cle, inverse, e)
     }
 
-    fn ecrire(&mut self, texte: &str, e: Etendue) -> Resultat<()> {
+    pub(crate) fn ecrire(&mut self, texte: &str, e: Etendue) -> Resultat<()> {
         if let Some(pont) = self.pont() {
             return situe(pont.ecrire(texte), e);
         }
@@ -877,6 +950,10 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Option<Valeur>> {
         let arguments = &d.positions[..];
+        self.oublier_arguments();
+        if m.modifie() {
+            self.garder(objet, e)?;
+        }
         if m == Methode::Trier {
             let Valeur::Liste(l) = objet else {
                 return Ok(None);

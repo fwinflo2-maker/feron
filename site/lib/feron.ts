@@ -13,6 +13,8 @@ export type Resultat = {
 };
 
 export type Module = {
+  /** Heure de la page : millisecondes depuis 1970, et décalage local en minutes. */
+  regler_heure(ms: number, decalage: number): void;
   vider(): void;
   ecrire(octet: number): void;
   executer(): number;
@@ -21,6 +23,7 @@ export type Module = {
 
 /** Un appel complet : le texte entre, le JSON de l'interpréteur sort. */
 export function interpreter(feron: Module, source: string): Resultat {
+  feron.regler_heure(Date.now(), -new Date().getTimezoneOffset());
   feron.vider();
   for (const octet of new TextEncoder().encode(source)) feron.ecrire(octet);
   const json = new Uint8Array(feron.executer());

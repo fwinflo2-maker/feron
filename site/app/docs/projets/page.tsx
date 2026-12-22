@@ -52,6 +52,10 @@ feron principal.feron`}</Code>
         projet ou l'un de ses dossiers.
       </p>
 
+      <p>
+        Pour des modules écrits en Feron, voir <Link href="/docs/paquets">Partager un paquet Feron</Link>.
+      </p>
+
       <h2>Partager le projet</h2>
       <p>
         Partagez les fichiers <code>.feron</code> et <code>dependances.txt</code>, mais pas <code>.venv</code>, qui est

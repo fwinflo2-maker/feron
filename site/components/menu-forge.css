@@ -1,0 +1,51 @@
+/* Le menu de l'accueil : une petite forge. */
+.entete-accueil { position: relative; z-index: 5; }
+.entete-accueil .cadre { position: relative; }
+
+.forge-nav { position: relative; display: flex; gap: clamp(14px, 2.6vw, 30px); }
+.entete-accueil .forge-nav a { display: inline-flex; align-items: center; min-height: 44px; font: 500 15px/1.4 var(--titres); color: #c9d3e2; text-decoration: none; }
+.forge-nav a span { display: inline-block; white-space: pre; transition: color .25s calc(var(--i) * 28ms), transform .3s cubic-bezier(.3, 1.8, .5, 1) calc(var(--i) * 28ms), text-shadow .25s calc(var(--i) * 28ms); }
+.forge-nav a[data-vu] span { color: #ffd0a6; transform: translateY(-3px); text-shadow: 0 0 14px rgb(255 122 40 / .85); }
+
+/* La flamme du logo se déplace d'un lien à l'autre. */
+.braise { position: absolute; left: 0; bottom: -1px; width: var(--l); height: 2px; transform: translateX(var(--x)); background: linear-gradient(90deg, transparent, var(--braise-vive), transparent); opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.3, 1.3, .4, 1), width .45s, opacity .2s; }
+.chaude .braise { opacity: 1; }
+.braise svg { position: absolute; left: 50%; bottom: 0; width: 16px; margin-left: -8px; fill: var(--braise-vive); filter: drop-shadow(0 0 6px var(--braise)); transform-origin: 50% 100%; animation: vaciller .7s ease-in-out infinite alternate; }
+.braise i { position: absolute; bottom: 3px; left: 50%; width: 3px; height: 3px; border-radius: 50%; background: #ffd08a; opacity: 0; }
+.chaude .braise i { animation: etincelle 1.1s ease-out infinite; }
+.braise i:nth-of-type(1) { --dx: -22px; }
+.braise i:nth-of-type(2) { --dx: 17px; animation-delay: .35s !important; }
+.braise i:nth-of-type(3) { --dx: 30px; animation-delay: .7s !important; }
+@keyframes vaciller { to { transform: scale(.85, 1.2) rotate(6deg); } }
+@keyframes etincelle { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), -34px); opacity: 0; } }
+
+/* La ligne de Feron : hors du flux, rien ne bouge autour. */
+.echo { position: absolute; right: 0; top: calc(100% - 12px); margin: 0; pointer-events: none; font: 500 13px/1.5 var(--mono); font-variant-ligatures: none; white-space: nowrap; }
+.echo > span { display: inline-flex; gap: 16px; align-items: center; padding: 6px 12px; border-radius: 8px; background: rgb(10 23 48 / .92); border: 1px solid rgb(255 154 77 / .35); }
+.echo code { font: inherit; color: #e6eef8; animation: taper .45s steps(var(--n)) both; }
+.echo b { color: var(--braise-vive); font-weight: 600; }
+.echo em { font-style: normal; color: #a8e0b8; animation: surgir .25s .5s both; }
+@keyframes taper { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes surgir { from { opacity: 0; transform: translateX(-6px); } }
+
+/* Le foyer : tous les liens, sur téléphone. */
+.foyer-bouton, .foyer button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid rgb(255 154 77 / .5); border-radius: 10px; background: transparent; color: #fff; font: 600 14px var(--titres); cursor: pointer; }
+.foyer-bouton { display: none; }
+.foyer-bouton svg { width: 14px; fill: var(--braise-vive); }
+.foyer { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0 20px 32px; border: 0; overflow-y: auto; overscroll-behavior: contain; color: #fff; background: radial-gradient(120% 60% at 50% 108%, rgb(200 64 26 / .55), transparent 70%), var(--nuit); }
+.foyer[open] { animation: allumer .4s ease-out; }
+html:has(.foyer[open]) { overflow: hidden; }
+.foyer-tete { display: flex; align-items: center; justify-content: space-between; min-height: 80px; }
+.foyer nav { display: flex; flex-direction: column; }
+.entete-accueil .foyer nav a { display: block; padding: 14px 0; border-bottom: 1px solid rgb(255 255 255 / .1); text-decoration: none; animation: monter .45s cubic-bezier(.2, .9, .3, 1) calc(var(--i) * 60ms + 80ms) both; }
+.foyer strong { display: block; font: 750 clamp(1.7rem, 8vw, 2.4rem)/1.2 var(--titres); letter-spacing: -.02em; color: #fff; }
+.foyer a:active strong { color: var(--braise-vive); }
+.foyer code { display: block; margin-top: 4px; font: 500 12.5px/1.5 var(--mono); font-variant-ligatures: none; color: #a9bbd4; overflow-wrap: anywhere; }
+.foyer code b { color: var(--braise-vive); font-weight: 600; }
+@keyframes allumer { from { clip-path: circle(0 at calc(100% - 50px) 40px); } to { clip-path: circle(150% at calc(100% - 50px) 40px); } }
+@keyframes monter { from { opacity: 0; transform: translateY(26px); } }
+
+@media (max-width: 760px) {
+  .forge-nav, .echo { display: none; }
+  .foyer-bouton { display: inline-flex; }
+}

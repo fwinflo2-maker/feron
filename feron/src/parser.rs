@@ -203,6 +203,7 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Nom(_)) if self.est_asynchrone() => self.fonction(Vec::new())?,
             Some(TypeJeton::Nom(_)) if self.est_debut("classe") => self.classe(Vec::new())?,
             Some(TypeJeton::Nom(_)) if self.est_avec() => self.avec()?,
+            Some(TypeJeton::Nom(_)) if self.est_tout_ou_rien() => self.tout_ou_rien()?,
             _ => {
                 let action = self.simple()?;
                 match self.genre() {
@@ -246,6 +247,11 @@ impl<'a> Parser<'a> {
             }
             Some(TypeJeton::Mot(MotCle::Importer)) => self.importer(),
             Some(TypeJeton::Mot(MotCle::Depuis)) => self.depuis(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("toujours") => self.toujours(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("pourquoi") => {
+                self.pos += 1;
+                Ok(Action::Pourquoi(self.expression(TOUT)?))
+            }
             Some(TypeJeton::Nom(_)) if self.est_debut("supprimer") => {
                 self.pos += 1;
                 let mut cibles = Vec::new();
@@ -258,6 +264,65 @@ impl<'a> Parser<'a> {
             }
             _ => self.affectation(),
         }
+    }
+
+    fn est_tout_ou_rien(&self) -> bool {
+        matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "tout")
+            && matches!(self.plus_loin(1), Some(TypeJeton::Mot(MotCle::Ou)))
+            && matches!(self.plus_loin(2), Some(TypeJeton::Mot(MotCle::Rien)))
+            && matches!(self.plus_loin(3), Some(TypeJeton::Symbole(":")))
+    }
+
+    /// `toujours x = formule`. Dans une classe, la formule devient une
+    /// propriété de chaque objet, qu'elle désigne par « soi ».
+    fn toujours(&mut self) -> Result<Action, Erreur> {
+        self.pos += 1;
+        let nom = self.nom(
+            "nom attendu après « toujours »",
+            "écrivez : toujours x = ...",
+        )?;
+        if !self.passer("=") {
+            return Err(self
+                .erreur("« = » attendu après le nom")
+                .avec_aide(format!("écrivez : toujours {nom} = une formule")));
+        }
+        let ici = self.etendue();
+        let membre = self.directement_dans_classe;
+        let objet = self.objet.clone();
+        if membre {
+            self.objet = Some("soi".into());
+        }
+        let formule = self.valeurs();
+        self.objet = objet;
+        let mut definition = Definition {
+            nom: nom.clone(),
+            sorte: Sorte::Formule,
+            simple: true,
+            corps: vec![Instruction {
+                action: Action::Retourner(Some(formule?)),
+                etendue: ici,
+            }],
+            ..Definition::default()
+        };
+        if !membre {
+            return Ok(Action::Toujours(
+                Variable::nouvelle(&nom),
+                Rc::new(definition),
+            ));
+        }
+        definition.sorte = Sorte::Fonction;
+        definition.parametres.push(Parametre {
+            nom: "soi".into(),
+            place: Place::Normale,
+            defaut: None,
+            annotation: None,
+        });
+        let propriete = noeud(Noeud::Nom(Variable::nouvelle("propriété")), ici)?;
+        definition.decorateurs.push(propriete);
+        Ok(Action::Fonction(
+            Variable::nouvelle(&nom),
+            Rc::new(definition),
+        ))
     }
 
     fn est_asynchrone(&self) -> bool {
@@ -825,7 +890,17 @@ impl<'a> Parser<'a> {
 
     fn essayer(&mut self) -> Result<Action, Erreur> {
         self.pos += 1;
-        let corps = self.bloc("essayer")?;
+        self.essai("essayer")
+    }
+
+    fn tout_ou_rien(&mut self) -> Result<Action, Erreur> {
+        self.pos += 3;
+        self.essai("tout ou rien")
+    }
+
+    fn essai(&mut self, mot: &str) -> Result<Action, Erreur> {
+        let atomique = mot != "essayer";
+        let corps = self.bloc(mot)?;
         let mut saufs: Vec<Sauf> = Vec::new();
         while self.est_mot(MotCle::Sauf) {
             if saufs.last().is_some_and(|s| s.types.is_none()) {
@@ -867,13 +942,14 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
-        if saufs.is_empty() && finalement.is_none() {
+        if saufs.is_empty() && finalement.is_none() && !atomique {
             let erreur = self
                 .erreur("« sauf » attendu après le bloc « essayer »")
                 .avec_aide("écrivez sauf: puis ce qu'il faut faire en cas d'erreur");
             return Err(self.incomplete_a_la_fin(erreur));
         }
         Ok(Action::Essayer(Box::new(Essai {
+            atomique,
             corps,
             saufs,
             finalement,
@@ -1394,7 +1470,7 @@ impl<'a> Parser<'a> {
                 .avec_aide("alignez-le sur le « si » qu'il complète"),
             Some(TypeJeton::Mot(MotCle::Sauf)) => self
                 .erreur("« sauf » sans « essayer » au même niveau")
-                .avec_aide("alignez-le sur le « essayer » qu'il complète"),
+                .avec_aide("alignez-le sur le « essayer » ou le « tout ou rien » qu'il complète"),
             Some(TypeJeton::Mot(
                 m @ (MotCle::Si
                 | MotCle::Pour

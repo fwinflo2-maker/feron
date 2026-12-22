@@ -1,0 +1,151 @@
+{
+  "machine": "un ordinateur portable Intel Core i5-4300U, 8 Go de mémoire",
+  "systeme": "Windows 11",
+  "feron": "Feron 0.3.0",
+  "python": "Python 3.13.18",
+  "essais": 18,
+  "unites": {
+    "temps": "millisecondes",
+    "memoire": "mébioctets"
+  },
+  "series": [
+    {
+      "systeme": "Windows-11-10.0.26300-SP0",
+      "processeur": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
+      "feron": "Feron 0.3.0",
+      "python": "Python 3.13.18",
+      "essais": 9,
+      "programmes": {
+        "bonjour": {
+          "feron": {
+            "mediane": 43.3,
+            "minimum": 38,
+            "memoire": 4.9
+          },
+          "python": {
+            "mediane": 80.7,
+            "minimum": 73.8,
+            "memoire": 11.2
+          }
+        },
+        "boucle": {
+          "feron": {
+            "mediane": 583.1,
+            "minimum": 553.8,
+            "memoire": 4.9
+          },
+          "python": {
+            "mediane": 864.4,
+            "minimum": 671.2,
+            "memoire": 11.2
+          }
+        },
+        "fibonacci": {
+          "feron": {
+            "mediane": 387.6,
+            "minimum": 246,
+            "memoire": 5
+          },
+          "python": {
+            "mediane": 243,
+            "minimum": 142.7,
+            "memoire": 11.3
+          }
+        },
+        "premiers": {
+          "feron": {
+            "mediane": 784.9,
+            "minimum": 363.8,
+            "memoire": 14.1
+          },
+          "python": {
+            "mediane": 1652.9,
+            "minimum": 518.6,
+            "memoire": 16
+          }
+        },
+        "textes": {
+          "feron": {
+            "mediane": 2449.5,
+            "minimum": 1096.7,
+            "memoire": 5.1
+          },
+          "python": {
+            "mediane": 1919.2,
+            "minimum": 819.9,
+            "memoire": 11.4
+          }
+        }
+      }
+    },
+    {
+      "systeme": "Windows-11-10.0.26300-SP0",
+      "processeur": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
+      "feron": "Feron 0.3.0",
+      "python": "Python 3.13.18",
+      "essais": 9,
+      "programmes": {
+        "bonjour": {
+          "feron": {
+            "mediane": 45.9,
+            "minimum": 36.1,
+            "memoire": 4.9
+          },
+          "python": {
+            "mediane": 139.2,
+            "minimum": 99.1,
+            "memoire": 11.2
+          }
+        },
+        "boucle": {
+          "feron": {
+            "mediane": 697.6,
+            "minimum": 654.7,
+            "memoire": 4.9
+          },
+          "python": {
+            "mediane": 863.1,
+            "minimum": 796.9,
+            "memoire": 11.2
+          }
+        },
+        "fibonacci": {
+          "feron": {
+            "mediane": 272.4,
+            "minimum": 239.8,
+            "memoire": 5
+          },
+          "python": {
+            "mediane": 176.7,
+            "minimum": 162.9,
+            "memoire": 11.3
+          }
+        },
+        "premiers": {
+          "feron": {
+            "mediane": 409.8,
+            "minimum": 352.9,
+            "memoire": 14.1
+          },
+          "python": {
+            "mediane": 607.7,
+            "minimum": 420,
+            "memoire": 16
+          }
+        },
+        "textes": {
+          "feron": {
+            "mediane": 1039.3,
+            "minimum": 880.2,
+            "memoire": 5.1
+          },
+          "python": {
+            "mediane": 793.1,
+            "minimum": 646.8,
+            "memoire": 11.4
+          }
+        }
+      }
+    }
+  ]
+}

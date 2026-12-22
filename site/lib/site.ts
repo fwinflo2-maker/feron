@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 
 /**
  * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
@@ -28,12 +28,15 @@ export const DOCS = [
   { groupe: "Langage", href: "/docs/exceptions", titre: "Gérer les erreurs" },
   { groupe: "Langage", href: "/docs/avec", titre: "Le bloc avec" },
   { groupe: "Langage", href: "/docs/modules", titre: "Modules et paquets" },
+  { groupe: "Langage", href: "/docs/bibliotheque", titre: "Modules fournis avec Feron" },
+  { groupe: "Langage", href: "/docs/pourquoi", titre: "Expliquer, suivre, annuler" },
   { groupe: "Bibliothèques Python", href: "/docs/python", titre: "Utiliser une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-exemples", titre: "Choisir une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-echanges", titre: "Échanges et limites" },
   { groupe: "Bibliothèques Python", href: "/docs/fichiers", titre: "Lire et écrire des fichiers" },
   { groupe: "Bibliothèques Python", href: "/docs/asynchrone", titre: "Programmes asynchrones" },
   { groupe: "Projets et outils", href: "/docs/projets", titre: "Créer un projet" },
+  { groupe: "Projets et outils", href: "/docs/paquets", titre: "Partager un paquet Feron" },
   { groupe: "Projets et outils", href: "/docs/commandes", titre: "La commande feron" },
   { groupe: "Guides pratiques", href: "/docs/guides/donnees", titre: "Analyser des données" },
   { groupe: "Guides pratiques", href: "/docs/guides/graphiques", titre: "Tracer un graphique" },
@@ -49,8 +52,62 @@ export const DOCS = [
   { groupe: "Référence", href: "/docs/grammaire", titre: "Grammaire et limites" },
   { groupe: "Référence", href: "/docs/glossaire", titre: "Glossaire" },
   { groupe: "Le projet Feron", href: "/docs/architecture", titre: "Architecture" },
+  { groupe: "Le projet Feron", href: "/docs/vision", titre: "Vision" },
+  { groupe: "Le projet Feron", href: "/docs/mesures", titre: "Mesures" },
   { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
   { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
+];
+
+/** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */
+export const FICHIERS = [
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 19 },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 26 },
+  { id: "mac", systeme: "macOS", detail: "Puce Apple", nom: `feron-${VERSION}-macos-arm64.tar.gz`, poids: 24 },
+  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, poids: 23 },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 32 },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 28 },
+].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${VERSION}/${f.nom}` }));
+
+/**
+ * Les cinq générations : une direction, pas un bilan. Seule la première est en
+ * cours ; les phases ci-dessous en donnent le détail.
+ */
+export const GENERATIONS = [
+  {
+    nom: "Consolidation",
+    titre: "Un langage sur lequel compter.",
+    texte: "Stabiliser la syntaxe, atteindre la version 1 et publier des mesures que chacun peut refaire.",
+    critere: "Un programme écrit pour la version 1 fonctionne encore dans les suivantes.",
+    encours: true,
+  },
+  {
+    nom: "Autonomie",
+    titre: "Moins de dépendances.",
+    texte: "Compléter la bibliothèque de Feron : après les fichiers, les dates et les paquets, le réseau.",
+    critere: "Lire un fichier ou interroger un service web sans démarrer Python.",
+    encours: false,
+  },
+  {
+    nom: "Innovation",
+    titre: "Un moteur qui va plus loin.",
+    texte: "Compiler les programmes, vérifier les types, exécuter plusieurs tâches à la fois, expliquer d'où vient un résultat.",
+    critere: "Un gain mesuré et publié sur chacun de ces points.",
+    encours: false,
+  },
+  {
+    nom: "Écosystème",
+    titre: "Un langage que d'autres construisent.",
+    texte: "Extensions pour les éditeurs, débogueur, paquets partagés, contributions de tous les pays.",
+    critere: "Des projets utiles, maintenus par d'autres que l'auteur du langage.",
+    encours: false,
+  },
+  {
+    nom: "Compétition internationale",
+    titre: "Se mesurer aux langages établis.",
+    texte: "Choisir des domaines précis, y comparer Feron aux meilleurs et montrer les résultats, bons ou mauvais.",
+    critere: "Au moins un domaine où choisir Feron se justifie par des chiffres.",
+    encours: false,
+  },
 ];
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
@@ -100,6 +157,9 @@ export const MOTS_CLES: [feron: string, python: string, role: string][] = [
   ["importer ... comme", "import ... as", "Charger un module"],
   ["depuis ... importer", "from ... import", "Prendre des noms dans un module"],
   ["supprimer", "del", "Effacer une variable ou un élément"],
+  ["toujours x = formule", "", "Garder une valeur à jour"],
+  ["tout ou rien", "", "Annuler un bloc qui échoue"],
+  ["pourquoi", "", "Expliquer d'où vient une valeur"],
   ["et / ou / non", "and / or / not", "Combiner des conditions"],
   ["dans", "in", "Tester une appartenance"],
   ["vrai / faux", "True / False", "Les deux booléens"],

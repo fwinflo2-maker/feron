@@ -12,6 +12,7 @@ pub mod commande;
 pub mod erreurs;
 pub mod eval;
 pub mod format;
+pub mod fournis;
 pub mod internes;
 pub mod lexer;
 pub mod monde;
@@ -19,8 +20,11 @@ mod objets;
 mod operations;
 pub mod parser;
 pub mod portee;
+mod raisons;
 pub mod repl;
+mod retour;
 pub mod valeurs;
+pub mod verification;
 
 /// Pile à réserver au fil qui appelle l'interpréteur, en octets.
 ///
@@ -116,7 +120,18 @@ impl Session {
             let mut globales = principal.globales.borrow_mut();
             portee::resoudre(&mut programme, &source, &mut globales);
         });
-        Evaluateur::nouveau(self.monde.clone(), self.principal.clone()).programme(&programme)
+        if raisons::demandees(&source.texte) {
+            self.monde.observer.set(true);
+        }
+        let mut evaluateur = Evaluateur::nouveau(self.monde.clone(), self.principal.clone());
+        evaluateur.suivre(&source);
+        evaluateur.programme(&programme)
+    }
+
+    /// Suit l'histoire de toutes les valeurs, pour répondre à un `pourquoi`
+    /// qui viendrait plus tard.
+    pub fn observer(&self) {
+        self.monde.observer.set(true);
     }
 
     /// Forme d'une valeur dans la console.
@@ -170,6 +185,7 @@ impl Drop for Session {
             std::mem::forget(self.principal.clone());
             return;
         }
+        self.monde.histoires.borrow_mut().vider();
         let modules = std::mem::take(&mut *self.monde.modules.borrow_mut());
         for module in modules.values().chain([&self.principal]) {
             let valeurs = std::mem::take(&mut module.globales.borrow_mut().valeurs);

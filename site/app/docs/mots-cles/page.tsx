@@ -18,7 +18,7 @@ export default function MotsCles() {
       <p className="chapo">Les mots qui structurent un programme, avec leur équivalent Python.</p>
       <Tableau
         titres={["Feron", "Python", "Rôle"]}
-        lignes={MOTS_CLES.map(([feron, python, role]) => ["`" + feron + "`", "`" + python + "`", role])}
+        lignes={MOTS_CLES.map(([feron, python, role]) => ["`" + feron + "`", python ? "`" + python + "`" : "Aucun", role])}
       />
       <p>
         <code>sinon si</code> et <code>tant que</code> s'écrivent en deux mots mais forment un seul mot-clé. Tous
@@ -32,8 +32,8 @@ continuer fonction   retourner  importer   depuis     comme      essayer
 sauf      vrai       faux       rien       et         ou         non`}</Code>
       <h3>Les mots réservés à leur place seulement</h3>
       <p>
-        <code>classe</code>, <code>avec</code>, <code>supprimer</code>, <code>finalement</code>, <code>asynchrone</code>{" "}
-        et <code>attendre</code> ne sont des mots du langage qu'au début de leur construction. Ailleurs, ce sont des noms
+        <code>classe</code>, <code>avec</code>, <code>supprimer</code>, <code>finalement</code>, <code>asynchrone</code>,{" "}
+        <code>attendre</code>, <code>toujours</code>, <code>pourquoi</code> et <code>tout ou rien</code> ne sont des mots du langage qu'au début de leur construction. Ailleurs, ce sont des noms
         ordinaires : une école peut avoir une variable <code>classe</code>.
       </p>
       <Essai>{'classe = "sixième"\nafficher("Élèves de", classe)\n\nclasse École:\n    niveau = classe\n\nÉcole.niveau'}</Essai>

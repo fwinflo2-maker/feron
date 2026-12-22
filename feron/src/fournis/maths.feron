@@ -1,0 +1,37 @@
+# Les mathématiques de Feron. Les fonctions de calcul sont écrites en Rust.
+
+pi = 3.141592653589793
+e = 2.718281828459045
+
+
+fonction factorielle(n):
+    si n < 0:
+        échouer(ErreurValeur("factorielle() attend un entier positif ou nul"))
+    produit = 1
+    pour i dans intervalle(2, n + 1):
+        produit = produit * i
+    retourner produit
+
+
+fonction moyenne(valeurs):
+    valeurs = liste(valeurs)
+    si longueur(valeurs) == 0:
+        échouer(ErreurValeur("moyenne() d'une collection vide"))
+    retourner somme(valeurs) / longueur(valeurs)
+
+
+fonction médiane(valeurs):
+    valeurs = trier(valeurs)
+    si longueur(valeurs) == 0:
+        échouer(ErreurValeur("médiane() d'une collection vide"))
+    milieu = longueur(valeurs) // 2
+    si longueur(valeurs) % 2 == 1:
+        retourner valeurs[milieu]
+    retourner (valeurs[milieu - 1] + valeurs[milieu]) / 2
+
+
+# Écart type de toutes les valeurs, et non d'un échantillon.
+fonction écart_type(valeurs):
+    valeurs = liste(valeurs)
+    centre = moyenne(valeurs)
+    retourner racine(somme([(v - centre) ** 2 pour v dans valeurs]) / longueur(valeurs))

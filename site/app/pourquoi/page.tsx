@@ -229,7 +229,7 @@ export default async function Pourquoi() {
                       <code>{feron}</code>
                     </td>
                     <td>
-                      <code>{python}</code>
+                      {python ? <code>{python}</code> : "Aucun"}
                     </td>
                     <td>{role}</td>
                   </tr>
@@ -256,7 +256,10 @@ export default async function Pourquoi() {
             </div>
             <div>
               <dt>Vous cherchez avant tout la vitesse</dt>
-              <dd>Aucune mesure n'est publiée pour l'instant, et ce site n'en suggère aucune.</dd>
+              <dd>
+                Feron démarre vite, mais ses appels de fonction restent plus lents que ceux de Python. Nos{" "}
+                <Link href="/docs/mesures">mesures</Link> montrent les deux.
+              </dd>
             </div>
           </dl>
         </section>

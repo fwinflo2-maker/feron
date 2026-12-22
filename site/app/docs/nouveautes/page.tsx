@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { VERSION } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Notes de version",
@@ -13,7 +12,31 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
-      <h2>Feron {VERSION}, décembre 2026</h2>
+      <h2>Feron 0.4.0, décembre 2026</h2>
+      <p>Feron explique ses résultats, et apporte ses propres modules et paquets. La syntaxe peut encore changer avant la version 1.</p>
+      <h3>Langage</h3>
+      <ul>
+        <li>
+          <Link href="/docs/pourquoi">Trois instructions</Link> : <code>pourquoi</code> explique une valeur,{" "}
+          <code>toujours</code> garde une formule à jour, <code>tout ou rien</code> annule une opération ratée.
+        </li>
+        <li>
+          <Link href="/docs/bibliotheque">Cinq modules fournis</Link>, sans Python : <code>fichiers</code>,{" "}
+          <code>données</code>, <code>dates</code>, <code>hasard</code> et <code>maths</code>.
+        </li>
+      </ul>
+      <h3>Outils</h3>
+      <ul>
+        <li>
+          <Link href="/docs/paquets">Des paquets écrits en Feron</Link>, partagés par un dossier ou un dépôt Git, avec{" "}
+          <code>feron paquet</code>.
+        </li>
+        <li>
+          <Link href="/docs/commandes">feron verifier</Link> cherche les erreurs d'un projet sans l'exécuter.
+        </li>
+      </ul>
+
+      <h2>Feron 0.3.0, décembre 2026</h2>
       <p>Les classes, les modules et les bibliothèques Python.</p>
       <h3>Langage</h3>
       <ul>
@@ -136,10 +159,8 @@ export default function Nouveautes() {
         </li>
       </ul>
 
-      <h2>Prochaine version</h2>
       <p>
-        Un langage stabilisé, des essais sur chaque système et un comparatif de vitesse. Voir la{" "}
-        <Link href="/docs/feuille-de-route">feuille de route</Link>.
+        La suite est dans la <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
     </>
   );

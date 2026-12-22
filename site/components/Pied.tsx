@@ -45,7 +45,7 @@ const COLONNES: { besoin: string; liens: Lien[] }[] = [
   {
     besoin: "Suivre le projet",
     liens: [
-      ...docs("nouveautes", "feuille-de-route", "architecture"),
+      ...docs("vision", "feuille-de-route", "mesures", "architecture", "nouveautes"),
       { href: "/#createur", titre: "Créateur" },
       { href: DEPOT, titre: "Code source sur GitHub" },
       { href: `${DEPOT}/issues`, titre: "Signaler un problème" },

@@ -5,6 +5,7 @@
 //! côté de l'exécutable.
 
 use feron::commande::signaler;
+use std::collections::{BTreeSet, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -42,6 +43,23 @@ except ImportError as e:
 sys.exit(module.lancer(sys.argv[2:]))
 "#;
 
+/// Écrit ceux des modules demandés que Python trouve. Dans le doute, un module
+/// compte comme trouvé.
+const RECHERCHE: &str = r#"
+import sys
+if sys.path and sys.path[0] == "":
+    del sys.path[0]
+from importlib.util import find_spec
+sys.stdout.reconfigure(encoding="utf-8")
+for nom in sys.argv[1:]:
+    try:
+        trouve = find_spec(nom) is not None
+    except Exception:
+        trouve = True
+    if trouve:
+        print(nom)
+"#;
+
 /// Un interpréteur Python et ce qu'il faut écrire après son nom.
 pub struct Python {
     pub executable: PathBuf,
@@ -71,6 +89,24 @@ impl Python {
             .ok()?;
         let texte = String::from_utf8_lossy(&sortie.stdout).trim().to_string();
         sortie.status.success().then_some(texte)
+    }
+
+    /// Modules que Python sait trouver parmi ceux-ci. Il les cherche sans les
+    /// exécuter.
+    pub fn connus(&self, modules: &BTreeSet<String>) -> Option<HashSet<String>> {
+        // Sans l'option -I : elle cacherait les bibliothèques installées pour
+        // l'utilisateur, que le programme voit.
+        let sortie = self
+            .commande()
+            .args(["-c", RECHERCHE])
+            .args(modules)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        let texte = String::from_utf8(sortie.stdout).ok()?;
+        let trouves = texte.lines().map(str::to_string).collect();
+        sortie.status.success().then_some(trouves)
     }
 }
 

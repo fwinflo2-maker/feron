@@ -307,8 +307,10 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<()> {
         if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
+            self.garder(objet, e)?;
             return situe(pont.changer_element(objet, r, Some(&valeur)), e);
         }
+        self.garder(objet, e)?;
         if let (Valeur::Liste(l), Valeur::Tranche(bornes)) = (objet, r) {
             let mut nouvelles = Vec::new();
             let mut parcours = self.parcours(valeur, "pour", e)?;
@@ -355,8 +357,10 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<()> {
         if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
+            self.garder(objet, e)?;
             return situe(pont.changer_element(objet, r, None), e);
         }
+        self.garder(objet, e)?;
         let retirees: Vec<Valeur> = match (objet, r) {
             (Valeur::Liste(l), Valeur::Tranche(bornes)) => {
                 let (a, b) = simple(bornes, l.0.borrow().len(), e)?;
@@ -495,9 +499,11 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Valeur> {
         if let (Some(pont), true) = (self.pont(), a.est_ailleurs() || b.est_ailleurs()) {
+            self.garder_si_possible(&a, e)?;
             return situe(pont.binaire(op, &a, &b, true), e);
         }
         if let (OpBinaire::Plus, Valeur::Liste(l), Valeur::Liste(ajout)) = (op, &a, &b) {
+            self.garder(&a, e)?;
             let ajout = ajout.0.borrow().clone();
             if l.0.borrow().len() + ajout.len() > ELEMENTS_MAX {
                 return Err(trop_d_elements(e).into());

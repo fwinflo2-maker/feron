@@ -2,7 +2,9 @@
 
    Les mots entre guillemets sont des mots-clés, sauf ceux-ci, qui restent
    des noms ordinaires ailleurs qu'à la place montrée ici :
-     classe, avec, supprimer   devant un nom, en début d'instruction ;
+     classe, avec, supprimer,
+     toujours, pourquoi        devant un nom, en début d'instruction ;
+     tout                      dans « tout ou rien : », en début d'instruction ;
      asynchrone                devant « fonction », en début d'instruction ;
      attendre                  devant un nom ;
      finalement                devant « : », après un bloc essayer ou sauf ;
@@ -12,7 +14,7 @@
 programme    = { NOUVELLE_LIGNE | instruction } ;
 
 instruction  = simple NOUVELLE_LIGNE
-             | si | tant_que | pour | essayer | avec
+             | si | tant_que | pour | essayer | tout_ou_rien | avec
              | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) ;
 
 simple       = expression
@@ -20,6 +22,8 @@ simple       = expression
              | cible operation "=" valeurs            (* sans espace : += *)
              | NOM ":" expression [ "=" valeurs ]     (* type indicatif *)
              | "supprimer" cible { "," cible }
+             | "toujours" NOM "=" valeurs             (* formule relue à chaque usage *)
+             | "pourquoi" expression                 (* commence par un nom *)
              | "retourner" [ valeurs ]                (* dans une fonction *)
              | "arrêter" | "continuer"                (* dans une boucle *)
              | importer | depuis ;
@@ -56,6 +60,8 @@ essayer      = "essayer" bloc { sauf } [ "finalement" bloc ] ;
 sauf         = "sauf" [ valeurs ] [ "comme" NOM ] bloc ;
                (* ? « sauf » sans classe d'erreur est le dernier ? ;
                   ? « valeurs » commence par un nom ou une parenthèse ? *)
+
+tout_ou_rien = "tout" "ou" "rien" bloc { sauf } [ "finalement" bloc ] ;
 
 avec         = "avec" ressource { "," ressource } bloc ;
 ressource    = expression [ "comme" cible ] ;

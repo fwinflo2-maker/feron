@@ -177,6 +177,13 @@ impl Pont for AccesPython {
         })
     }
 
+    fn copiable(&self, v: &Valeur) -> Resultat<bool> {
+        avec(|py| {
+            let o = vers_python(py, v)?;
+            outils(py).copiable.bind(py).call1((o,))?.is_truthy()
+        })
+    }
+
     fn vrai(&self, v: &Valeur) -> Resultat<bool> {
         avec(|py| vers_python(py, v)?.is_truthy())
     }

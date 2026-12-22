@@ -145,8 +145,9 @@ export function Braises({ depart }: { depart: string }) {
     peindre(true);
     let largeur = toile.current!.clientWidth;
     const taille = new ResizeObserver(() => {
-      if (toile.current!.clientWidth === largeur) return;
-      largeur = toile.current!.clientWidth;
+      // En quittant la page, la toile disparaît avant l'observateur.
+      if (!toile.current || toile.current.clientWidth === largeur) return;
+      largeur = toile.current.clientWidth;
       peindre(false);
     });
     taille.observe(toile.current!);

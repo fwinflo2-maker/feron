@@ -9,7 +9,7 @@ const MOTS = {
     "if elif else for in while break continue def return import as from try except finally with class lambda del raise async await True False None and or not",
 };
 // Ces mots ne sont réservés qu'en tête d'instruction : `classe = 3` reste permis.
-const EN_TETE = new Set("classe avec finalement supprimer asynchrone".split(" "));
+const EN_TETE = new Set("classe avec finalement supprimer asynchrone toujours pourquoi".split(" "));
 const FONCTIONS = new Set(
   (
     "print afficher demander longueur type entier décimal texte booléen liste tuple intervalle minimum maximum somme " +
@@ -17,7 +17,7 @@ const FONCTIONS = new Set(
   ).split(" "),
 );
 const MORCEAUX =
-  /(#.*)|((?<![\p{L}\p{N}_])[fFrR]{0,2}(?:"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gu;
+  /(#.*)|((?<![\p{L}\p{N}_])[fFrR]{0,2}(?:"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|tout[ \t]+ou[ \t]+rien(?=[ \t]*:)|[\p{L}_][\p{L}\p{N}_]*)/gu;
 
 function ouvreInstruction(code: string, debut: number, mot: string) {
   const ligne = code.slice(code.lastIndexOf("\n", debut - 1) + 1, debut);
@@ -39,7 +39,7 @@ export function colorer(code: string, langue: Langue): ReactNode[] {
         : nombre
           ? "c-num"
           : mots.has(texte) ||
-              /^tant\s/.test(texte) ||
+              /^(tant|tout)\s/.test(texte) ||
               (langue === "feron" && EN_TETE.has(texte) && ouvreInstruction(code, m.index, texte)) ||
               (langue === "feron" && texte === "attendre" && /^ +[\p{L}_]/u.test(code.slice(m.index + texte.length)))
             ? "c-mot"

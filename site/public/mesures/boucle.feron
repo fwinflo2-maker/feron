@@ -1,0 +1,5 @@
+total = 0
+pour n dans intervalle(3000000):
+    si n % 3 == 0:
+        total = total + n
+afficher(total)

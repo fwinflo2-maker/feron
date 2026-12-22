@@ -49,6 +49,9 @@ pub enum Valeur {
     /// Fonction d'une classe marquée `propriété`, `statique`...
     Descripteur(Rc<(Interne, Valeur)>),
     Module(Rc<Module>),
+    /// Variable `toujours`. Un programme n'en voit que le résultat : la lire
+    /// calcule la formule.
+    Formule(Rc<Fonction>),
     /// `début:fin:pas`
     Tranche(Rc<[Valeur; 3]>),
     /// `...`
@@ -280,6 +283,21 @@ impl Valeur {
             }
             _ => format!("un {nom}"),
         }
+    }
+
+    /// Vrai pour ce qui se définit plutôt que se calcule : `pourquoi` n'en
+    /// suit pas l'histoire.
+    pub(crate) fn est_definition(&self) -> bool {
+        matches!(
+            self,
+            Valeur::Fonction(_)
+                | Valeur::Interne(_)
+                | Valeur::Classe(_)
+                | Valeur::Module(_)
+                | Valeur::Methode(_)
+                | Valeur::Formule(_)
+                | Valeur::Descripteur(_)
+        )
     }
 
     pub fn est_rien(&self) -> bool {
@@ -780,7 +798,7 @@ fn demonter(mut pile: Vec<Valeur>) {
                     d.vider_dans(&mut pile);
                 }
             }
-            Valeur::Fonction(mut f) => {
+            Valeur::Fonction(mut f) | Valeur::Formule(mut f) => {
                 if let Some(f) = Rc::get_mut(&mut f) {
                     f.vider_dans(&mut pile);
                 }

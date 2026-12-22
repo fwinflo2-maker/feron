@@ -15,7 +15,8 @@ export default function Fichiers() {
       <p className="chapo">Garder des données après la fin du programme, ou lire celles d'un autre.</p>
       <p className="note">
         <code>ouvrir</code> passe par Python, compris dans les versions à télécharger. Ces exemples s'exécutent sur votre
-        ordinateur.
+        ordinateur. Pour un texte simple, le module <Link href="/docs/bibliotheque">fichiers</Link> se passe de
+        Python.
       </p>
 
       <h2>À quoi ça sert</h2>

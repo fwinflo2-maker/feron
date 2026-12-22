@@ -1,13 +1,15 @@
-// Une seule exception, signalée dans `python.rs` : l'appel qui laisse Ctrl+C à
-// Python sous Windows.
+// Deux exceptions, pour des appels à Windows : `python.rs` laisse Ctrl+C à
+// Python, `heure.rs` lit l'heure locale.
 #![deny(unsafe_code)]
 
+mod heure;
+mod paquets;
 mod projet;
 mod python;
 
 use feron::commande::{self, signaler};
-use feron::monde::{a_besoin_de_python, lire_ligne};
-use feron::{lexer, Contexte};
+use feron::monde::{a_besoin_de_python, horloge, lire_ligne};
+use feron::{lexer, verification, Contexte};
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
@@ -17,12 +19,21 @@ Utilisation :
   feron                      ouvre la console interactive
   feron programme.feron      exécute un fichier ; ce qui suit va au programme
   feron -c \"2 + 3 * 4\"       exécute un texte et montre sa valeur
+  feron verifier             cherche les erreurs du dossier, sans l'exécuter
+  feron verifier essai.feron cherche celles d'un fichier et de ses modules
 
 Projets et bibliothèques Python :
   feron nouveau mon-projet   crée un projet
   feron installer flask      installe une bibliothèque dans le projet
-  feron installer            installe celles que dependances.txt énumère
+  feron installer            installe tout ce que le projet énumère
   feron python               montre le Python employé
+
+Paquets écrits en Feron :
+  feron paquet               montre ceux du projet
+  feron paquet nouveau geo   crée un paquet à partager
+  feron paquet ajouter ../geo
+                             ajoute un paquet : un dossier ou une adresse Git
+  feron paquet retirer geo   le retire du projet
 
 Pour comprendre l'interpréteur :
   feron --jetons \"2 + 3\"     montre les jetons produits par le lexer
@@ -54,6 +65,7 @@ fn contexte(racine: Option<&Path>) -> Contexte {
     Contexte {
         entree: Some(Box::new(|| lire_ligne(&mut io::stdin().lock()))),
         racine: racine.map(Path::to_path_buf),
+        horloge: horloge(heure::decalage),
         ..Contexte::nouveau(sortie)
     }
 }
@@ -86,7 +98,10 @@ fn commander(arguments: &[&str]) -> i32 {
         }
         ["nouveau", nom] => projet::nouveau(nom),
         ["installer", paquets @ ..] => projet::installer(paquets),
+        ["paquet", suite @ ..] => paquets::commander(suite),
         ["python"] => projet::diagnostic(),
+        ["verifier" | "vérifier"] => verifier("."),
+        ["verifier" | "vérifier", chemin] if !chemin.starts_with('-') => verifier(chemin),
         ["--jetons", source] => match lexer::decouper(source) {
             Ok(jetons) => {
                 let lignes: Vec<String> = jetons
@@ -141,6 +156,15 @@ fn dans_python(dossier: &Path, arguments: &[&str]) -> Option<i32> {
     Some(python::remplacer(python::preparer(
         &python, &pont, arguments,
     )))
+}
+
+fn verifier(chemin: &str) -> i32 {
+    let ici = Path::new(chemin);
+    let dossier = match ici.parent() {
+        Some(parent) if !ici.is_dir() => parent,
+        _ => ici,
+    };
+    verification::commander(chemin, &|modules| python::trouver(dossier)?.connus(modules))
 }
 
 /// Écrit sur la sortie ; un tuyau fermé termine proprement, sans panique.

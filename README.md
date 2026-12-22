@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.3.0-146cb1?style=flat-square" alt="Version 0.3.0"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.4.0-146cb1?style=flat-square" alt="Version 0.4.0"></a>
   <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-3%20sur%204-c8401a?style=flat-square" alt="Phase 3 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>
@@ -49,6 +49,52 @@ vendu : 4 cahier
 refusé : il ne reste que 3 stylo
 ```
 
+## Ce que Feron fait de lui-même
+
+Trois besoins que Python laisse à des bibliothèques ou au débogueur font ici partie du langage.
+
+**`toujours`** : une variable qui reste juste, comme une cellule de tableur.
+
+```python
+notes = [12, 15]
+toujours moyenne = somme(notes) / longueur(notes)
+notes.ajouter(18)
+afficher(moyenne)          # 15.0
+```
+
+**`tout ou rien`** : si le bloc échoue, la mémoire redevient ce qu'elle était. L'argent déjà déposé repart, la ligne du journal aussi.
+
+```python
+tout ou rien:
+    koffi.déposer(500)
+    journal.ajouter("Awa vers Koffi : 500")
+    awa.retirer(500)
+sauf comme erreur:
+    afficher("annulé :", erreur)
+```
+
+**`pourquoi`** : le programme explique d'où vient une valeur, à partir de ce qui s'est vraiment passé.
+
+```python
+prix = 35
+quantité = 4
+total = prix * quantité
+si quantité > 3:
+    total = total - 10
+pourquoi total
+```
+
+```text
+total vaut 130, ligne 5 : total = total - 10
+├─ car « si quantité > 3 » est vrai, ligne 4
+│  └─ quantité valait 4, ligne 2
+└─ total valait 140, ligne 3 : total = prix * quantité
+   ├─ prix valait 35, ligne 1
+   └─ quantité valait 4, ligne 2
+```
+
+Les règles et les limites de chacun sont dans les [choix de conception](feron/docs/GRAMMAIRE.md).
+
 ## Avec les bibliothèques Python
 
 ```sh
@@ -87,10 +133,11 @@ Les appels, les objets, les fonctions données en paramètre et les erreurs pass
 - Fonctions avec valeurs par défaut, arguments nommés, décorateurs et fonctions sans nom.
 - Classes, héritage et méthodes spéciales comme `__texte__` ou `__longueur__`.
 - Modules et paquets, pour répartir un projet sur plusieurs fichiers.
+- Modules fournis, sans Python : `fichiers`, `données`, `dates`, `hasard` et `maths`.
 - `essayer`, `sauf`, `finalement` et `avec` ; `asynchrone` et `attendre`.
 - Listes, tuples, dictionnaires, ensembles et textes formatés comme `f"{total:.2f}"`.
 
-La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte quarante pages.
+La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte plus de quarante pages.
 
 ## Des erreurs qui aident
 
@@ -128,6 +175,8 @@ Le dossier `target/feron` contient alors la commande et le pont vers Python, à 
 | `feron programme.feron` | Exécute un fichier |
 | `feron nouveau boutique` | Crée un projet |
 | `feron installer flask` | Installe une bibliothèque Python dans le projet |
+| `feron paquet ajouter ../geo` | Ajoute un paquet écrit en Feron, d'un dossier ou d'un dépôt Git |
+| `feron verifier` | Cherche les erreurs du dossier, sans l'exécuter |
 | `feron python` | Montre le Python utilisé |
 | `feron -c "2 + 3 * 4"` | Évalue une expression : `14` |
 | `feron --arbre "2 + 3 * 4"` | Montre l'arbre syntaxique |

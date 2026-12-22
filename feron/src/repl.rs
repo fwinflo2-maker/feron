@@ -18,6 +18,7 @@ pub fn lancer(session: &mut Session) -> io::Result<i32> {
         "Feron {}. Tapez :aide ou :quitter.\n",
         env!("CARGO_PKG_VERSION")
     ))?;
+    session.observer();
     let mut source = String::new();
     loop {
         let invite = if source.is_empty() {

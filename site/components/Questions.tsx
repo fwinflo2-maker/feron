@@ -27,7 +27,8 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   },
   {
     question: "Feron est-il plus rapide que Python ?",
-    reponse: "Aucune mesure n'est publiée, donc rien n'est promis. Un comparatif est prévu pour la version 1.",
+    reponse:
+      "Parfois. Dans nos premières mesures, il démarre plus vite et occupe moins de mémoire, mais Python l'emporte sur les appels de fonction et les textes. La page Mesures de la documentation donne les chiffres et la méthode.",
   },
   {
     question: "Un collègue qui ne parle pas français peut-il m'aider ?",

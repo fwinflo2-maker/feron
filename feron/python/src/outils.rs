@@ -54,7 +54,7 @@ macro_rules! outils {
 }
 
 outils! {
-    fonction, classe, vide, module, preparer, BINAIRES, EN_PLACE, COMPARAISONS, UNAIRES, INTERNES,
+    fonction, classe, copiable, vide, module, preparer, BINAIRES, EN_PLACE, COMPARAISONS, UNAIRES, INTERNES,
     attribut, importer, depuis, iterer, entrer, sortir, decrire, annoter, montrer_trace, ecrire,
     vider, demander, relayer,
 }

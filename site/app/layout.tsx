@@ -9,11 +9,11 @@ import { Pied } from "@/components/Pied";
 import { ADRESSE } from "@/lib/site";
 
 const DESCRIPTION =
-  "Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés français. À essayer dans le navigateur, sans installation.";
+  "Feron associe une syntaxe française à son propre interpréteur, écrit en Rust. Un langage de programmation à essayer dans le navigateur, sans installation.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(ADRESSE),
-  title: { default: "Feron, programmer en français", template: "%s | Feron" },
+  title: { default: "Feron, le français devient un langage de programmation", template: "%s | Feron" },
   description: DESCRIPTION,
   authors: [{ name: "Winamou Florent" }],
   creator: "Winamou Florent",

@@ -22,11 +22,12 @@ const MODULES = [
   ["`valeurs`", "Définit les types : nombres, textes, listes, dictionnaires"],
   ["`objets`", "Gère les classes, les objets, les attributs et les modules"],
   ["`internes`", "Contient les fonctions et les méthodes fournies"],
+  ["`fournis`", "Contient les modules `fichiers`, `données`, `dates`, `hasard` et `maths`"],
   ["`format`", "Met en forme les textes `f\"...\"`"],
   ["`monde`", "Relie le programme à l'écran, au clavier, aux fichiers et à Python"],
   ["`erreurs`", "Met en forme la ligne, la colonne, l'extrait et l'aide"],
   ["`repl`", "Console interactive"],
-  ["`projet`, `python`", "Créent un projet, installent des bibliothèques, trouvent Python"],
+  ["`projet`, `paquets`, `python`", "Créent un projet, installent bibliothèques et paquets, trouvent Python"],
 ];
 
 export default function PageArchitecture() {

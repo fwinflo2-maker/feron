@@ -3,9 +3,12 @@
 
 use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
 use crate::erreurs::{Erreur, Genre};
+use crate::fournis;
 use crate::internes::Interne;
 use crate::lexer::{decouper, MotCle, TypeJeton};
 use crate::portee::Globales;
+use crate::raisons::Histoires;
+use crate::retour::Sauvegarde;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -15,6 +18,18 @@ use std::rc::{Rc, Weak};
 
 /// Lit une ligne de réponse ; une réponse vide signale la fin.
 pub type Clavier = Box<dyn FnMut() -> io::Result<Vec<u8>>>;
+
+/// Millisecondes depuis 1970, et minutes à ajouter pour obtenir l'heure locale.
+pub type Horloge = Box<dyn Fn() -> (i64, i64)>;
+
+/// Horloge de l'ordinateur ; `decalage` donne les minutes de l'heure locale.
+pub fn horloge(decalage: impl Fn() -> i64 + 'static) -> Horloge {
+    Box::new(move || {
+        let ecoule = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+        let ms = ecoule.map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+        (ms, decalage())
+    })
+}
 
 /// Ce que le programme peut utiliser du monde extérieur.
 pub struct Contexte {
@@ -27,6 +42,7 @@ pub struct Contexte {
     pub racine: Option<PathBuf>,
     /// Accès aux bibliothèques Python.
     pub pont: Option<Rc<dyn Pont>>,
+    pub horloge: Horloge,
 }
 
 impl Contexte {
@@ -38,6 +54,7 @@ impl Contexte {
             tours_max: u64::MAX,
             racine: None,
             pont: None,
+            horloge: horloge(|| 0),
         }
     }
 }
@@ -113,6 +130,9 @@ pub trait Pont {
     fn binaire(&self, op: OpBinaire, a: &Valeur, b: &Valeur, en_place: bool) -> Resultat<Valeur>;
     fn unaire(&self, op: OpUnaire, a: &Valeur) -> Resultat<Valeur>;
     fn comparer(&self, op: OpComparaison, a: &Valeur, b: &Valeur) -> Resultat<Valeur>;
+    /// Vrai pour un objet d'une classe écrite en Feron : copier ses attributs
+    /// suffit pour pouvoir le remettre comme avant.
+    fn copiable(&self, v: &Valeur) -> Resultat<bool>;
     fn vrai(&self, v: &Valeur) -> Resultat<bool>;
     /// Comment écrire l'objet. `texte` demande la forme destinée au lecteur
     /// plutôt que celle d'un élément de liste.
@@ -158,6 +178,16 @@ pub struct Monde {
     pub(crate) tours: Cell<u64>,
     pub racine: Option<PathBuf>,
     pub pont: Option<Rc<dyn Pont>>,
+    pub(crate) horloge: Horloge,
+    /// État du tirage au hasard, choisi au premier tirage.
+    pub(crate) hasard: Cell<Option<u64>>,
+    /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
+    pub(crate) sauvegardes: RefCell<Vec<Sauvegarde>>,
+    /// Nombre de ces blocs.
+    pub(crate) niveau: Cell<usize>,
+    /// Vrai si un programme emploie `pourquoi`.
+    pub(crate) observer: Cell<bool>,
+    pub(crate) histoires: RefCell<Histoires>,
     pub(crate) modules: RefCell<HashMap<String, Rc<Module>>>,
     /// Fichier du programme : il ne s'importe pas lui-même.
     pub(crate) programme: OnceCell<PathBuf>,
@@ -183,6 +213,7 @@ impl Monde {
     pub fn nouveau(contexte: Contexte) -> Rc<Self> {
         let mut fournies: Vec<Nommee> = Interne::TOUTES
             .into_iter()
+            .filter(|i| !i.nom().contains('.'))
             .map(|i| (i.nom().into(), Valeur::Interne(i)))
             .collect();
         let mut base: Vec<Rc<Classe>> = Vec::new();
@@ -208,6 +239,12 @@ impl Monde {
             tours: Cell::new(contexte.tours_max),
             racine: contexte.racine,
             pont: contexte.pont,
+            horloge: contexte.horloge,
+            hasard: Cell::new(None),
+            sauvegardes: RefCell::default(),
+            niveau: Cell::new(0),
+            observer: Cell::new(false),
+            histoires: RefCell::default(),
             modules: RefCell::default(),
             programme: OnceCell::new(),
             fournies,
@@ -271,6 +308,47 @@ pub fn chercher(racine: &Path, chemin: &str) -> Option<Option<PathBuf>> {
     contient.then_some(None)
 }
 
+/// Liste des paquets d'un projet, et dossier où ils sont installés.
+pub const LISTE_DES_PAQUETS: &str = "paquets.txt";
+pub const PAQUETS: &str = "paquets";
+
+/// Dossier des paquets du projet qui contient `racine`.
+pub fn dossier_des_paquets(racine: &Path) -> Option<PathBuf> {
+    let racine = match racine.as_os_str().is_empty() {
+        true => Path::new("."),
+        false => racine,
+    };
+    let absolue = std::path::absolute(racine).ok()?;
+    let projet = absolue
+        .ancestors()
+        .find(|d| d.join(LISTE_DES_PAQUETS).is_file())?;
+    Some(projet.join(PAQUETS))
+}
+
+/// Cherche un module à côté du programme, puis dans les paquets du projet,
+/// puis parmi ceux que Feron fournit.
+pub fn trouver(
+    racine: Option<&Path>,
+    programme: Option<&Path>,
+    chemin: &str,
+) -> Option<Option<PathBuf>> {
+    if let Some(racine) = racine {
+        // Le programme ne s'importe pas lui-même.
+        let local = chercher(racine, chemin);
+        if let Some(fichier) = local.filter(|f| f.is_none() || f.as_deref() != programme) {
+            return Some(fichier);
+        }
+        if let Some(fichier) = dossier_des_paquets(racine).and_then(|d| chercher(&d, chemin)) {
+            return Some(fichier);
+        }
+        // Un fichier Python du projet garde son nom.
+        if racine.join(chemin).with_extension("py").is_file() {
+            return None;
+        }
+    }
+    fournis::chemin(chemin).map(Some)
+}
+
 /// Vrai si le programme, ou un module Feron qu'il importe, se sert de Python.
 pub fn a_besoin_de_python(source: &str, racine: Option<&Path>, programme: Option<&Path>) -> bool {
     besoin(source, racine, programme, &mut HashSet::new())
@@ -324,18 +402,16 @@ fn besoin(
             _ => {}
         }
     }
-    modules.iter().any(|module| {
-        let trouve = racine.and_then(|r| chercher(r, module));
-        match trouve {
+    modules
+        .iter()
+        .any(|module| match trouver(racine, programme, module) {
             None => true,
             Some(None) => false,
-            // Le programme lui-même : le nom désigne donc un module Python.
-            Some(Some(fichier)) if Some(fichier.as_path()) == programme => true,
+            Some(Some(fichier)) if fournis::module(&fichier).is_some() => false,
             Some(Some(fichier)) => {
                 vus.insert(fichier.clone())
                     && std::fs::read_to_string(&fichier)
                         .is_ok_and(|texte| besoin(&texte, racine, programme, vus))
             }
-        }
-    })
+        })
 }

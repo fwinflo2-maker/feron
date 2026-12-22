@@ -1,0 +1,283 @@
+//! `tout ou rien` : si le bloc échoue, la mémoire redevient ce qu'elle était.
+//!
+//! Les variables de l'appel en cours sont copiées à l'entrée du bloc : une
+//! fonction ne peut pas changer celles des autres. Une collection ou un objet
+//! n'est copié que juste avant sa première modification.
+
+use crate::ast::Bloc;
+use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::eval::{situe, Donnees, Evaluateur, Flux};
+use crate::monde::Module;
+use crate::raisons::{Histoire, Raison};
+use crate::valeurs::{Case, Classe, Dico, Dictionnaire, Liste, Objet, Resultat, Table, Valeur};
+use std::collections::hash_map::Entry;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+/// Contenu d'une valeur avant sa première modification dans le bloc.
+enum Contenu {
+    Liste(Rc<Liste>, Vec<Valeur>),
+    Dictionnaire(Rc<Dictionnaire>, Dico),
+    Objet(Rc<Objet>, Table),
+    Classe(Rc<Classe>, Table),
+    Module(Rc<Module>, Vec<Option<Valeur>>),
+    /// Liste ou dictionnaire de Python, puis sa copie.
+    Python(Valeur, Valeur),
+}
+
+pub(crate) struct Garde {
+    contenu: Contenu,
+    histoire: Option<Histoire>,
+}
+
+/// Ce qu'un bloc a modifié, par adresse. La valeur gardée retient l'adresse :
+/// aucune autre ne peut la prendre.
+pub(crate) type Sauvegarde = HashMap<*const (), Garde>;
+
+/// Variables que le bloc peut changer.
+struct Photo {
+    locales: Vec<Option<Valeur>>,
+    cases: Vec<(Case, Option<Valeur>)>,
+    globales: Option<Vec<Option<Valeur>>>,
+    raisons: Option<Raisons>,
+}
+
+struct Raisons {
+    locales: Vec<Option<Rc<Raison>>>,
+    cases: Vec<Option<Rc<Raison>>>,
+    globales: Vec<Option<Rc<Raison>>>,
+}
+
+impl Evaluateur {
+    #[inline(never)]
+    pub(crate) fn tout_ou_rien(&mut self, corps: &Bloc, e: Etendue) -> Resultat<Flux> {
+        let photo = Box::new(self.photographier());
+        let monde = self.monde.clone();
+        monde.sauvegardes.borrow_mut().push(Sauvegarde::new());
+        monde.niveau.set(monde.niveau.get() + 1);
+        let resultat = self.bloc(corps);
+        monde.niveau.set(monde.niveau.get() - 1);
+        let gardes = monde.sauvegardes.borrow_mut().pop().unwrap_or_default();
+        match resultat {
+            Ok(flux) => {
+                // Un bloc extérieur peut encore échouer : il reprend ce que
+                // celui-ci a gardé.
+                if let Some(exterieur) = monde.sauvegardes.borrow_mut().last_mut() {
+                    for (adresse, garde) in gardes {
+                        exterieur.entry(adresse).or_insert(garde);
+                    }
+                }
+                Ok(flux)
+            }
+            Err(erreur) => {
+                self.developper(*photo);
+                // Une valeur copiée ici, puis partie chez Python et modifiée
+                // là-bas, a deux copies : la plus ancienne passe en dernier.
+                let (python, feron): (Vec<_>, Vec<_>) = gardes
+                    .into_iter()
+                    .partition(|(_, g)| matches!(g.contenu, Contenu::Python(..)));
+                let gardes = python.into_iter().chain(feron);
+                for (adresse, garde) in gardes {
+                    self.retablir(garde.contenu, e)?;
+                    if self.suivi.is_some() {
+                        self.monde
+                            .histoires
+                            .borrow_mut()
+                            .retablir(adresse, garde.histoire);
+                    }
+                }
+                Err(erreur)
+            }
+        }
+    }
+
+    fn photographier(&self) -> Photo {
+        // Seul le code d'un module, hors de toute fonction, change ses
+        // variables.
+        let module = self.locales.is_empty();
+        let raisons = self.suivi.as_ref().map(|s| {
+            let histoires = self.monde.histoires.borrow();
+            Raisons {
+                locales: s.locales.get(self.base..).unwrap_or_default().to_vec(),
+                cases: self.cases.iter().map(|c| histoires.case(c)).collect(),
+                globales: match module {
+                    true => histoires.globales(&self.module),
+                    false => Vec::new(),
+                },
+            }
+        });
+        Photo {
+            locales: self.locales[self.base..].to_vec(),
+            cases: self
+                .cases
+                .iter()
+                .map(|c| (c.clone(), c.borrow().clone()))
+                .collect(),
+            globales: module.then(|| self.module.globales.borrow().valeurs.clone()),
+            raisons,
+        }
+    }
+
+    fn developper(&mut self, photo: Photo) {
+        self.locales.truncate(self.base);
+        self.locales.extend(photo.locales);
+        if let (Some(s), Some(raisons)) = (&mut self.suivi, photo.raisons) {
+            s.locales.truncate(self.base);
+            s.locales.resize(self.base, None);
+            s.locales.extend(raisons.locales);
+            let mut histoires = self.monde.histoires.borrow_mut();
+            for (case, raison) in self.cases.iter().zip(raisons.cases) {
+                histoires.changer_case(case, raison);
+            }
+            if photo.globales.is_some() {
+                histoires.changer_globales(&self.module, raisons.globales);
+            }
+        }
+        for (case, valeur) in photo.cases {
+            let ancienne = case.replace(valeur);
+            drop(ancienne);
+        }
+        if let Some(valeurs) = photo.globales {
+            remettre(&self.module, valeurs);
+        }
+    }
+
+    /// À appeler avant de modifier le contenu de `v`.
+    #[inline]
+    pub(crate) fn garder(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        if self.monde.niveau.get() == 0 {
+            return Ok(());
+        }
+        self.garder_ou_refuser(v, e)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn garder_ou_refuser(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        if self.garder_contenu(v, e)? {
+            return Ok(());
+        }
+        Err(Erreur::nouvelle(
+            Genre::Type,
+            format!(
+                "« tout ou rien » ne saurait pas remettre {} comme avant",
+                v.article()
+            ),
+            e,
+        )
+        .avec_aide("modifiez cet objet Python après le bloc, ou travaillez sur une copie")
+        .into())
+    }
+
+    /// Comme [`Evaluateur::garder`], pour un appel dont on ignore l'effet :
+    /// un objet Python que Feron ne sait pas copier est laissé tel quel.
+    #[inline]
+    pub(crate) fn garder_si_possible(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        if self.monde.niveau.get() > 0 {
+            self.garder_contenu(v, e)?;
+        }
+        Ok(())
+    }
+
+    /// Faux si Feron ne sait pas copier cette valeur.
+    #[inline(never)]
+    fn garder_contenu(&mut self, v: &Valeur, e: Etendue) -> Resultat<bool> {
+        let adresse: *const () = match (v, v.ailleurs()) {
+            // La même liste, vue de Feron ou de Python, n'a qu'une adresse.
+            (_, Some(Valeur::Externe(x))) => x.0.adresse(),
+            (Valeur::Liste(l), _) => Rc::as_ptr(l).cast(),
+            (Valeur::Dictionnaire(d), _) => Rc::as_ptr(d).cast(),
+            (Valeur::Objet(o), _) => Rc::as_ptr(o).cast(),
+            (Valeur::Classe(c), _) => Rc::as_ptr(c).cast(),
+            (Valeur::Module(m), _) => Rc::as_ptr(m).cast(),
+            // Le reste ne se modifie pas : l'opération dira elle-même pourquoi.
+            _ => return Ok(true),
+        };
+        let deja = |s: &Vec<Sauvegarde>| s.last().is_some_and(|s| s.contains_key(&adresse));
+        if deja(&self.monde.sauvegardes.borrow()) {
+            return Ok(true);
+        }
+        let contenu = match (v, v.ailleurs(), self.pont()) {
+            (_, Some(x), Some(pont))
+                if matches!(v, Valeur::Objet(_)) || situe(pont.copiable(x), e)? =>
+            {
+                let espace = situe(pont.attribut(x, "__dict__"), e)?;
+                let copie = situe(pont.methode(&espace, "copy", &[], &[]), e)?;
+                Contenu::Python(espace, copie)
+            }
+            (_, Some(x), Some(pont)) => {
+                if !matches!(x.nom_type().as_str(), "liste" | "dictionnaire") {
+                    return Ok(false);
+                }
+                Contenu::Python(x.clone(), situe(pont.methode(x, "copy", &[], &[]), e)?)
+            }
+            (Valeur::Liste(l), ..) => Contenu::Liste(l.clone(), l.0.borrow().clone()),
+            (Valeur::Dictionnaire(d), ..) => {
+                Contenu::Dictionnaire(d.clone(), d.0.borrow().copier())
+            }
+            (Valeur::Objet(o), ..) => Contenu::Objet(o.clone(), o.attributs.borrow().clone()),
+            (Valeur::Classe(c), ..) => Contenu::Classe(c.clone(), c.membres.borrow().clone()),
+            (Valeur::Module(m), ..) => {
+                Contenu::Module(m.clone(), m.globales.borrow().valeurs.clone())
+            }
+            _ => return Ok(true),
+        };
+        let histoire = self.monde.histoires.borrow().histoire(adresse);
+        if let Some(sauvegarde) = self.monde.sauvegardes.borrow_mut().last_mut() {
+            if let Entry::Vacant(place) = sauvegarde.entry(adresse) {
+                place.insert(Garde { contenu, histoire });
+            }
+        }
+        Ok(true)
+    }
+
+    fn retablir(&mut self, contenu: Contenu, e: Etendue) -> Resultat<()> {
+        // Une valeur a pu déménager dans Python après avoir été copiée.
+        match contenu {
+            Contenu::Liste(l, avant) => match l.1.get() {
+                Some(x) => self.remplir(x, Valeur::liste(avant), e)?,
+                None => drop(l.0.replace(avant)),
+            },
+            Contenu::Dictionnaire(d, avant) => match d.1.get() {
+                Some(x) => self.remplir(x, Valeur::dictionnaire(avant), e)?,
+                None => drop(d.0.replace(avant)),
+            },
+            Contenu::Objet(o, avant) => match (o.ailleurs.get(), self.pont()) {
+                (Some(x), Some(pont)) => {
+                    let mut dico = Dico::default();
+                    for (nom, valeur) in avant.0 {
+                        let nom = Valeur::texte(&*nom);
+                        dico.inserer(crate::operations::cle(&nom, e)?, nom, valeur);
+                    }
+                    let espace = situe(pont.attribut(x, "__dict__"), e)?;
+                    self.remplir(&espace, Valeur::dictionnaire(dico), e)?;
+                }
+                _ => drop(o.attributs.replace(avant)),
+            },
+            Contenu::Classe(c, avant) => drop(c.membres.replace(avant)),
+            Contenu::Module(m, avant) => remettre(&m, avant),
+            Contenu::Python(x, avant) => self.remplir(&x, avant, e)?,
+        }
+        Ok(())
+    }
+
+    /// Remplace le contenu d'une liste ou d'un dictionnaire de Python.
+    fn remplir(&mut self, x: &Valeur, contenu: Valeur, e: Etendue) -> Resultat<()> {
+        let completer = match x.nom_type().as_str() {
+            "liste" => "extend",
+            _ => "update",
+        };
+        self.methode_de(x, "clear", Donnees::default(), e)?;
+        self.methode_de(x, completer, Donnees::simples(vec![contenu]), e)?;
+        Ok(())
+    }
+}
+
+/// Remet les variables d'un module. Celles apparues depuis perdent leur valeur.
+fn remettre(module: &Module, mut valeurs: Vec<Option<Valeur>>) {
+    let mut globales = module.globales.borrow_mut();
+    valeurs.resize(globales.valeurs.len(), None);
+    let anciennes = std::mem::replace(&mut globales.valeurs, valeurs);
+    drop(globales);
+    drop(anciennes);
+}
