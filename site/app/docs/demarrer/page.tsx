@@ -17,8 +17,8 @@ export default function Demarrer() {
 
       <h2>Dans le navigateur</h2>
       <p>
-        Ouvrez la <Link href="/console">console</Link>, écrivez une expression, puis appuyez sur Exécuter ou sur
-        Ctrl + Entrée. Une expression par ligne ; la valeur de la dernière s'affiche.
+        Ouvrez la <Link href="/console">console</Link>, écrivez un programme, puis appuyez sur Exécuter ou sur
+        Ctrl + Entrée. La valeur de la dernière ligne s'affiche aussi.
       </p>
       <Essai>{'# Tout ce qui suit # est un commentaire\nafficher("La moitié de 7 :", 7 / 2)\n7 // 2'}</Essai>
 
@@ -38,7 +38,7 @@ cargo build --release`}</Code>
       <p>
         Un programme Feron est un fichier texte en UTF-8, avec l'extension <code>.feron</code>.
       </p>
-      <Code titre="bonjour.feron">{'# Mon premier programme\nafficher("Bonjour !")\nafficher(2 ** 10)'}</Code>
+      <Code titre="bonjour.feron">{'# Mon premier programme\nnom = demander("Votre nom ? ")\nafficher("Bonjour", nom, "!")'}</Code>
       <Code langue="texte">{"feron bonjour.feron"}</Code>
       <p>
         Dans un fichier, seul <code>afficher</code> produit un résultat à l'écran.
@@ -46,15 +46,17 @@ cargo build --release`}</Code>
 
       <h3>Utiliser la console</h3>
       <p>
-        Lancé sans argument, <code>feron</code> ouvre la console. Elle montre la valeur de chaque ligne.
+        Lancé sans argument, <code>feron</code> ouvre la console. Elle montre la valeur de chaque ligne et garde
+        vos variables. Un bloc se termine par une ligne vide.
       </p>
       <Code langue="texte">{`feron> 2 + 3 * 4
 14
-feron> "ha" * 3
-"hahaha"
-feron> (1 +
-  ...> 2)
-3
+feron> prix = 150
+feron> pour n dans [1, 2]:
+  ...>     afficher(n, prix * n)
+  ...>
+1 150
+2 300
 feron> :quitter`}</Code>
 
       <h3>Toutes les commandes</h3>

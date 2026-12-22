@@ -1,19 +1,50 @@
-(* Grammaire de Feron, phase 1 : expressions. *)
+(* Grammaire de Feron, phases 1 et 2 : expressions et instructions. *)
 
-programme    = { NOUVELLE_LIGNE | expression ( NOUVELLE_LIGNE | FIN ) } ;
+programme    = { NOUVELLE_LIGNE | instruction } ;
+
+instruction  = simple NOUVELLE_LIGNE
+             | si | tant_que | pour | fonction | essayer ;
+
+simple       = expression
+             | cible { "," cible } "=" valeurs
+             | "arrêter" | "continuer"
+             | "retourner" [ valeurs ] ;
+cible        = NOM | postfixe "[" expression "]" ;
+valeurs      = expression { "," expression } [ "," ] ;
+
+si           = "si" expression bloc
+               { "sinon si" expression bloc }
+               [ "sinon" bloc ] ;
+tant_que     = "tant que" expression bloc ;
+pour         = "pour" cible { "," cible } "dans" expression bloc ;
+fonction     = "fonction" NOM "(" [ NOM { "," NOM } [ "," ] ] ")" bloc ;
+essayer      = "essayer" bloc "sauf" [ "comme" NOM ] bloc ;
+bloc         = ":" NOUVELLE_LIGNE INDENTATION instruction { instruction }
+               DESINDENTATION ;
 
 (* De la priorité la plus faible à la plus forte. *)
 expression   = conjonction { "ou" conjonction } ;
 conjonction  = negation { "et" negation } ;
 negation     = "non" negation | comparaison ;
 comparaison  = somme { comparateur somme } ;
-comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" ;
+comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | "dans" ;
 somme        = produit { ( "+" | "-" ) produit } ;
 produit      = signe { ( "*" | "/" | "//" | "%" ) signe } ;
 signe        = ( "+" | "-" ) signe | puissance ;
-puissance    = primaire [ "**" signe ] ;
-primaire     = litteral | NOM | appel | "(" expression ")" ;
-appel        = NOM "(" [ expression { "," expression } [ "," ] ] ")" ;
+puissance    = postfixe [ "**" signe ] ;
+
+postfixe     = primaire { appel | methode | element } ;
+appel        = "(" [ expression { "," expression } [ "," ] ] ")" ;
+methode      = "." NOM appel ;
+element      = "[" expression "]"
+             | "[" [ expression ] ":" [ expression ] "]" ;
+
+primaire     = litteral | NOM | "(" expression ")"
+             | tuple | liste | dictionnaire ;
+tuple        = "(" ")" | "(" expression "," [ expression { "," expression } [ "," ] ] ")" ;
+liste        = "[" [ expression { "," expression } [ "," ] ] "]" ;
+dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}" ;
+paire        = expression ":" expression ;
 litteral     = ENTIER | DECIMAL | TEXTE | "vrai" | "faux" | "rien" ;
 
 (* Jetons produits par le lexer. *)

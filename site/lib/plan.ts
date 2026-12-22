@@ -20,6 +20,9 @@ type Executer = (source: string) => Promise<Resultat>;
 
 const majuscule = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 const PONCTUATION = new Set(["(", ")", ","]);
+/** Instructions, collections et méthodes : l'animation ne les montre pas. */
+const COMPLEXES =
+  /^(=|si|sinon.*|alors|tant que|pour|fonction .*|retourner|essayer|liste|tuple|dictionnaire|appel|dans( .*)?|\[.*\]|\..+)$/;
 const estAppel = (n: Noeud) => n.label.endsWith("()");
 const estPonctuation = (p: Piece) => p.famille === "symbole" && PONCTUATION.has(p.texte);
 
@@ -49,6 +52,16 @@ export async function construirePlan(source: string, executer: Executer): Promis
     });
   if (!total.arbres?.length) {
     echec();
+    return plan;
+  }
+  const simple = (a: Arbre): boolean => !COMPLEXES.test(a.l) && a.e.every(simple);
+  if (total.arbres.length > 1 || !total.arbres.every(simple)) {
+    etapes.push({
+      genre: "erreur",
+      titre: "Une expression à la fois",
+      texte: "L'atelier anime une seule expression de calcul. Pour un programme complet, utilisez la console.",
+    });
+    plan.rendu = undefined;
     return plan;
   }
 
@@ -144,7 +157,9 @@ export async function construirePlan(source: string, executer: Executer): Promis
         : faits.map((e, i) => (i ? `${signes[i - 1]} ` : "") + lireValeur(e)).join(" ");
     let titre = `L'évaluateur calcule ${operation}`;
     let texte = estAppel(n)
-      ? "La fonction reçoit ses valeurs, déjà calculées, et les affiche."
+      ? n.label === "afficher()"
+        ? "La fonction reçoit ses valeurs, déjà calculées, et les affiche."
+        : `La fonction reçoit ses valeurs, déjà calculées, et donne ${valeur}.`
       : `La réponse, ${valeur}, prend la place de l'opération dans l'arbre.`;
     if (sautes.length) {
       titre = "L'évaluateur s'arrête là";

@@ -37,7 +37,7 @@ fn les_exemples_donnent_le_resultat_attendu() {
             nombre += 1;
         }
     }
-    assert!(nombre >= 3);
+    assert!(nombre >= 7);
 }
 
 #[test]

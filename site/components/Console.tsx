@@ -6,10 +6,47 @@ import { colorer } from "./Code";
 import { Signe } from "./Logo";
 
 const EXEMPLES = [
-  { nom: "Calcul", code: 'afficher("Un cercle de rayon 3 a une aire de")\n3.14159 * 3 ** 2' },
-  { nom: "Logique", code: "# Les comparaisons s'enchaînent\n0 <= 7 < 10 et non faux" },
-  { nom: "Texte", code: 'afficher("Bonjour, " + "Feron !")\n"ha" * 3' },
-  { nom: "Erreur", code: 'afficher("Total :")\n"prix" + 25' },
+  {
+    nom: "Fonction",
+    code: `fonction factorielle(n):
+    si n <= 1:
+        retourner 1
+    retourner n * factorielle(n - 1)
+
+pour n dans [3, 5, 10]:
+    afficher(n, "! =", factorielle(n))`,
+  },
+  {
+    nom: "Notes",
+    code: `notes = {"Awa": 16, "Boris": 9, "Chantal": 13}
+
+pour nom, note dans notes.éléments():
+    si note >= 10:
+        afficher(nom, "a réussi")
+    sinon:
+        afficher(nom, "doit réessayer")
+
+arrondir(somme(notes.valeurs()) / longueur(notes), 1)`,
+  },
+  {
+    nom: "Boucle",
+    code: `# Combien de fois faut-il plier une feuille
+# de 0.1 mm pour dépasser le mont Everest ?
+épaisseur = 0.1
+plis = 0
+tant que épaisseur < 8849 * 1000:
+    épaisseur = épaisseur * 2
+    plis = plis + 1
+plis`,
+  },
+  {
+    nom: "Erreur",
+    code: `prix = {"pain": 150, "lait": 600}
+total = 0
+pour article dans ["pain", "beurre"]:
+    total = total + prix[article]
+total`,
+  },
 ];
 
 const VUES = ["Résultat", "Jetons", "Arbre"] as const;
@@ -46,17 +83,27 @@ export function Console({
   const [resultat, setResultat] = useState<Resultat>();
   const [panne, setPanne] = useState(false);
   const [tours, setTours] = useState(0);
+  const [encours, setEncours] = useState(false);
+  const dernier = useRef(0);
   const fond = useRef<HTMLPreElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
   const id = useId();
 
   async function lancer(source: string) {
+    // Seule la réponse au dernier programme demandé compte.
+    const numero = ++dernier.current;
+    const attente = setTimeout(() => setEncours(true), 300);
     try {
-      setResultat(await executer(source));
+      const r = await executer(source);
+      if (numero !== dernier.current) return;
+      setResultat(r);
       setPanne(false);
       setTours((t) => t + 1);
     } catch {
-      setPanne(true);
+      if (numero === dernier.current) setPanne(true);
+    } finally {
+      clearTimeout(attente);
+      if (numero === dernier.current) setEncours(false);
     }
   }
 
@@ -170,6 +217,8 @@ export function Console({
           <p className="console-note">
             L'interpréteur n'a pas pu être chargé. Vérifiez votre connexion, puis appuyez sur Exécuter.
           </p>
+        ) : encours && resultat ? (
+          <p className="console-note">Le programme tourne...</p>
         ) : !resultat ? (
           <p className="console-note">
             {code === initial ? "Chargement de l'interpréteur..." : "Appuyez sur Exécuter pour voir le résultat."}

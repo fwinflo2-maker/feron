@@ -5,12 +5,19 @@
 //! Appels attendus : `vider`, puis `ecrire` pour chaque octet, puis `executer`
 //! qui renvoie la taille du JSON, à lire avec `lire`.
 
-use feron::ast::Expression;
+use feron::ast::Arbre;
 use feron::erreurs::Erreur;
-use feron::eval::{Evaluateur, Valeur};
-use feron::{lexer, parser};
+use feron::valeurs::Valeur;
+use feron::{lexer, parser, Contexte, Session};
 use std::cell::RefCell;
 use std::fmt::Write;
+use std::io;
+
+/// Tours de boucle et appels permis : une boucle sans fin s'arrête au bout de
+/// quelques secondes, avec un message et ce qu'elle avait déjà affiché.
+const TOURS_MAX: u64 = 20_000_000;
+/// Texte affiché au plus par un programme, en octets.
+const SORTIE_MAX: usize = 512 * 1024;
 
 thread_local! {
     static ENTREE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -41,17 +48,36 @@ pub extern "C" fn lire(position: u32) -> u32 {
     SORTIE.with_borrow(|s| s.get(position as usize).copied().unwrap_or(0).into())
 }
 
+/// Garde ce que le programme affiche, jusqu'à une limite raisonnable pour une
+/// page web.
+#[derive(Default)]
+struct Ecran(Vec<u8>);
+
+impl io::Write for Ecran {
+    fn write(&mut self, octets: &[u8]) -> io::Result<usize> {
+        if self.0.len() + octets.len() > SORTIE_MAX {
+            return Err(io::Error::other("le navigateur en montre 512 Kio au plus"));
+        }
+        self.0.extend_from_slice(octets);
+        Ok(octets.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
 /// Exécute `source` et décrit chaque étape en JSON. Les étapes atteintes avant
 /// une erreur restent présentes.
 pub fn analyser(source: &str) -> String {
     let mut json = String::from("{");
-    let mut affiche = Vec::new();
+    let mut affiche = Ecran::default();
     let resultat = etapes(source, &mut json, &mut affiche);
     json.push_str("\"sortie\":");
-    texte(&mut json, &String::from_utf8_lossy(&affiche));
+    texte(&mut json, &String::from_utf8_lossy(&affiche.0));
     match resultat {
         Ok(valeur) => {
-            if let Some(v) = valeur.filter(|v| *v != Valeur::Rien) {
+            if let Some(v) = valeur.filter(|v| !v.est_rien()) {
                 json.push_str(",\"valeur\":");
                 texte(&mut json, &v.representation());
                 json.push_str(",\"type\":");
@@ -80,11 +106,7 @@ pub fn analyser(source: &str) -> String {
     json
 }
 
-fn etapes(
-    source: &str,
-    json: &mut String,
-    affiche: &mut Vec<u8>,
-) -> Result<Option<Valeur>, Erreur> {
+fn etapes(source: &str, json: &mut String, affiche: &mut Ecran) -> Result<Option<Valeur>, Erreur> {
     let jetons = lexer::decouper(source)?;
     json.push_str("\"jetons\":[");
     for (i, jeton) in jetons.iter().enumerate() {
@@ -98,27 +120,27 @@ fn etapes(
 
     let programme = parser::analyser(&jetons)?;
     json.push_str("\"arbres\":[");
-    for (i, expression) in programme.iter().enumerate() {
+    for (i, instruction) in programme.iter().enumerate() {
         if i > 0 {
             json.push(',');
         }
-        arbre(json, expression);
+        arbre(json, &instruction.arbre());
     }
     json.push_str("],");
 
-    let mut evaluateur = Evaluateur::nouveau(affiche);
-    let mut derniere = None;
-    for expression in &programme {
-        derniere = Some(evaluateur.evaluer(expression)?);
-    }
-    Ok(derniere)
+    let contexte = Contexte {
+        sortie: affiche,
+        entree: None,
+        tours_max: TOURS_MAX,
+    };
+    Session::default().executer_arbre(programme, source, contexte)
 }
 
-fn arbre(json: &mut String, e: &Expression) {
+fn arbre(json: &mut String, a: &Arbre) {
     json.push_str("{\"l\":");
-    texte(json, &e.libelle());
+    texte(json, &a.libelle);
     json.push_str(",\"e\":[");
-    for (i, enfant) in e.enfants().into_iter().enumerate() {
+    for (i, enfant) in a.enfants.iter().enumerate() {
         if i > 0 {
             json.push(',');
         }
@@ -161,6 +183,25 @@ mod tests {
         assert!(json.contains("\"arbres\"") && json.contains("division par zéro"));
         let json = analyser("(");
         assert!(!json.contains("\"jetons\"") && json.contains("\"erreur\""));
+    }
+
+    #[test]
+    fn execute_un_programme_complet() {
+        let json = analyser("t = 0\npour i dans intervalle(4):\n    t = t + i\nt");
+        assert!(json.contains(r#""valeur":"6""#), "{json}");
+        assert!(json.contains(r#""l":"pour""#), "{json}");
+    }
+
+    #[test]
+    fn un_programme_trop_bavard_est_arrete() {
+        let json = analyser("tant que vrai:\n    afficher(\"a\" * 1000)");
+        assert!(json.contains("512 Kio"), "arrêt attendu");
+        assert!(json.len() < 2 * super::SORTIE_MAX);
+    }
+
+    #[test]
+    fn demander_n_est_pas_disponible() {
+        assert!(analyser("demander()").contains("a besoin d'un clavier"));
     }
 
     #[test]

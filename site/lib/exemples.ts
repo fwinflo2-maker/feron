@@ -1,8 +1,160 @@
-// Programmes de la galerie. Tous s'exécutent en phase 1 ; les valeurs sont
-// écrites dans le calcul, car les variables arrivent en phase 2.
+// Programmes de la galerie. Tous s'exécutent tels quels ; ceux du premier
+// groupe viennent du dossier feron/exemples, vérifié par les tests.
 export type Exemple = { id: string; titre: string; texte: string; code: string };
 
 export const EXEMPLES: { groupe: string; exemples: Exemple[] }[] = [
+  {
+    groupe: "Des programmes complets",
+    exemples: [
+      {
+        id: "bulletin",
+        titre: "Établir un bulletin",
+        texte: "Moyennes, mentions et classement d'une classe, avec un dictionnaire de listes et deux fonctions.",
+        code: `# Un bulletin de notes : moyennes, mentions et classement.
+
+fonction moyenne(notes):
+    retourner somme(notes) / longueur(notes)
+
+fonction mention(note):
+    si note >= 16:
+        retourner "très bien"
+    sinon si note >= 14:
+        retourner "bien"
+    sinon si note >= 10:
+        retourner "passable"
+    sinon:
+        retourner "insuffisant"
+
+classe = {
+    "Awa": [15, 18, 17],
+    "Boris": [9, 12, 8.5],
+    "Chantal": [14, 13, 16],
+}
+
+classement = []
+pour nom, notes dans classe.éléments():
+    classement.ajouter((moyenne(notes), nom))
+
+classement.trier()
+classement.inverser()
+
+rang = 1
+pour note, nom dans classement:
+    afficher(rang, nom, arrondir(note, 2), mention(note))
+    rang = rang + 1
+
+meilleure, nom = classement[0]
+afficher("Félicitations", nom, "!")`,
+      },
+      {
+        id: "caisse",
+        titre: "Tenir une caisse",
+        texte: "Un stock, des ventes et des refus. Les erreurs sont signalées par échouer et rattrapées par sauf.",
+        code: `# Une petite caisse : stock, ventes et erreurs rattrapées.
+
+stock = {"cahier": 10, "stylo": 3}
+prix = {"cahier": 500, "stylo": 150}
+
+fonction vendre(article, quantité):
+    si article dans stock:
+        reste = stock[article] - quantité
+        si reste < 0:
+            échouer("il ne reste que " + texte(stock[article]) + " " + article)
+        stock[article] = reste
+        retourner prix[article] * quantité
+    échouer("article inconnu : " + article)
+
+ventes = [("cahier", 4), ("stylo", 5), ("gomme", 1), ("stylo", 2)]
+total = 0
+
+pour article, quantité dans ventes:
+    essayer:
+        montant = vendre(article, quantité)
+        total = total + montant
+        afficher("vendu :", quantité, article, "pour", montant)
+    sauf comme erreur:
+        afficher("refusé :", erreur)
+
+afficher("total :", total)
+afficher("stock :", stock)`,
+      },
+      {
+        id: "premiers",
+        titre: "Chercher les nombres premiers",
+        texte: "Le crible d'Ératosthène jusqu'à 50, puis le premier nombre premier après 1000.",
+        code: `# Les nombres premiers jusqu'à 50, par le crible d'Ératosthène.
+
+fonction premiers(limite):
+    possible = [vrai] * (limite + 1)
+    trouvés = []
+    pour n dans intervalle(2, limite + 1):
+        si non possible[n]:
+            continuer
+        trouvés.ajouter(n)
+        pour multiple dans intervalle(n * n, limite + 1, n):
+            possible[multiple] = faux
+    retourner trouvés
+
+afficher(premiers(50))
+
+# Le premier nombre premier après 1000, avec « tant que ».
+fonction est_premier(n):
+    d = 2
+    tant que d * d <= n:
+        si n % d == 0:
+            retourner faux
+        d = d + 1
+    retourner n >= 2
+
+candidat = 1000
+tant que non est_premier(candidat):
+    candidat = candidat + 1
+afficher(candidat)`,
+      },
+      {
+        id: "mots",
+        titre: "Compter les mots",
+        texte: "Chaque mot devient une clé du dictionnaire. La méthode obtenir fournit 0 la première fois qu'il apparaît.",
+        code: `phrase = "Le feu et le fer et le vent"
+compte = {}
+pour mot dans phrase.minuscules().séparer():
+    compte[mot] = compte.obtenir(mot, 0) + 1
+
+pour mot, fois dans compte.éléments():
+    afficher(mot, "*" * fois)`,
+      },
+      {
+        id: "collatz",
+        titre: "Suivre une suite de Syracuse",
+        texte: "Un nombre pair est divisé par 2, un nombre impair est triplé puis augmenté de 1. On retombe sur 1, du moins personne n'a encore trouvé d'exception.",
+        code: `n = 27
+étapes = 0
+sommet = n
+tant que n != 1:
+    si n % 2 == 0:
+        n = n // 2
+    sinon:
+        n = 3 * n + 1
+    sommet = maximum(sommet, n)
+    étapes = étapes + 1
+
+afficher(étapes, "étapes, sommet à", sommet)`,
+      },
+      {
+        id: "hanoi",
+        titre: "Déplacer les tours de Hanoï",
+        texte: "Trois disques, trois piquets, un disque à la fois. La fonction se rappelle elle-même pour libérer le plus grand.",
+        code: `fonction déplacer(disques, de, vers, par):
+    si disques == 0:
+        retourner 0
+    avant = déplacer(disques - 1, de, par, vers)
+    afficher("disque", disques, ":", de, "vers", vers)
+    retourner avant + 1 + déplacer(disques - 1, par, vers, de)
+
+afficher(déplacer(3, "A", "C", "B"), "déplacements")`,
+      },
+    ],
+  },
   {
     groupe: "La vie courante",
     exemples: [
@@ -74,7 +226,10 @@ export const EXEMPLES: { groupe: string; exemples: Exemple[] }[] = [
         id: "sapin",
         titre: "Planter un sapin",
         texte: "Des espaces à gauche, des étoiles à droite, et un sapin pousse ligne par ligne.",
-        code: 'afficher(" " * 3 + "*")\nafficher(" " * 2 + "*" * 3)\nafficher(" " + "*" * 5)\nafficher("*" * 7)\nafficher(" " * 3 + "|")',
+        code: `hauteur = 5
+pour i dans intervalle(hauteur):
+    afficher(" " * (hauteur - i - 1) + "*" * (2 * i + 1))
+afficher(" " * (hauteur - 1) + "|")`,
       },
     ],
   },

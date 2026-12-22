@@ -12,7 +12,10 @@ const MODULES = [
   ["lexer", "Découpe le texte en jetons, gère l'indentation"],
   ["parser", "Vérifie la grammaire, applique les priorités, construit l'arbre"],
   ["ast", "Définit l'arbre syntaxique"],
-  ["eval", "Parcourt l'arbre et calcule les valeurs"],
+  ["portee", "Trouve où vit chaque variable, avant l'exécution"],
+  ["valeurs", "Définit les types : nombres, textes, listes, dictionnaires"],
+  ["internes", "Contient les fonctions et les méthodes fournies"],
+  ["eval", "Parcourt l'arbre, exécute les instructions et calcule les valeurs"],
   ["erreurs", "Met en forme la ligne, la colonne, l'extrait et l'aide"],
   ["repl", "Console interactive"],
 ];
@@ -43,7 +46,7 @@ export default function PageArchitecture() {
    └─ 4`}</Code>
       <p>
         L'évaluateur parcourt l'arbre : 3 * 4 donne 12, puis 2 + 12 donne 14. La{" "}
-        <Link href="/console">console</Link> montre les jetons et l'arbre de n'importe quelle expression.
+        <Link href="/console">console</Link> montre les jetons et l'arbre de n'importe quel programme.
       </p>
 
       <h2>Vue d'ensemble</h2>
@@ -77,13 +80,13 @@ export default function PageArchitecture() {
       <ul>
         <li>Le code « unsafe » est interdit à la compilation dans le noyau.</li>
         <li>Les débordements, les divisions par zéro et les mélanges de types deviennent des erreurs Feron.</li>
-        <li>La profondeur des expressions est limitée, ce qui protège la pile.</li>
-        <li>La suite de tests exécute 60 000 programmes assemblés au hasard et vérifie chaque réponse.</li>
+        <li>La profondeur des expressions, des blocs et des appels est limitée, ce qui protège la pile.</li>
+        <li>La suite de tests exécute 90 000 programmes assemblés au hasard et vérifie qu'aucun ne plante.</li>
       </ul>
 
       <h2>Dans le navigateur</h2>
       <p>
-        La console de ce site utilise le même code Rust, compilé en WebAssembly. Le module pèse environ 140 Ko et
+        La console de ce site utilise le même code Rust, compilé en WebAssembly. Le module pèse environ 330 Ko et
         s'exécute entièrement sur votre appareil.
       </p>
     </>

@@ -15,23 +15,34 @@ export default function Presentation() {
         Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son
         interpréteur est écrit en Rust.
       </p>
-      <Essai>{'afficher("Bonjour, Feron !")\n2 + 3 * 4'}</Essai>
+      <Essai>{`fonction saluer(nom):
+    afficher("Bonjour,", nom, "!")
+
+pour nom dans ["Awa", "Boris"]:
+    saluer(nom)`}</Essai>
       <p>
         Tous les exemples munis d'un bouton Exécuter tournent dans votre navigateur, avec le même interpréteur que
         sur un ordinateur. Rien n'est envoyé à un serveur.
       </p>
 
       <h2>Ce qui fonctionne aujourd'hui</h2>
-      <p>La première phase du projet est réalisée. Feron sait :</p>
+      <p>Les deux premières phases du projet sont réalisées. Feron sait :</p>
       <ul>
-        <li>calculer avec des entiers et des décimaux ;</li>
-        <li>assembler, répéter et comparer des textes ;</li>
-        <li>comparer des valeurs et combiner des conditions avec et, ou, non ;</li>
-        <li>afficher des résultats, depuis un fichier ou dans la console ;</li>
-        <li>expliquer chaque erreur avec sa ligne, sa colonne et une aide.</li>
+        <li>calculer, comparer et manipuler des textes ;</li>
+        <li>
+          retenir des valeurs, choisir et répéter, avec les <Link href="/docs/instructions">variables et les blocs</Link>{" "}
+          ;
+        </li>
+        <li>
+          découper un programme en <Link href="/docs/fonctions">fonctions</Link>, récursives ou non ;
+        </li>
+        <li>
+          ranger des données dans des <Link href="/docs/collections">listes et des dictionnaires</Link> ;
+        </li>
+        <li>expliquer chaque erreur avec sa ligne, sa colonne et une aide, et la rattraper dans le programme.</li>
       </ul>
       <p>
-        Les variables, les fonctions, les boucles et les listes arrivent en phase 2, l'appel de NumPy en phase 3. La{" "}
+        L'import de modules et l'appel de NumPy arrivent en phase 3. La{" "}
         <Link href="/docs/feuille-de-route">feuille de route</Link> détaille la suite.
       </p>
 
@@ -44,7 +55,7 @@ export default function Presentation() {
           <strong>Réutiliser plutôt que réécrire.</strong> Feron appellera les bibliothèques Python existantes.
         </li>
         <li>
-          <strong>Sûreté.</strong> Le noyau n'utilise pas de code Rust « unsafe » : le compilateur l'interdit.
+          <strong>Sûreté.</strong> Le noyau n'utilise pas de code Rust « unsafe » : le compilateur l'interdit.
         </li>
         <li>
           <strong>Évolutivité.</strong> Le noyau reste petit, les fonctions avancées arrivent par modules.

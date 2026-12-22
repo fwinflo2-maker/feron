@@ -12,7 +12,7 @@ export default function PageConsole() {
       <div className="cadre">
         <h1>Console</h1>
         <p>
-          Écrivez une expression par ligne. Les vues Jetons et Arbre montrent comment l'interpréteur a compris votre
+          Écrivez un programme et exécutez-le ; la valeur de sa dernière ligne s'affiche aussi. Les vues Jetons et Arbre montrent comment l'interpréteur a compris votre
           programme. Votre code reste sur votre appareil ; Partager crée un lien qui le contient.
         </p>
         <Console lignes={10} partage />

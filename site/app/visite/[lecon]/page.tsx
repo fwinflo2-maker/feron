@@ -56,7 +56,7 @@ export default async function PageLecon({ params }: Props) {
               Continuer : {apres.titre.toLowerCase()}
             </Link>
           ) : (
-            <Link className="bouton" href="/docs/expressions">
+            <Link className="bouton" href="/docs/instructions">
               Approfondir dans la documentation
             </Link>
           )}
@@ -67,7 +67,7 @@ export default async function PageLecon({ params }: Props) {
           )}
         </div>
       </div>
-      <Console key={lecon} depart={code} lignes={8} />
+      <Console key={lecon} depart={code} lignes={12} />
     </div>
   );
 }

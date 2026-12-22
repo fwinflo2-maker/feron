@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 export const DOCS = [
   { groupe: "Apprendre", href: "/docs", titre: "Présentation" },
@@ -10,6 +10,10 @@ export const DOCS = [
   { groupe: "Apprendre", href: "/docs/depuis-python", titre: "Venir de Python" },
   { groupe: "Apprendre", href: "/docs/faq", titre: "Questions fréquentes" },
   { groupe: "Référence", href: "/docs/expressions", titre: "Valeurs et opérateurs" },
+  { groupe: "Référence", href: "/docs/instructions", titre: "Variables et blocs" },
+  { groupe: "Référence", href: "/docs/fonctions", titre: "Fonctions" },
+  { groupe: "Référence", href: "/docs/collections", titre: "Listes et dictionnaires" },
+  { groupe: "Référence", href: "/docs/fonctions-fournies", titre: "Fonctions fournies" },
   { groupe: "Référence", href: "/docs/mots-cles", titre: "Mots-clés" },
   { groupe: "Référence", href: "/docs/erreurs", titre: "Lire une erreur" },
   { groupe: "Référence", href: "/docs/grammaire", titre: "Grammaire" },
@@ -19,6 +23,9 @@ export const DOCS = [
   { groupe: "Projet", href: "/docs/feuille-de-route", titre: "Feuille de route" },
   { groupe: "Projet", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
+
+/** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
+export const phasesFaites = () => ["aucune", "une", "deux", "trois", "quatre"][PHASES.filter((p) => p.faite).length];
 
 export const PHASES = [
   {
@@ -31,7 +38,7 @@ export const PHASES = [
     nom: "Cœur du langage",
     contenu: "Variables, conditions, boucles, fonctions, listes et dictionnaires.",
     porte: "Un programme complet s'exécute",
-    faite: false,
+    faite: true,
   },
   {
     nom: "Pont Python",
@@ -48,13 +55,13 @@ export const PHASES = [
 ];
 
 export const MOTS_CLES: [string, string, string][] = [
-  ["si / sinon si / sinon", "if / elif / else", "Phase 2"],
-  ["pour ... dans", "for ... in", "Phase 2"],
-  ["tant que", "while", "Phase 2"],
-  ["arrêter / continuer", "break / continue", "Phase 2"],
-  ["fonction", "def", "Phase 2"],
-  ["retourner", "return", "Phase 2"],
-  ["essayer / sauf", "try / except", "Phase 2"],
+  ["si / sinon si / sinon", "if / elif / else", "Disponible"],
+  ["pour ... dans", "for ... in", "Disponible"],
+  ["tant que", "while", "Disponible"],
+  ["arrêter / continuer", "break / continue", "Disponible"],
+  ["fonction", "def", "Disponible"],
+  ["retourner", "return", "Disponible"],
+  ["essayer / sauf", "try / except", "Disponible"],
   ["importer ... comme", "import ... as", "Phase 3"],
   ["depuis", "from", "Phase 3"],
   ["vrai / faux / rien", "True / False / None", "Disponible"],

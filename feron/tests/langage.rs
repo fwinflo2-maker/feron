@@ -1,11 +1,21 @@
 //! Comportement du langage, de bout en bout.
 
 use feron::erreurs::{Erreur, Genre};
-use feron::repl;
+use feron::{repl, Contexte, Session};
 
 fn valeur(source: &str) -> Result<String, Erreur> {
     let mut sortie = Vec::new();
     feron::executer(source, &mut sortie).map(|v| v.map_or_else(String::new, |v| v.representation()))
+}
+
+/// Exécute `f` avec la pile que l'exécutable réserve.
+fn avec_pile(f: fn()) {
+    std::thread::Builder::new()
+        .stack_size(feron::PILE)
+        .spawn(f)
+        .unwrap()
+        .join()
+        .unwrap();
 }
 
 fn verifier(cas: &[(&str, &str)]) {
@@ -108,7 +118,7 @@ fn erreurs_d_execution() {
         ("-(-9223372036854775807 - 1)", Calcul, 1, "trop grand"),
         ("1e308 * 10", Calcul, 7, "dépasse"),
         ("(-1) ** 0.5", Calcul, 6, "réel"),
-        ("\"a\" * 9223372036854775807", Calcul, 5, "trop long"),
+        ("\"a\" * 9223372036854775807", Limite, 5, "trop long"),
         ("1 + \"a\"", Type, 3, "un entier et un texte"),
         ("vrai + 1", Type, 6, "un booléen et un entier"),
         ("-\"a\"", Type, 1, "attend un nombre"),
@@ -138,18 +148,13 @@ Erreur de type : « + » ne s'applique pas entre un texte et un entier
   |
 2 | afficher(\"été\" + 2)
   |                ^
-  = aide : pour afficher les deux, séparez-les : afficher(a, b)"
+  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
     );
 }
 
 #[test]
 fn profondeur_bornee() {
-    std::thread::Builder::new()
-        .stack_size(feron::PILE)
-        .spawn(verifier_profondeur)
-        .unwrap()
-        .join()
-        .unwrap();
+    avec_pile(verifier_profondeur);
 }
 
 fn verifier_profondeur() {
@@ -241,6 +246,150 @@ fn aucun_programme_invalide_ne_plante() {
     }
 }
 
+/// Même idée avec des programmes bien indentés, pour atteindre l'exécution :
+/// boucles, fonctions, collections et erreurs rattrapées.
+#[test]
+fn aucun_programme_bien_forme_ne_plante() {
+    avec_pile(verifier_programmes_formes);
+}
+
+fn verifier_programmes_formes() {
+    // Les résultats de « + » et « * » sont coupés : répétés dans une boucle,
+    // ils rempliraient la mémoire de la machine qui lance les tests.
+    const VALEURS: [&str; 30] = [
+        "0",
+        "1",
+        "-2",
+        "2.5",
+        "\"é\"",
+        "\"a b\"",
+        "vrai",
+        "rien",
+        "[]",
+        "[1, x]",
+        "(y, 2)",
+        "{x: y}",
+        "{\"a\": [1]}",
+        "x",
+        "y",
+        "z",
+        "f",
+        "g",
+        "f(x)",
+        "g(y, 1)",
+        "x[0]",
+        "y[1:]",
+        "(x + y)[:9]",
+        "(y * 3)[:9]",
+        "x == z",
+        "x dans y",
+        "longueur(x)",
+        "intervalle(-3, 3)",
+        "afficher",
+        "x < y ou z",
+    ];
+    const SIMPLES: [&str; 22] = [
+        "x = @",
+        "y = @",
+        "z = @",
+        "x, y = @",
+        "x[@] = @",
+        "y.ajouter(@)",
+        "y.retirer()",
+        "y.trier()",
+        "x = liste(@)",
+        "afficher(@, @)",
+        "x = maximum(@)",
+        "y = @.éléments()",
+        "x = @.séparer(@)",
+        "z = \"é,b\".joindre(@)",
+        "x = y.copier()",
+        "échouer(@)",
+        "x = @[@:@]",
+        "z = entier(@)",
+        "x = arrondir(@, @)",
+        "y = somme(@)",
+        "@",
+        "z = @.remplacer(\"a\", @)",
+    ];
+    const BLOCS: [&str; 9] = [
+        "si @:",
+        "tant que @:",
+        "pour x dans @:",
+        "pour x, y dans @:",
+        "fonction f(x):",
+        "fonction g(y, z):",
+        "essayer:",
+        "sinon:",
+        "sauf comme z:",
+    ];
+    let mut graine: u64 = 0x2545_F491_4F6C_DD1D;
+    let mut tirer = |n: usize| {
+        graine ^= graine << 13;
+        graine ^= graine >> 7;
+        graine ^= graine << 17;
+        (graine >> 8) as usize % n
+    };
+    let mut reussis = 0;
+    for _ in 0..30_000 {
+        let mut source = String::from("x = 1\ny = [2, 1]\nz = {}\n");
+        // Chaque bloc ouvert, avec le mot qui le complète s'il le faut.
+        let mut ouverts: Vec<&str> = Vec::new();
+        let mut attend_corps = false;
+        for _ in 0..3 + tirer(14) {
+            let mut modele = SIMPLES[tirer(SIMPLES.len())];
+            if !attend_corps && !ouverts.is_empty() && tirer(3) == 0 {
+                match ouverts.pop() {
+                    Some("essayer:") => modele = "sauf comme z:",
+                    Some("si @:") if tirer(2) == 0 => modele = "sinon:",
+                    _ => {}
+                }
+            } else if tirer(3) == 0 && ouverts.len() < 6 {
+                modele = BLOCS[tirer(7)];
+            } else if tirer(8) == 0 {
+                modele = ["retourner @", "arrêter", "continuer"][tirer(3)];
+            }
+            source.push_str(&"    ".repeat(ouverts.len()));
+            for (i, morceau) in modele.split('@').enumerate() {
+                if i > 0 {
+                    source.push_str(VALEURS[tirer(VALEURS.len())]);
+                }
+                source.push_str(morceau);
+            }
+            source.push('\n');
+            attend_corps = BLOCS.contains(&modele);
+            if attend_corps {
+                ouverts.push(modele);
+            }
+        }
+        if attend_corps {
+            source.push_str(&"    ".repeat(ouverts.len()));
+            source.push_str("rien\n");
+        }
+        while let Some(bloc) = ouverts.pop() {
+            if bloc == "essayer:" {
+                let marge = "    ".repeat(ouverts.len());
+                source.push_str(&format!("{marge}sauf:\n{marge}    rien\n"));
+            }
+        }
+        let contexte = Contexte {
+            sortie: &mut std::io::sink(),
+            entree: None,
+            tours_max: 60,
+        };
+        match Session::default().executer(&source, contexte) {
+            Ok(_) => reussis += 1,
+            Err(e) => {
+                let lignes = source.split('\n').count();
+                assert!((1..=lignes).contains(&e.etendue.ligne), "{source}");
+                e.afficher(&source, "test");
+            }
+        }
+    }
+    // Le tirage doit vraiment exécuter des programmes, pas seulement échouer.
+    assert!(reussis > 1_000, "{reussis}");
+}
+
 fn console(entree: &str) -> String {
     let mut sortie = Vec::new();
     repl::lancer(&mut entree.as_bytes(), &mut sortie).unwrap();
@@ -269,4 +418,35 @@ fn console_sur_plusieurs_lignes() {
     assert!(s.contains("feron>   ...> 3\n"), "{s}");
     assert!(s.contains("n'est jamais refermé"), "{s}");
     assert!(s.contains("feron> 7\n"), "{s}");
+}
+
+#[test]
+fn console_garde_les_variables() {
+    let s = console("x = 2\nfonction f(n):\n    retourner n * x\n\nx = 5\nf(3)\n");
+    assert!(s.contains("feron> 15\n"), "{s}");
+}
+
+#[test]
+fn console_execute_un_bloc_a_la_ligne_vide() {
+    let s = console("si faux:\n    1\nsinon:\n    afficher(\"non\")\n\nessayer:\n    1/0\nsauf:\n    afficher(\"ok\")\n\n");
+    assert!(s.contains("...> non\nferon> "), "{s}");
+    assert!(s.contains("...> ok\nferon> "), "{s}");
+    // Une vraie erreur n'attend pas la ligne vide.
+    let s = console("si vrai:\n    x +* 2\n3\n");
+    assert!(s.contains("Erreur de syntaxe"), "{s}");
+    assert!(s.ends_with("feron> 3\nferon> \n"), "{s}");
+}
+
+#[test]
+fn console_montre_la_source_d_une_ancienne_fonction() {
+    let s = console("fonction f(n):\n    retourner n / 0\n\nf(1)\n");
+    assert!(s.contains("2 |     retourner n / 0"), "{s}");
+    assert!(s.contains("dans f(), appelée à la ligne 1"), "{s}");
+}
+
+#[test]
+fn demander_lit_l_entree() {
+    let s = console("nom = demander(\"Nom ? \")\nAwa\nafficher(\"Bonjour\", nom)\n");
+    assert!(s.contains("Nom ? "), "{s}");
+    assert!(s.contains("Bonjour Awa\n"), "{s}");
 }

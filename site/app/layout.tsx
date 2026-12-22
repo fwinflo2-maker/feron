@@ -52,7 +52,7 @@ export default function Racine({ children }: { children: ReactNode }) {
               <a href={DEPOT}>Code source sur GitHub</a>
             </nav>
             <p>
-              Créé par Winamou Florent, docteur ingénieur en génie logiciel.
+              Créé par Winamou Florent, ingénieur en génie logiciel.
               <br />
               NEXUS TECHNOLOGIES, 2026. Licence MIT.
             </p>

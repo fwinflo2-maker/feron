@@ -16,14 +16,14 @@ export default function Questions() {
       <h2>Le langage</h2>
       <h3>Que peut-on faire avec Feron aujourd'hui ?</h3>
       <p>
-        Évaluer des expressions : calculs, textes, comparaisons et logique. Les variables, les conditions, les boucles
-        et les fonctions arrivent en phase 2. La <Link href="/docs/feuille-de-route">feuille de route</Link> donne le
-        détail.
+        Écrire des programmes complets : variables, conditions, boucles, fonctions, listes, dictionnaires et gestion
+        des erreurs. Les <Link href="/exemples">exemples</Link> en montrent seize. L'import de modules et NumPy arrivent
+        en phase 3, selon la <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
       <h3>Feron est-il prêt pour un vrai projet ?</h3>
       <p>
-        Pas encore. La version actuelle sert à découvrir la syntaxe et à valider les fondations. La grammaire peut
-        encore changer avant la phase 2.
+        Pas encore. La version actuelle convient pour apprendre et pour de petits programmes. Elle ne lit pas de
+        fichiers, n'a pas de modules et peut encore évoluer avant la version 1.
       </p>
       <h3>Pourquoi des mots-clés en français ?</h3>
       <p>

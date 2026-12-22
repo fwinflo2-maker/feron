@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Essai } from "@/components/Console";
 
 export const metadata: Metadata = {
@@ -12,6 +13,9 @@ const TYPES = [
   ["texte", "\"été\", 'été'", "Guillemets doubles ou simples"],
   ["booléen", "vrai, faux", "Résultat des comparaisons"],
   ["rien", "rien", "L'absence de valeur"],
+  ["liste", "[1, 2, 3]", "Modifiable, toutes sortes de valeurs"],
+  ["tuple", "(3, 4)", "Ne change plus une fois créé"],
+  ["dictionnaire", "{\"pain\": 150}", "Associe une clé à une valeur"],
 ];
 
 const PRIORITES = [
@@ -19,7 +23,7 @@ const PRIORITES = [
   ["+x  -x", "Signe", "-2 ** 2 vaut -4"],
   ["*  /  //  %", "Multiplication, division, division entière, reste", ""],
   ["+  -", "Addition, soustraction", ""],
-  ["==  !=  <  <=  >  >=", "Comparaisons", "Enchaînables"],
+  ["==  !=  <  <=  >  >=  dans", "Comparaisons et appartenance", "Enchaînables"],
   ["non", "Négation", ""],
   ["et", "Les deux", "S'arrête au premier faux"],
   ["ou", "L'un ou l'autre", "S'arrête au premier vrai"],
@@ -29,7 +33,7 @@ export default function Expressions() {
   return (
     <>
       <h1>Valeurs et opérateurs</h1>
-      <p className="chapo">Les briques disponibles en phase 1. Chaque exemple s'exécute sur cette page.</p>
+      <p className="chapo">Les briques de tout calcul. Chaque exemple s'exécute sur cette page.</p>
 
       <h2>Les types de base</h2>
       <div className="tableau">
@@ -54,6 +58,11 @@ export default function Expressions() {
           </tbody>
         </table>
       </div>
+
+      <p>
+        Les trois derniers types ont leur page, <Link href="/docs/collections">Listes et dictionnaires</Link>. La
+        fonction <code>type</code> donne le type d'une valeur.
+      </p>
 
       <h2>Calculer</h2>
       <p>
@@ -122,7 +131,9 @@ export default function Expressions() {
       </div>
 
       <h2>Plusieurs lignes</h2>
-      <p>Une expression par ligne. Entre parenthèses, elle peut continuer sur la ligne suivante.</p>
+      <p>
+        Une instruction par ligne. Entre parenthèses, crochets ou accolades, elle peut continuer sur la ligne suivante.
+      </p>
       <Essai>{"(\n    1_000\n    + 200\n    + 30\n)"}</Essai>
     </>
   );

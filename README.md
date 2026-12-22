@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.1.0-146cb1?style=flat-square" alt="Version 0.1.0"></a>
-  <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-1%20sur%204-c8401a?style=flat-square" alt="Phase 1 sur 4"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.2.0-146cb1?style=flat-square" alt="Version 0.2.0"></a>
+  <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-2%20sur%204-c8401a?style=flat-square" alt="Phase 2 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>
 </p>
@@ -25,19 +25,40 @@ Feron est un langage de programmation à la syntaxe proche de Python, avec des m
 Le nom vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble.
 
 > [!NOTE]
-> Feron est en phase 1 : il évalue des **expressions**. Les variables, les conditions, les boucles et les fonctions arrivent en phase 2.
+> Feron a franchi sa phase 2 : il exécute des **programmes complets**. L'appel de NumPy et des bibliothèques Python arrive en phase 3.
 
 ## Essayer tout de suite
 
-Rien à installer : la [visite guidée](https://sublime-lightseagreen-crow-93.hostingersite.com/visite) présente le langage en huit courtes leçons. L'interpréteur tourne dans votre navigateur, et votre code n'est envoyé à aucun serveur.
+Rien à installer : la [visite guidée](https://sublime-lightseagreen-crow-93.hostingersite.com/visite) présente le langage en seize courtes leçons. L'interpréteur tourne dans votre navigateur, et votre code n'est envoyé à aucun serveur.
 
 ```python
-# Un programme Feron, une expression par ligne
-afficher("Total :", 3 * 12, "euros")    # Total : 36 euros
-afficher(0 <= 15 < 20)                  # vrai
-afficher(faux et 1 / 0)                 # faux : la division n'est jamais calculée
-afficher("Fer" + "on")                  # Feron
+stock = {"cahier": 10, "stylo": 3}
+
+fonction vendre(article, quantité):
+    si stock[article] < quantité:
+        échouer("il ne reste que " + texte(stock[article]) + " " + article)
+    stock[article] = stock[article] - quantité
+
+pour article, quantité dans [("cahier", 4), ("stylo", 5)]:
+    essayer:
+        vendre(article, quantité)
+        afficher("vendu :", quantité, article)
+    sauf comme erreur:
+        afficher("refusé :", erreur)
 ```
+
+```text
+vendu : 4 cahier
+refusé : il ne reste que 3 stylo
+```
+
+Le langage comprend aujourd'hui :
+
+- les variables, `si`, `pour`, `tant que`, `arrêter` et `continuer` ;
+- les fonctions, récursives, imbriquées ou données en paramètre ;
+- les listes, les tuples, les dictionnaires et leurs méthodes ;
+- `essayer`, `sauf` et `échouer` pour les erreurs ;
+- une [bibliothèque de fonctions](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/fonctions-fournies), de `longueur` à `arrondir`.
 
 ## Des erreurs qui aident
 
@@ -49,7 +70,7 @@ Erreur de type : « + » ne s'applique pas entre un texte et un entier
   |
 2 | "prix" + 25
   |        ^
-  = aide : pour afficher les deux, séparez-les : afficher(a, b)
+  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)
 ```
 
 ## Installer
@@ -103,28 +124,16 @@ Chaque phase se termine par une porte : un critère à remplir avant de passer 
 | Phase | Contenu | Porte |
 | --- | --- | --- |
 | **1. Fondations** | Lexer, parser, arbre syntaxique, console | ✅ Une expression simple s'évalue |
-| **2. Cœur du langage** | Variables, conditions, boucles, fonctions, listes et dictionnaires | Un programme complet s'exécute |
+| **2. Cœur du langage** | Variables, conditions, boucles, fonctions, listes et dictionnaires | ✅ Un programme complet s'exécute |
 | **3. Pont Python** | Import de modules, appel de NumPy, conversion des types et des erreurs | NumPy est appelé depuis Feron |
 | **4. Version 1** | Messages d'erreur, tests sur Windows, Linux et macOS, documentation | Tous les critères de la version 1 sont remplis |
-
-Voici la syntaxe visée pour la phase 2 :
-
-```python
-fonction factorielle(n):
-    si n <= 1:
-        retourner 1
-    sinon:
-        retourner n * factorielle(n - 1)
-
-afficher(factorielle(5))
-```
 
 ## Le dépôt
 
 | Dossier | Contenu |
 | --- | --- |
 | [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples` et module WebAssembly |
-| [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix proposés](feron/docs/GRAMMAIRE.md) |
+| [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix de conception](feron/docs/GRAMMAIRE.md) |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 
@@ -137,14 +146,14 @@ npm install
 npm run dev
 ```
 
-Les tests couvrent le lexer, le parser, l'évaluateur et l'exécutable. Ils lancent aussi 60 000 programmes assemblés au hasard, pour vérifier qu'aucun ne fait planter l'interpréteur.
+Les tests couvrent le lexer, le parser, l'évaluateur et l'exécutable. Ils lancent aussi 90 000 programmes assemblés au hasard, pour vérifier qu'aucun ne fait planter l'interpréteur.
 
 ## Créateur
 
 <img src="site/public/winamou-florent.webp" alt="Portrait de Winamou Florent" width="120" align="left">
 
 **Winamou Florent**<br>
-Docteur ingénieur en génie logiciel<br>
+Ingénieur en génie logiciel<br>
 NEXUS TECHNOLOGIES
 
 <br clear="left">

@@ -19,23 +19,6 @@ export type Module = {
   lire(position: number): number;
 };
 
-let chargement: Promise<Module> | undefined;
-
-function charger(): Promise<Module> {
-  chargement ??= fetch("/feron.wasm")
-    .then((reponse) => {
-      if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
-      return reponse.arrayBuffer();
-    })
-    .then((octets) => WebAssembly.instantiate(octets))
-    .then(({ instance }) => instance.exports as unknown as Module)
-    .catch((cause) => {
-      chargement = undefined; // un nouvel essai refait le téléchargement
-      throw cause;
-    });
-  return chargement;
-}
-
 /** Un appel complet : le texte entre, le JSON de l'interpréteur sort. */
 export function interpreter(feron: Module, source: string): Resultat {
   feron.vider();
@@ -45,6 +28,53 @@ export function interpreter(feron: Module, source: string): Resultat {
   return JSON.parse(new TextDecoder().decode(json));
 }
 
-export async function executer(source: string): Promise<Resultat> {
-  return interpreter(await charger(), source);
+const DUREE_MAX = 10_000;
+const NBSP = "\u00a0";
+
+let ouvrier: Worker | undefined;
+let file: Promise<unknown> = Promise.resolve();
+
+function arret(message: string): Resultat {
+  const erreur = { genre: "Programme interrompu", message, ligne: 1, colonne: 1 };
+  return { sortie: "", erreur: { ...erreur, rendu: `${erreur.genre}${NBSP}: ${message}` } };
+}
+
+/** Confie le programme au fil séparé, et l'arrête s'il dure trop longtemps. */
+function confier(source: string): Promise<Resultat> {
+  return new Promise((resoudre, rejeter) => {
+    const fil = (ouvrier ??= new Worker("/ouvrier.js"));
+    let minuteur: ReturnType<typeof setTimeout> | undefined;
+    const finir = (garder: boolean) => {
+      clearTimeout(minuteur);
+      if (garder) return;
+      fil.terminate();
+      ouvrier = undefined;
+    };
+    fil.onmessage = ({ data }) => {
+      if (data.debut) {
+        // Le téléchargement du module ne compte pas dans la durée.
+        minuteur = setTimeout(() => {
+          finir(false);
+          resoudre(arret("il n'a pas fini en dix secondes. Vérifiez que chaque boucle s'arrête."));
+        }, DUREE_MAX);
+        return;
+      }
+      finir(!data.debordement);
+      if (data.resultat) resoudre(data.resultat);
+      else if (data.debordement) resoudre(arret(data.debordement));
+      else rejeter(new Error(data.panne));
+    };
+    fil.onerror = () => {
+      finir(false);
+      rejeter(new Error("fil d'exécution indisponible"));
+    };
+    fil.postMessage(source);
+  });
+}
+
+/** Exécute un programme dans le navigateur, l'un après l'autre. */
+export function executer(source: string): Promise<Resultat> {
+  const suite = file.then(() => confier(source));
+  file = suite.catch(() => undefined);
+  return suite;
 }

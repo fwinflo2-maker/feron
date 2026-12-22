@@ -16,6 +16,32 @@ const LIENS = [
   { href: DEPOT, titre: "GitHub" },
 ];
 
+// L'accueil se passe de barre et de menu : quelques liens suffisent, les
+// autres pages sont dans le pied de page.
+const LIENS_ACCUEIL = [
+  { href: "/visite", titre: "Visite" },
+  { href: "/docs", titre: "Docs" },
+  { href: "/console", titre: "Console" },
+  { href: DEPOT, titre: "GitHub" },
+];
+
+function EnTeteAccueil() {
+  return (
+    <header className="entete-accueil">
+      <div className="cadre">
+        <Logo clair />
+        <nav aria-label="Navigation principale">
+          {LIENS_ACCUEIL.map((l) => (
+            <Link key={l.href} href={l.href}>
+              {l.titre}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
 function estActif(href: string, chemin: string) {
   if (href === "/docs") return chemin.startsWith("/docs");
   if (href === "/visite") return chemin.startsWith("/visite");
@@ -25,6 +51,7 @@ function estActif(href: string, chemin: string) {
 export function EnTete() {
   const chemin = usePathname();
   const [ouvert, setOuvert] = useState(false);
+  if (chemin === "/") return <EnTeteAccueil />;
   return (
     <header className="entete" onKeyDown={(e) => e.key === "Escape" && setOuvert(false)}>
       <div className="cadre entete-in">

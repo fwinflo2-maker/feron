@@ -14,6 +14,9 @@ const DIFFERENCES = [
   ["Entiers", "Taille illimitée", "64 bits, avec une erreur en cas de dépassement"],
   ["Booléens et nombres", "True + 1 donne 2", "Erreur de type"],
   ["Indentation", "Espaces ou tabulations", "Espaces uniquement"],
+  ["Affectation", "x += 1", "x = x + 1"],
+  ["Erreurs", "except Exception as e", "sauf comme e, où e est le message"],
+  ["Absence", "x not in liste", "non x dans liste"],
   ["Fichiers", ".py", ".feron"],
 ];
 
@@ -62,13 +65,18 @@ export default function DepuisPython() {
         </table>
       </div>
       <p>
-        La liste complète des mots se trouve dans la page <Link href="/docs/mots-cles">Mots-clés</Link>.
+        La liste complète des mots se trouve dans la page <Link href="/docs/mots-cles">Mots-clés</Link>, celle des
+        fonctions dans <Link href="/docs/fonctions-fournies">Fonctions fournies</Link>. Les classes, les compréhensions
+        de listes, les paramètres nommés et les générateurs n'existent pas en Feron.
       </p>
 
       <h2>Les réflexes à perdre</h2>
       <h3>Écrire True au lieu de vrai</h3>
       <p>Feron reconnaît l'habitude et propose le bon mot.</p>
       <Essai>{"True"}</Essai>
+      <h3>Appeler une fonction Python</h3>
+      <p>Les fonctions et les méthodes ont un nom français. Feron le rappelle.</p>
+      <Essai>{'notes = [12, 9]\nnotes.append(15)'}</Essai>
       <h3>Additionner un booléen</h3>
       <p>En Python, True vaut 1. Feron refuse ce mélange, car il cache souvent une erreur.</p>
       <Essai>{"1 + vrai"}</Essai>

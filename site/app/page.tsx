@@ -8,13 +8,13 @@ import { Forge } from "@/components/Forge";
 import { Traduction } from "@/components/Traduction";
 import { executerIci } from "@/lib/feron-construction";
 import { construirePlan } from "@/lib/plan";
-import { PHASES, VERSION } from "@/lib/site";
+import { PHASES, phasesFaites, VERSION } from "@/lib/site";
 
 // Chaque message affiché est produit par Feron pendant la construction du site.
 const ERREURS = [
   { nom: "Types", code: '"prix" + 25', corrige: 'afficher("prix", 25)' },
   { nom: "Parenthèse", code: "afficher(2 + 3", corrige: "afficher(2 + 3)" },
-  { nom: "Division", code: "10 / (5 - 5)", corrige: "10 / (5 - 3)" },
+  { nom: "Clé absente", code: '{"pain": 150}["lait"]', corrige: '{"pain": 150}.obtenir("lait", 0)' },
   { nom: "Vocabulaire", code: "3 > 2 et True", corrige: "3 > 2 et vrai" },
 ];
 
@@ -49,7 +49,7 @@ export default async function Accueil() {
               </Link>
             </div>
             <p className="version">
-              <Link href="/docs/nouveautes">Version {VERSION}</Link>, première des quatre phases du projet.
+              <Link href="/docs/nouveautes">Version {VERSION}</Link>, {phasesFaites()} phases franchies sur quatre.
             </p>
           </div>
         </div>
@@ -79,8 +79,8 @@ export default async function Accueil() {
               se lisent comme une phrase.
             </p>
             <p>
-              Ces programmes montrent la syntaxe visée. Aujourd'hui, Feron évalue les expressions ; les fonctions et
-              les boucles arrivent en phase 2, NumPy en phase 3.
+              Les trois premiers programmes s'exécutent tels quels dans la <Link href="/console">console</Link>. Le
+              dernier attend la phase 3 et son pont vers NumPy.
             </p>
             <p>
               <Link href="/docs/depuis-python">Venir de Python</Link>
@@ -128,7 +128,7 @@ export default async function Accueil() {
             <div>
               <h3>Vous débutez</h3>
               <p>
-                Huit leçons courtes, chacune avec un programme à modifier. Aucune installation, aucun compte.
+                Seize leçons courtes, chacune avec un programme à modifier. Aucune installation, aucun compte.
               </p>
               <Link href="/visite">Commencer la visite guidée</Link>
             </div>
@@ -139,7 +139,7 @@ export default async function Accueil() {
             </div>
             <div>
               <h3>Vous êtes curieux</h3>
-              <p>Températures, années bissextiles ou sapin en étoiles : des programmes à exécuter et à détourner.</p>
+              <p>Nombres premiers, caisse de magasin ou sapin en étoiles : des programmes à exécuter et à détourner.</p>
               <Link href="/exemples">Parcourir les exemples</Link>
             </div>
           </div>
@@ -180,7 +180,7 @@ export default async function Accueil() {
           </div>
           <div>
             <h2>Winamou Florent</h2>
-            <p className="titre">Docteur ingénieur en génie logiciel, NEXUS TECHNOLOGIES</p>
+            <p className="titre">Ingénieur en génie logiciel, NEXUS TECHNOLOGIES</p>
             <p>
               Créateur de Feron. L'idée tient dans le nom : « ferō » veut dire porter en latin. Un même langage
               porte la sûreté de Rust et l'écosystème de Python, avec des mots que l'on comprend dès la première

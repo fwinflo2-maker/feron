@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { Code } from "@/components/Code";
+import Link from "next/link";
+import { Essai } from "@/components/Console";
 import { MOTS_CLES } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -42,34 +43,37 @@ export default function MotsCles() {
         parenthèses.
       </p>
       <p>
-        L'interpréteur reconnaît déjà tous ces mots. Si vous employez un mot-clé d'une phase suivante, il vous dit
-        quand il arrivera.
+        Les mots de la phase 3 sont déjà réservés. Si vous les employez, Feron dit quand ils arriveront. Un mot-clé
+        Python est reconnu lui aussi, et Feron donne son équivalent.
       </p>
+      <Essai>{"while vrai:\n    afficher(1)"}</Essai>
 
-      <h2>La syntaxe visée</h2>
-      <p>
-        Ces programmes montrent la direction du langage. Ils ne s'exécutent pas encore, et leur forme exacte sera
-        figée avant la phase 2.
-      </p>
+      <h2>Les mots en action</h2>
       <h3>Conditions et boucles</h3>
-      <Code>{`pour n dans [1, 2, 3, 4]:
+      <Essai>{`pour n dans [1, 2, 3, 4]:
     si n == 2:
         continuer
     sinon si n > 3:
         arrêter
     sinon:
-        afficher(n)`}</Code>
+        afficher(n)`}</Essai>
       <h3>Boucle avec condition</h3>
-      <Code>{`n = 3
+      <Essai>{`n = 3
 tant que n > 0:
     afficher(n)
-    n = n - 1`}</Code>
+    n = n - 1`}</Essai>
       <h3>Fonctions et erreurs</h3>
-      <Code>{`fonction diviser(a, b):
+      <Essai>{`fonction diviser(a, b):
     essayer:
         retourner a / b
     sauf:
-        retourner rien`}</Code>
+        retourner rien
+
+afficher(diviser(9, 2), diviser(9, 0))`}</Essai>
+      <p>
+        Chaque mot est expliqué dans <Link href="/docs/instructions">Variables et blocs</Link> et dans{" "}
+        <Link href="/docs/fonctions">Fonctions</Link>.
+      </p>
     </>
   );
 }

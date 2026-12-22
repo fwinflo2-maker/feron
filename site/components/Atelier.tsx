@@ -12,6 +12,7 @@ const SUGGESTIONS = [
   "faux et 1 / 0",
   '"Fer" + "on" * 3',
   "-3 ** 2",
+  "maximum(7, 2 * 4) - 1",
   "10 / (5 - 5)",
 ];
 

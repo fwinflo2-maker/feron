@@ -8,7 +8,12 @@ const MOTS = {
   python:
     "if elif else for in while break continue def return import as from try except True False None and or not",
 };
-const FONCTIONS = new Set(["afficher", "print"]);
+const FONCTIONS = new Set(
+  (
+    "print afficher demander longueur type entier décimal texte booléen liste tuple intervalle minimum maximum somme " +
+    "arrondir absolu échouer"
+  ).split(" "),
+);
 const MORCEAUX =
   /(#.*)|("(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?)|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gu;
 
@@ -28,7 +33,7 @@ export function colorer(code: string, langue: Langue): ReactNode[] {
           ? "c-num"
           : mots.has(texte) || /^tant\s/.test(texte)
             ? "c-mot"
-            : FONCTIONS.has(texte)
+            : FONCTIONS.has(texte) && code[m.index + texte.length] === "("
               ? "c-fon"
               : undefined;
     if (!classe) continue;

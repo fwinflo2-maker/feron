@@ -1,6 +1,7 @@
 //! Erreurs du langage : ligne, colonne, extrait du code et explication.
 
 use std::fmt;
+use std::rc::Rc;
 
 /// Portion du code source. Lignes et colonnes commencent à 1 et les colonnes
 /// se comptent en caractères, pas en octets.
@@ -29,6 +30,16 @@ pub enum Genre {
     Type,
     Nom,
     Calcul,
+    /// Rang hors d'une liste ou clé absente d'un dictionnaire.
+    Acces,
+    /// Bon type, mais contenu inutilisable.
+    Valeur,
+    /// Taille ou profondeur que l'interpréteur refuse de dépasser.
+    Limite,
+    /// Erreur signalée par le programme lui-même, avec échouer(...).
+    Programme,
+    /// Exécution arrêtée de l'extérieur ; `sauf` ne la rattrape pas.
+    Interruption,
     Sortie,
 }
 
@@ -40,6 +51,11 @@ impl fmt::Display for Genre {
             Genre::Type => "Erreur de type",
             Genre::Nom => "Erreur de nom",
             Genre::Calcul => "Erreur de calcul",
+            Genre::Acces => "Erreur d'accès",
+            Genre::Valeur => "Erreur de valeur",
+            Genre::Limite => "Limite atteinte",
+            Genre::Programme => "Erreur signalée",
+            Genre::Interruption => "Programme interrompu",
             Genre::Sortie => "Erreur d'affichage",
         })
     }
@@ -54,6 +70,20 @@ pub struct Erreur {
     /// Vrai quand la suite du texte pourrait corriger l'erreur (parenthèse
     /// encore ouverte) : la console demande alors une ligne de plus.
     pub incomplet: bool,
+    /// Présente dès que l'erreur est sortie d'une fonction. Elle est rangée à
+    /// part : l'erreur reste petite, et chaque appel prend moins de pile.
+    pub trace: Option<Box<Trace>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Trace {
+    /// Texte où se trouve l'erreur : il diffère du programme en cours pour
+    /// une fonction écrite plus tôt dans la console, par exemple.
+    source: Rc<str>,
+    /// Fonctions traversées, de la plus proche à la plus lointaine, avec la
+    /// ligne de chaque appel. Seules les premières sont gardées.
+    pub appels: Vec<(Rc<str>, usize)>,
+    pub omis: usize,
 }
 
 impl Erreur {
@@ -64,6 +94,7 @@ impl Erreur {
             aide: None,
             etendue,
             incomplet: false,
+            trace: None,
         }
     }
 
@@ -77,6 +108,23 @@ impl Erreur {
         self
     }
 
+    /// Note que l'erreur est sortie d'une fonction.
+    pub fn traverser(&mut self, fonction: &Rc<str>, source: &Rc<str>, ligne: usize) {
+        const GARDES: usize = 4;
+        let trace = self.trace.get_or_insert_with(|| {
+            Box::new(Trace {
+                source: source.clone(),
+                appels: Vec::new(),
+                omis: 0,
+            })
+        });
+        if trace.appels.len() < GARDES {
+            trace.appels.push((fonction.clone(), ligne));
+        } else {
+            trace.omis += 1;
+        }
+    }
+
     /// Met l'erreur en forme avec l'extrait du code concerné.
     pub fn afficher(&self, source: &str, origine: &str) -> String {
         let Etendue {
@@ -84,9 +132,10 @@ impl Erreur {
             colonne,
             longueur,
         } = self.etendue;
-        let texte = source
+        let texte = self.trace.as_ref().map_or(source, |t| &t.source);
+        let texte = texte
             .strip_prefix('\u{feff}')
-            .unwrap_or(source)
+            .unwrap_or(texte)
             .split('\n')
             .nth(ligne - 1)
             .unwrap_or("")
@@ -116,6 +165,16 @@ impl Erreur {
         );
         if let Some(aide) = &self.aide {
             rendu.push_str(&format!("\n{marge} = aide : {aide}"));
+        }
+        if let Some(trace) = &self.trace {
+            for (fonction, ligne) in &trace.appels {
+                rendu.push_str(&format!(
+                    "\n{marge} = dans {fonction}(), appelée à la ligne {ligne}"
+                ));
+            }
+            if trace.omis > 0 {
+                rendu.push_str(&format!("\n{marge} = et {} autres appels", trace.omis));
+            }
         }
         rendu
     }

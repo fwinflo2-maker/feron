@@ -5,7 +5,7 @@ import { EXEMPLES } from "@/lib/exemples";
 
 export const metadata: Metadata = {
   title: "Exemples",
-  description: "Dix programmes Feron à exécuter et à modifier : calculs du quotidien, logique et textes.",
+  description: "Seize programmes Feron à exécuter et à modifier : bulletin, caisse, nombres premiers, textes.",
 };
 
 export default function PageExemples() {
@@ -14,7 +14,7 @@ export default function PageExemples() {
       <div className="cadre">
         <h1>Exemples</h1>
         <p>
-          Dix programmes courts, à exécuter ici ou à modifier dans la console. Ceux d'une seule expression se
+          Seize programmes, à exécuter ici ou à modifier dans la console. Ceux d'une seule expression se
           regardent aussi à l'atelier, calcul par calcul.
         </p>
         {EXEMPLES.map(({ groupe, exemples }) => (
