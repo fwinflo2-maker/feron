@@ -153,20 +153,32 @@ const SYMBOLES: [&str; 47] = [
 ];
 
 pub fn decouper(source: &str) -> Result<Vec<Jeton>, Erreur> {
-    Lexer {
-        car: source
-            .strip_prefix('\u{feff}')
-            .unwrap_or(source)
-            .chars()
-            .collect(),
-        pos: 0,
-        ligne: 1,
-        debut_ligne: 0,
-        jetons: Vec::new(),
-        niveaux: vec![0],
-        ouvrants: Vec::new(),
-    }
-    .lire(true)
+    let mut lexer = Lexer::nouveau(source);
+    lexer.lire(true)?;
+    Ok(lexer.jetons)
+}
+
+/// Un texte découpé, avec la place exacte de chaque jeton et les commentaires,
+/// que l'exécution n'emploie pas.
+pub struct Decoupe {
+    pub car: Vec<char>,
+    pub jetons: Vec<Jeton>,
+    /// Début et fin de chaque jeton dans `car`.
+    pub bornes: Vec<(usize, usize)>,
+    /// Début et fin de chaque commentaire, « # » compris.
+    pub commentaires: Vec<(usize, usize)>,
+}
+
+/// Comme [`decouper`], pour les outils qui réécrivent ou montrent le texte.
+pub fn decouper_en_place(source: &str) -> Result<Decoupe, Erreur> {
+    let mut lexer = Lexer::nouveau(source);
+    lexer.lire(true)?;
+    Ok(Decoupe {
+        car: lexer.car,
+        jetons: lexer.jetons,
+        bornes: lexer.bornes,
+        commentaires: lexer.commentaires,
+    })
 }
 
 struct Lexer {
@@ -177,9 +189,33 @@ struct Lexer {
     jetons: Vec<Jeton>,
     niveaux: Vec<usize>,
     ouvrants: Vec<(&'static str, Etendue)>,
+    /// Position où commence le jeton en cours de lecture.
+    debut: usize,
+    bornes: Vec<(usize, usize)>,
+    commentaires: Vec<(usize, usize)>,
 }
 
 impl Lexer {
+    fn nouveau(source: &str) -> Self {
+        let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+        Self::a_partir_de(source.chars().collect(), 0, 1)
+    }
+
+    fn a_partir_de(car: Vec<char>, pos: usize, ligne: usize) -> Self {
+        Self {
+            car,
+            pos,
+            ligne,
+            debut_ligne: 0,
+            jetons: Vec::new(),
+            niveaux: vec![0],
+            ouvrants: Vec::new(),
+            debut: pos,
+            bornes: Vec::new(),
+            commentaires: Vec::new(),
+        }
+    }
+
     fn voir(&self, decalage: usize) -> Option<char> {
         self.car.get(self.pos + decalage).copied()
     }
@@ -194,6 +230,7 @@ impl Lexer {
     }
 
     fn ajouter(&mut self, genre: TypeJeton, etendue: Etendue) {
+        self.bornes.push((self.debut, self.pos));
         self.jetons.push(Jeton { genre, etendue });
     }
 
@@ -206,8 +243,9 @@ impl Lexer {
     }
 
     /// `debut_logique` est vrai si l'indentation compte dès le départ.
-    fn lire(mut self, mut debut_logique: bool) -> Result<Vec<Jeton>, Erreur> {
+    fn lire(&mut self, mut debut_logique: bool) -> Result<(), Erreur> {
         while self.pos < self.car.len() {
+            self.debut = self.pos;
             if debut_logique {
                 debut_logique = false;
                 self.indentation()?;
@@ -231,6 +269,7 @@ impl Lexer {
                     while !self.est_fin_ligne() {
                         self.pos += 1;
                     }
+                    self.commentaires.push((self.debut, self.pos));
                 }
                 '"' | '\'' => self.texte(false, false)?,
                 'f' | 'F' | 'r' | 'R' if self.prefixe().is_some() => {
@@ -252,13 +291,14 @@ impl Lexer {
             .avec_aide(format!("ajoutez « {} »", fermant(ouvrant)))
             .incomplete());
         }
+        self.debut = self.pos;
         self.finir_ligne();
         let e = self.depuis(self.pos);
         for _ in 1..self.niveaux.len() {
             self.ajouter(TypeJeton::Desindentation, e);
         }
         self.ajouter(TypeJeton::Fin, e);
-        Ok(self.jetons)
+        Ok(())
     }
 
     /// Ajoute une fin de ligne, sauf après une ligne vide ou un commentaire.
@@ -477,16 +517,13 @@ impl Lexer {
         }
         self.pos += 1;
         // L'expression est lue à sa vraie place, pour situer ses erreurs.
-        let interieur = Lexer {
-            car: self.car[self.debut_ligne..fin].to_vec(),
-            pos: debut - self.debut_ligne,
-            ligne: self.ligne,
-            debut_ligne: 0,
-            jetons: Vec::new(),
-            niveaux: vec![0],
-            ouvrants: Vec::new(),
-        };
-        let mut jetons = interieur.lire(false)?;
+        let mut interieur = Lexer::a_partir_de(
+            self.car[self.debut_ligne..fin].to_vec(),
+            debut - self.debut_ligne,
+            self.ligne,
+        );
+        interieur.lire(false)?;
+        let mut jetons = interieur.jetons;
         jetons.retain(|j| !matches!(j.genre, TypeJeton::NouvelleLigne));
         if jetons.len() < 2 {
             return Err(Erreur::nouvelle(

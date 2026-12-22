@@ -223,6 +223,150 @@ pub fn diagnostic() -> i32 {
     SUCCES
 }
 
+/// `feron diagnostic` : examine l'installation, sans rien changer.
+pub fn installation() -> i32 {
+    let mut fautes = 0;
+    let mut noter = |bien: Option<bool>, texte: String| {
+        let signe = match bien {
+            Some(true) => "bon   ",
+            None => "note  ",
+            Some(false) => {
+                fautes += 1;
+                "FAUTE "
+            }
+        };
+        dire!("{signe} {}", texte.replace('\n', "\n       "));
+    };
+    noter(
+        Some(true),
+        format!(
+            "Feron {} pour {} ({})",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH
+        ),
+    );
+    let ici = std::env::current_exe().and_then(|e| e.canonicalize());
+    match &ici {
+        Ok(chemin) => noter(
+            Some(true),
+            format!("commande : {}", python::ordinaire(chemin.clone()).display()),
+        ),
+        Err(cause) => noter(
+            None,
+            format!("emplacement de la commande inconnu ({cause})"),
+        ),
+    }
+
+    // La première commande « feron » du PATH est celle que lance un terminal.
+    let nom = if cfg!(windows) { "feron.exe" } else { "feron" };
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let mut trouvees: Vec<PathBuf> = std::env::split_paths(&path)
+        .filter_map(|d| d.join(nom).canonicalize().ok())
+        .collect();
+    trouvees.dedup();
+    match (trouvees.first(), &ici) {
+        (None, _) => noter(
+            None,
+            "« feron » n'est pas dans la variable PATH : il faut écrire son chemin complet".into(),
+        ),
+        (Some(premiere), Ok(ici)) if premiere != ici => noter(
+            None,
+            format!(
+                "un terminal lancera une autre installation : {}",
+                python::ordinaire(premiere.clone()).display()
+            ),
+        ),
+        _ => noter(
+            Some(true),
+            "« feron » est accessible depuis un terminal".into(),
+        ),
+    }
+
+    // Un petit programme prouve que l'interpréteur fonctionne ici.
+    let mut sortie = Vec::new();
+    let essai = "importer maths\nafficher(\"é\", maths.racine(16), somme([n * n pour n dans intervalle(10)]))";
+    let juste = feron::executer(essai, &mut sortie).is_ok()
+        && String::from_utf8_lossy(&sortie).trim() == "é 4.0 285";
+    noter(
+        Some(juste),
+        "un programme d'essai s'exécute correctement".into(),
+    );
+
+    match python::trouver(Path::new(".")) {
+        None => noter(
+            None,
+            "Python est absent : tout fonctionne, sauf les bibliothèques Python".into(),
+        ),
+        Some(p) => match p.demander("import platform; print(platform.python_version())") {
+            None => noter(
+                Some(false),
+                format!(
+                    "ce Python ne répond pas : {} ({})",
+                    p.executable.display(),
+                    p.origine
+                ),
+            ),
+            Some(version) => {
+                noter(
+                    Some(true),
+                    format!(
+                        "Python {version}, {} : {}",
+                        p.origine,
+                        p.executable.display()
+                    ),
+                );
+                match python::pont() {
+                    None => noter(Some(false), sans_pont()),
+                    Some(pont) => {
+                        let essai = python::preparer(&p, &pont, &["-c", "importer json"]).output();
+                        match essai {
+                            Ok(s) if s.status.success() => noter(
+                                Some(true),
+                                "le pont se charge : les bibliothèques Python s'importent".into(),
+                            ),
+                            Ok(s) => noter(
+                                Some(false),
+                                format!(
+                                    "le pont ne se charge pas\n{}",
+                                    String::from_utf8_lossy(&s.stderr).trim()
+                                ),
+                            ),
+                            Err(cause) => {
+                                noter(Some(false), format!("Python ne se lance pas ({cause})"))
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    }
+
+    let racine = racine_du_projet();
+    if racine.join(DEPENDANCES).is_file() || racine.join(LISTE_DES_PAQUETS).is_file() {
+        noter(Some(true), format!("projet : {}", racine.display()));
+        let attendues = fs::read_to_string(racine.join(DEPENDANCES)).unwrap_or_default();
+        let demandees = attendues
+            .lines()
+            .any(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+        if demandees && !racine.join(ENVIRONNEMENT).is_dir() {
+            noter(
+                None,
+                "des bibliothèques sont à installer : tapez « feron installer »".into(),
+            );
+        }
+    }
+    dire!();
+    match fautes {
+        0 => {
+            dire!("Aucune faute trouvée.");
+            SUCCES
+        }
+        1 => signaler("1 faute à corriger."),
+        n => signaler(&format!("{n} fautes à corriger.")),
+    }
+}
+
 pub fn sans_pont() -> String {
     let nom = if cfg!(windows) {
         "_feron.pyd"

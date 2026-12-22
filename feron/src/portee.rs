@@ -6,8 +6,8 @@
 //! fonctions qui l'entourent, puis parmi les variables du programme.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Expression, Morceau, Noeud,
-    Sorte, Source, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Expression, Morceau,
+    Noeud, Sorte, Source, Variable,
 };
 use crate::valeurs::Valeur;
 use std::collections::{HashMap, HashSet};
@@ -197,6 +197,12 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                     voir(Visite::Ecrite(v));
                 }
             }
+            Action::Exiger(c) => contrat(c, voir),
+            Action::Garantir(g) => {
+                bloc(&mut g.corps, voir);
+                voir(Visite::Ecrite(&mut g.resultat));
+                g.contrats.iter_mut().for_each(|c| contrat(c, voir));
+            }
             Action::Recolter(a, b) => {
                 expression(a, voir);
                 if let Some(b) = b {
@@ -204,6 +210,13 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                 }
             }
         }
+    }
+}
+
+fn contrat(c: &mut Contrat, voir: &mut dyn FnMut(Visite)) {
+    expression(&mut c.condition, voir);
+    if let Some(message) = &mut c.message {
+        expression(message, voir);
     }
 }
 
@@ -360,6 +373,11 @@ fn preparer(d: &mut Definition) {
     d.libres = libres;
 }
 
+fn hauteur_contrat(c: &Contrat) -> usize {
+    let message = c.message.as_ref().map_or(0, |m| m.hauteur);
+    1 + c.condition.hauteur.max(message)
+}
+
 /// Place prise sur la pile par l'exécution d'un bloc.
 fn hauteur(instructions: &Bloc) -> usize {
     let cible = |c: &Cible| {
@@ -389,6 +407,12 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
             Action::Retourner(Some(e)) | Action::Pourquoi(e) => e.hauteur,
+            Action::Exiger(c) => hauteur_contrat(c),
+            Action::Garantir(g) => g
+                .contrats
+                .iter()
+                .map(hauteur_contrat)
+                .fold(1 + hauteur(&g.corps), usize::max),
             Action::Essayer(essai) => std::iter::once(&essai.corps)
                 .chain(essai.saufs.iter().map(|s| &s.corps))
                 .chain(&essai.finalement)

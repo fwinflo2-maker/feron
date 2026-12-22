@@ -43,6 +43,13 @@ pub struct Contexte {
     /// Accès aux bibliothèques Python.
     pub pont: Option<Rc<dyn Pont>>,
     pub horloge: Horloge,
+    /// Refuse les fichiers et Python. Le langage s'y tient ; ce n'est pas une
+    /// protection du système d'exploitation.
+    pub isole: bool,
+    /// Début du tirage au hasard ; `None` en choisit un différent chaque fois.
+    pub graine: Option<u64>,
+    /// Ce qui suit le nom du programme sur la ligne de commande.
+    pub arguments: Vec<String>,
 }
 
 impl Contexte {
@@ -55,6 +62,9 @@ impl Contexte {
             racine: None,
             pont: None,
             horloge: horloge(|| 0),
+            isole: false,
+            graine: None,
+            arguments: Vec::new(),
         }
     }
 }
@@ -178,7 +188,11 @@ pub struct Monde {
     pub(crate) tours: Cell<u64>,
     pub racine: Option<PathBuf>,
     pub pont: Option<Rc<dyn Pont>>,
+    pub(crate) arguments: Vec<String>,
     pub(crate) horloge: Horloge,
+    pub(crate) isole: bool,
+    /// Faux si `FERON_CONTRATS=0` : `exige` et `garantit` sont ignorés.
+    pub(crate) contrats: bool,
     /// État du tirage au hasard, choisi au premier tirage.
     pub(crate) hasard: Cell<Option<u64>>,
     /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
@@ -195,7 +209,7 @@ pub struct Monde {
 }
 
 /// Classes d'erreurs fournies, à donner à `sauf` et à `échouer`.
-const ERREURS: [(&str, Option<Genre>); 11] = [
+const ERREURS: [(&str, Option<Genre>); 12] = [
     ("Erreur", None),
     ("ErreurType", Some(Genre::Type)),
     ("ErreurNom", Some(Genre::Nom)),
@@ -207,6 +221,7 @@ const ERREURS: [(&str, Option<Genre>); 11] = [
     ("ErreurValeur", Some(Genre::Valeur)),
     ("ErreurLimite", Some(Genre::Limite)),
     ("ErreurPython", Some(Genre::Python)),
+    ("ErreurContrat", Some(Genre::Contrat)),
 ];
 
 impl Monde {
@@ -240,7 +255,10 @@ impl Monde {
             racine: contexte.racine,
             pont: contexte.pont,
             horloge: contexte.horloge,
-            hasard: Cell::new(None),
+            arguments: contexte.arguments,
+            isole: contexte.isole,
+            contrats: std::env::var_os("FERON_CONTRATS").is_none_or(|v| v != "0"),
+            hasard: Cell::new(contexte.graine),
             sauvegardes: RefCell::default(),
             niveau: Cell::new(0),
             observer: Cell::new(false),
@@ -347,6 +365,16 @@ pub fn trouver(
         }
     }
     fournis::chemin(chemin).map(Some)
+}
+
+/// Dossier où un fichier de tests cherche ses modules : celui du projet s'il
+/// est rangé dans `tests`, sinon le sien.
+pub fn racine_des_tests(fichier: &Path) -> &Path {
+    let dossier = fichier.parent().unwrap_or(Path::new(""));
+    match dossier.parent() {
+        Some(projet) if dossier.file_name().is_some_and(|n| n == "tests") => projet,
+        _ => dossier,
+    }
 }
 
 /// Vrai si le programme, ou un module Feron qu'il importe, se sert de Python.

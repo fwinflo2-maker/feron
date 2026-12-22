@@ -82,6 +82,7 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
                 lire().unwrap_or(0) / 60
             })
         }),
+        arguments: arguments.get(1..).unwrap_or_default().to_vec(),
         ..Contexte::nouveau(std::io::sink())
     };
     let ici = std::env::current_dir().ok();
@@ -95,6 +96,21 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
             }
             let contexte = contexte(&vus, ici.as_deref());
             commande::executer(contexte, source, "commande", None, true)
+        }
+        // Lancé par `feron tester`.
+        Some("--essai") => {
+            let argument = |rang: usize| arguments.get(rang).map_or("", String::as_str);
+            let (chemin, mot) = (argument(1), argument(2));
+            match commande::lire(chemin) {
+                Ok(source) => {
+                    let contexte = contexte(
+                        &arguments[1..2],
+                        Some(feron::monde::racine_des_tests(Path::new(chemin))),
+                    );
+                    feron::essais::executer_fichier(contexte, &source, chemin, mot)
+                }
+                Err(message) => commande::signaler(&message),
+            }
         }
         Some(chemin) => match commande::lire(chemin) {
             Ok(source) => {

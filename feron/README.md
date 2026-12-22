@@ -22,6 +22,8 @@ cargo run -- -c "2 + 3 * 4"             # 14
 cargo run -- nouveau boutique           # crée un projet
 cargo run -- installer flask            # installe une bibliothèque dans le projet
 cargo run -- python                     # montre le Python utilisé
+cargo run -- tester                     # exécute les tests du dossier
+cargo run -- formater --vérifier        # dit ce qui est à mettre en page
 cargo test --workspace --exclude feron-python
 ```
 
@@ -50,7 +52,8 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/portee.rs` | arbre → place de chaque variable |
 | `src/valeurs.rs` | types, égalité, ordre et affichage |
 | `src/internes.rs` | fonctions et méthodes fournies |
-| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard` et `maths` |
+| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes` et `programme` |
+| `src/dico.rs` | dictionnaires : ordre d'arrivée et table compacte |
 | `src/eval.rs` | exécution des instructions et des expressions |
 | `src/erreurs.rs` | ligne, colonne, extrait et aide |
 | `src/repl.rs` | console interactive |
@@ -60,6 +63,11 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/projet.rs` | commandes `nouveau`, `installer` et `python` |
 | `src/paquets.rs` | commande `paquet` : modules écrits en Feron, à partager |
 | `src/heure.rs` | heure locale de l'ordinateur |
+| `src/verification.rs`, `src/types.rs` | `feron verifier` |
+| `src/formatage.rs` | `feron formater` |
+| `src/essais.rs` | `feron tester` |
+| `src/rejeu.rs` | `--enregistrer` et `--rejouer` |
+| `src/symboles.rs`, `src/serveur.rs` | noms d'un programme, et serveur pour les éditeurs |
 | `python/` | le pont, une extension Python écrite avec PyO3 |
 | `outils/` | assemblage, essais du pont, installateur Windows |
 | `wasm/` | le même interpréteur pour le navigateur (console du site) |

@@ -23,6 +23,8 @@ macro_rules! dire {
 }
 
 const DESCRIPTION: &str = "paquet.txt";
+/// Version exacte de chaque dépôt Git installé, dépendances comprises.
+const VERROU: &str = "paquets.verrou";
 /// Dossier de travail, dans `paquets/`.
 const EN_COURS: &str = ".en-cours";
 /// Au-delà, ce n'est sans doute pas un paquet.
@@ -168,11 +170,14 @@ fn erreur(quoi: &str, chemin: &Path, cause: &io::Error) -> String {
 
 /// Paquets demandés par le projet.
 fn demandes(racine: &Path) -> Result<BTreeMap<String, Source>, String> {
-    let liste = racine.join(LISTE_DES_PAQUETS);
-    let texte = match fs::read_to_string(&liste) {
+    lire_liste(&racine.join(LISTE_DES_PAQUETS))
+}
+
+fn lire_liste(liste: &Path) -> Result<BTreeMap<String, Source>, String> {
+    let texte = match fs::read_to_string(liste) {
         Ok(texte) => texte,
         Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(erreur("de lire", &liste, &e)),
+        Err(e) => return Err(erreur("de lire", liste, &e)),
     };
     let mut lus = BTreeMap::new();
     for (nom, source) in reglages(&texte) {
@@ -336,6 +341,7 @@ struct Chantier {
     paquets: PathBuf,
     travail: PathBuf,
     prets: BTreeMap<String, Source>,
+    verrou: BTreeMap<String, Source>,
     clones: usize,
 }
 
@@ -381,6 +387,7 @@ impl Chantier {
             paquets,
             travail,
             prets: BTreeMap::new(),
+            verrou: lire_liste(&racine.join(VERROU))?,
             clones: 0,
         })
     }
@@ -390,9 +397,16 @@ impl Chantier {
     fn preparer(
         &mut self,
         attendu: Option<&str>,
-        source: Source,
+        mut source: Source,
         depuis: &Path,
     ) -> Result<(String, Source), String> {
+        // Sans version demandée, celle de la dernière installation reste.
+        if source.version.is_none() {
+            let connue = attendu.and_then(|nom| self.verrou.get(nom));
+            if let Some(connue) = connue.filter(|c| c.lieu == source.lieu) {
+                source.version.clone_from(&connue.version);
+            }
+        }
         let (dossier, exacte) = if source.est_git() {
             self.cloner(&source)?
         } else {
@@ -534,7 +548,26 @@ impl Chantier {
             });
             echange.map_err(|e| erreur("d'installer", &but, &e))?;
         }
-        Ok(())
+        self.verrouiller()
+    }
+
+    /// Note les versions installées ; un dossier local n'en a pas.
+    fn verrouiller(&self) -> Result<(), String> {
+        let versions: Vec<String> = self
+            .prets
+            .iter()
+            .filter(|(_, source)| source.version.is_some())
+            .map(|(nom, source)| format!("{nom} = {source}\n"))
+            .collect();
+        let verrou = self.paquets.with_file_name(VERROU);
+        if versions.is_empty() && !verrou.exists() {
+            return Ok(());
+        }
+        let texte = format!(
+            "# Écrit par Feron : versions exactes des paquets. À garder avec le projet.\n# Effacez ce fichier pour prendre les dernières versions.\n{}",
+            versions.concat()
+        );
+        fs::write(&verrou, texte).map_err(|e| erreur("d'écrire", &verrou, &e))
     }
 }
 

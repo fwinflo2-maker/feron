@@ -66,6 +66,7 @@ noms! {
         Lignes = "fichiers.lignes",
         EcrireFichier = "fichiers.écrire",
         AjouterFichier = "fichiers.ajouter",
+        RemplacerFichier = "fichiers.remplacer",
         Existe = "fichiers.existe",
         EstDossier = "fichiers.est_dossier",
         Taille = "fichiers.taille",
@@ -92,6 +93,7 @@ noms! {
         Plancher = "maths.plancher",
         Plafond = "maths.plafond",
         Pgcd = "maths.pgcd",
+        Arguments = "programme.arguments",
     }
 }
 
@@ -137,11 +139,12 @@ impl Interne {
             Self::EstUn
             | Self::EcrireFichier
             | Self::AjouterFichier
+            | Self::RemplacerFichier
             | Self::CopierFichier
             | Self::Renommer
             | Self::Nombre
             | Self::Pgcd => (2, 2),
-            Self::Horloge | Self::Secondes | Self::Fraction => (0, 0),
+            Self::Horloge | Self::Secondes | Self::Fraction | Self::Arguments => (0, 0),
             Self::Logarithme => (1, 2),
             Self::Intervalle => (1, 3),
             Self::Arrondir => (1, 2),

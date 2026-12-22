@@ -272,7 +272,7 @@ pub fn pont() -> Option<PathBuf> {
 }
 
 /// Retire le préfixe `\\?\` que Python n'attend pas dans un chemin.
-fn ordinaire(chemin: PathBuf) -> PathBuf {
+pub fn ordinaire(chemin: PathBuf) -> PathBuf {
     match chemin.to_str().and_then(|c| c.strip_prefix(r"\\?\")) {
         Some(court) if !court.starts_with("UNC") => court.into(),
         _ => chemin,

@@ -5,17 +5,20 @@
 //! aucun message : une fausse alerte ferait perdre confiance dans les autres.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, DefinitionClasse, Expression,
-    Morceau, Noeud, Place, Sorte, Source, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, DefinitionClasse,
+    Expression, Morceau, Noeud, Place, Sorte, Source, Variable,
 };
 use crate::commande::{lire, signaler, ECHEC, SUCCES};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::nom_inconnu;
 use crate::fournis;
 use crate::internes::{mauvais_nombre, proche, Interne};
-use crate::monde::{chercher, dossier_des_paquets, Contexte, Monde, LISTE_DES_PAQUETS, PAQUETS};
+use crate::monde::{
+    chercher, dossier_des_paquets, racine_des_tests, Contexte, Monde, LISTE_DES_PAQUETS, PAQUETS,
+};
 use crate::parser::nom_affiche;
 use crate::portee::resoudre;
+use crate::types::Types;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -24,9 +27,21 @@ use std::rc::Rc;
 /// Parmi ces modules, ceux que Python sait trouver ; `None` sans Python.
 pub type ModulesPython<'a> = &'a dyn Fn(&BTreeSet<String>) -> Option<HashSet<String>>;
 
+/// Ce qu'il faut vérifier, et comment.
+#[derive(Default)]
+pub struct Reglages {
+    /// Compare aussi les types écrits et les valeurs connues d'avance.
+    pub types: bool,
+    /// Textes à lire à la place des fichiers : ceux qu'un éditeur n'a pas
+    /// encore enregistrés.
+    pub textes: HashMap<PathBuf, String>,
+}
+
 /// Ce que la vérification a trouvé.
 #[derive(Default)]
 pub struct Bilan {
+    /// Les mêmes erreurs, par fichier, avant leur mise en forme.
+    pub details: Vec<(PathBuf, Vec<Erreur>)>,
     /// Erreurs mises en forme, dans l'ordre des fichiers et des lignes.
     pub erreurs: Vec<String>,
     pub fichiers: usize,
@@ -36,8 +51,12 @@ pub struct Bilan {
 }
 
 /// Vérifie un fichier ou un dossier et écrit le résultat.
-pub fn commander(chemin: &str, python: ModulesPython) -> i32 {
-    let bilan = match verifier(Path::new(chemin), python) {
+pub fn commander(chemin: &str, types: bool, python: ModulesPython) -> i32 {
+    let reglages = Reglages {
+        types,
+        ..Reglages::default()
+    };
+    let bilan = match verifier_avec(Path::new(chemin), &reglages, python) {
         Ok(bilan) => bilan,
         Err(message) => return signaler(&message),
     };
@@ -71,6 +90,14 @@ pub fn commander(chemin: &str, python: ModulesPython) -> i32 {
 
 /// Cherche les erreurs de `chemin`, et des modules Feron qu'il importe.
 pub fn verifier(chemin: &Path, python: ModulesPython) -> Result<Bilan, String> {
+    verifier_avec(chemin, &Reglages::default(), python)
+}
+
+pub fn verifier_avec(
+    chemin: &Path,
+    reglages: &Reglages,
+    python: ModulesPython,
+) -> Result<Bilan, String> {
     let nom = chemin.display();
     let (racine, a_lire) = if chemin.is_dir() {
         let mut fichiers = Vec::new();
@@ -93,9 +120,14 @@ pub fn verifier(chemin: &Path, python: ModulesPython) -> Result<Bilan, String> {
             Some(nom) => dossier.join(nom),
             None => chemin.to_path_buf(),
         };
-        (dossier, vec![fichier])
+        // Les tests importent les modules du projet, un dossier plus haut.
+        let racine = match racine_des_tests(&fichier) {
+            projet if projet != dossier && !projet.as_os_str().is_empty() => projet.to_path_buf(),
+            _ => dossier,
+        };
+        (racine, vec![fichier])
     };
-    let fichiers = charger(&racine, a_lire)?;
+    let fichiers = charger(&racine, a_lire, &reglages.textes)?;
     let cartes: Vec<Option<Carte>> = fichiers.iter().map(Carte::nouvelle).collect();
     let rangs = fichiers
         .iter()
@@ -106,10 +138,25 @@ pub fn verifier(chemin: &Path, python: ModulesPython) -> Result<Bilan, String> {
         fichiers: &fichiers,
         cartes,
         rangs,
+        types: reglages.types,
         ajouts: HashSet::new(),
     };
     projet.noter_les_ajouts();
     Ok(projet.bilan(python))
+}
+
+/// Fichiers `.feron` que désigne un chemin : lui-même, ou ceux du dossier.
+pub fn fichiers_de(chemin: &Path) -> Result<Vec<PathBuf>, String> {
+    let erreur = |cause: io::Error| {
+        let nom = chemin.display();
+        format!("Erreur de fichier : impossible de lire « {nom} » ({cause})")
+    };
+    if !std::fs::metadata(chemin).map_err(erreur)?.is_dir() {
+        return Ok(vec![chemin.to_path_buf()]);
+    }
+    let mut fichiers = Vec::new();
+    lister(chemin, &mut fichiers).map_err(erreur)?;
+    Ok(fichiers)
 }
 
 /// Fichiers `.feron` d'un dossier, sans ceux des outils et des bibliothèques.
@@ -146,6 +193,32 @@ struct Fichier {
     fournis: HashSet<Rc<str>>,
 }
 
+/// Vrai si `apres` est `avant` où une seule variable a changé de nom : chaque
+/// nom garde alors la même place en mémoire.
+pub fn meme_programme(avant: &str, apres: &str, ancien: &str, nouveau: &str) -> bool {
+    let places = |texte: &str| -> Option<Vec<(String, Adresse)>> {
+        let textes = HashMap::from([(PathBuf::from("texte.feron"), texte.to_string())]);
+        let fichier = Fichier::lire(Path::new(""), "texte.feron".into(), &textes).ok()?;
+        let mut places = Vec::new();
+        parcourir(fichier.programme.as_ref().ok()?, &mut |vu, _| match vu {
+            Vu::Ecrite(v, _) | Vu::Lue(v, _) => places.push((v.nom.to_string(), v.adresse)),
+            Vu::Definie(d) => {
+                let noms = d.locales.iter().filter(|n| !n.starts_with('·'));
+                places.extend(noms.map(|n| (n.to_string(), Adresse::Inconnue)));
+            }
+            _ => {}
+        });
+        Some(places)
+    };
+    let (Some(a), Some(b)) = (places(avant), places(apres)) else {
+        return false;
+    };
+    a.len() == b.len()
+        && a.iter().zip(&b).all(|((nom_a, x), (nom_b, y))| {
+            x == y && (nom_a == nom_b || nom_a == ancien && nom_b == nouveau)
+        })
+}
+
 /// Où se trouve un module.
 enum Lieu {
     /// Écrit en Feron ; un dossier peut ne pas avoir de fichier.
@@ -156,12 +229,19 @@ enum Lieu {
 }
 
 impl Fichier {
-    fn lire(racine: &Path, chemin: PathBuf) -> Result<Self, String> {
+    fn lire(
+        racine: &Path,
+        chemin: PathBuf,
+        textes: &HashMap<PathBuf, String>,
+    ) -> Result<Self, String> {
         let nom = chemin.strip_prefix(".").unwrap_or(&chemin);
         let fourni = fournis::module(&chemin);
         let texte = match fourni.and_then(|_| fournis::lire(&chemin).ok()) {
             Some(octets) => String::from_utf8_lossy(&octets).into_owned(),
-            None => lire(&nom.to_string_lossy())?,
+            None => match textes.get(&chemin) {
+                Some(texte) => texte.clone(),
+                None => lire(&nom.to_string_lossy())?,
+            },
         };
         let source = Rc::new(Source {
             nom: nom.display().to_string(),
@@ -266,12 +346,16 @@ impl Fichier {
 }
 
 /// Lit les fichiers, puis les modules Feron qu'ils importent.
-fn charger(racine: &Path, a_lire: Vec<PathBuf>) -> Result<Vec<Fichier>, String> {
+fn charger(
+    racine: &Path,
+    a_lire: Vec<PathBuf>,
+    textes: &HashMap<PathBuf, String>,
+) -> Result<Vec<Fichier>, String> {
     let mut vus: HashSet<PathBuf> = a_lire.iter().cloned().collect();
     let mut a_lire = VecDeque::from(a_lire);
     let mut fichiers = Vec::new();
     while let Some(chemin) = a_lire.pop_front() {
-        let fichier = Fichier::lire(racine, chemin)?;
+        let fichier = Fichier::lire(racine, chemin, textes)?;
         let mut importes = Vec::new();
         if let Ok(programme) = &fichier.programme {
             parcourir(programme, &mut |vu, _| match vu {
@@ -350,6 +434,7 @@ struct Projet<'a> {
     /// `None` pour un fichier illisible.
     cartes: Vec<Option<Carte<'a>>>,
     rangs: HashMap<PathBuf, usize>,
+    types: bool,
     /// Variables qu'un fichier donne à un autre : `reglages.mode = 1`.
     ajouts: HashSet<(usize, &'a str)>,
 }
@@ -435,6 +520,9 @@ impl<'a> Projet<'a> {
                 }
             });
             self.noms(rang, &mut erreurs);
+            if self.types {
+                self.types(rang, &mut erreurs);
+            }
             erreurs.sort_by_key(|e| (e.etendue.ligne, e.etendue.colonne));
             bilan.fichiers_fautifs += usize::from(!erreurs.is_empty());
             let source = &fichier.source;
@@ -442,6 +530,7 @@ impl<'a> Projet<'a> {
                 .iter()
                 .map(|e| e.afficher(&source.texte, &source.nom));
             bilan.erreurs.extend(textes);
+            bilan.details.push((fichier.chemin.clone(), erreurs));
         }
         bilan
     }
@@ -528,6 +617,43 @@ impl<'a> Projet<'a> {
             }
             _ => {}
         });
+    }
+
+    /// Compare les types écrits par l'auteur et les valeurs connues d'avance.
+    fn types(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
+        let fichier = &self.fichiers[rang];
+        let (Ok(programme), Some(carte)) = (&fichier.programme, &self.cartes[rang]) else {
+            return;
+        };
+        // Un nom de type que le programme redéfinit ne veut plus rien dire.
+        let fourni = |v: &Variable| {
+            matches!(v.adresse, Adresse::Globale(_))
+                && fichier.fournis.contains(&v.nom)
+                && !carte.origines.contains_key(&*v.nom)
+        };
+        let retour = |v: &Variable| match self.definition(rang, &v.nom, 0)? {
+            _ if !matches!(v.adresse, Adresse::Globale(_)) => None,
+            Origine::Fonction(d) if d.sorte == Sorte::Fonction => d.retour.as_ref(),
+            _ => None,
+        };
+        let types = Types {
+            fourni: &fourni,
+            retour: &retour,
+        };
+        parcourir(programme, &mut |vu, garde| match vu {
+            Vu::Definie(d) => types.definition(d, erreurs),
+            Vu::Annotee(v, t, x) => types.annotation(&v.nom, t, x, erreurs),
+            Vu::Appel(v, None, arguments, _) if !garde.type_ => {
+                if !matches!(v.adresse, Adresse::Globale(_)) {
+                    return;
+                }
+                if let Some(Origine::Fonction(d)) = self.definition(rang, &v.nom, 0) {
+                    types.appel(d, arguments, erreurs);
+                }
+            }
+            _ => {}
+        });
+        erreurs.dedup();
     }
 
     /// Fonction ou classe que le nom désigne, à travers les imports.
@@ -759,6 +885,9 @@ enum Vu<'a> {
     Membre(&'a Variable, &'a str, Etendue),
     /// `nom.membre = ...`
     AttributEcrit(&'a str, &'a str),
+    /// `nom: type = valeur`
+    Annotee(&'a Variable, &'a Expression, &'a Expression),
+    Definie(&'a Definition),
     Importe(&'a str, Etendue),
     ImporteNom(&'a str, &'a str, Etendue),
 }
@@ -856,6 +985,7 @@ impl<'a> Parcours<'_, 'a> {
                 self.expression(t);
                 if let Some(x) = x {
                     self.expression(x);
+                    self.montrer(Vu::Annotee(v, t, x));
                 }
                 self.montrer(Vu::Ecrite(v, Origine::Autre));
             }
@@ -968,6 +1098,12 @@ impl<'a> Parcours<'_, 'a> {
                     self.montrer(Vu::Ecrite(v, Origine::Depuis(module, nom)));
                 }
             }
+            Action::Exiger(c) => self.contrat(c),
+            Action::Garantir(g) => {
+                self.bloc(&g.corps);
+                self.montrer(Vu::Ecrite(&g.resultat, Origine::Autre));
+                g.contrats.iter().for_each(|c| self.contrat(c));
+            }
             Action::Recolter(a, b) => {
                 self.expression(a);
                 if let Some(b) = b {
@@ -977,7 +1113,15 @@ impl<'a> Parcours<'_, 'a> {
         }
     }
 
+    fn contrat(&mut self, c: &'a Contrat) {
+        self.expression(&c.condition);
+        if let Some(message) = &c.message {
+            self.expression(message);
+        }
+    }
+
     fn definition(&mut self, d: &'a Definition) {
+        self.montrer(Vu::Definie(d));
         for e in d.decorateurs.iter().chain(&d.retour) {
             self.expression(e);
         }

@@ -1,0 +1,57 @@
+# Vérifications pour les tests. Chacune échoue avec un message clair.
+
+
+fonction égal(obtenu, attendu, message=""):
+    si obtenu != attendu:
+        échouer(expliquer(message, f"attendu : {montrer(attendu)}, obtenu : {montrer(obtenu)}"))
+
+
+fonction différent(obtenu, refusé, message=""):
+    si obtenu == refusé:
+        échouer(expliquer(message, f"une autre valeur que {montrer(refusé)} était attendue"))
+
+
+fonction est_vrai(valeur, message=""):
+    si non valeur:
+        échouer(expliquer(message, f"une valeur vraie était attendue, obtenu : {montrer(valeur)}"))
+
+
+fonction est_faux(valeur, message=""):
+    si valeur:
+        échouer(expliquer(message, f"une valeur fausse était attendue, obtenu : {montrer(valeur)}"))
+
+
+# Les calculs décimaux sont arrondis : 0.1 + 0.2 n'est pas tout à fait 0.3.
+fonction proche(obtenu, attendu, écart=0.000000001, message=""):
+    si absolu(obtenu - attendu) > écart:
+        échouer(expliquer(message, f"attendu : {attendu} à {écart} près, obtenu : {obtenu}"))
+
+
+fonction contient(collection, valeur, message=""):
+    si non (valeur dans collection):
+        échouer(expliquer(message, f"{montrer(valeur)} est absent de {montrer(collection)}"))
+
+
+# Appelle `action` et vérifie qu'elle échoue. Renvoie le message de l'erreur.
+fonction échoue(action, genre=Erreur, contenant=""):
+    message = rien
+    essayer:
+        action()
+    sauf genre comme e:
+        message = texte(e)
+    si message == rien:
+        échouer("une erreur était attendue, il n'y en a pas eu")
+    si non (contenant dans message):
+        échouer(f"l'erreur attendue devait contenir {montrer(contenant)}, obtenu : {montrer(message)}")
+    retourner message
+
+
+fonction montrer(valeur):
+    # Dans une liste, un texte garde ses guillemets.
+    écrit = texte([valeur])
+    écrit = écrit[1:longueur(écrit) - 1]
+    retourner écrit si longueur(écrit) <= 200 sinon écrit[0:200] + "..."
+
+
+fonction expliquer(message, détail):
+    retourner f"{message} ({détail})" si message sinon détail

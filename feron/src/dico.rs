@@ -96,8 +96,13 @@ impl Cle {
     }
 
     fn empreinte(&self) -> u32 {
-        let secret = secret();
-        let h = self.melanger(secret.0, secret.1);
+        self.empreinte_avec(secret())
+    }
+
+    fn empreinte_avec(&self, secret: (u64, u64)) -> u32 {
+        // Avec certains secrets, un seul pli laisse des clés régulières trop
+        // proches ; le second les sépare quel que soit le tirage.
+        let h = plier(self.melanger(secret.0, secret.1), 0x9E37_79B9_7F4A_7C15);
         (h ^ (h >> 32)) as u32
     }
 
@@ -106,13 +111,12 @@ impl Cle {
             Self::Entier(n) => plier(h ^ *n as u64, facteur),
             Self::Texte(t) => {
                 let mut h = h ^ t.len() as u64;
-                let mut morceaux = t.as_bytes().chunks_exact(8);
-                for m in &mut morceaux {
-                    let m = m.try_into().map_or(0, u64::from_le_bytes);
-                    h = plier(h ^ m, facteur);
+                let (morceaux, reste) = t.as_bytes().as_chunks::<8>();
+                for m in morceaux {
+                    h = plier(h ^ u64::from_le_bytes(*m), facteur);
                 }
                 let mut fin = [0; 8];
-                for (place, octet) in fin.iter_mut().zip(morceaux.remainder()) {
+                for (place, octet) in fin.iter_mut().zip(reste) {
                     *place = *octet;
                 }
                 plier(h ^ u64::from_le_bytes(fin), facteur).rotate_left(23)
@@ -414,13 +418,17 @@ mod tests {
     /// Des clés régulières ne doivent pas s'entasser aux mêmes places.
     #[test]
     fn les_empreintes_se_repartissent() {
-        for pas in [1_i64, 8, 1024, 1 << 32, 1 << 48] {
-            let mut places = std::collections::HashSet::new();
-            for n in 0..4096 {
-                places.insert(Cle::Entier(n * pas).empreinte() & 8191);
+        for tirage in 0..20_u64 {
+            let hasard = RandomState::new();
+            let secret = (hasard.hash_one(tirage), hasard.hash_one(!tirage) | 1);
+            for pas in [1_i64, 8, 1024, 1 << 32, 1 << 48] {
+                let mut places = std::collections::HashSet::new();
+                for n in 0..4096 {
+                    places.insert(Cle::Entier(n * pas).empreinte_avec(secret) & 8191);
+                }
+                // Un tirage parfait en occuperait environ 3 220.
+                assert!(places.len() > 3_050, "pas {pas} : {}", places.len());
             }
-            // Un tirage parfait en occuperait environ 3 220.
-            assert!(places.len() > 2_800, "pas {pas} : {}", places.len());
         }
     }
 }

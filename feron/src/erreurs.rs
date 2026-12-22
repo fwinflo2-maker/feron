@@ -42,6 +42,8 @@ pub enum Genre {
     Valeur,
     /// Taille ou profondeur que l'interpréteur refuse de dépasser.
     Limite,
+    /// Condition d'un `exige` ou d'un `garantit` non remplie.
+    Contrat,
     /// Erreur signalée par le programme lui-même, avec échouer(...).
     Programme,
     /// Exception d'une bibliothèque Python sans équivalent en Feron.
@@ -66,6 +68,7 @@ impl fmt::Display for Genre {
             Genre::Python => "Erreur Python",
             Genre::Valeur => "Erreur de valeur",
             Genre::Limite => "Limite atteinte",
+            Genre::Contrat => "Contrat rompu",
             Genre::Programme => "Erreur signalée",
             Genre::Interruption => "Programme interrompu",
             Genre::Sortie => "Erreur d'affichage",

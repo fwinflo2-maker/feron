@@ -5,8 +5,8 @@
 //! deviennent des erreurs Feron, que `essayer` peut rattraper.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Essai, Expression, Instruction,
-    Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
+    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
@@ -167,6 +167,9 @@ impl Evaluateur {
     /// Le pont, ou une erreur si le programme s'exécute sans Python.
     pub(crate) fn pont_requis(&self, quoi: &str, e: Etendue) -> Resultat<Rc<dyn Pont>> {
         self.pont().ok_or_else(|| {
+            if self.monde.isole {
+                return refus_isole(quoi, e);
+            }
             Erreur::nouvelle(Genre::Import, format!("{quoi} a besoin de Python"), e)
                 .avec_aide("tapez « feron python » pour savoir comment l'installer")
                 .into()
@@ -266,9 +269,69 @@ impl Evaluateur {
             Action::Essayer(essai) => return self.essayer(essai, i.etendue),
             Action::Avec(ressources, corps) => return self.avec(ressources, corps),
             Action::Recolter(a, b) => self.recolter(a, b.as_ref())?,
+            Action::Exiger(c) => self.exiger(c)?,
+            Action::Garantir(g) => return self.garantir(g, i.etendue),
             autre => self.definir(autre, i.etendue)?,
         }
         Ok(Flux::Suite)
+    }
+
+    #[inline(never)]
+    fn garantir(&mut self, g: &Garantie, e: Etendue) -> Resultat<Flux> {
+        let flux = self.bloc(&g.corps)?;
+        if self.monde.contrats {
+            let valeur = match &flux {
+                Flux::Retour(v) => v.clone(),
+                _ => Rien,
+            };
+            self.donner(&g.resultat, valeur, e)?;
+            for contrat in &g.contrats {
+                self.exiger(contrat)?;
+            }
+        }
+        Ok(flux)
+    }
+
+    fn exiger(&mut self, c: &Contrat) -> Resultat<()> {
+        if !self.monde.contrats || self.condition(&c.condition)? {
+            return Ok(());
+        }
+        let message = match &c.message {
+            Some(m) => {
+                let v = self.evaluer(m)?;
+                self.en_texte(&v, m.etendue)?
+            }
+            None => match (&*c.fonction, c.garantie) {
+                ("", _) => "cette condition n'est pas remplie".into(),
+                (nom, false) => format!("{nom}() exige une condition qui n'est pas remplie"),
+                (nom, true) => format!("{nom}() ne tient pas sa garantie"),
+            },
+        };
+        let mut noms = Vec::new();
+        c.condition.variables(&mut noms);
+        let mut valeurs = Vec::new();
+        for variable in noms {
+            let Ok(v) = self.lire(variable, c.condition.etendue) else {
+                continue;
+            };
+            let simple = !matches!(
+                v,
+                Valeur::Interne(_) | Valeur::Fonction(_) | Valeur::Classe(_) | Valeur::Module(_)
+            );
+            if simple && valeurs.len() < 4 {
+                let Ok(texte) = self.representation(&v) else {
+                    continue;
+                };
+                let court: String = texte.chars().take(60).collect();
+                let suite = if court.len() < texte.len() { "..." } else { "" };
+                valeurs.push(format!("{} = {court}{suite}", variable.nom));
+            }
+        }
+        let mut erreur = Erreur::nouvelle(Genre::Contrat, message, c.condition.etendue);
+        if !valeurs.is_empty() {
+            erreur = erreur.avec_aide(format!("ici, {}", valeurs.join(", ")));
+        }
+        Err(erreur.into())
     }
 
     /// Exécute un bloc choisi par une condition.
@@ -1519,6 +1582,17 @@ impl Evaluateur {
 
 /// Erreur pour un nom qui n'a de valeur nulle part, avec une correction
 /// cherchée parmi `noms`.
+/// Erreur d'un programme isolé qui veut sortir de son espace.
+pub(crate) fn refus_isole(quoi: &str, e: Etendue) -> Box<Erreur> {
+    Erreur::nouvelle(
+        Genre::Fichier,
+        format!("{quoi} est refusé en mode isolé"),
+        e,
+    )
+    .avec_aide("retirez l'option --isolé si vous avez confiance dans ce programme")
+    .into()
+}
+
 pub(crate) fn nom_inconnu<'a>(
     nom: &str,
     noms: impl Iterator<Item = &'a str>,

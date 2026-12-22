@@ -89,6 +89,19 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 
 Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
 
+### `exige` et `garantit` (expérimental)
+
+`exige condition, "message"` arrête la fonction si la condition est fausse.
+`garantit condition` s'écrit directement dans le corps d'une fonction et se vérifie
+quand elle renvoie sa valeur, que `résultat` désigne. L'erreur, de classe
+`ErreurContrat`, montre la valeur des noms de la condition. Une garantie n'est pas
+vérifiée si la fonction échoue.
+
+Ces mots restent des noms ordinaires : ils n'ont ce sens que devant un nom, un
+nombre, un texte ou `non`, en début d'instruction. `exige (a > b)` est donc un
+appel de fonction ; écrivez `exige a > b`. `FERON_CONTRATS=0` ignore tous les
+contrats.
+
 ## Priorité des opérateurs
 
 De la plus faible à la plus forte. Sur une même ligne, le calcul va de gauche à droite.
