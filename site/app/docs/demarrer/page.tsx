@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
-import { DEPOT, TELECHARGEMENT } from "@/lib/site";
+import { DEPOT, TELECHARGEMENT, VERSION, VERSION_MAC } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Installer et démarrer",
@@ -22,7 +22,7 @@ export default function Demarrer() {
       </p>
       <Essai>{'# Tout ce qui suit # est un commentaire\nafficher("La moitié de 7 :", 7 / 2)\n7 // 2'}</Essai>
       <p>
-        La console connaît tout le langage. Elle ne peut pas lire vos fichiers, importer un module ni poser une question
+        La console connaît tout le langage. Elle ne peut pas lire vos fichiers, importer une bibliothèque Python ni poser une question
         au clavier.
       </p>
 
@@ -43,6 +43,13 @@ export default function Demarrer() {
               <strong>Linux et macOS</strong> : décompressez l'archive de votre système, gardez son contenu ensemble,
               puis ajoutez le dossier à la variable <code>PATH</code>. Pour un Mac,
               choisissez « macos-arm64 » avec une puce Apple, « macos-x64 » avec un processeur Intel.
+              {VERSION_MAC !== VERSION && (
+                <>
+                  {" "}
+                  Pour l'instant, ces deux fichiers sont dans la{" "}
+                  <a href={`${DEPOT}/releases/tag/v${VERSION_MAC}`}>version {VERSION_MAC}</a>.
+                </>
+              )}
             </li>
           </ul>
         </>

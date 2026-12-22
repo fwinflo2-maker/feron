@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { VERSION, VERSION_MAC } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Notes de version",
@@ -14,6 +15,9 @@ export default function Nouveautes() {
 
       <h2>Feron 0.4.0, décembre 2026</h2>
       <p>Feron explique ses résultats, et apporte ses propres modules et paquets. La syntaxe peut encore changer avant la version 1.</p>
+      {VERSION_MAC !== VERSION && (
+        <p className="note">Pour Mac, la version à télécharger est encore la {VERSION_MAC} ; la {VERSION} suivra.</p>
+      )}
       <h3>Langage</h3>
       <ul>
         <li>

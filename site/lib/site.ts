@@ -58,15 +58,19 @@ export const DOCS = [
   { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
 
+/** Version des archives Mac : elle peut suivre avec un peu de retard. */
+export const VERSION_MAC: string = "0.3.0";
+const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
+
 /** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */
 export const FICHIERS = [
   { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 19 },
   { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 26 },
-  { id: "mac", systeme: "macOS", detail: "Puce Apple", nom: `feron-${VERSION}-macos-arm64.tar.gz`, poids: 24 },
-  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, poids: 23 },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, poids: 24, version: VERSION_MAC },
+  { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${MAC}`, nom: `feron-${VERSION_MAC}-macos-x64.tar.gz`, poids: 23, version: VERSION_MAC },
   { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 32 },
   { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 28 },
-].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${VERSION}/${f.nom}` }));
+].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}` }));
 
 /**
  * Les cinq générations : une direction, pas un bilan. Seule la première est en
