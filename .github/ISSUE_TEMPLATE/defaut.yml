@@ -1,0 +1,31 @@
+name: Un défaut
+description: Feron s'est trompé, ou son message n'aide pas
+labels: [défaut]
+body:
+  - type: textarea
+    id: programme
+    attributes:
+      label: Le plus petit programme qui le montre
+      render: python
+    validations:
+      required: true
+  - type: textarea
+    id: obtenu
+    attributes:
+      label: Ce qui se passe
+      description: Copiez le message entier.
+    validations:
+      required: true
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Ce que vous attendiez
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version et système
+      description: La réponse de « feron --version », ou « console du site ». Retirez tout ce qui est personnel.
+    validations:
+      required: true

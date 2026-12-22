@@ -1,0 +1,20 @@
+name: Une idée
+description: Un besoin que Feron ne couvre pas
+labels: [idée]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Le problème
+      description: La situation réelle, avant la solution.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Ce que vous aimeriez écrire
+      render: python
+  - type: textarea
+    id: autrement
+    attributes:
+      label: Comment faites-vous aujourd'hui ?

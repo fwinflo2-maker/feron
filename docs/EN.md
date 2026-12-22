@@ -1,0 +1,22 @@
+# Feron in short
+
+Feron is a programming language whose keywords are in French, with its own
+interpreter written in Rust. The core has no dependency and forbids `unsafe`.
+Python libraries can be imported when a program needs them.
+
+French is the language of the project: keywords, messages and documentation. This
+page is a courtesy, not a translation.
+
+- `toujours x = …` keeps a formula up to date, like a spreadsheet cell.
+- `tout ou rien:` restores memory if the block fails.
+- `pourquoi x` explains where a value came from.
+- Experimental, unreleased: contracts (`exige`, `garantit`), budgeted execution
+  (`--isolé --tours`), record and replay.
+
+Tools: `feron verifier` (static checks), `formater` (formatter), `tester` (test
+runner), `serveur` (language server), and a VS Code extension in
+`editeurs/vscode`. Only `verifier` is in the released version 0.4.0.
+
+`--isolé` is a rule of the language, **not** an operating system sandbox.
+
+Contributions are welcome, and an issue may be written in English.

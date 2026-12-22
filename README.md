@@ -222,6 +222,9 @@ Chaque phase a un critère à remplir avant de passer à la suivante.
 | --- | --- |
 | [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples`, pont Python et module WebAssembly |
 | [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix de conception](feron/docs/GRAMMAIRE.md) |
+| [`docs/`](docs/README.md) | Le projet : architecture, garanties, performances, état, feuille de route |
+| [`applications/`](applications/depenses/LISEZMOI.md) | Une application complète écrite en Feron |
+| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, en développement |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 
@@ -235,6 +238,10 @@ npm run dev
 ```
 
 Les tests couvrent le lexer, le parser, l'évaluateur et l'exécutable. Ils lancent aussi 90 000 programmes assemblés au hasard, pour vérifier qu'aucun ne fait planter l'interpréteur.
+
+## Contribuer
+
+Le [guide](CONTRIBUTING.md) dit par où commencer, le [code de conduite](CODE_OF_CONDUCT.md) comment nous nous parlons, et [ce qui arrive dans la prochaine version](NOUVEAUTES.md) ce qui n'est pas encore publié. *An [overview in English](docs/EN.md) is available.*
 
 ## Créateur
 
