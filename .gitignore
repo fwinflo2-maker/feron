@@ -1,0 +1,11 @@
+# Dépendances et constructions
+node_modules/
+.next/
+target/
+*.tsbuildinfo
+next-env.d.ts
+
+# Réglages locaux et secrets
+.env*
+.hostinger/
+.claude/

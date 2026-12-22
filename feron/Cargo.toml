@@ -1,0 +1,24 @@
+[package]
+name = "feron"
+version = "0.1.0"
+edition = "2021"
+description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
+authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
+license = "MIT"
+publish = false
+
+[lib]
+name = "feron"
+path = "src/lib.rs"
+
+[[bin]]
+name = "feron"
+path = "src/main.rs"
+
+[workspace]
+members = ["wasm"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

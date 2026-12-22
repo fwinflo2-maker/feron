@@ -1,0 +1,27 @@
+(* Grammaire de Feron, phase 1 : expressions. *)
+
+programme    = { NOUVELLE_LIGNE | expression ( NOUVELLE_LIGNE | FIN ) } ;
+
+(* De la priorité la plus faible à la plus forte. *)
+expression   = conjonction { "ou" conjonction } ;
+conjonction  = negation { "et" negation } ;
+negation     = "non" negation | comparaison ;
+comparaison  = somme { comparateur somme } ;
+comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" ;
+somme        = produit { ( "+" | "-" ) produit } ;
+produit      = signe { ( "*" | "/" | "//" | "%" ) signe } ;
+signe        = ( "+" | "-" ) signe | puissance ;
+puissance    = primaire [ "**" signe ] ;
+primaire     = litteral | NOM | appel | "(" expression ")" ;
+appel        = NOM "(" [ expression { "," expression } [ "," ] ] ")" ;
+litteral     = ENTIER | DECIMAL | TEXTE | "vrai" | "faux" | "rien" ;
+
+(* Jetons produits par le lexer. *)
+ENTIER       = chiffres ;
+DECIMAL      = chiffres "." chiffres [ exposant ] | chiffres exposant ;
+exposant     = ( "e" | "E" ) [ "+" | "-" ] chiffres ;
+chiffres     = chiffre { [ "_" ] chiffre } ;
+TEXTE        = '"' { caractere | echappement } '"'
+             | "'" { caractere | echappement } "'" ;
+echappement  = "\" ( "n" | "t" | "r" | "\" | '"' | "'" | "u{" hexa { hexa } "}" ) ;
+NOM          = ( lettre | "_" ) { lettre | chiffre | "_" } ;
