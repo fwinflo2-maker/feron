@@ -29,8 +29,8 @@ jobs:
         shell: bash
         working-directory: feron
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.cible }} && rustup default stable
@@ -55,7 +55,7 @@ jobs:
           Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           & "$env:LOCALAPPDATA\Programs\Feron\feron.exe" python
           if ($LASTEXITCODE) { exit 1 }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.nom }}
           path: feron/target/archives/*
@@ -65,7 +65,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: archives
           merge-multiple: true
