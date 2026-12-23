@@ -37,16 +37,37 @@ fn programmes() -> Vec<String> {
     let mut trouves = Vec::new();
     for dossier in ["exemples", "src/fournis"] {
         for entree in fs::read_dir(racine.join(dossier)).unwrap().flatten() {
-            if entree.path().extension().is_some_and(|x| x == "feron") {
+            if entree.path().extension().is_some_and(|x| x == "fe") {
                 trouves.push(fs::read_to_string(entree.path()).unwrap());
             }
         }
     }
+    // Les exemples n'emploient pas encore ces formes.
+    trouves.push(FICHE.to_string());
     trouves.sort();
     trouves
 }
 
-const MORCEAUX: [&str; 58] = [
+const FICHE: &str = "\
+fiche Ligne:
+    \"Une ligne de facture\"
+    produit: texte
+    prix: exact
+    quantité: entier = 1
+    exige quantité > 0, \"la quantité est positive\"
+    toujours total = prix * quantité
+
+    fonction décrire(soi):
+        retourner f\"{soi.produit} : {soi.total}\"
+
+
+l = Ligne(\"riz\", exact(\"9.50\"), 2)
+afficher(l.avec(quantité=3), l.décrire(), arrondir(l.total / 4, 1, \"bancaire\"))
+";
+
+const MORCEAUX: [&str; 60] = [
+    "fiche ",
+    "exact(",
     "si ",
     "sinon",
     "sinon si ",

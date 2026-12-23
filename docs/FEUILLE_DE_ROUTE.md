@@ -10,7 +10,7 @@ Cette page garde les preuves et l'ordre du travail.
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
 | 2. Autonomie | partiellement réalisé | cinq modules sans Python ; pas de réseau natif |
 | 3. Innovation | partiellement réalisé | trois capacités publiées ; ni compilation ni parallélisme |
-| 4. Écosystème | en cours | outils écrits, pas publiés ; aucun contributeur extérieur |
+| 4. Écosystème | en cours | outils publiés dans la 0.5.0 ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
 ## Changer un état
@@ -23,8 +23,8 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 23 décembre 2026, commit `10a0faf`. « Branche » veut dire : écrit et testé,
-absent de la 0.4.0.
+Relevé du 23 décembre 2026, commit `10a0faf`. « Branche » voulait dire : écrit et testé,
+absent de la 0.4.0 ; tout cela est arrivé dans la 0.5.0.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -34,6 +34,8 @@ absent de la 0.4.0.
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
 | Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer avec la branche | |
 | Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | lister et finir les changements incompatibles, puis geler | |
+| Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | branche | l'essayer avec des débutants, puis geler | |
+| Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | branche | types à l'exécution, références faibles | ramasseur de cycles |
 | Comportements spécifiés | partiel | `feron/docs/GRAMMAIRE.md` | 0.4.0 | relier chaque règle à un test | syntaxe stable |
 | Non-régression entre versions | partiel | `exemples/*.attendu` | 0.4.0 | collection de programmes anciens | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md` | branche | la vérifier par des programmes anciens | non-régression |
@@ -47,6 +49,7 @@ absent de la 0.4.0.
 | Verrou des dépendances | en cours | `src/paquets.rs` | branche | publier | |
 | Arguments, environnement | en cours | module `programme` | branche | publier | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | branche | relecture, autres programmes | |
+| Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | branche, Windows | lecteurs d'écran, Linux, macOS | |
 | Réseau natif | en recherche | aucun code | | décider du chiffrement | règle « noyau sans dépendance » |
 | Date avec heure, chemins, ensembles, statistiques | à venir | `docs/BIBLIOTHEQUES.md` | | écrire | |
 | **3. Innovation** | | | | | |
@@ -67,6 +70,7 @@ absent de la 0.4.0.
 | Débogueur | à venir | aucun code | | protocole DAP | |
 | Profileur | à venir | aucun code | | | |
 | Feron Studio | écarté | décision dans `OUTILS.md` | | | |
+| Outils de Feron UI | en partie | F12, `Essai`, galerie | branche | rechargement à chaud, profileur ; concepteur visuel à l'étude | |
 | Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | branche | trois programmes d'auteurs différents | |
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | branche | publier | |
 | Contributeurs extérieurs | à venir | un seul auteur dans l'historique Git | | | version 1 |
@@ -103,28 +107,28 @@ FER, avec une interface numérotée et des droits annoncés. Rien ne le presse.
 
 ## Ordre du travail
 
-### Prochaine version
+### Fait dans la 0.5.0
 
-1. Compléter les archives macOS de la 0.4.0.
-2. Publier les outils : `formater`, `tester`, `diagnostic`, `serveur`.
-3. Sommes de contrôle et inventaire des composants à côté des archives.
-4. Les trois capacités et les huit bibliothèques expérimentales, annoncées comme telles.
+Outils (`formater`, `tester`, `diagnostic`, `serveur`), sommes de contrôle et inventaire
+des composants, contrats, rejeu, bibliothèques officielles, vocabulaire, modèle objet,
+Feron UI, nombres exacts : tous publiés, la plupart expérimentaux.
 
 ### Ensuite
 
-5. Ramasseur de cycles.
-6. Débogueur par le Debug Adapter Protocol.
-7. Renommage dans plusieurs fichiers ; publication de l'extension VS Code.
-8. Borne de mémoire pour l'exécution à budget.
-9. Signature des programmes Windows et macOS (demande des certificats payants).
-10. Bibliothèque standard : normalisation Unicode, date avec heure, chemins, statistiques.
-11. Bibliothèques officielles employées dans deux autres programmes, puis relues.
+6. Ramasseur de cycles.
+7. Pont de Feron UI vers les lecteurs d'écran.
+8. Débogueur par le Debug Adapter Protocol.
+9. Renommage dans plusieurs fichiers ; publication de l'extension VS Code.
+10. Borne de mémoire pour l'exécution à budget.
+11. Signature des programmes Windows et macOS (demande des certificats payants).
+12. Bibliothèque standard : normalisation Unicode, date avec heure, chemins, statistiques.
+13. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 
 ### Plus tard, si les mesures le justifient
 
-12. Forme intermédiaire compacte à la place du parcours d'arbre.
-13. Registre de paquets : seulement quand il y aura assez de paquets.
-14. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
+14. Forme intermédiaire compacte à la place du parcours d'arbre.
+15. Registre de paquets : seulement quand il y aura assez de paquets.
+16. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
 
 ### Pas prévu
 

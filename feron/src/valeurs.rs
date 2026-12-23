@@ -8,7 +8,9 @@
 use crate::ast::Definition;
 pub use crate::dico::{Cle, Dico};
 use crate::erreurs::{Erreur, Genre};
+use crate::exact::Exact;
 use crate::internes::Interne;
+use crate::modele::Modele;
 use crate::monde::Module;
 use std::any::Any;
 use std::cell::{OnceCell, RefCell};
@@ -29,6 +31,8 @@ pub(crate) const AFFICHAGE_MAX: usize = 100;
 pub enum Valeur {
     Entier(i64),
     Decimal(f64),
+    /// Décimal exact, écrit `exact("12.50")`.
+    Exact(Rc<Exact>),
     Texte(Rc<String>),
     Booleen(bool),
     Rien,
@@ -92,6 +96,8 @@ pub struct Fonction {
     /// Types écrits dans la définition ; « return » désigne le résultat.
     pub annotations: Vec<(Rc<str>, Valeur)>,
     pub module: Rc<Module>,
+    /// Classe où la fonction est écrite, si cette classe a des règles.
+    pub(crate) modele: Option<Rc<Modele>>,
     /// Fonction Python équivalente, créée quand une bibliothèque la reçoit.
     pub jumelle: RefCell<Option<Valeur>>,
 }
@@ -134,7 +140,17 @@ pub struct Classe {
     pub genre: Option<Genre>,
     /// Vrai pour les classes d'erreurs que Feron fournit.
     pub fournie: bool,
+    /// Membres déclarés et leurs règles ; absent d'une classe simple.
+    pub(crate) modele: Option<Rc<Modele>>,
     pub ailleurs: Ailleurs,
+}
+
+impl Classe {
+    /// Vrai si Feron garde les règles de cette classe : Python ne les
+    /// connaît pas, un tel objet ne déménage donc jamais chez lui.
+    pub fn est_gardee(&self) -> bool {
+        self.modele.is_some()
+    }
 }
 
 pub struct Objet {
@@ -242,6 +258,10 @@ impl Valeur {
         matches!(self, Valeur::Objet(_)) || self.est_ailleurs()
     }
 
+    pub fn exact(x: Exact) -> Valeur {
+        Valeur::Exact(Rc::new(x))
+    }
+
     pub fn nom_type(&self) -> String {
         match self {
             Valeur::Externe(x) => return x.0.nom_type(),
@@ -251,6 +271,7 @@ impl Valeur {
         match self {
             Entier(_) => "entier",
             Decimal(_) => "décimal",
+            Valeur::Exact(_) => "exact",
             Texte(_) => "texte",
             Booleen(_) => "booléen",
             Rien => "rien",
@@ -298,6 +319,33 @@ impl Valeur {
         )
     }
 
+    /// Vrai si les deux valeurs sont le même objet. Une valeur simple n'a pas
+    /// d'identité : elle est la même qu'une valeur égale du même type.
+    pub fn est_le_meme(&self, autre: &Valeur) -> bool {
+        if let (Some(Valeur::Externe(a)), Some(Valeur::Externe(b))) =
+            (self.ailleurs(), autre.ailleurs())
+        {
+            return a.0.adresse() == b.0.adresse();
+        }
+        match (self, autre) {
+            (Entier(a), Entier(b)) => a == b,
+            (Decimal(a), Decimal(b)) => a == b,
+            (Valeur::Exact(a), Valeur::Exact(b)) => a == b,
+            (Texte(a), Texte(b)) => a == b,
+            (Booleen(a), Booleen(b)) => a == b,
+            (Rien, Rien) | (Valeur::Points, Valeur::Points) => true,
+            (Valeur::Liste(a), Valeur::Liste(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Tuple(a), Valeur::Tuple(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Dictionnaire(a), Valeur::Dictionnaire(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Objet(a), Valeur::Objet(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Classe(a), Valeur::Classe(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Module(a), Valeur::Module(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Fonction(a), Valeur::Fonction(b)) => Rc::ptr_eq(a, b),
+            (Valeur::Interne(a), Valeur::Interne(b)) => a == b,
+            _ => false,
+        }
+    }
+
     pub fn est_rien(&self) -> bool {
         matches!(self, Rien)
     }
@@ -310,6 +358,7 @@ impl Valeur {
             _ if self.est_speciale() => return None,
             Entier(n) => *n != 0,
             Decimal(d) => *d != 0.0,
+            Valeur::Exact(x) => !x.est_zero(),
             Texte(t) => !t.is_empty(),
             Rien => false,
             Valeur::Liste(l) => !l.0.borrow().is_empty(),
@@ -394,6 +443,7 @@ pub fn ecrire(
             let _ = match v {
                 Entier(n) => write!(sortie, "{n}"),
                 Decimal(d) => write!(sortie, "{d:?}"),
+                Valeur::Exact(x) => write!(sortie, "{x}"),
                 Texte(t) => write!(sortie, "{t:?}"),
                 Booleen(b) => sortie.write_str(if *b { "vrai" } else { "faux" }),
                 Rien => sortie.write_str("rien"),
@@ -498,6 +548,9 @@ fn ordre_simple(a: &Valeur, b: &Valeur) -> Option<Ordering> {
         (Entier(a), Decimal(b)) => Some(ordre_mixte(*a, *b)),
         (Decimal(a), Entier(b)) => Some(ordre_mixte(*b, *a).reverse()),
         (Texte(a), Texte(b)) => Some(a.cmp(b)),
+        (Valeur::Exact(a), Valeur::Exact(b)) => Some(a.cmp(b)),
+        (Valeur::Exact(a), Entier(b)) => Some((**a).cmp(&Exact::from(*b))),
+        (Entier(a), Valeur::Exact(b)) => Some(Exact::from(*a).cmp(b)),
         _ => None,
     }
 }
@@ -538,6 +591,10 @@ fn egal_a(a: &Valeur, b: &Valeur, profondeur: usize, s: &mut dyn Secours) -> Res
     match (a, b) {
         (Booleen(a), Booleen(b)) => Ok(a == b),
         (Rien, Rien) | (Valeur::Points, Valeur::Points) => Ok(true),
+        // Égaux seulement si le décimal binaire vaut exactement ce nombre.
+        (Valeur::Exact(x), Decimal(d)) | (Decimal(d), Valeur::Exact(x)) => {
+            Ok(x.binaire() == Some(*d))
+        }
         (Valeur::Liste(x), Valeur::Liste(y)) if Rc::ptr_eq(x, y) => Ok(true),
         (Valeur::Tuple(x), Valeur::Tuple(y)) if Rc::ptr_eq(x, y) => Ok(true),
         (Valeur::Liste(_), Valeur::Liste(_)) | (Valeur::Tuple(_), Valeur::Tuple(_)) => {

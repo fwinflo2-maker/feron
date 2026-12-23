@@ -7,10 +7,11 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | --- | --- | --- |
 | Vérification | `feron verifier` | opérationnelle |
 | Types écrits | `feron verifier --types` | expérimentale |
-| Mise en page | `feron formater` | opérationnelle, non publiée |
-| Tests | `feron tester` | opérationnelle, non publiée |
-| Diagnostic | `feron diagnostic` | opérationnelle, non publiée |
-| Serveur de langage | `feron serveur` | opérationnelle, non publiée |
+| Mise en page | `feron formater` | opérationnelle, depuis la 0.5.0 |
+| Vocabulaire | `feron vocabulaire`, `feron moderniser` | opérationnelle, depuis la 0.5.0 |
+| Tests | `feron tester` | opérationnelle, depuis la 0.5.0 |
+| Diagnostic | `feron diagnostic` | opérationnelle, depuis la 0.5.0 |
+| Serveur de langage | `feron serveur` | opérationnelle, depuis la 0.5.0 |
 | VS Code | [`editeurs/vscode`](../editeurs/vscode/LISEZMOI.md) | en développement, non publiée |
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, sans registre central |
 | Débogueur | | non implémenté |
@@ -33,7 +34,23 @@ continue.
 `feron verifier --types` compare les annotations avec ce qui est certain à la
 lecture : un texte donné à un paramètre `entier`, un `retourner` d'un autre type.
 Il se tait dès qu'il ne peut pas savoir. Un programme sans annotation n'est pas
-concerné, et l'exécution n'en tient jamais compte.
+concerné.
+
+`feron --types programme.fe` vérifie aussi pendant l'exécution les paramètres, les résultats
+et les variables annotées ; `feron --types tester` fait de même pour les tests. Sans cette option,
+seuls les [attributs déclarés](OBJETS.md#types) sont vérifiés. Les fonctions asynchrones et les
+objets venus de Python ne le sont pas.
+
+## Suivre les modifications
+
+`feron suivre programme.fe` relance un programme quand un de ses fichiers change. Une application
+[Feron UI](ECRAN.md) n'est pas relancée : son code change sur place et son état reste.
+
+## Profileur
+
+`feron profiler programme.fe` donne, à la fin, le nombre d'appels et le temps de chaque fonction,
+avec et sans les fonctions qu'elle appelle. Le temps des fonctions fournies et de Python compte dans
+celle qui les appelle. La mesure ralentit le programme : comparez les parts, pas les durées.
 
 ## Serveur de langage
 
@@ -64,5 +81,8 @@ En attendant : `pourquoi` explique une valeur, et `--enregistrer` puis
 
 **Décision : hybride.** `feron serveur` est le produit ; l'extension VS Code est
 son premier client. Pas d'éditeur propriétaire. L'Atelier du site reste l'endroit
-où essayer sans rien installer. Décision à revoir si le débogueur et le profileur
-existent et que VS Code devient l'obstacle, pas avant.
+où essayer sans rien installer. Décision à revoir si le débogueur
+existe et que VS Code devient l'obstacle, pas avant.
+
+[Feron UI](ECRAN.md) ne change pas cette décision : son champ de texte tient sur une
+ligne. Un éditeur demande en plus plusieurs lignes, et la coloration.

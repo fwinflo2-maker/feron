@@ -1,0 +1,11 @@
+opération calculer
+    but : appliquer un signe à deux nombres
+    reçoit a, signe et b
+    selon le signe
+        quand c'est "+", donner a plus b
+        quand c'est "-", donner a moins b
+        quand c'est "×", donner a fois b
+        quand c'est "÷", exiger que b ne soit pas nul puis donner a divisé par b
+        dans les autres cas, échouer avec "signe inconnu"
+
+afficher le résultat de calculer 6 "×" 7

@@ -43,11 +43,11 @@ pub fn nouveau(nom: &str) -> i32 {
         .file_name()
         .map_or(nom.into(), |n| n.to_string_lossy().into_owned());
     let presentation = format!(
-        "# {titre}\n\nProjet écrit en Feron.\n\n```\nferon installer\nferon principal.feron\n```\n"
+        "# {titre}\n\nProjet écrit en Feron.\n\n```\nferon installer\nferon principal.fe\n```\n"
     );
     let ecrire = || -> io::Result<()> {
         fs::create_dir_all(dossier)?;
-        fs::write(dossier.join("principal.feron"), PRINCIPAL)?;
+        fs::write(dossier.join("principal.fe"), PRINCIPAL)?;
         fs::write(dossier.join(DEPENDANCES), "")?;
         fs::write(dossier.join("LISEZMOI.md"), presentation)?;
         fs::write(dossier.join(".gitignore"), ".venv/\n__pycache__/\n")
@@ -59,7 +59,7 @@ pub fn nouveau(nom: &str) -> i32 {
     }
     dire!("Projet « {titre} » créé. Pour l'exécuter :");
     dire!("  cd {}", entre_guillemets(nom));
-    dire!("  feron principal.feron");
+    dire!("  feron principal.fe");
     SUCCES
 }
 

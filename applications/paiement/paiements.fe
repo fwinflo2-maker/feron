@@ -1,0 +1,128 @@
+# Paiements simulés. Rien ici ne parle à une vraie banque : les moyens de
+# paiement tiennent leur solde en mémoire.
+
+classe ErreurPaiement(ErreurValeur):
+    rien
+
+
+# Une somme ne change jamais : une opération en crée une autre.
+classe finale Montant:
+    attribut constant centimes: entier
+    attribut constant devise: texte
+
+    constructeur(soi, centimes, devise="XOF"):
+        exige centimes est un entier, "un montant est un nombre entier"
+        exige centimes >= 0, "un montant n'est pas négatif"
+        soi.centimes = centimes
+        soi.devise = devise
+
+    fonction __plus__(soi, autre):
+        soi.même_devise(autre)
+        renvoyer Montant(soi.centimes + autre.centimes, soi.devise)
+
+    fonction __moins__(soi, autre):
+        soi.même_devise(autre)
+        renvoyer Montant(soi.centimes - autre.centimes, soi.devise)
+
+    fonction __égal__(soi, autre):
+        renvoyer autre est un Montant et (soi.centimes, soi.devise) == (autre.centimes, autre.devise)
+
+    fonction __texte__(soi):
+        renvoyer f"{soi.centimes} {soi.devise}"
+
+    fonction couvre(soi, autre):
+        soi.même_devise(autre)
+        renvoyer soi.centimes >= autre.centimes
+
+    fonction privée même_devise(soi, autre):
+        si soi.devise != autre.devise:
+            échouer(ErreurPaiement(f"{soi.devise} et {autre.devise} ne s'additionnent pas"))
+
+
+interface MoyenDePaiement:
+    fonction débiter(soi, montant)
+    fonction créditer(soi, montant)
+    propriété étiquette(soi)
+
+
+classe Portefeuille respecte MoyenDePaiement:
+    attribut constant titulaire: texte
+    attribut protégé solde
+
+    constructeur(soi, titulaire, solde):
+        soi.titulaire = titulaire
+        soi.solde = solde
+
+    propriété étiquette(soi):
+        renvoyer f"portefeuille de {soi.titulaire}"
+
+    propriété disponible(soi):
+        renvoyer soi.solde
+
+    fonction débiter(soi, montant):
+        si non soi.solde.couvre(montant):
+            échouer(ErreurPaiement("solde insuffisant"))
+        soi.solde = soi.solde - montant
+
+    fonction créditer(soi, montant):
+        soi.solde = soi.solde + montant
+
+
+classe Carte hérite de Portefeuille:
+    attribut privé code
+    attribut privé essais = 0
+    attribut constant plafond
+
+    constructeur(soi, titulaire, solde, code, plafond):
+        parent().constructeur(titulaire, solde)
+        soi.code = code
+        soi.plafond = plafond
+
+    propriété étiquette(soi):
+        renvoyer f"carte de {soi.titulaire}"
+
+    propriété bloquée(soi):
+        renvoyer soi.essais >= 3
+
+    fonction autoriser(soi, code):
+        si soi.bloquée:
+            échouer(ErreurPaiement("carte bloquée"))
+        si code != soi.code:
+            soi.essais += 1
+            échouer(ErreurPaiement("code refusé"))
+        soi.essais = 0
+
+    fonction débiter(soi, montant):
+        si non soi.plafond.couvre(montant):
+            échouer(ErreurPaiement("plafond dépassé"))
+        parent().débiter(montant)
+
+
+classe Caisse:
+    attribut privé recette
+    attribut privé opérations = []
+
+    constructeur(soi, devise="XOF"):
+        soi.recette = Montant(0, devise)
+
+    propriété total(soi):
+        renvoyer soi.recette
+
+    propriété journal(soi):
+        renvoyer copier(soi.opérations)
+
+    # Tout se fait, ou rien ne change.
+    fonction encaisser(soi, moyen, montant):
+        exige moyen est un MoyenDePaiement
+        tout ou rien:
+            soi.recette = soi.recette + montant
+            soi.opérations.ajouter(f"+{montant} ({moyen.étiquette})")
+            moyen.débiter(montant)
+
+    fonction rembourser(soi, moyen, montant):
+        tout ou rien:
+            si non soi.recette.couvre(montant):
+                échouer(ErreurPaiement("la caisse ne contient pas cette somme"))
+            soi.recette = soi.recette - montant
+            soi.opérations.ajouter(f"-{montant} ({moyen.étiquette})")
+            moyen.créditer(montant)

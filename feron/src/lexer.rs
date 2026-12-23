@@ -30,6 +30,30 @@ pub enum MotCle {
 }
 
 impl MotCle {
+    pub const TOUS: [Self; 21] = [
+        Self::Si,
+        Self::SinonSi,
+        Self::Sinon,
+        Self::Pour,
+        Self::Dans,
+        Self::TantQue,
+        Self::Arreter,
+        Self::Continuer,
+        Self::Fonction,
+        Self::Retourner,
+        Self::Importer,
+        Self::Comme,
+        Self::Depuis,
+        Self::Essayer,
+        Self::Sauf,
+        Self::Vrai,
+        Self::Faux,
+        Self::Rien,
+        Self::Et,
+        Self::Ou,
+        Self::Non,
+    ];
+
     pub fn texte(self) -> &'static str {
         match self {
             Self::Si => "si",
@@ -99,6 +123,9 @@ pub enum TypeJeton {
     Fin,
 }
 
+/// Négation de « est », lue comme un seul signe.
+pub const N_EST_PAS: &str = "n'est pas";
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Fragment {
     Texte(String),
@@ -151,6 +178,40 @@ const SYMBOLES: [&str; 47] = [
     "-=", "*=", "/=", "%=", "@=", "&=", "|=", "^=", "+", "-", "*", "/", "%", "@", "&", "|", "^",
     "~", "<", ">", "=", "(", ")", "[", "]", "{", "}", ",", ":", ".", ";", "!",
 ];
+
+/// Accents que certains systèmes écrivent à part, après leur lettre.
+const ACCENTS: [(char, &str, &str); 5] = [
+    ('\u{300}', "aeiouAEIOU", "àèìòùÀÈÌÒÙ"),
+    ('\u{301}', "aeiouyAEIOUY", "áéíóúýÁÉÍÓÚÝ"),
+    ('\u{302}', "aeiouAEIOU", "âêîôûÂÊÎÔÛ"),
+    ('\u{308}', "aeiouyAEIOU", "äëïöüÿÄËÏÖÜ"),
+    ('\u{327}', "cC", "çÇ"),
+];
+
+fn est_accent(c: char) -> bool {
+    ACCENTS.iter().any(|(accent, ..)| *accent == c)
+}
+
+/// Réunit chaque lettre et son accent : « é » s'écrit d'un ou de deux signes
+/// selon le clavier et le système, et doit rester le même nom.
+pub(crate) fn composer(texte: &str) -> String {
+    let mut sortie = String::with_capacity(texte.len());
+    for c in texte.chars() {
+        let compose =
+            ACCENTS
+                .iter()
+                .find(|(accent, ..)| *accent == c)
+                .and_then(|(_, seules, composees)| {
+                    let rang = seules.chars().position(|s| sortie.ends_with(s))?;
+                    composees.chars().nth(rang)
+                });
+        if compose.is_some() {
+            sortie.pop();
+        }
+        sortie.push(compose.unwrap_or(c));
+    }
+    sortie
+}
 
 pub fn decouper(source: &str) -> Result<Vec<Jeton>, Erreur> {
     let mut lexer = Lexer::nouveau(source);
@@ -244,6 +305,7 @@ impl Lexer {
 
     /// `debut_logique` est vrai si l'indentation compte dès le départ.
     fn lire(&mut self, mut debut_logique: bool) -> Result<(), Erreur> {
+        let programme = debut_logique;
         while self.pos < self.car.len() {
             self.debut = self.pos;
             if debut_logique {
@@ -298,6 +360,7 @@ impl Lexer {
             self.ajouter(TypeJeton::Desindentation, e);
         }
         self.ajouter(TypeJeton::Fin, e);
+        crate::vocabulaire::traduire(&mut self.jetons, &mut self.bornes, programme);
         Ok(())
     }
 
@@ -652,18 +715,42 @@ impl Lexer {
 
     fn lire_mot(&mut self) -> String {
         let debut = self.pos;
-        while self
-            .voir(0)
-            .is_some_and(|c| c.is_alphanumeric() || c == '_')
-        {
+        let mut separe = false;
+        while let Some(c) = self.voir(0) {
+            separe |= est_accent(c);
+            if !(c.is_alphanumeric() || c == '_' || est_accent(c)) {
+                break;
+            }
             self.pos += 1;
         }
-        self.car[debut..self.pos].iter().collect()
+        let mot: String = self.car[debut..self.pos].iter().collect();
+        if separe {
+            composer(&mot)
+        } else {
+            mot
+        }
     }
 
     fn mot(&mut self) {
         let debut = self.pos;
         let mot = self.lire_mot();
+        // « n'est pas » : un nom collé à une apostrophe n'avait aucun sens, donc
+        // aucun programme ne change.
+        if mot == "n" && matches!(self.voir(0), Some('\'' | '’')) {
+            let retour = self.pos;
+            self.pos += 1;
+            if self.lire_mot() == "est" {
+                let fin = self.pos;
+                while let Some(' ' | '\t') = self.voir(0) {
+                    self.pos += 1;
+                }
+                if self.pos > fin && self.lire_mot() == "pas" {
+                    let e = self.depuis(debut);
+                    return self.ajouter(TypeJeton::Symbole(N_EST_PAS), e);
+                }
+            }
+            self.pos = retour;
+        }
         // « tant que » et « sinon si » forment chacun un seul mot-clé.
         let compose = match mot.as_str() {
             "tant" => Some(("que", MotCle::TantQue)),

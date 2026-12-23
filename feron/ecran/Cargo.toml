@@ -1,0 +1,14 @@
+[package]
+name = "feron-ecran"
+version = "0.1.0"
+edition = "2021"
+description = "Moteur graphique de Feron UI (prototype) : disposition, texte, tracé et fenêtres."
+authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
+license = "MIT"
+publish = false
+
+# Aucune dépendance : le moteur est écrit ici, et les fonctions de Windows sont
+# déclarées à la main dans `windows.rs`.
+[lib]
+name = "ecran"
+path = "src/lib.rs"

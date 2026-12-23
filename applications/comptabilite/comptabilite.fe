@@ -1,0 +1,24 @@
+importer fichiers
+depuis journal importer Mouvement, Écriture, balance, enregistrer, vente, état
+
+CHEMIN = "journal-exemple.txt"
+fichiers.écrire(CHEMIN, "")
+taux = exact("0.1925")
+enregistrer(CHEMIN, vente("2026-12-01", 1, "Awa", exact("18000.00"), taux))
+enregistrer(CHEMIN, vente("2026-12-02", 2, "Koffi", exact("4999.99"), taux))
+enregistrer(CHEMIN, Écriture("2026-12-03", 3, "Règlement Awa", [
+    Mouvement("512000", débit=exact("21465.00")),
+    Mouvement("411000", crédit=exact("21465.00")),
+]))
+
+essayer:
+    Écriture("2026-12-04", 4, "Erreur", [
+        Mouvement("512000", débit=exact("10.00")),
+        Mouvement("411000", crédit=exact("9.99")),
+    ])
+rattraper ErreurContrat comme e:
+    afficher("Refusé :", e)
+
+comptes, refusées = balance(CHEMIN)
+afficher(état(comptes))
+fichiers.effacer(CHEMIN)

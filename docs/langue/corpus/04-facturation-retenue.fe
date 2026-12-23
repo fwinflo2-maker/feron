@@ -1,0 +1,18 @@
+fiche Ligne:
+    produit: texte
+    quantité: entier
+    prix: entier
+    exige quantité > 0, "la quantité est positive"
+    exige prix >= 0, "un prix n'est pas négatif"
+    toujours total = quantité * prix
+
+
+fiche Facture:
+    lignes: liste[Ligne]
+    remise: entier = 0
+    exige 0 <= remise <= 100, "une remise va de 0 à 100 %"
+    toujours brut = somme([ligne.total pour ligne dans lignes])
+    toujours à_payer = brut - brut * remise // 100
+
+facture = Facture([Ligne("riz", 2, 9000), Ligne("huile", 1, 4000)], 10)
+afficher(facture.brut, facture.à_payer)

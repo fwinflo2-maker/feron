@@ -1,0 +1,13 @@
+opération passer une écriture
+    but : enregistrer des débits et des crédits égaux
+    reçoit les débits et les crédits
+    exige que le total des débits soit le total des crédits
+    en une seule fois
+        ajouter chaque débit au solde de son compte
+        retirer chaque crédit du solde de son compte
+    en cas de problème, ne rien changer
+
+passer une écriture : caisse 12000 au débit, ventes 12000 au crédit
+passer une écriture : caisse 500 au débit, ventes 400 au crédit
+    si elle est refusée, afficher la raison
+afficher les soldes

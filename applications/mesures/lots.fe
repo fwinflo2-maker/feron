@@ -1,0 +1,36 @@
+# Écrit un journal de lignes fixes, puis fait sa balance par lots.
+#   feron lots.fe 100000
+importer dates, fichiers, programme
+depuis métier importer Format, ruptures, traiter, trier_fichier, zone_nombre, zone_texte
+
+N = entier(programme.arguments()[0]) si programme.arguments() sinon 20000
+LIGNE = Format([zone_texte("compte", 6), zone_nombre("montant", 11, 2)])
+SOURCE, TRIÉ = "lots-source.txt", "lots-trié.txt"
+soldes = {}
+
+
+fonction étape(nom, action):
+    début = dates.secondes()
+    action()
+    afficher(f"{nom} : {dates.secondes() - début:.2f} s")
+
+
+fonction écrire():
+    fichiers.écrire(SOURCE, "")
+    pour début dans intervalle(0, N, 5000):
+        lignes = [LIGNE.écrire({"compte": f"{i * 7919 % 997:06}", "montant": exact(i) / 100}) pour i dans intervalle(début, minimum(début + 5000, N))]
+        fichiers.ajouter(SOURCE, "\n".joindre(lignes) + "\n")
+
+
+fonction cumuler(lignes, premier):
+    pour compte, groupe dans ruptures([LIGNE.lire(l) pour l dans lignes], fonction(v): v["compte"]):
+        soldes[compte] = soldes.obtenir(compte, exact(0)) + somme([v["montant"] pour v dans groupe])
+
+
+étape("écrire", écrire)
+étape("trier", fonction(): trier_fichier(SOURCE, TRIÉ, fonction(l): l[:6]))
+étape("lire et cumuler", fonction(): traiter(TRIÉ, cumuler))
+exige somme(soldes.valeurs()) == exact(N * (N - 1) // 2) / 100
+afficher(N, "lignes,", longueur(soldes), "comptes, total juste")
+fichiers.effacer(SOURCE)
+fichiers.effacer(TRIÉ)

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.4.0-146cb1?style=flat-square" alt="Version 0.4.0"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.5.0-146cb1?style=flat-square" alt="Version 0.5.0"></a>
   <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-3%20sur%204-c8401a?style=flat-square" alt="Phase 3 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>
@@ -145,7 +145,7 @@ Chaque message dit quoi, où, et comment corriger.
 
 ```text
 Erreur de type : « + » ne s'applique pas entre un texte et un entier
-  --> essai.feron, ligne 2, colonne 8
+  --> essai.fe, ligne 2, colonne 8
   |
 2 | "prix" + 25
   |        ^
@@ -172,7 +172,7 @@ Le dossier `target/feron` contient alors la commande et le pont vers Python, à 
 | Commande | Effet |
 | --- | --- |
 | `feron` | Ouvre la console interactive |
-| `feron programme.feron` | Exécute un fichier |
+| `feron programme.fe` | Exécute un fichier |
 | `feron nouveau boutique` | Crée un projet |
 | `feron installer flask` | Installe une bibliothèque Python dans le projet |
 | `feron paquet ajouter ../geo` | Ajoute un paquet écrit en Feron, d'un dossier ou d'un dépôt Git |
@@ -185,7 +185,7 @@ Le dossier `target/feron` contient alors la commande et le pont vers Python, à 
 
 ```mermaid
 flowchart LR
-    A["Fichier .feron<br>ou console"] --> B[Lexer] --> C[Parser] --> D[Arbre] --> E[Évaluateur] --> F[Résultat]
+    A["Fichier .fe<br>ou console"] --> B[Lexer] --> C[Parser] --> D[Arbre] --> E[Évaluateur] --> F[Résultat]
     E <--> G["Pont PyO3"] <--> H["Python et ses<br>bibliothèques"]
     classDef rust fill:#146cb1,stroke:#112241,color:#ffffff
     classDef python fill:#f3f7fb,stroke:#42a8cb,color:#112241
@@ -244,7 +244,7 @@ Les tests couvrent le lexer, le parser, l'évaluateur et l'exécutable. Ils lanc
 
 ## Contribuer
 
-Le [guide](CONTRIBUTING.md) dit par où commencer, le [code de conduite](CODE_OF_CONDUCT.md) comment nous nous parlons, et [ce qui arrive dans la prochaine version](NOUVEAUTES.md) ce qui n'est pas encore publié. *An [overview in English](docs/EN.md) is available.*
+Le [guide](CONTRIBUTING.md) dit par où commencer, le [code de conduite](CODE_OF_CONDUCT.md) comment nous nous parlons, et [les nouveautés](NOUVEAUTES.md) ce qui a changé. *An [overview in English](docs/EN.md) is available.*
 
 ## Créateur
 

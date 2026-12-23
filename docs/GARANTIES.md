@@ -38,7 +38,7 @@ conteneur, compte sans droits, limite de mémoire.
 | Clés choisies pour ralentir un dictionnaire | empreintes à secret tiré au lancement | la fonction est rapide, pas cryptographique : moins forte que SipHash |
 | JSON ou CSV hostile | profondeur 100, taille bornée | |
 | Paquet modifié en route | `paquets.txt` et `paquets.verrou` gardent le commit Git exact, dépendances comprises | un paquet pris dans un dossier local n'est pas verrouillé ; pas de signature d'auteur |
-| Archive publiée remplacée | HTTPS de GitHub ; sommes SHA-256 préparées pour la prochaine version | binaires non signés : Windows et macOS affichent un avertissement |
+| Archive publiée remplacée | HTTPS de GitHub ; sommes SHA-256 publiées à côté des archives depuis la 0.5.0 | binaires non signés : Windows et macOS affichent un avertissement |
 | Bibliothèque Python malveillante | aucune : elle a tous les droits de l'utilisateur | choisir ses sources |
 | Dossier hostile ouvert dans VS Code | la commande n'est pas lancée tant que le dossier n'est pas approuvé | |
 

@@ -3,11 +3,50 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## Prochaine version (non publiée)
+## 0.5.0 (23 décembre 2026)
+
+### Extension `.fe`
+
+- Un fichier Feron se termine par `.fe`. L'ancienne extension, `.feron`, est
+  toujours lue ; si les deux existent, `.fe` l'emporte.
+
+### Vocabulaire (expérimental)
+
+- `renvoyer`, `rattraper`, `enfin` ; `pour chaque x dans l` ; `x pas dans l` ;
+  `a est b`, `a n'est pas b` ; `x est un T` ; `importer a depuis m` ; `constante`.
+- `feron vocabulaire` explique un mot, `feron moderniser` remplace les anciens.
+  Voir [Vocabulaire](docs/VOCABULAIRE.md).
+
+### Objets (expérimental)
+
+- Attributs déclarés, `constructeur`, `propriété`, visibilité vérifiée, interfaces,
+  classes abstraites et finales, `hérite de`, `respecte`. Voir [Classes et objets](docs/OBJETS.md).
+- Le type d'un attribut déclaré est vérifié à l'exécution ; `liste[entier]`, `texte ou rien`.
+
+- `fiche Client:` (prototype) : des champs, leurs règles et leurs valeurs calculées,
+  sans constructeur à écrire. Voir [Langue](docs/LANGUE.md).
+
+### Feron Métier (expérimental)
+
+- `exact("12.50")` : un nombre décimal exact. Un calcul est juste ou refusé, jamais arrondi en silence.
+- Module `métier` : `diviser`, `répartir`, `Montant`, enregistrements de largeur
+  fixe, lecture par lots avec reprise, tri de grands fichiers. Voir [Feron Métier](docs/METIER.md).
+- `fichiers.lire_lot(chemin, position, combien)` lit un fichier de toute taille par morceaux.
+
+### Feron UI (prototype, Windows)
+
+- Module `écran` : applications graphiques peintes par un moteur écrit pour Feron.
+  Voir [Feron UI](docs/ECRAN.md) et ses limites.
+- Rôle, nom et valeur de chaque élément donnés aux lecteurs d'écran de Windows.
+- `ListeLongue` et `Tableau(hauteur_ligne=…)` : 100 000 lignes, seules les visibles sont décrites.
+- Glisser-déposer : `déplaçable`, `au_dépôt`, `figé`.
+- `feron concevoir` : un premier concepteur visuel, à la souris ou au clavier, qui écrit du Feron.
 
 ### Outils
 
 - `feron formater`, avec `--vérifier` pour l'intégration continue.
+- `feron suivre` : le code change sans perdre l'état d'une application Feron UI.
+- `feron profiler` : le temps de chaque fonction.
 - `feron tester` et le module `attentes`.
 - `feron diagnostic` examine l'installation sans rien changer.
 - `feron serveur` renseigne un éditeur ; une extension VS Code s'en sert.
@@ -32,7 +71,7 @@ Peut changer ou disparaître sans délai.
 
 - `exige` et `garantit`, et la classe `ErreurContrat`.
 - `feron --isolé`, `--tours N`, `--enregistrer JOURNAL`, `--rejouer JOURNAL`.
-- `feron verifier --types`.
+- `feron verifier --types`, et `feron --types` pour vérifier pendant l'exécution.
 - Huit bibliothèques officielles, à installer : `validation`, `journal`, `commandes`,
   `base`, `client_http`, `web`, `canaux` (WebSocket) et `fenetres`. Voir [Bibliothèques](docs/BIBLIOTHEQUES.md).
 
@@ -55,5 +94,11 @@ Aucun programme juste de la 0.4.0 ne doit changer de résultat. À savoir :
   projet qui porte ce nom garde la priorité ; un paquet ne peut plus
   prendre ces noms.
 - `ErreurContrat` est un nom fourni de plus. Si vous le définissez, le vôtre gagne.
+- `retourner`, `sauf` et `finalement` marchent toujours ; l'éditeur propose
+  `renvoyer`, `rattraper` et `enfin`. `feron moderniser` fait le remplacement.
+- Les mots nouveaux restent des noms : `est = 3` et une fonction `renvoyer(x)` marchent.
+- `écran` et `métier` sont des modules fournis de plus ; votre fichier du même nom garde la priorité.
+- `exact` est un nom fourni de plus. Si vous le définissez, le vôtre gagne.
+- `fiche Nom:` suivi d'une fin de ligne était une erreur de syntaxe. `fiche = 3` reste une variable.
 - `exige x` et `garantit x`, en début d'instruction, étaient des erreurs de
   syntaxe ; ce sont maintenant des contrats. `exige = 3` reste une variable.

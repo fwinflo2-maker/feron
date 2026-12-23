@@ -1,0 +1,3 @@
+tâche stock = lire("stock", 0.02)
+tâche prix = lire("prix", 0.01)
+montrer stock, prix quand les deux sont prêts

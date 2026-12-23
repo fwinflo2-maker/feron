@@ -1,0 +1,61 @@
+importer attentes
+importer Caisse, Carte, ErreurPaiement, Montant, Portefeuille depuis paiements
+
+
+fonction refus(action):
+    essayer:
+        action()
+    rattraper ErreurPaiement comme e:
+        renvoyer e.message
+    échouer("cette action devait être refusée")
+
+
+fonction test_un_refus_ne_laisse_aucune_trace():
+    caisse = Caisse()
+    p = Portefeuille("P", Montant(100))
+    attentes.est_vrai(refus(fonction(): caisse.encaisser(p, Montant(101))) == "solde insuffisant")
+    attentes.est_vrai(caisse.total == Montant(0))
+    attentes.est_vrai(caisse.journal == [])
+    attentes.est_vrai(p.disponible == Montant(100))
+
+
+fonction test_encaisser_puis_rembourser():
+    caisse = Caisse()
+    p = Portefeuille("P", Montant(100))
+    caisse.encaisser(p, Montant(60))
+    caisse.rembourser(p, Montant(10))
+    attentes.est_vrai((caisse.total, p.disponible) == (Montant(50), Montant(50)))
+    attentes.est_vrai(longueur(caisse.journal) == 2)
+
+
+fonction test_trois_mauvais_codes_bloquent_la_carte():
+    c = Carte("C", Montant(10), "1234", Montant(10))
+    pour chaque code dans ["1", "2", "3"]:
+        attentes.est_vrai(refus(fonction(): c.autoriser(code)) == "code refusé")
+    attentes.est_vrai(refus(fonction(): c.autoriser("1234")) == "carte bloquée")
+
+
+fonction test_le_code_ne_se_lit_pas():
+    c = Carte("C", Montant(10), "1234", Montant(10))
+    essayer:
+        afficher(c.code)
+    rattraper ErreurAttribut comme e:
+        attentes.est_vrai("privé" dans e.message)
+        renvoyer
+    échouer("le code est lisible")
+
+
+fonction test_le_plafond_passe_avant_le_solde():
+    c = Carte("C", Montant(1000), "1234", Montant(10))
+    attentes.est_vrai(refus(fonction(): Caisse().encaisser(c, Montant(11))) == "plafond dépassé")
+
+
+fonction test_un_montant_ne_change_pas():
+    a = Montant(5)
+    a + Montant(3)
+    attentes.est_vrai(a.centimes == 5)
+    essayer:
+        a.centimes = 6
+    rattraper ErreurAttribut:
+        renvoyer
+    échouer("le montant a changé")

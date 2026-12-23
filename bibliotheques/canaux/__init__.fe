@@ -320,7 +320,7 @@ classe Serveur:
             soi.écoute = Écoute((hôte, port), Accueil)
         sauf builtins.OSError comme e:
             échouer(ErreurCanal(f"impossible d'écouter sur {hôte}:{port} : {e}"))
-        soi.écoute.feron = soi
+        soi.écoute.fe = soi
         # Utile après `port=0`, qui prend un port libre.
         soi.port = soi.écoute.server_port
 
@@ -359,7 +359,7 @@ classe Accueil(BaseHTTPRequestHandler):
 
     fonction do_GET(soi):
         soi.close_connection = vrai
-        serveur = soi.server.feron
+        serveur = soi.server.fe
         entêtes = {nom.minuscules(): valeur pour nom, valeur dans soi.headers.items()}
         demande = Demande(soi.path, entêtes)
         clé = entêtes.obtenir("sec-websocket-key", "")

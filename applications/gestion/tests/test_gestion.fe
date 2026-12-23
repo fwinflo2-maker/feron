@@ -1,0 +1,86 @@
+importer attentes
+depuis gestion importer Application
+depuis modeles importer Client, Commande, Entreprise, ErreurSaisie, exemple, francs
+depuis écran importer Essai
+
+
+fonction ouvrir():
+    entreprise = exemple()
+    renvoyer entreprise, Essai(Application(entreprise), 1120, 740)
+
+
+fonction test_les_ventes_ne_perdent_rien():
+    e = exemple()
+    attentes.égal(somme(e.ventes()), somme([c.montant pour c dans e.commandes]))
+    attentes.égal(francs(1234567), "1 234 567 F")
+    attentes.égal(francs(12), "12 F")
+
+
+fonction test_une_commande_avance_jusqu_au_paiement():
+    c = Commande(1, Client(1, "Awa", "Lomé", "a@b"), 500, 1)
+    attentes.égal(c.état, "à préparer")
+    c.avancer()
+    c.avancer()
+    attentes.est_vrai(c.payée)
+    attentes.échoue(c.avancer)
+
+
+fonction test_un_courriel_ne_sert_qu_une_fois():
+    e = Entreprise()
+    awa = e.enregistrer(rien, "Awa", "Lomé", "awa@a.tg")
+    attentes.échoue(fonction(): e.enregistrer(rien, "Yao", "Lomé", "awa@a.tg"))
+    e.enregistrer(awa, "Awa M.", "Lomé", "awa@a.tg")
+    attentes.égal([c.nom pour c dans e.clients], ["Awa M."])
+
+
+fonction test_ajouter_un_client_au_clavier():
+    entreprise, page = ouvrir()
+    page.cliquer("Clients")
+    page.cliquer("Ajouter un client")
+    page.écrire("Ama Œuvrard")
+    page.toucher("tab")
+    page.écrire("Aného")
+    page.toucher("entrée")
+    attentes.est_vrai(page.contient("Écrivez une adresse"))
+    page.toucher("tab")
+    page.écrire("ama@exemple.tg")
+    page.toucher("entrée")
+    attentes.égal(entreprise.clients[-1].nom, "Ama Œuvrard")
+    attentes.est_faux(page.contient("Nouveau client"))
+    page.remplir("Rechercher", "œuv")
+    attentes.est_vrai(page.contient("1 sur 9"))
+
+
+fonction test_modifier_puis_supprimer():
+    entreprise, page = ouvrir()
+    page.cliquer("Clients")
+    page.cliquer("Léa Bœuf")
+    page.cliquer("Modifier")
+    page.remplir("Ville", "Kara")
+    page.cliquer("Enregistrer le client")
+    attentes.égal(entreprise.clients[3].ville, "Kara")
+    page.cliquer("Supprimer")
+    page.toucher("échap")
+    attentes.égal(longueur(entreprise.clients), 8)
+    page.cliquer("Supprimer")
+    page.cliquer("Supprimer le client")
+    attentes.est_faux(page.contient("Léa Bœuf"))
+    attentes.égal(longueur(entreprise.clients), 7)
+
+
+fonction test_encaisser_une_commande():
+    entreprise, page = ouvrir()
+    avant = entreprise.dû()
+    commande = [c pour c dans entreprise.commandes si c.état == "expédiée"][0]
+    page.cliquer("Commandes")
+    page.cliquer(f"Avancer la commande {commande.numéro}")
+    attentes.égal(entreprise.dû(), avant - commande.montant)
+    attentes.est_faux(page.contient(f"Avancer la commande {commande.numéro}"))
+
+
+fonction test_changer_de_graphique_et_de_thème():
+    entreprise, page = ouvrir()
+    page.cliquer("Courbe")
+    page.cliquer("Thème sombre")
+    page.viser("Ventes par mois")
+    attentes.est_vrai(page.contient("Tableau de bord"))

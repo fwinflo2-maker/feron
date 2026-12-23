@@ -43,6 +43,9 @@ pub fn executer(
     if session.vider_la_sortie().is_err() {
         return ECHEC;
     }
+    if let Some(profil) = &session.monde().profil {
+        signaler(&profil.borrow().bilan());
+    }
     match resultat {
         Ok(_) => SUCCES,
         Err(erreur) => {

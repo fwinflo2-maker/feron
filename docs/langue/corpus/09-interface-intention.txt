@@ -1,0 +1,8 @@
+la fenêtre montre de haut en bas
+    un champ nommé "Tâche" qui remplit la saisie
+    un bouton "Ajouter", inactif tant que la saisie est vide
+    un texte pour chaque tâche
+
+quand on clique sur "Ajouter"
+    ajouter la saisie aux tâches
+    vider la saisie

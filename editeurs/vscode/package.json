@@ -2,7 +2,7 @@
   "name": "feron",
   "displayName": "Feron",
   "description": "Le langage Feron : couleurs, erreurs, complétion, navigation, renommage et mise en page.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "nexus-technologies",
   "author": "Winamou Florent",
   "license": "SEE LICENSE IN LICENSE",
@@ -23,7 +23,7 @@
       {
         "id": "feron",
         "aliases": ["Feron", "feron"],
-        "extensions": [".feron"],
+        "extensions": [".fe", ".feron"],
         "configuration": "./language-configuration.json"
       }
     ],

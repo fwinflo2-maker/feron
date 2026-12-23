@@ -43,6 +43,9 @@ def compiler(cible, rapide):
         commande.append("--release")
     if cible:
         commande += ["--target", cible]
+    if "windows" in (cible or cible_locale()):
+        # Feron UI, expérimental, n'ouvre de fenêtre que sous Windows.
+        commande += ["--features", "feron/bureau,feron-python/bureau"]
     environnement = {**os.environ, "PYO3_BUILD_EXTENSION_MODULE": "1"}
     if cible and "msvc" in cible:
         # Rien d'autre à installer sur l'ordinateur qui recevra la commande.

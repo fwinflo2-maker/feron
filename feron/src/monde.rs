@@ -7,7 +7,9 @@ use crate::fournis;
 use crate::internes::Interne;
 use crate::lexer::{decouper, MotCle, TypeJeton};
 use crate::portee::Globales;
+use crate::profil::Profil;
 use crate::raisons::Histoires;
+use crate::rechargement::Version;
 use crate::retour::Sauvegarde;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
 use std::cell::{Cell, OnceCell, RefCell};
@@ -31,6 +33,13 @@ pub fn horloge(decalage: impl Fn() -> i64 + 'static) -> Horloge {
     })
 }
 
+/// Moteur graphique derrière le module `écran`. Le cœur n'en connaît que cette
+/// porte : un autre moteur peut prendre sa place sans toucher au langage.
+pub trait Bureau {
+    /// Exécute une action ; l'erreur est une phrase à montrer au programme.
+    fn agir(&self, action: &str, arguments: &[Valeur]) -> Result<Valeur, String>;
+}
+
 /// Ce que le programme peut utiliser du monde extérieur.
 pub struct Contexte {
     pub sortie: Box<dyn Write>,
@@ -50,6 +59,8 @@ pub struct Contexte {
     pub graine: Option<u64>,
     /// Ce qui suit le nom du programme sur la ligne de commande.
     pub arguments: Vec<String>,
+    /// Fenêtres du module `écran` ; `None` si cet exécutable n'en ouvre pas.
+    pub bureau: Option<Rc<dyn Bureau>>,
 }
 
 impl Contexte {
@@ -65,6 +76,7 @@ impl Contexte {
             isole: false,
             graine: None,
             arguments: Vec::new(),
+            bureau: None,
         }
     }
 }
@@ -175,7 +187,7 @@ pub trait Pont {
     fn relayer(&self, travail: &mut dyn FnMut());
 }
 
-/// Fichier `.feron` et ses variables.
+/// Fichier `.fe` et ses variables.
 pub struct Module {
     pub nom: Rc<str>,
     pub globales: RefCell<Globales>,
@@ -189,10 +201,22 @@ pub struct Monde {
     pub racine: Option<PathBuf>,
     pub pont: Option<Rc<dyn Pont>>,
     pub(crate) arguments: Vec<String>,
+    pub(crate) bureau: Option<Rc<dyn Bureau>>,
     pub(crate) horloge: Horloge,
     pub(crate) isole: bool,
     /// Faux si `FERON_CONTRATS=0` : `exige` et `garantit` sont ignorés.
     pub(crate) contrats: bool,
+    /// Vrai si `FERON_TYPES=1`, ce que fait `feron --types` : les types des
+    /// fonctions et des variables sont vérifiés pendant l'exécution.
+    pub(crate) types: bool,
+    /// Vrai si `feron suivre` a lancé ce programme.
+    pub(crate) suivre: bool,
+    /// Vrai pendant qu'un fichier modifié est relu.
+    pub(crate) recharge: Cell<bool>,
+    pub(crate) versions: RefCell<HashMap<PathBuf, Version>>,
+    pub(crate) principal: RefCell<Weak<Module>>,
+    /// Présent avec `feron profiler`.
+    pub(crate) profil: Option<RefCell<Profil>>,
     /// État du tirage au hasard, choisi au premier tirage.
     pub(crate) hasard: Cell<Option<u64>>,
     /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
@@ -241,6 +265,7 @@ impl Monde {
                 annotations: Vec::new(),
                 genre: Some(genre.unwrap_or(Genre::Programme)),
                 fournie: true,
+                modele: None,
                 ailleurs: OnceCell::new(),
             });
             if base.is_empty() {
@@ -256,7 +281,14 @@ impl Monde {
             pont: contexte.pont,
             horloge: contexte.horloge,
             arguments: contexte.arguments,
+            bureau: contexte.bureau,
             isole: contexte.isole,
+            suivre: actif("FERON_SUIVRE"),
+            recharge: Cell::new(false),
+            versions: RefCell::default(),
+            principal: RefCell::default(),
+            profil: actif("FERON_PROFIL").then(|| RefCell::new(Profil::nouveau())),
+            types: actif("FERON_TYPES"),
             contrats: std::env::var_os("FERON_CONTRATS").is_none_or(|v| v != "0"),
             hasard: Cell::new(contexte.graine),
             sauvegardes: RefCell::default(),
@@ -305,24 +337,39 @@ impl Monde {
     }
 }
 
+/// Vrai si l'option d'environnement vaut 1.
+fn actif(option: &str) -> bool {
+    std::env::var_os(option).is_some_and(|v| v == "1")
+}
+
+/// Extension des fichiers Feron, puis celle d'avant la version 0.5, toujours
+/// lue. Si les deux fichiers existent, le premier l'emporte.
+pub const EXTENSIONS: [&str; 2] = ["fe", "feron"];
+
+pub fn est_un_programme(chemin: &Path) -> bool {
+    let extension = chemin.extension().and_then(|x| x.to_str());
+    extension.is_some_and(|x| EXTENSIONS.contains(&x))
+}
+
 /// Fichier d'un module écrit en Feron. Un dossier qui contient des fichiers
-/// `.feron` est un module ; son `__init__.feron` est facultatif.
+/// Feron est un module ; son `__init__.fe` est facultatif.
 pub fn chercher(racine: &Path, chemin: &str) -> Option<Option<PathBuf>> {
     let base = chemin
         .split('.')
         .fold(racine.to_path_buf(), |p, m| p.join(m));
-    let fichier = base.with_extension("feron");
-    if fichier.is_file() {
-        return Some(Some(fichier));
-    }
-    let debut = base.join("__init__.feron");
-    if debut.is_file() {
-        return Some(Some(debut));
+    let debut = base.join("__init__");
+    for nom in [&base, &debut] {
+        for extension in EXTENSIONS {
+            let fichier = nom.with_extension(extension);
+            if fichier.is_file() {
+                return Some(Some(fichier));
+            }
+        }
     }
     let contient = std::fs::read_dir(&base)
         .ok()?
         .flatten()
-        .any(|entree| entree.path().extension().is_some_and(|x| x == "feron"));
+        .any(|entree| est_un_programme(&entree.path()));
     contient.then_some(None)
 }
 
@@ -418,6 +465,38 @@ fn besoin(
                 let points = chemin.match_indices('.').map(|(rang, _)| rang);
                 probables.extend(points.map(|rang| chemin[..rang].to_string()));
                 modules.push(chemin.clone());
+                // `importer nom depuis module` : les noms viennent d'abord.
+                if *m == MotCle::Importer {
+                    let ligne = jetons[i..].iter().take_while(|j| {
+                        !matches!(j.genre, TypeJeton::NouvelleLigne | TypeJeton::Fin)
+                    });
+                    let place = ligne
+                        .enumerate()
+                        .find(|(_, j)| j.genre == TypeJeton::Mot(MotCle::Depuis));
+                    if let Some((rang, _)) = place {
+                        modules.pop();
+                        let noms: Vec<&str> = std::iter::once(chemin.as_str())
+                            .chain(jetons[i..i + rang].iter().filter_map(|j| match &j.genre {
+                                TypeJeton::Nom(nom) => Some(nom.as_str()),
+                                _ => None,
+                            }))
+                            .collect();
+                        let module: String = jetons[i + rang + 1..]
+                            .iter()
+                            .map_while(|j| match &j.genre {
+                                TypeJeton::Nom(nom) => Some(nom.as_str()),
+                                TypeJeton::Symbole(".") => Some("."),
+                                _ => None,
+                            })
+                            .collect();
+                        let points = module.match_indices('.').map(|(rang, _)| rang);
+                        probables.extend(points.map(|rang| module[..rang].to_string()));
+                        probables.extend(noms.iter().map(|nom| format!("{module}.{nom}")));
+                        modules.push(module);
+                        i += rang + 1;
+                        break;
+                    }
+                }
                 if *m == MotCle::Depuis {
                     // Ce qui suit « importer » est un module du dossier, ou un
                     // nom de ce module.
@@ -475,15 +554,18 @@ mod tests {
         std::fs::create_dir_all(ici.join("avec")).unwrap();
         std::fs::create_dir_all(ici.join("sans")).unwrap();
         for (nom, texte) in [
-            ("avec/__init__.feron", "importer sqlite3\n"),
-            ("avec/calme.feron", "x = 1\n"),
-            ("sans/calme.feron", "x = 1\n"),
-            ("sans/bas.feron", "importer sqlite3\n"),
+            ("avec/__init__.fe", "importer sqlite3\n"),
+            ("avec/calme.fe", "x = 1\n"),
+            ("sans/calme.fe", "x = 1\n"),
+            ("sans/bas.fe", "importer sqlite3\n"),
         ] {
             std::fs::write(ici.join(nom), texte).unwrap();
         }
         for (source, attendu) in [
             ("depuis sans importer calme", false),
+            ("importer calme depuis sans", false),
+            ("importer calme, bas comme b depuis sans\nx = 1", true),
+            ("importer pi depuis maths", false),
             ("depuis sans importer calme, bas", true),
             ("depuis sans importer (calme comme c,\n    bas)", true),
             ("depuis sans.calme importer x", false),

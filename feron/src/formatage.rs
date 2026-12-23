@@ -13,26 +13,13 @@ use crate::commande::{lire, signaler, ECHEC, SUCCES, USAGE};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::lexer::{decouper_en_place, Decoupe, Fragment, MotCle, TypeJeton};
 use crate::verification::fichiers_de;
+use crate::vocabulaire::est_souple;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 const PAS: usize = 4;
 /// Lignes vides gardées à la suite.
 const VIDES: usize = 2;
-
-/// Mots qui ne sont réservés qu'à certaines places. Suivis d'une parenthèse,
-/// ils peuvent aussi être une fonction du programme : l'espace écrite par
-/// l'auteur est alors gardée.
-const SOUPLES: [&str; 8] = [
-    "avec",
-    "attendre",
-    "exige",
-    "garantit",
-    "pourquoi",
-    "supprimer",
-    "toujours",
-    "classe",
-];
 
 /// Met en page `source`, ou explique pourquoi il est illisible.
 pub fn formater(source: &str) -> Result<String, Erreur> {
@@ -275,7 +262,11 @@ impl<'a> Page<'a> {
     /// Le jeton tel qu'il est écrit, sauf les mots composés comme « tant que ».
     fn texte(&self, i: usize) -> String {
         match &self.d.jetons[i].genre {
-            TypeJeton::Mot(m) => m.texte().to_string(),
+            TypeJeton::Mot(_) => {
+                let (debut, fin) = self.d.bornes[i];
+                let texte: String = self.d.car[debut..fin].iter().collect();
+                texte.split_whitespace().collect::<Vec<_>>().join(" ")
+            }
             _ => {
                 let (debut, fin) = self.d.bornes[i];
                 let texte: String = self.d.car[debut..fin].iter().collect();
@@ -356,7 +347,7 @@ impl<'a> Page<'a> {
             (Symbole("@"), _) if !self.a_gauche_une_valeur(avant) => false,
             (Symbole("~"), _) => false,
             (Symbole("+" | "-" | "*" | "**"), _) if !self.a_gauche_une_valeur(avant) => false,
-            (Nom(n), Symbole("(" | "[")) if SOUPLES.contains(&n.as_str()) => ecrite,
+            (Nom(n), Symbole("(" | "[")) if est_souple(n) => ecrite,
             (Mot(MotCle::Fonction), Symbole("(")) => false,
             (_, Symbole("(" | "[")) if self.est_valeur(avant) => false,
             (Symbole("..."), Symbole("...")) => true,
@@ -401,7 +392,7 @@ impl<'a> Page<'a> {
             | TypeJeton::Texte(_)
             | TypeJeton::Format(_)
             | TypeJeton::Symbole(")" | "]" | "}" | "...") => true,
-            TypeJeton::Nom(n) => !(SOUPLES.contains(&n.as_str()) && self.ouvre_une_ligne(i)),
+            TypeJeton::Nom(n) => !(est_souple(n) && self.ouvre_une_ligne(i)),
             TypeJeton::Mot(m) => {
                 matches!(m, MotCle::Vrai | MotCle::Faux | MotCle::Rien)
                     // Après un point, un mot-clé est un simple nom.

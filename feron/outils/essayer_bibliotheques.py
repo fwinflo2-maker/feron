@@ -35,7 +35,7 @@ def exemples():
     trouves = re.findall(r"```\n(importer.*?)```(?:(?:(?!```).)*?```text\n(.*?)```)?", texte, re.S)
     essayes = 0
     for code, attendu in trouves:
-        fichier = BIBLIOTHEQUES / "_exemple.feron"
+        fichier = BIBLIOTHEQUES / "_exemple.fe"
         try:
             fichier.write_text(code, encoding="utf-8")
             # Sans résultat annoncé, l'exemple a besoin d'un réseau ou d'un écran.
@@ -57,7 +57,7 @@ def service():
     with tempfile.TemporaryDirectory() as ici:
         environnement = {**os.environ, "TACHES_JETON": jeton, "TACHES_BASE": str(Path(ici) / "t.db")}
         processus = subprocess.Popen(
-            [FERON, "taches.feron", "servir", "--port", "0"],
+            [FERON, "taches.fe", "servir", "--port", "0"],
             cwd=TACHES, env=environnement, stderr=subprocess.PIPE, text=True, encoding="utf-8",
         )
         try:
@@ -65,7 +65,7 @@ def service():
             adresse = re.search(r"http://127\.0\.0\.1:\d+", premiere)
             if not adresse:
                 raise RuntimeError(f"le service n'a pas démarré : {premiere}{processus.stderr.read()}")
-            lancer(TACHES, "taches.feron", "sonder", adresse[0])
+            lancer(TACHES, "taches.fe", "sonder", adresse[0])
             demande = urllib.request.Request(
                 adresse[0] + "/taches",
                 data=json.dumps({"titre": "Été"}).encode(),

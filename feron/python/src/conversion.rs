@@ -281,6 +281,10 @@ fn convertir<'py>(
     Ok(match v {
         Valeur::Entier(n) => n.into_pyobject(py)?.into_any(),
         Valeur::Decimal(d) => d.into_pyobject(py)?.into_any(),
+        Valeur::Exact(x) => {
+            let decimal = PyModule::import(py, "decimal")?.getattr("Decimal")?;
+            decimal.call1((x.to_string(),))?
+        }
         Valeur::Texte(t) => PyString::new(py, t).into_any(),
         Valeur::Booleen(b) => PyBool::new(py, *b).to_owned().into_any(),
         Valeur::Rien => py.None().into_bound(py),
@@ -303,6 +307,14 @@ fn convertir<'py>(
                     .map(|v| convertir(py, v, profondeur + 1, attentes))
                     .collect::<PyResult<_>>()?;
             PyTuple::new(py, objets)?.into_any()
+        }
+        // Python ne connaît ni les membres privés ni les constantes : il ne
+        // reçoit de ces objets qu'une poignée fermée.
+        Valeur::Objet(o) if o.classe.est_gardee() => {
+            Opaque::nouveau(v.clone()).into_pyobject(py)?.into_any()
+        }
+        Valeur::Classe(c) if c.est_gardee() => {
+            Opaque::nouveau(v.clone()).into_pyobject(py)?.into_any()
         }
         Valeur::Objet(o) => {
             let classe = classe(py, &o.classe)?;

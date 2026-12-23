@@ -1199,7 +1199,7 @@ fn projet_en_erreur(nom: &str, fichiers: &[(&str, &str)], genre: Genre) -> (Stri
     let (sortie, resultat) = projet(nom, fichiers);
     let e = resultat.expect_err(nom);
     assert_eq!(e.genre, genre, "{nom} : {}", e.message);
-    (sortie, e.afficher(fichiers[0].1, "principal.feron"))
+    (sortie, e.afficher(fichiers[0].1, "principal.fe"))
 }
 
 #[test]
@@ -1207,8 +1207,8 @@ fn importer_un_module() {
     verifier_projet(
         "importer",
         &[
-            ("principal.feron", "importer calcul, calcul comme c\ndepuis calcul importer (double, TVA comme taux,)\nafficher(calcul.double(2), c.TVA, double(3), taux, c == calcul)\nimporter calcul\nafficher(calcul, type(calcul))"),
-            ("calcul.feron", "afficher(\"chargé\")\nTVA = 0.18\nfonction double(x):\n    retourner x * 2\n"),
+            ("principal.fe", "importer calcul, calcul comme c\ndepuis calcul importer (double, TVA comme taux,)\nafficher(calcul.double(2), c.TVA, double(3), taux, c == calcul)\nimporter calcul\nafficher(calcul, type(calcul))"),
+            ("calcul.fe", "afficher(\"chargé\")\nTVA = 0.18\nfonction double(x):\n    retourner x * 2\n"),
         ],
         "chargé\n4 0.18 6 0.18 vrai\n<module calcul> module",
     );
@@ -1219,8 +1219,8 @@ fn importer_dans_une_fonction() {
     verifier_projet(
         "dans_une_fonction",
         &[
-            ("principal.feron", "fonction f():\n    importer m\n    retourner m.v\nafficher(f())\nessayer:\n    m\nsauf ErreurNom:\n    afficher(\"locale\")"),
-            ("m.feron", "v = 5"),
+            ("principal.fe", "fonction f():\n    importer m\n    retourner m.v\nafficher(f())\nessayer:\n    m\nsauf ErreurNom:\n    afficher(\"locale\")"),
+            ("m.fe", "v = 5"),
         ],
         "5\nlocale",
     );
@@ -1232,10 +1232,10 @@ fn chaque_module_a_ses_variables() {
         "variables",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "importer m\nn = 1\nafficher(m.lire(), n)\nm.n = 7\nafficher(m.lire(), n)",
             ),
-            ("m.feron", "n = 5\nfonction lire():\n    retourner n\n"),
+            ("m.fe", "n = 5\nfonction lire():\n    retourner n\n"),
         ],
         "5 1\n7 1",
     );
@@ -1246,11 +1246,11 @@ fn importer_un_dossier() {
     verifier_projet(
         "dossier",
         &[
-            ("principal.feron", "importer outils.phrases\nimporter outils.mesures comme m\ndepuis outils importer mesures\nafficher(outils.phrases.crier(\"a\"), m.aire(2, 3), mesures == m)\nimporter paquet\nafficher(paquet.version, outils)\ndepuis paquet.sous importer v\nafficher(v)"),
-            ("outils/phrases.feron", "fonction crier(t):\n    retourner t.majuscules() + \"!\""),
-            ("outils/mesures.feron", "depuis outils.phrases importer crier\nfonction aire(a, b):\n    retourner a * b"),
-            ("paquet/__init__.feron", "version = 3"),
-            ("paquet/sous.feron", "v = \"sous\""),
+            ("principal.fe", "importer outils.phrases\nimporter outils.mesures comme m\ndepuis outils importer mesures\nafficher(outils.phrases.crier(\"a\"), m.aire(2, 3), mesures == m)\nimporter paquet\nafficher(paquet.version, outils)\ndepuis paquet.sous importer v\nafficher(v)"),
+            ("outils/phrases.fe", "fonction crier(t):\n    retourner t.majuscules() + \"!\""),
+            ("outils/mesures.fe", "depuis outils.phrases importer crier\nfonction aire(a, b):\n    retourner a * b"),
+            ("paquet/__init__.fe", "version = 3"),
+            ("paquet/sous.fe", "v = \"sous\""),
         ],
         "A! 6 vrai\n3 <module outils>\nsous",
     );
@@ -1262,38 +1262,38 @@ fn import_circulaire() {
     verifier_projet(
         "circulaire",
         &[
-            ("principal.feron", "importer a\nafficher(a.x, a.b.lire())"),
-            ("a.feron", "importer b\nx = 1"),
-            ("b.feron", "importer a\nfonction lire():\n    retourner a.x"),
+            ("principal.fe", "importer a\nafficher(a.x, a.b.lire())"),
+            ("a.fe", "importer b\nx = 1"),
+            ("b.fe", "importer a\nfonction lire():\n    retourner a.x"),
         ],
         "1 1",
     );
     let (_, rendu) = projet_en_erreur(
         "circulaire_trop_tot",
         &[
-            ("principal.feron", "importer a"),
-            ("a.feron", "depuis b importer y\nx = 1"),
-            ("b.feron", "depuis a importer x\ny = 1"),
+            ("principal.fe", "importer a"),
+            ("a.fe", "depuis b importer y\nx = 1"),
+            ("b.fe", "depuis a importer x\ny = 1"),
         ],
         Genre::Import,
     );
     assert!(rendu.contains("« x »"), "{rendu}");
-    assert!(rendu.contains("b.feron, ligne 1"), "{rendu}");
+    assert!(rendu.contains("b.fe, ligne 1"), "{rendu}");
 }
 
 #[test]
 fn erreur_dans_un_module() {
     // L'extrait montré est celui du module, pas celui du programme.
-    let casse = ("casse.feron", "v = 1\nfonction diviser(n):\n    retourner n / 0\nfonction appliquer(f):\n    retourner f(3)\n");
+    let casse = ("casse.fe", "v = 1\nfonction diviser(n):\n    retourner n / 0\nfonction appliquer(f):\n    retourner f(3)\n");
     let (_, rendu) = projet_en_erreur(
         "erreur_fonction",
         &[
-            ("principal.feron", "importer casse\n\ncasse.diviser(2)"),
+            ("principal.fe", "importer casse\n\ncasse.diviser(2)"),
             casse,
         ],
         Genre::Calcul,
     );
-    assert!(rendu.contains("casse.feron, ligne 3"), "{rendu}");
+    assert!(rendu.contains("casse.fe, ligne 3"), "{rendu}");
     assert!(rendu.contains("retourner n / 0"), "{rendu}");
     assert!(
         rendu.contains("dans diviser(), appelée à la ligne 3"),
@@ -1305,24 +1305,24 @@ fn erreur_dans_un_module() {
         "erreur_rappel",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "importer casse\nfonction ici(n):\n    retourner n + \"a\"\ncasse.appliquer(ici)",
             ),
             casse,
         ],
         Genre::Type,
     );
-    assert!(rendu.contains("principal.feron, ligne 3"), "{rendu}");
+    assert!(rendu.contains("principal.fe, ligne 3"), "{rendu}");
 
     let (_, rendu) = projet_en_erreur(
         "erreur_syntaxe",
         &[
-            ("principal.feron", "importer faute"),
-            ("faute.feron", "x = 1\nx = 2 +\n"),
+            ("principal.fe", "importer faute"),
+            ("faute.fe", "x = 1\nx = 2 +\n"),
         ],
         Genre::Syntaxe,
     );
-    assert!(rendu.contains("faute.feron, ligne 2"), "{rendu}");
+    assert!(rendu.contains("faute.fe, ligne 2"), "{rendu}");
     assert!(rendu.contains("x = 2 +"), "{rendu}");
 }
 
@@ -1332,10 +1332,10 @@ fn module_qui_echoue_est_relu() {
         "relu",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "essayer:\n    importer m\nsauf ErreurCalcul:\n    afficher(\"raté\")\nimporter m",
             ),
-            ("m.feron", "afficher(\"lu\")\n1 / 0"),
+            ("m.fe", "afficher(\"lu\")\n1 / 0"),
         ],
         Genre::Calcul,
     );
@@ -1344,22 +1344,22 @@ fn module_qui_echoue_est_relu() {
 
 #[test]
 fn module_ou_nom_introuvable() {
-    let m = ("m.feron", "solde = 1");
+    let m = ("m.fe", "solde = 1");
     let (_, rendu) = projet_en_erreur(
         "introuvable",
-        &[("principal.feron", "importer m, absent"), m],
+        &[("principal.fe", "importer m, absent"), m],
         Genre::Import,
     );
     assert!(
         rendu.contains("le module « absent » est introuvable"),
         "{rendu}"
     );
-    assert!(rendu.contains("absent.feron"), "{rendu}");
+    assert!(rendu.contains("absent.fe"), "{rendu}");
     for (nom, source, genre) in [
         ("nom_depuis", "depuis m importer solda", Genre::Import),
         ("nom_attribut", "importer m\nm.solda", Genre::Attribut),
     ] {
-        let (_, rendu) = projet_en_erreur(nom, &[("principal.feron", source), m], genre);
+        let (_, rendu) = projet_en_erreur(nom, &[("principal.fe", source), m], genre);
         assert!(
             rendu.contains("le module m ne contient pas « solda »"),
             "{rendu}"
@@ -1388,8 +1388,8 @@ fn quitter() {
     let (_, resultat) = projet(
         "quitter",
         &[
-            ("principal.feron", "importer m\nafficher(1)"),
-            ("m.feron", "quitter(6)"),
+            ("principal.fe", "importer m\nafficher(1)"),
+            ("m.fe", "quitter(6)"),
         ],
     );
     assert_eq!(resultat.unwrap_err().code_de_sortie(), Some(6));
@@ -1406,10 +1406,10 @@ fn bogue_sous_module_nomme_comme_une_fonction() {
         "bogue_sous_module",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "depuis outils importer texte\nafficher(texte.v)",
             ),
-            ("outils/texte.feron", "v = 1"),
+            ("outils/texte.fe", "v = 1"),
         ],
         "1",
     );

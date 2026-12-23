@@ -1,7 +1,7 @@
 //! Commande `feron paquet` : des modules écrits en Feron, à partager.
 //!
 //! Un paquet est un dossier qui contient `paquet.txt` et des fichiers
-//! `.feron`. Il vient d'un autre dossier ou d'un dépôt Git, et il est copié
+//! `.fe`. Il vient d'un autre dossier ou d'un dépôt Git, et il est copié
 //! dans `paquets/`. Rien de ce qu'il contient n'est exécuté à ce moment-là.
 
 use crate::projet::racine_du_projet;
@@ -275,7 +275,7 @@ fn nouveau(chemin: &str) -> Result<(), String> {
     let ecrire = || -> io::Result<()> {
         fs::create_dir_all(dossier)?;
         fs::write(dossier.join(DESCRIPTION), description)?;
-        fs::write(dossier.join("__init__.feron"), code)?;
+        fs::write(dossier.join("__init__.fe"), code)?;
         fs::write(dossier.join("LISEZMOI.md"), presentation)
     };
     ecrire().map_err(|e| erreur("de créer", dossier, &e))?;

@@ -4,13 +4,21 @@ version = 4
 
 [[package]]
 name = "feron"
-version = "0.4.0"
+version = "0.5.0"
+dependencies = [
+ "feron-ecran",
+]
+
+[[package]]
+name = "feron-ecran"
+version = "0.1.0"
 
 [[package]]
 name = "feron-python"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "feron",
+ "feron-ecran",
  "libc",
  "pyo3",
  "pyo3-build-config",
@@ -18,7 +26,7 @@ dependencies = [
 
 [[package]]
 name = "feron-wasm"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "feron",
 ]

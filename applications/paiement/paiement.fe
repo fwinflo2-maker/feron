@@ -1,0 +1,29 @@
+importer Caisse, Carte, ErreurPaiement, Montant, Portefeuille depuis paiements
+
+caisse = Caisse()
+awa = Portefeuille("Awa", Montant(5000))
+koffi = Carte("Koffi", Montant(90000), code="0000", plafond=Montant(20000))
+
+caisse.encaisser(awa, Montant(1500))
+koffi.autoriser("0000")
+caisse.encaisser(koffi, Montant(12000))
+
+fonction dépasser_le_solde():
+    caisse.encaisser(awa, Montant(9000))
+
+fonction dépasser_le_plafond():
+    caisse.encaisser(koffi, Montant(50000))
+
+fonction mélanger_les_devises():
+    caisse.encaisser(awa, Montant(5, "EUR"))
+
+pour chaque action dans [dépasser_le_solde, dépasser_le_plafond, mélanger_les_devises]:
+    essayer:
+        action()
+    rattraper ErreurPaiement comme e:
+        afficher("refusé :", e, "| caisse :", caisse.total)
+
+caisse.rembourser(awa, Montant(500))
+pour chaque ligne dans caisse.journal:
+    afficher(ligne)
+afficher(caisse.total, "|", awa.disponible, "|", koffi.disponible)

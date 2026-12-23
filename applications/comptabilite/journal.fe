@@ -1,0 +1,92 @@
+"Un journal comptable : écritures équilibrées, rangées en lignes de largeur fixe."
+depuis métier importer Format, zone_nombre, zone_texte, ruptures, traiter, trier_fichier
+importer fichiers
+
+LIGNE = Format([
+    zone_texte("date", 10),
+    zone_nombre("pièce", 6),
+    zone_texte("compte", 8),
+    zone_texte("libellé", 20),
+    zone_nombre("débit", 12, 2),
+    zone_nombre("crédit", 12, 2),
+])
+
+
+fiche Mouvement:
+    compte: texte
+    débit: exact = exact(0)
+    crédit: exact = exact(0)
+    exige débit >= 0 et crédit >= 0, "un montant ne peut pas être négatif"
+    exige débit == 0 ou crédit == 0, "un mouvement est au débit ou au crédit"
+
+
+fiche Écriture:
+    date: texte
+    pièce: entier
+    libellé: texte
+    mouvements: liste[Mouvement]
+    toujours total_débit = somme([m.débit pour m dans mouvements])
+    toujours total_crédit = somme([m.crédit pour m dans mouvements])
+    exige longueur(mouvements) >= 2, "une écriture a au moins deux mouvements"
+    exige somme([m.débit - m.crédit pour m dans mouvements]) == 0, "débits et crédits sont égaux"
+
+    fonction lignes(soi):
+        renvoyer [LIGNE.écrire({"date": soi.date, "pièce": soi.pièce, "compte": m.compte, "libellé": soi.libellé, "débit": m.débit, "crédit": m.crédit}) pour m dans soi.mouvements]
+
+
+fonction enregistrer(chemin, écriture):
+    "Ajoute l'écriture entière. Toutes ses lignes sont prêtes avant d'ouvrir le fichier."
+    fichiers.ajouter(chemin, "\n".joindre(écriture.lignes()) + "\n")
+
+
+fonction vente(date, pièce, client, hors_taxe, taux):
+    "Une vente et sa taxe, arrondie au centime une seule fois."
+    taxe = arrondir(hors_taxe * taux, 2)
+    renvoyer Écriture(date, pièce, f"Vente {client}", [
+        Mouvement("411000", débit=hors_taxe + taxe),
+        Mouvement("701000", crédit=hors_taxe),
+        Mouvement("445710", crédit=taxe),
+    ])
+
+
+fonction balance(chemin, taille=5000):
+    """Débit, crédit et solde de chaque compte, et les lignes refusées.
+
+    Le journal est trié par compte dans un fichier à part, puis lu par lots :
+    un seul compte est en mémoire à la fois.
+    """
+    trié = chemin + ".par-compte"
+    début, fin = LIGNE.positions()["compte"]
+    trier_fichier(chemin, trié, fonction(l): l[début:fin], taille)
+    comptes, refusées = [], []
+
+    fonction cumuler(lignes, premier):
+        lues = []
+        pour ligne dans lignes:
+            essayer:
+                lues.ajouter(LIGNE.lire(ligne))
+            rattraper ErreurValeur comme e:
+                refusées.ajouter((ligne, texte(e)))
+        pour compte, groupe dans ruptures(lues, fonction(v): v["compte"]):
+            débit = somme([v["débit"] pour v dans groupe])
+            crédit = somme([v["crédit"] pour v dans groupe])
+            # Le compte continue celui du lot précédent.
+            si longueur(comptes) > 0 et comptes[-1][0] == compte:
+                débit, crédit = débit + comptes[-1][1], crédit + comptes[-1][2]
+                comptes.retirer()
+            comptes.ajouter((compte, débit, crédit, débit - crédit))
+
+    traiter(trié, cumuler, taille=taille)
+    fichiers.effacer(trié)
+    renvoyer comptes, refusées
+
+
+fonction état(comptes):
+    "La balance, prête à imprimer."
+    lignes = [f"{'Compte':<10}{'Débit':>14}{'Crédit':>14}{'Solde':>14}"]
+    pour compte, débit, crédit, solde dans comptes:
+        lignes.ajouter(f"{compte:<10}{débit:>14,.2f}{crédit:>14,.2f}{solde:>14,.2f}")
+    débits = somme([c[1] pour c dans comptes])
+    crédits = somme([c[2] pour c dans comptes])
+    lignes.ajouter(f"{'Total':<10}{débits:>14,.2f}{crédits:>14,.2f}{débits - crédits:>14,.2f}")
+    renvoyer "\n".joindre(lignes)

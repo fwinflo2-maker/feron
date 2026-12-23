@@ -1,0 +1,13 @@
+données Employé
+    nom : texte
+    base : entier, protégé
+    salaire : entier, à définir
+
+données Vendeur, une sorte de Employé
+    ventes : entier = 0
+    salaire = base + ventes / 10
+
+données Gérant, une sorte de Employé
+    salaire = base * 2
+
+montrer nom, salaire pour Employé

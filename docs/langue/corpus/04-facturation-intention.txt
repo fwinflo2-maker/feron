@@ -1,0 +1,14 @@
+une ligne est décrite par
+    son produit, un texte
+    sa quantité, un entier positif
+    son prix, un entier positif ou nul
+une ligne sait donner son total : sa quantité fois son prix
+
+une facture est décrite par
+    ses lignes, une liste de lignes
+    sa remise, un entier de 0 à 100, 0 si rien n'est dit
+une facture sait donner son brut : la somme du total de ses lignes
+une facture sait donner son montant à payer : son brut moins la remise pour cent de son brut
+
+créer la facture f avec 2 "riz" à 9000, 1 "huile" à 4000 et une remise de 10
+afficher le brut de f et le montant à payer de f

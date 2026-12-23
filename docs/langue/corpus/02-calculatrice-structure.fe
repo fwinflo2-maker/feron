@@ -1,0 +1,14 @@
+fonction calculer(a, signe, b):
+    si signe == "+":
+        renvoyer a + b
+    sinon si signe == "-":
+        renvoyer a - b
+    sinon si signe == "×":
+        renvoyer a * b
+    sinon si signe == "÷":
+        exige b != 0, "on ne divise pas par zéro"
+        renvoyer a / b
+    sinon:
+        échouer(ErreurValeur(f"signe inconnu : {signe}"))
+
+afficher(calculer(6, "×", 7))

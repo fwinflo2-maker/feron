@@ -18,10 +18,10 @@ Language Server Protocol peut lancer la même commande.
 
 ## Installer
 
-Il faut une version de Feron qui connaît `feron serveur` (après la 0.4.0).
+Il faut une version de Feron qui connaît `feron serveur` (0.5 pour les mots récents).
 
     node construire.mjs
-    code --install-extension feron-0.1.0.vsix
+    code --install-extension feron-0.2.0.vsix
 
 Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 « Feron : Commande ».

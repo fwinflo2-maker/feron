@@ -256,11 +256,11 @@ fichiers.effacer("d/e")
 fichiers.effacer("d")
 fichiers.lire("a.txt")
 "#;
-    fs::write(ici.join("essai.feron"), programme).unwrap();
-    let sortie = feron(&ici, &["essai.feron"]);
+    fs::write(ici.join("essai.fe"), programme).unwrap();
+    let sortie = feron(&ici, &["essai.fe"]);
     assert_eq!(
         lue(&sortie.stdout),
-        "[\"un\", \"deux\", \"é\"] 10 vrai\n[\"c.txt\", \"d\", \"essai.feron\"] faux vrai\n\
+        "[\"un\", \"deux\", \"é\"] 10 vrai\n[\"c.txt\", \"d\", \"essai.fe\"] faux vrai\n\
          impossible d'effacer « d » : le dossier n'est pas vide\n« d/b.txt » existe déjà\n"
     );
     let erreur = lue(&sortie.stderr);
@@ -268,33 +268,33 @@ fichiers.lire("a.txt")
         erreur.contains("impossible de lire « a.txt » : il n'existe pas"),
         "{erreur}"
     );
-    assert!(erreur.contains("essai.feron, ligne 22"), "{erreur}");
+    assert!(erreur.contains("essai.fe, ligne 22"), "{erreur}");
 }
 
 #[test]
 fn un_module_du_projet_passe_avant() {
     let ici = dossier("priorite");
-    fs::write(ici.join("hasard.feron"), "valeur = 5").unwrap();
+    fs::write(ici.join("hasard.fe"), "valeur = 5").unwrap();
     fs::write(
-        ici.join("p.feron"),
+        ici.join("p.fe"),
         "importer hasard, maths\nafficher(hasard.valeur, maths.racine(4))",
     )
     .unwrap();
-    assert_eq!(reussit(&ici, &["p.feron"]), "5 2.0\n");
+    assert_eq!(reussit(&ici, &["p.fe"]), "5 2.0\n");
     // Un programme peut porter le nom du module fourni qu'il importe.
     fs::write(
-        ici.join("maths.feron"),
+        ici.join("maths.fe"),
         "importer maths\nafficher(maths.pi > 3)",
     )
     .unwrap();
-    assert_eq!(reussit(&ici, &["maths.feron"]), "vrai\n");
+    assert_eq!(reussit(&ici, &["maths.fe"]), "vrai\n");
 }
 
 #[test]
 fn la_verification_connait_les_modules_fournis() {
     let ici = dossier("verifier");
     let programme = "importer fichiers, dates, maths\ndepuis hasard importer nombre, choisir\nafficher(fichiers.lire, dates.Date, maths.pi, maths.racine, nombre, choisir)\nmaths.racines(4)\n";
-    fs::write(ici.join("p.feron"), programme).unwrap();
+    fs::write(ici.join("p.fe"), programme).unwrap();
     let bilan = verifier_projet(&ici, &|_| Some(Default::default())).unwrap();
     assert_eq!(bilan.fichiers, 1);
     assert_eq!(bilan.erreurs.len(), 1, "{:#?}", bilan.erreurs);
@@ -309,7 +309,7 @@ fn les_paquets() {
     let formes = "nom = formes\nversion = 1.2\ndescription = Des aires.\ndépend = geo ../geo\n";
     fs::write(ici.join("formes/paquet.txt"), formes).unwrap();
     fs::write(
-        ici.join("formes/aires.feron"),
+        ici.join("formes/aires.fe"),
         "importer geo\nfonction carré(c):\n    afficher(geo.saluer(\"carré\"))\n    retourner c * c\n",
     )
     .unwrap();
@@ -317,12 +317,12 @@ fn les_paquets() {
     let projet = ici.join("projet");
     fs::write(projet.join("dependances.txt"), "").unwrap();
     let programme = "depuis formes.aires importer carré\nafficher(carré(3))\n";
-    fs::write(projet.join("p.feron"), programme).unwrap();
-    fs::write(projet.join("sous/p.feron"), programme).unwrap();
+    fs::write(projet.join("p.fe"), programme).unwrap();
+    fs::write(projet.join("sous/p.fe"), programme).unwrap();
 
     let sortie = reussit(&projet, &["paquet", "ajouter", "../formes"]);
     assert!(sortie.contains("importer formes"), "{sortie}");
-    for fichier in ["p.feron", "sous/p.feron"] {
+    for fichier in ["p.fe", "sous/p.fe"] {
         assert_eq!(reussit(&projet, &[fichier]), "Bonjour, carré !\n9\n");
     }
     assert_eq!(
@@ -344,12 +344,12 @@ fn les_paquets() {
     // Un échec laisse tout en place.
     fs::write(ici.join("geo/paquet.txt"), "nom = autre\n").unwrap();
     echoue(&projet, &["installer"], "contient le paquet « autre »");
-    assert_eq!(reussit(&projet, &["p.feron"]), "Bonjour, carré !\n9\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "Bonjour, carré !\n9\n");
 
     // Le paquet dont « formes » avait besoin part avec lui.
     reussit(&projet, &["paquet", "retirer", "formes"]);
     assert_eq!(fs::read_dir(projet.join("paquets")).unwrap().count(), 0);
-    echoue(&projet, &["p.feron"], "« formes.aires » est introuvable");
+    echoue(&projet, &["p.fe"], "« formes.aires » est introuvable");
 
     echoue(&projet, &["paquet", "ajouter", "../absent"], "n'existe pas");
     echoue(&projet, &["paquet", "ajouter", "sous"], "paquet.txt");
@@ -381,33 +381,29 @@ fn un_paquet_dans_un_depot_git() {
         fait.unwrap().status.success()
     };
     reussit(&ici, &["paquet", "nouveau", "geo"]);
-    fs::write(ici.join("geo/__init__.feron"), "version = 1\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 1\n").unwrap();
     assert!(git(&["init", "-q"]) && git(&["add", "."]) && git(&["commit", "-qm", "un"]));
     assert!(git(&["tag", "v1"]));
-    fs::write(ici.join("geo/__init__.feron"), "version = 2\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 2\n").unwrap();
     assert!(git(&["commit", "-qam", "deux"]));
 
     let projet = ici.join("projet");
     fs::create_dir_all(&projet).unwrap();
     fs::write(projet.join("dependances.txt"), "").unwrap();
-    fs::write(
-        projet.join("p.feron"),
-        "importer geo\nafficher(geo.version)\n",
-    )
-    .unwrap();
+    fs::write(projet.join("p.fe"), "importer geo\nafficher(geo.version)\n").unwrap();
     let chemin = ici.join("geo").display().to_string().replace('\\', "/");
     let adresse = format!("file:///{}", chemin.trim_start_matches('/'));
     reussit(&projet, &["paquet", "ajouter", &adresse, "v1"]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "1\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "1\n");
     reussit(&projet, &["paquet", "ajouter", &adresse]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "2\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "2\n");
 
     // La liste garde la version exacte : une nouvelle version ne change rien.
-    fs::write(ici.join("geo/__init__.feron"), "version = 3\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 3\n").unwrap();
     assert!(git(&["commit", "-qam", "trois"]));
     fs::remove_dir_all(projet.join("paquets")).unwrap();
     reussit(&projet, &["installer"]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "2\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "2\n");
     assert!(!projet.join("paquets/geo/.git").exists());
     echoue(
         &projet,

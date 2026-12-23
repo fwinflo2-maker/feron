@@ -1,0 +1,102 @@
+importer attentes
+importer dessin
+importer fichiers
+depuis concepteur importer Concepteur
+depuis écran importer Essai
+
+constante CHEMIN = "essai_concepteur.fe"
+
+
+fonction ouvrir():
+    si fichiers.existe(CHEMIN):
+        fichiers.effacer(CHEMIN)
+    c = Concepteur(CHEMIN)
+    renvoyer c, Essai(c, 1180, 1100, raccourcis={"ctrl+s": c.enregistrer, "ctrl+z": c.annuler})
+
+
+fonction test_chaque_élément_se_relit_comme_il_s_écrit():
+    racine = dessin.nouveau()
+    pour chaque genre dans dessin.MODÈLES:
+        racine["enfants"].ajouter(dessin.créer(genre))
+    racine["enfants"][0]["enfants"].ajouter(dessin.créer("Bouton"))
+    racine["enfants"][0]["options"]["grandir"] = 1.5
+    racine["enfants"][5]["options"]["écrit"] = "Un \"titre\" \\ sur\ndeux lignes, é{x}"
+    source = dessin.écrire(racine)
+    attentes.égal(dessin.lire(source), racine)
+    attentes.égal(dessin.écrire(dessin.lire(source)), source)
+
+
+fonction test_un_autre_fichier_est_refusé():
+    attentes.échoue(fonction(): dessin.lire("afficher(1)"), ErreurValeur)
+    source = dessin.écrire(dessin.nouveau()).remplacer("espace=12", "espace=calculer()")
+    attentes.échoue(fonction(): dessin.lire(source), ErreurValeur)
+
+
+fonction test_dessiner_et_enregistrer():
+    c, p = ouvrir()
+    p.cliquer("Ajouter Titre")
+    p.remplir("Contenu", "Bienvenue")
+    p.cliquer("Ajouter Bouton")
+    p.cliquer("Bouton principal")
+    p.cliquer("Monter")
+    p.toucher("ctrl+s")
+    attentes.est_vrai(p.contient("Enregistré dans"))
+    relu = dessin.lire(fichiers.lire(CHEMIN))
+    fichiers.effacer(CHEMIN)
+    attentes.égal([e["genre"] pour e dans relu["enfants"]], ["Bouton", "Titre"])
+    attentes.égal(relu["enfants"][1]["options"], {"écrit": "Bienvenue"})
+    attentes.égal(relu["enfants"][0]["options"]["variante"], "principal")
+
+
+fonction test_annuler_et_retirer():
+    c, p = ouvrir()
+    p.cliquer("Ajouter Champ")
+    p.cliquer("Retirer cet élément")
+    attentes.égal(c.racine["enfants"], [])
+    p.toucher("ctrl+z")
+    attentes.égal(longueur(c.racine["enfants"]), 1)
+    p.cliquer("Annuler")
+    attentes.égal(c.racine["enfants"], [])
+
+
+fonction test_un_fichier_étranger_n_est_jamais_écrasé():
+    fichiers.écrire(CHEMIN, "afficher(1)\n")
+    p = Essai(Concepteur(CHEMIN), 1180, 900)
+    p.cliquer("Ajouter Titre")
+    p.cliquer("Enregistrer")
+    gardé = fichiers.lire(CHEMIN)
+    fichiers.effacer(CHEMIN)
+    attentes.égal(gardé, "afficher(1)\n")
+
+
+fonction genres(nœud):
+    renvoyer [e["genre"] pour e dans nœud["enfants"]]
+
+
+fonction test_déplacer_à_la_souris():
+    c, p = ouvrir()
+    # Depuis la palette, sur la page.
+    p.glisser("Ajouter Titre", "page 0")
+    p.glisser("Ajouter Bouton", "page 1", "avant")
+    p.glisser("Ajouter Ligne", "page 2", "après")
+    attentes.égal(genres(c.racine), ["Bouton", "Titre", "Ligne"])
+    # Dans un cadre, puis à côté d'un voisin dans ce cadre.
+    p.glisser("page 1", "page 3")
+    p.glisser("page 1", "page 3", "avant")
+    attentes.égal(genres(c.racine), ["Ligne"])
+    attentes.égal(genres(c.racine["enfants"][0]), ["Titre", "Bouton"])
+    # Un cadre n'entre pas dans lui-même.
+    attentes.échoue(fonction(): p.glisser("page 1", "page 2", "avant"))
+    # Depuis la structure ; un seul retour en arrière défait un déplacement.
+    p.glisser("Rangée 2", "Rangée 1", "avant")
+    attentes.égal(genres(c.racine), ["Titre", "Ligne"])
+    p.toucher("ctrl+z")
+    attentes.égal(genres(c.racine), ["Ligne"])
+
+
+fonction test_choisir_sur_la_page():
+    c, p = ouvrir()
+    p.cliquer("Ajouter Champ")
+    p.cliquer("Ajouter Bouton")
+    p.cliquer("Champ Champ")
+    attentes.égal(c.choisi["genre"], "Champ")

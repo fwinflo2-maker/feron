@@ -1,0 +1,40 @@
+# Fenêtre d'essai pour `lecteur.ps1`, qui la parcourt comme un lecteur d'écran.
+depuis écran importer Barres, Bouton, Case, Champ, Colonne, Curseur, Dialogue, Ligne, Texte, Titre, lancer
+
+état = {"nom": "", "accord": faux, "note": 5, "envois": 0, "dialogue": faux}
+
+
+fonction garder(clé):
+    fonction faire(valeur):
+        état[clé] = valeur
+    renvoyer faire
+
+
+fonction envoyer():
+    état["envois"] += 1
+
+
+fonction ouvrir():
+    état["dialogue"] = vrai
+
+
+fonction fermer():
+    état["dialogue"] = faux
+
+
+fonction vue():
+    renvoyer Colonne(
+        Titre("Inscription"),
+        Champ("Nom complet", état["nom"], garder("nom"), erreur=rien si état["nom"] sinon "Écrivez votre nom"),
+        Case("J'accepte", état["accord"], garder("accord")),
+        Curseur(état["note"], 0, 10, garder("note"), nom="Note"),
+        Barres([1, 2.5], ["lundi", "mardi"], nom="Ventes", hauteur=80),
+        Ligne(Bouton("Envoyer", envoyer), Bouton("Effacer", rien, désactivé=vrai), Bouton("Détails", ouvrir), espace=8),
+        Texte(f"Reçu de {état['nom']}, {état['accord']}, note {état['note']}, {état['envois']} envoi", annoncer=vrai, clé="bilan"),
+        Dialogue(Texte("Merci"), Bouton("Fermer", fermer), à_la_fermeture=fermer) si état["dialogue"] sinon rien,
+        espace=12,
+        intérieur=20,
+    )
+
+
+lancer(vue, titre="Essai du lecteur", largeur=520, hauteur=520)

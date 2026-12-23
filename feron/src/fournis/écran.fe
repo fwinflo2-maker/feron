@@ -1,0 +1,415 @@
+# Feron UI, expérimental : des interfaces décrites en Feron. `moteur`, écrit en
+# Rust, place les éléments, les peint et reçoit la souris et le clavier.
+#
+# Une vue est une fonction, ou un Composant, qui décrit ce qu'il faut montrer.
+# Après chaque action la vue est décrite à nouveau, et le moteur ne repeint que
+# ce qui a changé.
+
+importer dates
+
+THÈMES = ["clair", "sombre", "papier", "contraste"]
+
+
+# --- Éléments ---------------------------------------------------------------
+
+# Un morceau d'interface qui garde son état.
+classe abstraite Composant:
+    fonction abstraite rendu(soi)
+
+
+fonction élément(x):
+    tant que x est un Composant:
+        x = x.rendu()
+    si x est un texte:
+        renvoyer Texte(x)
+    si x est un dictionnaire:
+        renvoyer x
+    échouer(ErreurType(f"une interface se compose d'éléments, de composants et de textes, pas de {x}"))
+
+
+fonction éléments(enfants):
+    tous = []
+    pour x dans enfants:
+        si x est un dictionnaire:
+            tous.ajouter(x)
+        sinon si x est un liste ou x est un tuple:
+            pour y dans éléments(x):
+                tous.ajouter(y)
+        sinon si x n'est pas rien:
+            tous.ajouter(élément(x))
+    renvoyer tous
+
+
+# `base`, puis les options données, qui l'emportent.
+fonction décrire(base, options):
+    pour nom, valeur dans options.éléments():
+        base[nom] = valeur
+    renvoyer base
+
+
+fonction Colonne(*enfants, **options):
+    renvoyer décrire({"genre": "colonne", "enfants": éléments(enfants)}, options)
+
+
+fonction Ligne(*enfants, **options):
+    renvoyer décrire({"genre": "ligne", "enfants": éléments(enfants)}, options)
+
+
+fonction Grille(*enfants, **options):
+    renvoyer décrire({"genre": "grille", "enfants": éléments(enfants)}, options)
+
+
+fonction Pile(*enfants, **options):
+    renvoyer décrire({"genre": "pile", "enfants": éléments(enfants)}, options)
+
+
+fonction Texte(écrit, **options):
+    renvoyer décrire({"genre": "texte", "texte": texte(écrit)}, options)
+
+
+fonction Bouton(écrit, au_clic=rien, **options):
+    renvoyer décrire({"genre": "bouton", "texte": texte(écrit), "au_clic": au_clic}, options)
+
+
+fonction Case(écrit, cochée, au_changement=rien, **options):
+    renvoyer décrire({"genre": "case", "texte": texte(écrit), "valeur": cochée, "au_changement": au_changement}, options)
+
+
+fonction Curseur(valeur, minimum=0, maximum=100, au_changement=rien, **options):
+    renvoyer décrire({"genre": "curseur", "valeur": valeur, "minimum": minimum, "maximum": maximum, "au_changement": au_changement}, options)
+
+
+fonction Progression(valeur, maximum=100, **options):
+    renvoyer décrire({"genre": "progression", "valeur": valeur, "maximum": maximum}, options)
+
+
+fonction Courbe(points, étiquettes=(), **options):
+    renvoyer décrire({"genre": "courbe", "points": points, "étiquettes": étiquettes}, options)
+
+
+fonction Barres(points, étiquettes=(), **options):
+    renvoyer décrire({"genre": "barres", "points": points, "étiquettes": étiquettes}, options)
+
+
+fonction Séparateur(**options):
+    renvoyer décrire({"genre": "séparateur"}, options)
+
+
+# Un panneau posé sur la fenêtre, qui retient le clavier et la souris.
+fonction Dialogue(*enfants, **options):
+    renvoyer décrire({"genre": "dialogue", "enfants": éléments(enfants), "espace": 16, "intérieur": 24}, options)
+
+
+# --- Composés ---------------------------------------------------------------
+
+fonction Titre(écrit, **options):
+    renvoyer Texte(écrit, **décrire({"taille": 24, "gras": vrai}, options))
+
+
+fonction Carte(*enfants, **options):
+    renvoyer Colonne(*enfants, **décrire({"fond": "surface", "bordure": vrai, "intérieur": 20, "espace": 12}, options))
+
+
+# Une zone qui prend la place restante et défile si son contenu dépasse.
+fonction Défilant(*enfants, **options):
+    renvoyer Colonne(*enfants, **décrire({"défiler": vrai, "grandir": 1}, options))
+
+
+# Une liste de milliers de lignes, dont seules les visibles sont décrites :
+# `ligne(rang)` décrit une ligne, haute de `hauteur` points. La clé distingue
+# deux longues listes d'une même fenêtre.
+fonction ListeLongue(nombre, ligne, hauteur=40, clé="liste", **options):
+    affichage = en_cours["affichage"]
+    vues = affichage.vues si affichage sinon {}
+    début, visible = vues.obtenir(clé, (0, 800))
+    premier = minimum(maximum(0, début // hauteur - MARGE), maximum(0, nombre - 1))
+    dernier = minimum(nombre, (début + visible) // hauteur + 1 + MARGE)
+
+    fonction défiler(place):
+        vues[clé] = place
+
+    rangs = [Colonne(ligne(i), clé=i, hauteur=hauteur, répartir="centre") pour i dans intervalle(premier, dernier)]
+    renvoyer Défilant(
+        Colonne(clé="avant", hauteur=premier * hauteur),
+        rangs,
+        Colonne(clé="après", hauteur=(nombre - maximum(premier, dernier)) * hauteur),
+        clé=clé,
+        au_défilement=défiler,
+        **options,
+    )
+
+
+# Prend l'espace libre entre deux éléments.
+fonction Ressort():
+    renvoyer Colonne(grandir=1)
+
+
+# Un champ de texte, son étiquette au-dessus et son erreur au-dessous.
+fonction Champ(étiquette, valeur, au_changement=rien, erreur=rien, grandir=0, **options):
+    champ = {"genre": "champ", "nom": étiquette, "valeur": texte(valeur), "au_changement": au_changement, "variante": "danger" si erreur sinon ""}
+    renvoyer Colonne(
+        Texte(étiquette, taille=13, couleur="discret", muet=vrai),
+        décrire(champ, options),
+        Texte(erreur, taille=13, couleur="danger", annoncer=vrai) si erreur sinon rien,
+        espace=5,
+        grandir=grandir,
+    )
+
+
+# Un choix parmi quelques-uns, côte à côte.
+fonction Choix(noms, choisi, au_changement, **options):
+    boutons = [Bouton(nom, suivre(au_changement, nom), variante="principal" si nom == choisi sinon "discret", clé=nom) pour nom dans noms]
+    renvoyer Ligne(boutons, **décrire({"espace": 4, "intérieur": 4, "fond": "relief", "rayon": 10}, options))
+
+
+fonction Indicateur(nom, valeur, détail="", couleur="discret", **options):
+    renvoyer Carte(
+        Texte(nom, taille=13, couleur="discret"),
+        Texte(valeur, taille=28, gras=vrai),
+        Texte(détail, taille=13, couleur=couleur) si détail sinon rien,
+        **décrire({"espace": 6}, options),
+    )
+
+
+# `colonnes` : des noms, ou des tuples (nom, part de la largeur, côté). Une
+# cellule est un texte, un nombre ou un élément. Le côté, « début » ou « fin »,
+# peut s'omettre : les nombres se rangent à droite. Avec `hauteur_ligne`, toutes
+# les lignes ont cette hauteur et seules les visibles sont décrites : c'est ce
+# qu'il faut au-delà de quelques centaines de lignes.
+fonction Tableau(colonnes, lignes, au_clic=rien, clés=rien, vide="Rien à montrer", hauteur_ligne=rien, clé="tableau", **options):
+    noms = [c si c est un texte sinon c[0] pour c dans colonnes]
+    parts = [1 si c est un texte sinon c[1] pour c dans colonnes]
+    à_droite = []
+    pour i, c dans énumérer(colonnes):
+        si c est un texte ou longueur(c) < 3:
+            à_droite.ajouter(longueur(lignes) > 0 et est_nombre(lignes[0][i]))
+        sinon:
+            à_droite.ajouter(c[2] == "fin")
+    tête = Ligne([cellule(noms[i], parts[i], à_droite[i], {"taille": 13, "couleur": "discret", "gras": vrai}) pour i dans intervalle(longueur(noms))], espace=16, intérieur=(8, 12))
+
+    fonction une_ligne(rang):
+        ligne = lignes[rang]
+        renvoyer Ligne(
+            [cellule(ligne[i], parts[i], à_droite[i], {}) pour i dans intervalle(longueur(noms))],
+            clé=clés[rang] si clés sinon rang,
+            nom=texte(ligne[0]),
+            au_clic=suivre(au_clic, rang) si au_clic sinon rien,
+            espace=16,
+            intérieur=(10, 12),
+            rayon=6,
+        )
+
+    si hauteur_ligne et longueur(lignes) > 0:
+        fonction rangée(rang):
+            renvoyer Colonne(une_ligne(rang), Ressort(), Séparateur(), hauteur=hauteur_ligne)
+
+        renvoyer Colonne(tête, Séparateur(), ListeLongue(longueur(lignes), rangée, hauteur_ligne, clé), **options)
+    rangs = []
+    pour chaque rang dans intervalle(longueur(lignes)):
+        rangs.ajouter(une_ligne(rang))
+        rangs.ajouter(Séparateur(clé=f"trait {rang}"))
+    si non rangs:
+        rangs.ajouter(Texte(vide, couleur="discret", intérieur=(16, 12)))
+    renvoyer Colonne(tête, Séparateur(), Défilant(rangs), **options)
+
+
+fonction est_nombre(x):
+    renvoyer (x est un entier ou x est un décimal) et non (x est un booléen)
+
+
+fonction cellule(x, part, à_droite, options):
+    si x est un dictionnaire ou x est un Composant:
+        renvoyer Ligne(x, grandir=part, répartir="fin" si à_droite sinon "début")
+    renvoyer Texte(x, **décrire({"grandir": part, "abréger": vrai, "aligner": "fin" si à_droite sinon "début"}, options))
+
+
+# Une fonction sans paramètre qui appelle `f` avec `valeur`.
+fonction suivre(f, valeur):
+    renvoyer fonction(): f(valeur)
+
+
+# --- Fenêtres ---------------------------------------------------------------
+
+ouvertes = {}
+
+# L'affichage dont la vue est en train de se décrire.
+en_cours = {"affichage": rien}
+
+# Lignes décrites au-dessus et au-dessous de la partie visible d'une longue liste.
+constante MARGE = 8
+
+
+# Ce qui est commun à une fenêtre et à un essai.
+classe abstraite Affichage:
+    attribut numéro
+    attribut protégé vue
+    attribut protégé raccourcis
+    # Partie visible de chaque longue liste : début et hauteur, en points.
+    attribut vues = {}
+
+    constructeur(soi, numéro, vue, raccourcis):
+        soi.numéro = numéro
+        soi.vue = vue
+        soi.raccourcis = raccourcis ou {}
+
+    fonction montrer(soi):
+        # Une longue liste peut découvrir qu'elle montre autre chose que prévu :
+        # elle se décrit alors une seconde fois.
+        pour chaque _ dans intervalle(3):
+            faits = moteur("montrer", soi.numéro, soi.décrite())
+            si non faits:
+                renvoyer
+            pour chaque _, genre, action, valeur dans faits:
+                soi.traiter(genre, action, valeur)
+
+    fonction protégée décrite(soi):
+        vue = soi.vue
+        autour = en_cours["affichage"]
+        en_cours["affichage"] = soi
+        essayer:
+            vue = moteur("actuelle", vue)
+            renvoyer élément(vue si vue est un Composant ou vue est un dictionnaire sinon vue())
+        enfin:
+            en_cours["affichage"] = autour
+
+    fonction changer_thème(soi, thème):
+        moteur("thème", soi.numéro, thème)
+
+    # Des couples (nombre d'éléments, µs de disposition, µs de peinture, pixels
+    # repeints, images) : le travail de la dernière image.
+    fonction mesures(soi):
+        renvoyer moteur("mesures", soi.numéro)
+
+    # Montre le contour des éléments, comme la touche F12.
+    fonction inspecter(soi, montrer=vrai):
+        moteur("inspecter", soi.numéro, montrer)
+
+    # Écrit l'image actuelle dans un fichier PNG.
+    fonction capturer(soi, chemin):
+        moteur("capturer", soi.numéro, chemin)
+
+    fonction traiter(soi, genre, action, valeur):
+        si genre == "raccourci":
+            action = soi.raccourcis.obtenir(valeur)
+            si action:
+                action()
+        sinon si action:
+            si genre dans ("changement", "validation", "défilement"):
+                action(valeur)
+            sinon si genre == "dépôt":
+                action(*valeur)
+            sinon:
+                action()
+
+
+classe Fenêtre hérite de Affichage:
+    constructeur(soi, vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien):
+        parent().constructeur(moteur("ouvrir", titre, largeur, hauteur, thème), vue, raccourcis)
+        ouvertes[soi.numéro] = soi
+        soi.montrer()
+
+    fonction changer_titre(soi, titre):
+        moteur("titre", soi.numéro, titre)
+
+    fonction fermer(soi):
+        si soi.numéro dans ouvertes:
+            ouvertes.retirer(soi.numéro)
+            moteur("fermer", soi.numéro)
+
+
+# Fait vivre les fenêtres ouvertes jusqu'à la fermeture de la dernière.
+# `au_rythme` est appelée toutes les `rythme` millisecondes.
+fonction suivre_fenêtres(rythme=rien, au_rythme=rien):
+    prochain = dates.secondes() * 1000 + (rythme ou 0)
+    # Avec `feron suivre`, les fichiers modifiés se relisent ici.
+    suivi = moteur("recharger") n'est pas rien
+    tant que ouvertes:
+        attente = 300 si suivi sinon rien
+        si rythme n'est pas rien:
+            attente = maximum(0, prochain - dates.secondes() * 1000)
+            si suivi:
+                attente = minimum(attente, 300)
+        pour chaque numéro, genre, action, valeur dans moteur("attendre", attente):
+            fenêtre = ouvertes.obtenir(numéro)
+            si fenêtre est rien:
+                continuer
+            si genre == "fermer":
+                fenêtre.fermer()
+            sinon:
+                fenêtre.traiter(genre, action, valeur)
+        si rythme n'est pas rien et dates.secondes() * 1000 >= prochain:
+            prochain = dates.secondes() * 1000 + rythme
+            si au_rythme:
+                au_rythme()
+        si suivi:
+            moteur("recharger")
+        pour chaque fenêtre dans liste(ouvertes.valeurs()):
+            fenêtre.montrer()
+
+
+# Ouvre une fenêtre sur `vue` et attend qu'elle se ferme.
+fonction lancer(vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien, rythme=rien, au_rythme=rien):
+    Fenêtre(vue, titre, largeur, hauteur, thème, raccourcis)
+    suivre_fenêtres(rythme, au_rythme)
+
+
+# La même interface, sans fenêtre : pour les tests et pour les images. Les
+# gestes passent par le même moteur que la souris et le clavier.
+classe Essai hérite de Affichage:
+    constructeur(soi, vue, largeur=960, hauteur=640, thème="clair", raccourcis=rien, échelle=1):
+        parent().constructeur(moteur("essai", largeur, hauteur, thème, échelle), vue, raccourcis)
+        soi.montrer()
+
+    fonction privée agir(soi, action, valeur):
+        pour chaque numéro, genre, fait, reçu dans moteur(action, soi.numéro, valeur):
+            soi.traiter(genre, fait, reçu)
+        soi.montrer()
+
+    # Clique au centre de l'élément qui porte ce texte, ce nom ou cette clé.
+    fonction cliquer(soi, écrit):
+        soi.agir("clic", écrit)
+
+    # Fait tourner la molette au-dessus de cet élément ; vers le haut si le
+    # nombre de crans est négatif.
+    fonction défiler(soi, écrit, crans=1):
+        soi.agir("molette", (écrit, crans))
+
+    # Prend un élément `déplaçable` et le lâche sur un autre : « avant »,
+    # « dans » ou « après » lui.
+    fonction glisser(soi, écrit, vers, place="dans"):
+        soi.agir("glisser", (écrit, vers, place))
+
+    fonction viser(soi, écrit):
+        soi.agir("viser", écrit)
+
+    # Écrit dans le champ choisi.
+    fonction écrire(soi, écrit):
+        soi.agir("écrire", écrit)
+
+    # Vide un champ, puis y écrit.
+    fonction remplir(soi, champ, écrit):
+        soi.cliquer(champ)
+        soi.toucher("ctrl+a")
+        soi.toucher("suppr")
+        soi.écrire(écrit)
+
+    # « tab », « maj+tab », « entrée », « ctrl+s »...
+    fonction toucher(soi, touche):
+        soi.agir("touche", touche)
+
+    fonction dimensionner(soi, largeur, hauteur):
+        moteur("dimension", soi.numéro, largeur, hauteur)
+        soi.montrer()
+
+    # Ce qu'une aide technique lirait : (profondeur, rôle, nom, état).
+    fonction lire(soi):
+        renvoyer moteur("lire", soi.numéro)
+
+    fonction contient(soi, écrit):
+        pour chaque _, _, nom, état dans soi.lire():
+            si écrit dans nom ou écrit dans état:
+                renvoyer vrai
+        renvoyer faux
+
+    fonction fermer(soi):
+        moteur("fermer", soi.numéro)

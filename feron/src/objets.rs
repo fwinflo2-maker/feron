@@ -1,10 +1,11 @@
 //! Classes, objets, attributs, modules et erreurs du programme.
 
-use crate::ast::Source;
+use crate::ast::{GenreMembre, Source};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, situe, Donnees, Evaluateur};
 use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
+use crate::modele::Modele;
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
 use crate::valeurs::{Classe, Objet, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
@@ -44,6 +45,11 @@ impl Evaluateur {
     ) -> Option<Resultat<Valeur>> {
         match objet {
             Valeur::Objet(o) => {
+                if let Some(m) = &o.classe.modele {
+                    if let Err(refus) = m.permettre(nom, self.modele.as_ref(), &self.module, e) {
+                        return Some(Err(refus));
+                    }
+                }
                 if let Some(v) = o.attributs.borrow().obtenir(nom) {
                     return Some(Ok(v.clone()));
                 }
@@ -61,6 +67,17 @@ impl Evaluateur {
                         Some(self.appeler(&secours, Donnees::simples(valeurs), e))
                     }
                 }
+            }
+            Valeur::Classe(c)
+                if c.modele.as_ref().is_some_and(|m| {
+                    m.permettre(nom, self.modele.as_ref(), &self.module, e)
+                        .is_err()
+                }) =>
+            {
+                let m = c.modele.as_ref()?;
+                m.permettre(nom, self.modele.as_ref(), &self.module, e)
+                    .err()
+                    .map(Err)
             }
             Valeur::Classe(c) => match c.membre(nom) {
                 Some(Valeur::Descripteur(d)) if d.0 == Interne::DeClasse => {
@@ -85,6 +102,11 @@ impl Evaluateur {
                     (Valeur::Classe(classe), Valeur::Classe(c)) => (classe, c),
                     _ => return None,
                 };
+                if let Some(m) = &origine.modele {
+                    if let Err(refus) = m.permettre(nom, self.modele.as_ref(), &self.module, e) {
+                        return Some(Err(refus));
+                    }
+                }
                 let membre = origine
                     .lignee()
                     .skip_while(|c| !Rc::ptr_eq(c, classe))
@@ -132,13 +154,47 @@ impl Evaluateur {
 
     fn sans_attribut(&self, objet: &Valeur, nom: &str, e: Etendue) -> Box<Erreur> {
         let mut connus: Vec<String> = Vec::new();
-        let mut ajouter = |table: &Table| connus.extend(table.0.iter().map(|(n, _)| n.to_string()));
+        let mut ajouter = |table: &Table| {
+            let visibles = table.0.iter().filter(|(n, _)| !n.starts_with('·'));
+            connus.extend(visibles.map(|(n, _)| n.to_string()));
+        };
+        if let Valeur::Objet(o) = objet {
+            let regle = o.classe.modele.as_ref().and_then(|m| m.regle(nom));
+            if regle.is_some_and(|r| r.genre == GenreMembre::Attribut) {
+                return Erreur::nouvelle(
+                    Genre::Attribut,
+                    format!("« {nom} » n'a pas encore reçu de valeur"),
+                    e,
+                )
+                .avec_aide(format!("donnez-la avant de la lire : soi.{nom} = ..."))
+                .into();
+            }
+        }
         match objet {
             Valeur::Objet(o) => {
                 ajouter(&o.attributs.borrow());
                 o.classe.lignee().for_each(|c| ajouter(&c.membres.borrow()));
             }
             Valeur::Classe(c) => c.lignee().for_each(|c| ajouter(&c.membres.borrow())),
+            Valeur::Parent(p) => {
+                let abstraite = match &**p {
+                    (_, Valeur::Objet(o)) => o
+                        .classe
+                        .modele
+                        .as_ref()
+                        .is_some_and(|m| m.regles.iter().any(|r| &*r.nom == nom && r.abstrait)),
+                    _ => false,
+                };
+                if abstraite {
+                    return Erreur::nouvelle(
+                        Genre::Attribut,
+                        format!("« {nom} » est abstraite : le parent n'en donne aucune version"),
+                        e,
+                    )
+                    .into();
+                }
+                return self.sans_attribut(&p.1, nom, e);
+            }
             Valeur::Module(m) => {
                 connus.extend(m.globales.borrow().propres().map(str::to_string));
                 let erreur = Erreur::nouvelle(
@@ -195,6 +251,11 @@ impl Evaluateur {
             }
         }
         let retire = valeur.is_none();
+        if let Some(modifier) = self.regler_changement(objet, nom, valeur.as_ref(), e)? {
+            let valeurs = vec![objet.clone(), valeur.unwrap_or(Rien)];
+            self.appeler(&modifier, Donnees::simples(valeurs), e)?;
+            return Ok(());
+        }
         let ancienne = match objet {
             Valeur::Objet(o) => {
                 if matches!(o.classe.membre(nom), Some(Valeur::Descripteur(d)) if d.0 == Interne::Propriete)
@@ -258,6 +319,9 @@ impl Evaluateur {
         match objet {
             Valeur::Objet(o) => {
                 // Cas courant : la fonction est appelée sans créer de méthode.
+                if let Some(m) = &o.classe.modele {
+                    m.permettre(nom, self.modele.as_ref(), &self.module, e)?;
+                }
                 if o.attributs.borrow().obtenir(nom).is_none() {
                     if let Some(membre @ Valeur::Fonction(_)) = o.classe.membre(nom) {
                         d.positions.insert(0, objet.clone());
@@ -282,7 +346,7 @@ impl Evaluateur {
                         }
                         Ok(Rien)
                     }
-                    _ => Err(self.sans_attribut(&p.1, nom, e)),
+                    _ => Err(self.sans_attribut(objet, nom, e)),
                 },
             },
             Valeur::Classe(_) | Valeur::Module(_) => {
@@ -319,8 +383,8 @@ impl Evaluateur {
         &mut self,
         nom: &Rc<str>,
         bases: Donnees,
-        membres: Vec<Nommee>,
-        annotations: Vec<Nommee>,
+        (membres, annotations): (Vec<Nommee>, Vec<Nommee>),
+        modele: Option<Rc<Modele>>,
         e: Etendue,
     ) -> Resultat<Valeur> {
         let mut feron = Vec::new();
@@ -357,8 +421,12 @@ impl Evaluateur {
             )
             .into());
         };
+        if let Some(m) = &modele {
+            m.controler(&membres, &ancetres, e)?;
+        }
         Ok(Valeur::Classe(Rc::new(Classe {
             fournie: false,
+            modele,
             nom: nom.clone(),
             genre: ancetres.iter().find_map(|c| c.genre),
             bases: feron,
@@ -377,6 +445,7 @@ impl Evaluateur {
         mut d: Donnees,
         e: Etendue,
     ) -> Resultat<Valeur> {
+        Self::creer_permis(classe, e)?;
         let mut attributs = Table::default();
         if classe.genre.is_some() {
             attributs.ranger(&"args".into(), Valeur::tuple(d.positions.clone()));
@@ -386,6 +455,9 @@ impl Evaluateur {
             attributs: RefCell::new(attributs),
             ailleurs: OnceCell::new(),
         }));
+        if let Some(m) = &classe.modele {
+            self.poser_les_attributs(m, &objet, e)?;
+        }
         if let Some(creer) = classe.membre("__init__") {
             d.positions.insert(0, objet.clone());
             self.appeler(&creer, d, e)?;
@@ -398,7 +470,28 @@ impl Evaluateur {
             .avec_aide("pour en recevoir, définissez : fonction __créer__(soi, ...):")
             .into());
         }
+        if let Some(m) = &classe.modele {
+            Self::verifier_complet(m, &objet, e)?;
+        }
         Ok(objet)
+    }
+
+    /// `copier(v)` : un nouvel objet qui partage le contenu de l'ancien.
+    pub(crate) fn copier(&mut self, v: &Valeur, e: Etendue) -> Resultat<Valeur> {
+        if v.est_ailleurs() {
+            return self.methode_de(v, "copy", Donnees::default(), e);
+        }
+        Ok(match v {
+            Valeur::Objet(o) => Valeur::Objet(Rc::new(Objet {
+                classe: o.classe.clone(),
+                attributs: RefCell::new(o.attributs.borrow().clone()),
+                ailleurs: OnceCell::new(),
+            })),
+            Valeur::Liste(l) => Valeur::liste(l.0.borrow().clone()),
+            Valeur::Dictionnaire(d) => Valeur::dictionnaire(d.0.borrow().copier()),
+            // Ce qui ne change jamais n'a pas besoin de copie.
+            autre => autre.clone(),
+        })
     }
 
     /// `est_un(v, type)` ; un tuple propose plusieurs types.
@@ -684,7 +777,7 @@ impl Evaluateur {
                 let mut globales = module.globales.borrow_mut();
                 globales.ranger(&nom.into(), Some(Valeur::Interne(fonction)));
             }
-            format!("{fourni}.feron (fourni avec Feron)")
+            format!("{fourni}.fe (fourni avec Feron)")
         } else if let Some(court) = racine.and_then(|r| fichier.strip_prefix(r).ok()) {
             court.display().to_string()
         } else {
@@ -774,7 +867,7 @@ fn sans_module(chemin: &str, e: Etendue) -> Box<Erreur> {
         e,
     )
     .avec_aide(format!(
-        "créez {}.feron, ou installez Python pour utiliser ses bibliothèques",
+        "créez {}.fe, ou installez Python pour utiliser ses bibliothèques",
         chemin.replace('.', "/")
     ))
     .into()

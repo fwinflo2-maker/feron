@@ -30,7 +30,7 @@ Aucune bibliothèque officielle ne télécharge autre chose.
 ## État
 
 Toutes sont **expérimentales** : en version 0.1, employées par une seule
-application, non publiées. Elles demandent la prochaine version de Feron.
+application. Elles demandent Feron 0.5.0 ou plus.
 
 | Bibliothèque | Fait | Ne fait pas |
 | --- | --- | --- |

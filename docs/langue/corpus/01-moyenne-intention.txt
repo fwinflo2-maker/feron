@@ -1,0 +1,10 @@
+opération moyenne
+    but : donner la moyenne d'une liste de notes
+    reçoit notes, une liste de nombres
+    exige au moins une note
+    calcule total comme la somme de notes
+    donne total divisé par le nombre de notes
+
+avec les notes 12, 15 et 9
+si leur moyenne atteint 10, afficher "admis"
+sinon, afficher "ajourné"

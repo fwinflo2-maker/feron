@@ -135,17 +135,17 @@ const SOURCE: &str = "depuis outils importer aider\nimporter outils\n\n\n# Doubl
 fn dialogue_complet() {
     let ici = dossier("complet");
     std::fs::write(
-        ici.join("outils.feron"),
+        ici.join("outils.fe"),
         "# Aide.\nfonction aider(x):\n    retourner x\n",
     )
     .unwrap();
-    let principal = uri(&ici.join("principal.feron"));
-    std::fs::write(ici.join("principal.feron"), SOURCE).unwrap();
+    let principal = uri(&ici.join("principal.fe"));
+    std::fs::write(ici.join("principal.fe"), SOURCE).unwrap();
     let mut e = Editeur::ouvrir();
 
     // Le texte de l'éditeur compte, pas celui du disque.
     e.ecrire(&principal, &format!("{SOURCE}doubler(\"a\")\ntotl\n"));
-    let erreurs = e.erreurs("principal.feron");
+    let erreurs = e.erreurs("principal.fe");
     assert!(erreurs.contains("doubler() attend entier"), "{erreurs}");
     assert!(
         erreurs.contains("vouliez-vous écrire « total »"),
@@ -156,7 +156,7 @@ fn dialogue_complet() {
         "{erreurs}"
     );
     e.ecrire(&principal, SOURCE);
-    let erreurs = e.erreurs("principal.feron");
+    let erreurs = e.erreurs("principal.fe");
     assert!(erreurs.contains(r#""diagnostics":[]"#), "{erreurs}");
 
     let bulle = e.a("hover", &principal, 9, 10, "");
@@ -168,7 +168,7 @@ fn dialogue_complet() {
 
     let place = e.a("definition", &principal, 9, 18, "");
     assert!(
-        place.contains("outils.feron") && place.contains(r#""line":1,"character":9"#),
+        place.contains("outils.fe") && place.contains(r#""line":1,"character":9"#),
         "{place}"
     );
     let place = e.a("definition", &principal, 9, 10, "");
@@ -231,19 +231,17 @@ fn dialogue_complet() {
 #[test]
 fn messages_abimes_et_texte_en_cours_d_ecriture() {
     let ici = dossier("abimes");
-    let chemin = uri(&ici.join("a.feron"));
+    let chemin = uri(&ici.join("a.fe"));
     let mut e = Editeur::ouvrir();
     e.envoyer("{pas du json");
     assert!(e.recevoir().contains("-32700"));
     assert!(e.demander("inconnue/methode", "{}").contains("-32601"));
-    assert!(e
-        .a("hover", "file:///absent.feron", 0, 0, "")
-        .contains("null"));
+    assert!(e.a("hover", "file:///absent.fe", 0, 0, "").contains("null"));
 
     e.ecrire(&chemin, "fonction f():\n    retourner 1\n");
     e.ecrire(&chemin, "fonction f():\n    retourner 1\nx = f(\n");
-    std::fs::write(ici.join("a.feron"), "").unwrap();
-    e.erreurs("a.feron");
+    std::fs::write(ici.join("a.fe"), "").unwrap();
+    e.erreurs("a.fe");
     // Le programme ne se lit plus, mais la fonction reste proposée.
     let choix = e.a("completion", &chemin, 2, 6, "");
     assert!(choix.contains("\"label\":\"f\""), "{choix}");

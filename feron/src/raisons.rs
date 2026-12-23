@@ -159,6 +159,7 @@ impl Apercu {
         match v {
             Valeur::Entier(_)
             | Valeur::Decimal(_)
+            | Valeur::Exact(_)
             | Valeur::Texte(_)
             | Valeur::Booleen(_)
             | Valeur::Rien => Self::Simple(v.clone()),

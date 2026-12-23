@@ -142,10 +142,10 @@ fn rendu_d_une_erreur() {
     let source = "afficher(1)\nafficher(\"été\" + 2)";
     let e = valeur(source).unwrap_err();
     assert_eq!(
-        e.afficher(source, "essai.feron"),
+        e.afficher(source, "essai.fe"),
         "\
 Erreur de type : « + » ne s'applique pas entre un texte et un entier
-  --> essai.feron, ligne 2, colonne 16
+  --> essai.fe, ligne 2, colonne 16
   |
 2 | afficher(\"été\" + 2)
   |                ^
@@ -411,10 +411,10 @@ fn console_interactive() {
 
 #[test]
 fn console_continue_apres_une_erreur() {
-    let s = console("1 / 0\n1 + 1\n:quitter\n5");
+    let s = console("1 / 0\n1 + 1\n:quitter\n777");
     assert!(s.contains("division par zéro"));
     assert!(s.contains("feron> 2\n"));
-    assert!(!s.contains('5'));
+    assert!(!s.contains("777"));
 }
 
 #[test]

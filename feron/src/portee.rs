@@ -23,6 +23,16 @@ pub struct Globales {
     fournies: usize,
 }
 
+/// Vrai si ce nom désigne encore ce que Feron fournit : un module peut définir
+/// sa propre fonction `copier`.
+fn est_fournie(nom: &str, v: &Valeur) -> bool {
+    match v {
+        Valeur::Interne(i) => i.nom() == nom,
+        Valeur::Classe(c) => c.fournie && *c.nom == *nom,
+        _ => false,
+    }
+}
+
 impl Globales {
     pub fn nouvelles(fournies: &[(Rc<str>, Valeur)]) -> Self {
         let mut globales = Self::default();
@@ -49,14 +59,18 @@ impl Globales {
         let rang = *self.rangs.get(nom)?;
         self.valeurs[rang]
             .as_ref()
-            .filter(|_| rang >= self.fournies)
+            .filter(|v| rang >= self.fournies || !est_fournie(nom, v))
     }
 
     /// Noms définis par le module lui-même.
     pub fn propres(&self) -> impl Iterator<Item = &str> {
         self.rangs
             .iter()
-            .filter(|(_, r)| **r >= self.fournies && self.valeurs[**r].is_some())
+            .filter(|(nom, r)| {
+                self.valeurs[**r]
+                    .as_ref()
+                    .is_some_and(|v| **r >= self.fournies || !est_fournie(nom, v))
+            })
             .map(|(nom, _)| nom.as_ref())
     }
 
@@ -96,6 +110,18 @@ pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Global
         interieures: None,
     };
     portee.bloc(programme);
+}
+
+/// Noms qui reçoivent une valeur dans un bloc, autant de fois qu'ils en
+/// reçoivent.
+pub(crate) fn ecrites(instructions: &mut Bloc) -> Vec<Rc<str>> {
+    let mut noms = Vec::new();
+    bloc(instructions, &mut |vu| {
+        if let Visite::Ecrite(v) = vu {
+            noms.push(v.nom.clone());
+        }
+    });
+    noms
 }
 
 /// Ce que les parcours rencontrent.

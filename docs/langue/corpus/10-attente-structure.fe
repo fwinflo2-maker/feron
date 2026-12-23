@@ -1,0 +1,11 @@
+asynchrone fonction lire(source, durée):
+    attendre asyncio.sleep(durée)
+    renvoyer f"{source} lu"
+
+asynchrone fonction tout_lire():
+    réponses = attendre asyncio.gather(lire("stock", 0.02), lire("prix", 0.01))
+    pour chaque réponse dans réponses:
+        afficher(réponse)
+
+importer asyncio
+asyncio.run(tout_lire())

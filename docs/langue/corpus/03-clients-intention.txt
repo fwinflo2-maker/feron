@@ -1,0 +1,8 @@
+un client est décrit par
+    son numéro, un entier positif
+    son nom, un texte qui n'est pas vide
+    son plafond, un entier positif ou nul, 0 si rien n'est dit
+
+créer le client 1 nommé "Awa" avec un plafond de 50000
+créer le client 2 nommé "Koffi"
+pour chaque client dont le plafond dépasse 0, afficher le client

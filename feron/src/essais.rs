@@ -48,7 +48,7 @@ pub fn commander(arguments: &[&str], preparer: Preparer) -> i32 {
     };
     if fichiers.is_empty() {
         return signaler(
-            "Aucun fichier de tests trouvé\n   = aide : nommez-le test_calculs.feron et écrivez-y des fonctions test_addition():",
+            "Aucun fichier de tests trouvé\n   = aide : nommez-le test_calculs.fe et écrivez-y des fonctions test_addition():",
         );
     }
     let debut = Instant::now();
@@ -302,7 +302,7 @@ pub fn executer_fichier(contexte: Contexte, source: &str, chemin: &str, mot: &st
 fn expliquer(erreur: &Erreur, source: &str, chemin: &str) -> String {
     let fournie = erreur
         .source()
-        .is_some_and(|s| s.nom.starts_with("attentes.feron"));
+        .is_some_and(|s| s.nom.starts_with("attentes.fe"));
     let appel = erreur.trace.as_ref().and_then(|t| t.appels.first());
     match appel {
         Some((_, ligne)) if fournie => {

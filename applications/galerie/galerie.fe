@@ -1,0 +1,146 @@
+# Galerie : chaque composant de Feron UI, vivant, dans les quatre thèmes.
+#     feron galerie.fe
+
+importer hasard
+depuis écran importer Barres, Bouton, Carte, Case, Champ, Choix, Colonne, Composant, Courbe, Curseur, Dialogue, Défilant, Grille, Ligne, Pile, Progression, Ressort, Séparateur, Tableau, Texte, Titre, THÈMES, lancer, ouvertes
+
+COULEURS = ["accent", "succès", "alerte", "danger", "discret"]
+
+
+# Un exemple et le nom de ce qu'il montre.
+fonction exemple(nom, *contenu):
+    renvoyer Carte(Texte(nom, taille=13, couleur="discret"), *contenu, espace=14)
+
+
+classe Commandes hérite de Composant:
+    constructeur(soi):
+        soi.clics = 0
+        soi.ouvert = faux
+        soi.volume = 40
+        soi.accepte = vrai
+        soi.nom = "Zoé"
+        soi.secret = ""
+
+    fonction cliquer(soi):
+        soi.clics += 1
+
+    fonction basculer(soi):
+        soi.ouvert = non soi.ouvert
+
+    fonction régler(soi, volume):
+        soi.volume = volume
+
+    fonction accepter(soi, oui):
+        soi.accepte = oui
+
+    fonction nommer(soi, nom):
+        soi.nom = nom
+
+    fonction cacher(soi, secret):
+        soi.secret = secret
+
+    fonction rendu(soi):
+        renvoyer Grille(
+            exemple(
+                "Bouton",
+                Ligne(Bouton("Compter", soi.cliquer, variante="principal"), Bouton("Compter aussi", soi.cliquer), Bouton("Inactif", désactivé=vrai), espace=8, retour=vrai),
+                Texte(f"{soi.clics} clics"),
+            ),
+            exemple("Curseur et progression", Curseur(soi.volume, au_changement=soi.régler, nom="Volume"), Progression(soi.volume, nom="Niveau"), Texte(f"{soi.volume} %")),
+            exemple(
+                "Champ",
+                Champ("Nom", soi.nom, soi.nommer, erreur=rien si soi.nom sinon "Donnez un nom."),
+                Champ("Mot de passe", soi.secret, soi.cacher, secret=vrai),
+            ),
+            exemple("Case", Case("Recevoir les nouvelles", soi.accepte, soi.accepter), Case("Option inactive", faux, désactivé=vrai)),
+            exemple("Dialogue", Bouton("Ouvrir un dialogue", soi.basculer)),
+            Dialogue(Titre("Un dialogue", taille=20), Texte("Il garde le clavier jusqu'à sa fermeture. Échap le ferme."), Ligne(Ressort(), Bouton("Fermer le dialogue", soi.basculer, variante="principal")), à_la_fermeture=soi.basculer) si soi.ouvert sinon rien,
+            largeur_case=320,
+            espace=16,
+        )
+
+
+classe Données hérite de Composant:
+    constructeur(soi):
+        soi.points = [12, 18, 9, 22, 30, 26, 35]
+
+    fonction tirer(soi):
+        soi.points = [hasard.nombre(-10, 60) pour _ dans soi.points]
+
+    fonction rendu(soi):
+        jours = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+        renvoyer Colonne(
+            Ligne(Bouton("Tirer d'autres valeurs", soi.tirer)),
+            Grille(exemple("Courbe", Courbe(soi.points, jours)), exemple("Barres", Barres(soi.points, jours, couleur="succès")), largeur_case=320, espace=16),
+            exemple("Tableau", Tableau([("Jour", 2), "Valeur"], [[jours[i], v] pour i, v dans énumérer(soi.points)])),
+            espace=16,
+        )
+
+
+# Chaque carreau garde sa clé : quand l'ordre change, il glisse.
+classe Mouvement hérite de Composant:
+    constructeur(soi):
+        soi.ordre = liste(intervalle(1, 13))
+
+    fonction mélanger(soi):
+        soi.ordre = hasard.mélanger(soi.ordre)
+
+    fonction ranger(soi):
+        soi.ordre = trier(soi.ordre)
+
+    fonction rendu(soi):
+        renvoyer Colonne(
+            Ligne(Bouton("Mélanger", soi.mélanger, variante="principal"), Bouton("Ranger", soi.ranger), espace=8),
+            Grille([soi.carreau(n) pour n dans soi.ordre], colonnes=4, espace=12),
+            Texte("Windows peut demander de limiter les animations : les carreaux changent alors de place d'un coup.", couleur="discret"),
+            espace=16,
+        )
+
+    fonction carreau(soi, n):
+        renvoyer Colonne(
+            Texte(n, taille=24, gras=vrai, couleur="surface"),
+            clé=n,
+            animer=350,
+            hauteur=84,
+            fond=COULEURS[n % longueur(COULEURS)],
+            rayon=10,
+            aligner="centre",
+            répartir="centre",
+        )
+
+
+classe Couleurs hérite de Composant:
+    fonction rendu(soi):
+        renvoyer Colonne(
+            Grille([exemple(nom, Colonne(hauteur=48, fond=nom, rayon=6, bordure=vrai)) pour nom dans ["fond", "surface", "relief", "texte"] + COULEURS], largeur_case=180, espace=12),
+            exemple("Écriture", Titre("L'Éthiopie, l'œuvre, ça et là"), Texte("Un œil naïf, où l'été s'achève : « déjà vu » → 12 €. Le retour à la ligne se fait entre les mots, selon la largeur de la fenêtre."), Séparateur(), Texte("Une ligne trop longue s'abrège quand on le demande, au lieu de déborder sur la suite de la page et de cacher ce qui l'entoure.", abréger=vrai)),
+            exemple("Superposition", Pile(Colonne(hauteur=90, fond="relief", rayon=8), Texte("nouveau", haut=10, droite=10, fond="accent", couleur="sur_accent", rayon=10, intérieur=(2, 10), taille=12))),
+            espace=16,
+        )
+
+
+classe Galerie hérite de Composant:
+    constructeur(soi):
+        soi.pages = {"Commandes": Commandes(), "Données": Données(), "Mouvement": Mouvement(), "Thème": Couleurs()}
+        soi.ici = "Commandes"
+        soi.thème = "clair"
+
+    fonction aller(soi, nom):
+        soi.ici = nom
+
+    fonction peindre(soi, thème):
+        soi.thème = thème
+        pour chaque fenêtre dans ouvertes.valeurs():
+            fenêtre.changer_thème(thème)
+
+    fonction rendu(soi):
+        renvoyer Colonne(
+            Ligne(Titre("Feron UI"), Choix(liste(soi.pages.clés()), soi.ici, soi.aller), Ressort(), Choix(THÈMES, soi.thème, soi.peindre), espace=20, intérieur=(14, 24), fond="surface", retour=faux),
+            Séparateur(),
+            Défilant(soi.pages[soi.ici], intérieur=24, clé=soi.ici),
+            hauteur="100%",
+        )
+
+
+si __name__ == "__main__":
+    lancer(Galerie(), titre="Galerie Feron UI", largeur=1060, hauteur=720)

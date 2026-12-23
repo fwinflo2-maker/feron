@@ -1,25 +1,25 @@
 # Suivi de dépenses
 
 Application de référence : un vrai petit logiciel écrit entièrement en Feron, sans
-bibliothèque Python. Il faut une version de Feron postérieure à la 0.4.0, pour les
+bibliothèque Python. Il faut Feron 0.5.0 ou plus, pour les
 modules `programme` et `attentes`, les contrats et `fichiers.remplacer`.
 
-    feron depenses.feron importer exemple.csv
-    feron depenses.feron ajouter 12,50 Courses "marché"
-    feron depenses.feron budget Courses 20000
-    feron depenses.feron bilan 2026-03
-    feron depenses.feron aide
+    feron depenses.fe importer exemple.csv
+    feron depenses.fe ajouter 12,50 Courses "marché"
+    feron depenses.fe budget Courses 20000
+    feron depenses.fe bilan 2026-03
+    feron depenses.fe aide
 
 ## Organisation
 
 | Fichier | Rôle |
 | --- | --- |
-| `depenses.feron` | trois lignes : lit les arguments, rend le code de sortie |
-| `suivi/commandes.feron` | comprend la commande et appelle le reste |
-| `suivi/registre.feron` | données et fichier ; n'affiche rien |
-| `suivi/rapports.feron` | textes montrés ; ne change rien |
-| `suivi/argent.feron` | montants, en centimes entiers |
-| `suivi/reglages.feron` | réglages et valeurs par défaut |
+| `depenses.fe` | trois lignes : lit les arguments, rend le code de sortie |
+| `suivi/commandes.fe` | comprend la commande et appelle le reste |
+| `suivi/registre.fe` | données et fichier ; n'affiche rien |
+| `suivi/rapports.fe` | textes montrés ; ne change rien |
+| `suivi/argent.fe` | montants, en centimes entiers |
+| `suivi/reglages.fe` | réglages et valeurs par défaut |
 | `tests/` | `feron tester` |
 
 `depenses.json`, facultatif : `{"registre": "2026.json", "devise": "€", "séparateur": ";"}`.

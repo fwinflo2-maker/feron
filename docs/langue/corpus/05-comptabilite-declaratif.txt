@@ -1,0 +1,10 @@
+données Écriture
+    débits : dictionnaire de texte vers entier
+    crédits : dictionnaire de texte vers entier
+    contrainte somme(débits) = somme(crédits)
+
+règle solde(compte) = somme(Écriture.débits[compte]) - somme(Écriture.crédits[compte])
+
+Écriture({"caisse": 12000}, {"ventes": 12000})
+Écriture({"caisse": 500}, {"ventes": 400})  sinon montrer l'erreur
+montrer solde("caisse"), solde("ventes")

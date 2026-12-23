@@ -1,11 +1,11 @@
 # Grammaire de Feron
 
-Cette page décrit ce que Feron 0.4 accepte. La grammaire formelle est dans
+Cette page décrit ce que Feron 0.5 accepte. La grammaire formelle est dans
 [grammaire.ebnf](grammaire.ebnf). La dernière partie liste les différences avec Python.
 
 ## Écriture d'un programme
 
-- Un fichier porte l'extension `.feron` et s'écrit en UTF-8.
+- Un fichier porte l'extension `.fe` et s'écrit en UTF-8. L'ancienne extension, `.feron`, est toujours lue.
 - Un bloc commence par `:` et continue à la ligne suivante, en retrait. Le retrait se
   fait avec des espaces ; une tabulation est une erreur.
 - Une instruction occupe une ligne. Elle ne peut continuer sur la suivante qu'entre
@@ -26,6 +26,11 @@ un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raiso
 `avec`, `supprimer` et `attendre` doivent être suivis d'un nom : `avec (f()):` est refusé,
 `avec f():` est accepté.
 
+Mots arrivés avec la 0.5, expérimentaux : `renvoyer`, `rattraper`, `enfin`, `chaque`, `pas dans`,
+`est`, `n'est pas`, `est un`, `est une`, `constante`, `interface`, `hérite de`, `respecte`,
+`attribut`, `constructeur`, `propriété`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
+des noms ailleurs qu'à leur place. Liste et choix : [Vocabulaire](../../docs/VOCABULAIRE.md).
+
 Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 
 ## Instructions
@@ -40,12 +45,13 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Répéter | `tant que …:`, `pour x dans …:`, `pour i, x dans énumérer(l):`, avec `arrêter` et `continuer` |
 | Définir | `fonction nom(…):`, `retourner …`, `classe Nom(Base):` |
 | Décorer | `@décorateur` sur la ligne au-dessus d'une fonction ou d'une classe |
-| Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` |
+| Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` ; ou `rattraper` et `enfin` |
 | Ouvrir puis fermer | `avec ressource() comme r:`, `avec a() comme x, b() comme y:` |
 | Garder à jour | `toujours total = prix * quantité` |
 | Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
 | Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]` |
-| Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)` |
+| Fixer | `constante TVA = 0.2` : le nom ne reçoit pas d'autre valeur |
+| Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)`, `importer a, b comme c depuis outils` |
 
 ### `toujours`
 
@@ -112,7 +118,7 @@ De la plus faible à la plus forte. Sur une même ligne, le calcul va de gauche 
 | 2 | `ou` | renvoie l'une des deux valeurs |
 | 3 | `et` | renvoie l'une des deux valeurs |
 | 4 | `non` | |
-| 5 | `==` `!=` `<` `<=` `>` `>=` `dans` | s'enchaînent : `0 <= x < 10` |
+| 5 | `==` `!=` `<` `<=` `>` `>=` `dans` `pas dans` `est` `n'est pas` `est un` `n'est pas un` | s'enchaînent : `0 <= x < 10` |
 | 6 | `\|` | bits, ou booléens |
 | 7 | `^` | bits, ou booléens |
 | 8 | `&` | bits, ou booléens |
@@ -148,6 +154,9 @@ Une fonction lit les variables qui l'entourent, mais ne peut pas les remplacer.
 
 ## Classes
 
+Les attributs déclarés, la visibilité, les interfaces et les classes abstraites sont décrits dans
+[Classes et objets](../../docs/OBJETS.md). Cette partie rappelle la forme d'origine, toujours valable.
+
 ```
 classe Chien(Animal):
     fonction __créer__(soi, nom):
@@ -157,7 +166,8 @@ classe Chien(Animal):
 - Le premier paramètre d'une méthode reçoit l'objet ; `soi` est l'usage, pas une obligation.
 - Une classe peut avoir plusieurs bases. L'ordre de recherche est celui de Python.
 - `parent()` donne accès aux méthodes et aux attributs des bases. Il s'écrit toujours sans valeur.
-- `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée.
+- `fiche Nom:` (prototype) décrit des données et leurs règles : voir [Langue](../../docs/LANGUE.md).
+- `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée ; pour cela, écrivez `propriété modifiée`.
 - `@statique` : la méthode ne reçoit pas l'objet. `@de_classe` : elle reçoit la classe.
 
 ### Méthodes spéciales
@@ -228,8 +238,8 @@ Le format suit cet ordre, chaque partie étant facultative :
 
 ## Modules
 
-`importer outils` lit `outils.feron` dans le dossier du programme. Un dossier est aussi un module :
-`importer outils.texte` lit `outils/texte.feron`. S'il contient `__init__.feron`, ce fichier est
+`importer outils` lit `outils.fe` dans le dossier du programme. Un dossier est aussi un module :
+`importer outils.texte` lit `outils/texte.fe`. S'il contient `__init__.fe`, ce fichier est
 exécuté d'abord. Un module n'est exécuté qu'une fois, sauf si son exécution a échoué.
 
 Si deux modules s'importent l'un l'autre, le second voit le premier tel qu'il est à ce moment-là :
@@ -240,7 +250,7 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur), `motifs` (expressions régulières). Dans le
+`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` signale une erreur.
 
 ### Motifs
@@ -263,7 +273,7 @@ ni de regard alentour. `$` ne vaut qu'à la toute fin, sans tolérer un retour �
 morceau répété peut être vide, `(a*)*`, le découpage peut différer d'autres langages.
 
 Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`
-autant de fois qu'il faut) et des fichiers `.feron`. `feron paquet ajouter` le copie sans rien exécuter.
+autant de fois qu'il faut) et des fichiers `.fe`. `feron paquet ajouter` le copie sans rien exécuter.
 
 ## Fonctions asynchrones
 
@@ -292,8 +302,9 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 | Python | Feron |
 | --- | --- |
-| `x not in l` | `non x dans l` |
-| `None`, `x is None` | `rien`, `x == rien` |
+| `x not in l` | `x pas dans l` |
+| `None`, `x is None` | `rien`, `x est rien` |
+| `isinstance(x, T)` | `x est un T` |
 | `raise Exception("…")` | `échouer("…")` |
 | `lambda x: x + 1` | `fonction(x): x + 1` |
 | `pass` | `rien`, seul sur sa ligne |
@@ -311,7 +322,6 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 - Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.
 - La barre oblique inverse en fin de ligne, sauf entre triples guillemets.
 - L'indication de type sur un attribut : `soi.x: entier = 1`.
-- L'écriture d'une propriété (`setter`).
 - `depuis m importer *` et les imports relatifs.
 - Dans un texte formaté : `{x!r}`, `{x=}`, un format calculé `{x:{largeur}}`, et le même guillemet que
   celui du texte. Écrivez `f"{d['a']}"`.

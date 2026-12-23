@@ -13,7 +13,7 @@ Les deux exécutables alternent, doivent afficher la même chose, et le premier 
 ne compte pas. `bonjour` mesure presque seulement le démarrage : retirez-le des
 autres pour estimer l'exécution.
 
-## De la 0.4.0 à la branche de développement
+## De la 0.4.0 à la 0.5.0
 
 | Programme | Médiane, ms | Écart | Minimum, ms | Mémoire, Mio |
 | --- | --- | --- | --- | --- |
@@ -31,6 +31,33 @@ Relevé du 23 décembre 2026 : 9 essais, Intel Core i5-4300U, 8 Go, Windows 11, 
 d'autres logiciels ouverts. `bonjour` est dans le bruit. Le gain le plus grand,
 `memoire`, vient des dictionnaires. L'exécutable passe de 1,41 à 1,74 Mio, à cause
 des nouveaux outils. Un seul ordinateur : ne pas généraliser.
+
+Ce tableau date d'avant Feron UI et les nombres exacts. Depuis, sous Windows, un programme
+occupe environ 1,7 Mio de mémoire de plus, et l'exécutable 2,40 Mio.
+
+## Objets
+
+`applications/mesures/objets.fe`, même ordinateur, en nanosecondes par opération,
+boucle déduite :
+
+| Opération | Classe simple | Attributs déclarés |
+| --- | --- | --- |
+| créer un objet | 580 | 485 |
+| lire un attribut | 40 | 45 |
+| écrire un attribut | 70 | 80 |
+| appeler une méthode | 245 | 245 |
+
+Un appel de fonction libre prend 90 ns ; une méthode héritée de cinq niveaux, 255 ns.
+
+Les appels et les créations ont ensuite été accélérés. Programme de la 0.4 (un million
+d'opérations, boucle comprise), minimum de trois relevés alternés, 0.4.0 →
+0.5.0 : appel 224 → 204 ns, méthode 456 → 269, création 1003 → 766, lecture
+107 → 113, écriture 177 → 164. Les relevés varient de plus de 30 % entre eux sur cet
+ordinateur : le gain sur les méthodes est net, le reste est proche du bruit.
+
+Nombres exacts et traitements par lots : voir [Feron Métier](METIER.md#performances).
+
+Feron UI : voir [ses mesures](ECRAN.md#mesures).
 
 ## Optimisations faites
 

@@ -1,0 +1,23 @@
+importer données
+
+produits = {1: {"nom": "riz", "prix": 9000}}
+
+fonction répondre(méthode, chemin, corps=""):
+    si (méthode, chemin) == ("GET", "/produits"):
+        renvoyer 200, liste(produits.valeurs())
+    sinon si méthode == "GET" et chemin.commence_par("/produits/"):
+        numéro = entier(chemin.séparer("/")[2])
+        si numéro pas dans produits:
+            renvoyer 404, {"erreur": "produit inconnu"}
+        renvoyer 200, produits[numéro]
+    sinon si (méthode, chemin) == ("POST", "/produits"):
+        produit = données.lire_json(corps)
+        si "nom" pas dans produit ou produit.obtenir("prix", -1) < 0:
+            renvoyer 400, {"erreur": "il faut un nom et un prix"}
+        produits[longueur(produits) + 1] = produit
+        renvoyer 201, produit
+    renvoyer 404, {"erreur": "adresse inconnue"}
+
+afficher(répondre("POST", "/produits", "{\"nom\": \"huile\", \"prix\": 4000}"))
+afficher(répondre("GET", "/produits/2"))
+afficher(répondre("GET", "/produits/9"))

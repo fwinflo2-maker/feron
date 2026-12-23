@@ -2,29 +2,38 @@
 // Python, `heure.rs` lit l'heure locale.
 #![deny(unsafe_code)]
 
+#[cfg(feature = "bureau")]
+mod bureau;
 mod heure;
 mod paquets;
 mod projet;
 mod python;
 
 use feron::commande::{self, signaler};
-use feron::monde::{a_besoin_de_python, horloge, lire_ligne, racine_des_tests};
+use feron::monde::{a_besoin_de_python, horloge, lire_ligne, racine_des_tests, Bureau};
 use feron::{essais, lexer, rejeu, verification, Contexte};
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode};
+use std::rc::Rc;
 
 const USAGE: &str = "\
 Utilisation :
   feron                      ouvre la console interactive
-  feron programme.feron      exécute un fichier ; ce qui suit va au programme
+  feron programme.fe      exécute un fichier ; ce qui suit va au programme
   feron -c \"2 + 3 * 4\"       exécute un texte et montre sa valeur
   feron verifier             cherche les erreurs du dossier, sans l'exécuter
-  feron verifier essai.feron cherche celles d'un fichier et de ses modules
+  feron verifier essai.fe cherche celles d'un fichier et de ses modules
   feron verifier --types     compare aussi les types que vous avez écrits
+  feron suivre essai.fe   le relance quand un fichier change ; une fenêtre
+                             reste ouverte et garde ce qu'elle montre
+  feron concevoir vue.fe  dessine une interface et l'écrit en Feron
+  feron profiler essai.fe montre où passe le temps
   feron tester               exécute les fonctions test_... du projet
   feron formater             met en page les fichiers du dossier
   feron formater --vérifier  dit ceux qui sont à mettre en page, sans y toucher
+  feron moderniser           remplace les anciens mots du langage (expérimental)
+  feron vocabulaire          montre les mots du langage et leur sens
 
 Projets et bibliothèques Python :
   feron nouveau mon-projet   crée un projet
@@ -41,10 +50,12 @@ Paquets écrits en Feron :
   feron paquet retirer geo   le retire du projet
 
 À placer avant le nom du programme (expérimental, sans Python) :
-  feron --isolé essai.feron  refuse l'accès aux fichiers
+  feron --isolé essai.fe  refuse l'accès aux fichiers
   feron --tours 1000000 ...  arrête le programme après ce nombre d'étapes
   feron --enregistrer j ...  note dans le journal j l'heure, le hasard et le clavier
   feron --rejouer j ...      refait la même exécution
+  feron --types ...          vérifie pendant l'exécution les types écrits,
+                             avec ou sans Python ; vaut aussi pour « tester »
 
 Pour comprendre l'interpréteur :
   feron diagnostic           examine l'installation, sans rien changer
@@ -65,6 +76,16 @@ fn main() -> ExitCode {
     }
 }
 
+#[cfg(feature = "bureau")]
+fn bureau_du_systeme() -> Option<Rc<dyn Bureau>> {
+    Some(Rc::new(bureau::Ecran::default()))
+}
+
+#[cfg(not(feature = "bureau"))]
+fn bureau_du_systeme() -> Option<Rc<dyn Bureau>> {
+    None
+}
+
 /// Contexte d'un programme qui n'a pas besoin de Python.
 fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
     let sortie = io::stdout();
@@ -80,6 +101,7 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
         racine: racine.map(Path::to_path_buf),
         horloge: horloge(heure::decalage),
         arguments: arguments.iter().map(|a| a.to_string()).collect(),
+        bureau: bureau_du_systeme(),
         ..Contexte::nouveau(sortie)
     }
 }
@@ -110,6 +132,19 @@ fn commander(arguments: &[&str]) -> i32 {
             }
             commande::executer(contexte(Some(ici), suite), source, "commande", None, true)
         }
+        ["suivre", chemin, suite @ ..] => {
+            feron::rechargement::commander(chemin, suite, &preparer_essai)
+        }
+        ["concevoir", fichier] => concevoir(fichier),
+        ["profiler", suite @ ..] if !suite.is_empty() => {
+            std::env::set_var("FERON_PROFIL", "1");
+            commander(suite)
+        }
+        ["--types", suite @ ..] if !suite.is_empty() => {
+            // Le Python qui exécute peut-être la suite hérite de ce réglage.
+            std::env::set_var("FERON_TYPES", "1");
+            commander(suite)
+        }
         ["nouveau", nom] => projet::nouveau(nom),
         ["installer", paquets @ ..] => projet::installer(paquets),
         ["paquet", suite @ ..] => paquets::commander(suite),
@@ -118,6 +153,8 @@ fn commander(arguments: &[&str]) -> i32 {
         ["serveur"] => {
             feron::serveur::commander(&|modules| python::trouver(Path::new("."))?.connus(modules))
         }
+        ["moderniser", suite @ ..] => feron::vocabulaire::commander_moderniser(suite),
+        ["vocabulaire", suite @ ..] => feron::vocabulaire::commander(suite),
         ["formater", suite @ ..] => feron::formatage::commander(suite),
         ["tester", suite @ ..] => essais::commander(suite, &preparer_essai),
         ["--essai", chemin, mot] => essayer(chemin, mot),
@@ -181,6 +218,28 @@ fn commander(arguments: &[&str]) -> i32 {
     }
 }
 
+/// Ouvre le concepteur visuel, une application écrite en Feron.
+fn concevoir(fichier: &str) -> i32 {
+    const DESSIN: &str = include_str!("../../applications/concepteur/dessin.fe");
+    const CONCEPTEUR: &str = include_str!("../../applications/concepteur/concepteur.fe");
+    if cfg!(not(all(feature = "bureau", windows))) {
+        return signaler("Le concepteur visuel demande Feron UI, qui n'ouvre de fenêtre que sous Windows pour l'instant");
+    }
+    // Ses deux fichiers n'en font plus qu'un : rien à chercher sur le disque.
+    let suite: Vec<&str> = CONCEPTEUR
+        .lines()
+        .filter(|l| !l.starts_with("depuis dessin importer "))
+        .collect();
+    let source = format!("{DESSIN}\n{}\n", suite.join("\n"));
+    commande::executer(
+        contexte(None, &[fichier]),
+        &source,
+        "concepteur.fe",
+        None,
+        false,
+    )
+}
+
 /// Exécute la commande dans Python. `None` s'il n'est pas installé : Feron
 /// continue alors seul et explique ce qui manque au moment de l'import.
 fn dans_python(dossier: &Path, arguments: &[&str]) -> Option<i32> {
@@ -204,7 +263,7 @@ const OPTIONS: [&str; 5] = [
 fn avec_options(arguments: &[&str]) -> i32 {
     let mal_ecrit = |message: &str| {
         signaler(&format!(
-            "{message}\n   = aide : feron --isolé --tours 1000000 programme.feron"
+            "{message}\n   = aide : feron --isolé --tours 1000000 programme.fe"
         ));
         commande::USAGE
     };
@@ -241,11 +300,15 @@ fn avec_options(arguments: &[&str]) -> i32 {
             "Erreur de rejeu : ce programme se sert de Python, qui ne se rejoue pas\n   = aide : retirez les bibliothèques Python du programme",
         );
     }
-    let contexte = Contexte {
+    let mut contexte = Contexte {
         isole,
         tours_max: tours,
         ..contexte(racine, suite.as_slice())
     };
+    if journal.is_some() {
+        // Le journal ne garde pas ce qui se passe dans une fenêtre.
+        contexte.bureau = None;
+    }
     let surveille = match journal {
         None => return commande::executer(contexte, &source, chemin, Some(fichier), false),
         Some((true, journal)) => rejeu::enregistrer(contexte, journal, &source),

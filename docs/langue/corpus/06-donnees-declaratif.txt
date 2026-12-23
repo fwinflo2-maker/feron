@@ -1,0 +1,5 @@
+depuis ventes
+    où montant > 0
+    par région
+    donner région, somme(montant)
+    trié par région

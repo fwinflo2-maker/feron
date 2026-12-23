@@ -1,7 +1,7 @@
 # État du projet
 
-Relevé du 23 décembre 2026, sur la branche de développement. La version publiée
-est la 0.4.0 ; la colonne « publié » dit ce qui s'y trouve déjà.
+Relevé du 23 décembre 2026, pour la version 0.5.0. La colonne « publié »
+donne la version où la capacité est arrivée ; « oui » : avant la 0.5.0.
 
 Statuts : **opérationnel** (employé et testé), **partiel** (marche, avec un manque
 qui compte), **en développement**, **expérimental**, **bloqué** (attend quelque
@@ -12,12 +12,16 @@ chose d'extérieur), **non implémenté**.
 | Domaine | Statut | Publié | Manque principal |
 | --- | --- | --- | --- |
 | Syntaxe, classes, modules, erreurs | opérationnel | oui | |
+| Vocabulaire de la 0.5 | expérimental | 0.5.0 | retours de personnes qui apprennent |
+| Modèle objet (attributs, visibilité, interfaces) | expérimental | 0.5.0 | références faibles, classes génériques |
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
-| Types progressifs | expérimental | non | types d'éléments (`liste[entier]`), unions, attributs |
-| Contrats | expérimental | non | détecter une condition qui modifie quelque chose |
+| Types progressifs | expérimental | 0.5.0 | fonctions asynchrones, éléments ajoutés à une liste après coup |
+| `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
+| Nombre décimal exact, module `métier` | expérimental | 0.5.0 | formats COBOL, états, piste d'audit ; voir [Feron Métier](METIER.md) |
+| Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
 | Mémoire | partiel | oui | les cycles attendent la fin du programme |
 | Limites de ressources | partiel | en partie | mémoire totale |
-| Rejeu | expérimental | non | fichiers lus, Python |
+| Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Forme intermédiaire, compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
@@ -25,12 +29,14 @@ chose d'extérieur), **non implémenté**.
 | Domaine | Statut | Publié | Manque principal |
 | --- | --- | --- | --- |
 | Vérification | opérationnel | oui | |
-| Mise en page, tests, diagnostic | opérationnel | non | couverture de code |
-| Serveur de langage | opérationnel | non | renommage dans plusieurs fichiers |
-| Extension VS Code | en développement | non | essayée avec un éditeur factice et le vrai serveur, pas encore dans VS Code |
+| Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
+| Serveur de langage | opérationnel | 0.5.0 | renommage dans plusieurs fichiers |
+| Extension VS Code | en développement | 0.5.0 | essayée avec un éditeur factice et le vrai serveur, pas encore dans VS Code |
 | Paquets | partiel | oui | pas de registre ni de signature |
-| Bibliothèques officielles | expérimental | non | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
-| Débogueur, profileur, inspection | non implémenté | | |
+| Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
+| Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
+| Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
+| Débogueur | non implémenté | | |
 
 ## Domaines d'application
 
@@ -39,7 +45,7 @@ chose d'extérieur), **non implémenté**.
 | Commandes et automatisation (**prioritaire**) | opérationnel | Feron seul |
 | Données : CSV, JSON (complément) | opérationnel | Feron seul ; NumPy et pandas pour les gros volumes |
 | Serveur web (complément) | partiel | `web`, expérimental ; Flask, par le pont Python |
-| Application de bureau | partiel | `fenetres`, expérimental, pour un petit outil ; sinon une bibliothèque Python |
+| Application de bureau | prototype | [Feron UI](ECRAN.md), Windows seulement, lecteurs d'écran à essayer avec des personnes ; `fenetres` pour un petit outil |
 | Pages web interactives | non implémenté | l'interpréteur tourne dans le navigateur, sans accès à la page |
 | Système, embarqué | non implémenté | hors du domaine visé |
 
@@ -61,7 +67,7 @@ seul, et [`taches`](../applications/taches/LISEZMOI.md), avec les bibliothèques
 
 | Domaine | Statut |
 | --- | --- |
-| Guide de contribution, code de conduite, sécurité, modèles, FER | écrits, visibles quand la branche sera publiée |
+| Guide de contribution, code de conduite, sécurité, modèles, FER | publiés |
 | Signalement privé de failles | bloqué : à activer dans les réglages du dépôt GitHub |
 | Contributeurs extérieurs | aucun à ce jour ; rien n'est annoncé qui dise le contraire |
 

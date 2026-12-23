@@ -29,7 +29,7 @@ fn les_exemples_donnent_le_resultat_attendu() {
     let mut nombre = 0;
     for entree in fs::read_dir(dossier).unwrap() {
         let chemin = entree.unwrap().path();
-        if chemin.extension().is_some_and(|e| e == "feron") {
+        if chemin.extension().is_some_and(|e| e == "fe") {
             let sortie = feron(&[chemin.to_str().unwrap()]);
             assert!(sortie.status.success(), "{}", texte(&sortie.stderr));
             let attendu = fs::read(chemin.with_extension("attendu")).unwrap();
@@ -52,18 +52,12 @@ fn commande_jetons_et_arbre() {
 
 #[test]
 fn les_erreurs_terminent_proprement() {
-    let latin1 = fichier_temporaire("latin1.feron", b"afficher(\"\xe9\")");
-    let faux = fichier_temporaire("faux.feron", b"afficher(1)\n1 / 0\nafficher(2)\n");
-    let profond = fichier_temporaire(
-        "profond.feron",
-        format!("{}1", "-".repeat(200_000)).as_bytes(),
-    );
-    let long = fichier_temporaire(
-        "long.feron",
-        format!("1{}", " + 1".repeat(200_000)).as_bytes(),
-    );
+    let latin1 = fichier_temporaire("latin1.fe", b"afficher(\"\xe9\")");
+    let faux = fichier_temporaire("faux.fe", b"afficher(1)\n1 / 0\nafficher(2)\n");
+    let profond = fichier_temporaire("profond.fe", format!("{}1", "-".repeat(200_000)).as_bytes());
+    let long = fichier_temporaire("long.fe", format!("1{}", " + 1".repeat(200_000)).as_bytes());
     let limite = fichier_temporaire(
-        "limite.feron",
+        "limite.fe",
         format!("afficher(1{})", " + 1".repeat(990)).as_bytes(),
     );
     assert_eq!(texte(&feron(&[limite.to_str().unwrap()]).stdout), "991\n");
@@ -77,7 +71,7 @@ fn les_erreurs_terminent_proprement() {
         vec![faux.to_str().unwrap()],
         vec![profond.to_str().unwrap()],
         vec![long.to_str().unwrap()],
-        vec!["introuvable.feron"],
+        vec!["introuvable.fe"],
         vec!["-c", "1 +"],
     ] {
         let sortie = feron(&arguments);

@@ -1,6 +1,7 @@
 //! Formats des textes `f"{valeur:format}"`, comme en Python :
 //! `[[remplissage]alignement][signe][0][largeur][,][.précision][type]`.
 
+use crate::exact::{Arrondi, Exact};
 use crate::valeurs::Valeur;
 
 struct Format {
@@ -127,6 +128,18 @@ pub fn formater(v: &Valeur, texte: &str, format: &str) -> Option<String> {
                 None => return None,
             };
             (*n < 0, corps, true)
+        }
+        Valeur::Exact(x) => {
+            let p = u8::try_from(f.precision.unwrap_or(6)).ok()?;
+            let arrondi = |x: Exact| x.arrondi(p, Arrondi::Commercial).ok();
+            let absolu = x.absolu();
+            let corps = match f.genre {
+                Some('f' | 'F') => arrondi(absolu)?.to_string(),
+                Some('%') => format!("{}%", arrondi(absolu.fois(Exact::from(100)).ok()?)?),
+                None if f.precision.is_none() => absolu.to_string(),
+                _ => return None,
+            };
+            (x.est_negatif(), corps, true)
         }
         Valeur::Decimal(d) => (d.is_sign_negative(), decimal(*d)?, true),
         _ if matches!(f.genre, None | Some('s')) && f.separateur.is_none() => {

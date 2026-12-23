@@ -1,0 +1,26 @@
+importer modeles
+
+b = modeles.Bibliothèque("Bibliothèque du quartier")
+b.ajouter(modeles.Livre("L1", "Les Soleils des indépendances", "Ahmadou Kourouma"))
+b.ajouter(modeles.Livre("L2", "Une si longue lettre", "Mariama Bâ"))
+b.ajouter(modeles.Revue("R1", "Sciences du mois"))
+b.ajouter(modeles.Usuel("U1", "Dictionnaire", "collectif"))
+b.inscrire("Awa")
+b.inscrire("Koffi")
+
+b.prêter("L1", "Awa", jour=1)
+b.prêter("R1", "Koffi", jour=1)
+
+afficher(b.nom)
+pour chaque ligne dans b.catalogue():
+    afficher("-", ligne)
+
+pour chaque (code, nom) dans [("L1", "Koffi"), ("U1", "Awa"), ("X9", "Awa")]:
+    essayer:
+        b.prêter(code, nom, jour=2)
+    rattraper modeles.ErreurPrêt comme e:
+        afficher("refusé :", e)
+
+afficher("en retard au jour 10 :", b.retardataires(10))
+afficher("jours de retard de la revue :", b.reprendre("R1", 10))
+afficher("en retard ensuite :", b.retardataires(10))

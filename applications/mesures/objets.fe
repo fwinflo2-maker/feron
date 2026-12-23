@@ -1,0 +1,149 @@
+# Coût des objets, en nanosecondes par opération. Chaque mesure garde le
+# meilleur de cinq passages, et retire le coût de la boucle vide.
+#
+#     feron objets.fe
+
+importer dates
+
+constante TOURS = 200000
+constante PASSAGES = 5
+
+
+classe Simple:
+    fonction __créer__(soi):
+        soi.x = 1
+
+    fonction lire(soi):
+        renvoyer 1
+
+
+classe Déclarée:
+    attribut x = 1
+
+    fonction lire(soi):
+        renvoyer 1
+
+
+classe Fermée:
+    attribut privé x = 1
+
+    fonction lire(soi):
+        renvoyer 1
+
+    fonction lire_mille(soi, tours):
+        pour chaque _ dans intervalle(tours):
+            soi.x
+
+
+classe D1 hérite de Déclarée:
+    rien
+
+
+classe D2 hérite de D1:
+    rien
+
+
+classe D3 hérite de D2:
+    rien
+
+
+classe D4 hérite de D3:
+    rien
+
+
+classe D5 hérite de D4:
+    rien
+
+
+interface Lisible:
+    fonction lire(soi)
+
+
+classe Autre respecte Lisible:
+    fonction lire(soi):
+        renvoyer 2
+
+
+fonction libre():
+    renvoyer 1
+
+
+fonction vide(tours, o):
+    pour chaque _ dans intervalle(tours):
+        rien
+
+
+fonction créer_simple(tours, o):
+    pour chaque _ dans intervalle(tours):
+        Simple()
+
+
+fonction créer_déclarée(tours, o):
+    pour chaque _ dans intervalle(tours):
+        Déclarée()
+
+
+fonction lire(tours, o):
+    pour chaque _ dans intervalle(tours):
+        o.x
+
+
+fonction écrire(tours, o):
+    pour chaque _ dans intervalle(tours):
+        o.x = 2
+
+
+fonction appeler(tours, o):
+    pour chaque _ dans intervalle(tours):
+        o.lire()
+
+
+fonction appeler_libre(tours, o):
+    pour chaque _ dans intervalle(tours):
+        libre()
+
+
+fonction appeler_varié(tours, objets):
+    pour chaque _ dans intervalle(tours // 4):
+        pour chaque o dans objets:
+            o.lire()
+
+
+fonction créer_et_garder(tours, o):
+    [Déclarée() pour chaque _ dans intervalle(tours)]
+
+
+fonction lire_privé(tours, o):
+    o.lire_mille(tours)
+
+
+fonction durée(action, objet):
+    meilleure = rien
+    pour chaque _ dans intervalle(PASSAGES):
+        départ = dates.secondes()
+        action(TOURS, objet)
+        passée = dates.secondes() - départ
+        si meilleure est rien ou passée < meilleure:
+            meilleure = passée
+    renvoyer meilleure
+
+
+à_vide = durée(vide, rien)
+
+pour chaque (nom, action, objet) dans [
+    ("appel d'une fonction libre", appeler_libre, rien),
+    ("création, classe simple", créer_simple, rien),
+    ("création, attribut déclaré", créer_déclarée, rien),
+    ("création puis libération groupée", créer_et_garder, rien),
+    ("lecture d'attribut, classe simple", lire, Simple()),
+    ("lecture d'attribut déclaré", lire, Déclarée()),
+    ("lecture d'attribut privé, dans la classe", lire_privé, Fermée()),
+    ("écriture d'attribut, classe simple", écrire, Simple()),
+    ("écriture d'attribut déclaré", écrire, Déclarée()),
+    ("appel de méthode, classe simple", appeler, Simple()),
+    ("appel de méthode, attribut déclaré", appeler, Déclarée()),
+    ("méthode héritée, 5 niveaux plus haut", appeler, D5()),
+    ("appels variés, 4 classes", appeler_varié, [Simple(), Déclarée(), D5(), Autre()]),
+]:
+    coût = (durée(action, objet) - à_vide) * 1000000000 / TOURS
+    afficher(f"{nom:<42}{coût:>7.0f} ns")

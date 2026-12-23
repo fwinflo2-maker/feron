@@ -1,0 +1,12 @@
+quand on demande la liste des produits
+    répondre avec tous les produits
+
+quand on demande le produit numéro n
+    chercher le produit n
+    s'il n'existe pas, répondre "produit inconnu" avec le code 404
+    répondre avec ce produit
+
+quand on envoie un nouveau produit
+    exiger un nom et un prix positif ou nul, sinon répondre avec le code 400
+    garder le produit
+    répondre avec ce produit et le code 201

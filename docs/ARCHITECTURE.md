@@ -16,6 +16,12 @@
 | `monde.rs` | tout ce qui vient de l'extérieur : écran, clavier, heure, hasard, arguments, Python |
 | `verification.rs`, `types.rs` | erreurs trouvées sans exécuter |
 | `formatage.rs`, `symboles.rs`, `serveur.rs`, `essais.rs`, `rejeu.rs` | outils |
+| `vocabulaire.rs` | catalogue des mots-clés, seule source pour l'analyse et les outils |
+| `modele.rs`, `annotations.rs` | membres déclarés, visibilité, interfaces ; types vérifiés à l'exécution |
+| `fiches.rs` | prototype : réécrit une `fiche` en classe |
+| `exact.rs` | arithmétique décimale exacte |
+| `rechargement.rs`, `profil.rs` | `feron suivre` et `feron profiler` |
+| `bureau.rs`, `ecran/` | Feron UI, expérimental : moteur graphique séparé, compilé avec l'option `bureau` |
 | `python/` | pont vers Python (PyO3), un fichier séparé |
 | `wasm/` | le même interpréteur pour le navigateur |
 
@@ -44,4 +50,5 @@ requête, la mémoire grandit. C'est la limite la plus sérieuse du moteur actue
   commentaire `SAFETY` avec sa raison.
 - Une erreur de l'utilisateur est une `Erreur` située, jamais une panique.
 - Une fonction du monde extérieur passe par `monde.rs`.
+- Le noyau ne dépend pas de `ecran/` : la commande le branche par `monde.rs`.
 - Pas de nouvelle dépendance dans le noyau sans proposition acceptée.

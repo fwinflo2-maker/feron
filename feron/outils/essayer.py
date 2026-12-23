@@ -56,7 +56,7 @@ def presente(nom):
 def main():
     options = {a for a in sys.argv[1:] if a.startswith("--")}
     choisis = [a for a in sys.argv[1:] if not a.startswith("--")]
-    programmes = [p for p in sorted(ESSAIS.glob("*.feron")) if not choisis or p.stem in choisis]
+    programmes = [p for p in sorted(ESSAIS.glob("*.fe")) if not choisis or p.stem in choisis]
     a_faire, echecs = [], 0
     for p in programmes:
         absentes = manquantes(p)

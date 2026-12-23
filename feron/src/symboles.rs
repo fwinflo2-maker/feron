@@ -7,6 +7,7 @@
 
 use crate::erreurs::{Erreur, Etendue};
 use crate::lexer::{decouper, Fragment, Jeton, MotCle, TypeJeton};
+use crate::vocabulaire::{Adjectif, DEBUTS};
 use TypeJeton::{Mot, Nom, Symbole};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,18 +59,6 @@ pub struct Symboles {
     /// Noms donnés dans un appel : `f(nom=1)`.
     pub nommes: Vec<String>,
 }
-
-/// Mots qui ouvrent une instruction devant un nom ou une condition.
-const DEBUTS: [&str; 8] = [
-    "classe",
-    "avec",
-    "toujours",
-    "pourquoi",
-    "supprimer",
-    "asynchrone",
-    "exige",
-    "garantit",
-];
 
 impl Symboles {
     pub fn lire(source: &str) -> Result<Self, Erreur> {
@@ -274,16 +263,42 @@ impl Lecture<'_> {
                     )
                 )
                 || mot == "tout" && matches!(suite, Some(Mot(MotCle::Ou)))
-                || mot == "finalement" && matches!(suite, Some(Symbole(":")));
-            let (classe, supprimer) = (mot == "classe", mot == "supprimer");
-            if ouvre {
-                self.pos += 1;
-                if classe {
+                || matches!(mot.as_str(), "finalement" | "enfin")
+                    && matches!(suite, Some(Symbole(":")));
+            let supprimer = mot == "supprimer";
+            let nommee = matches!(suite, Some(Nom(_)));
+            let interne = self.s.portees[self.portee].classe;
+            match mot.as_str() {
+                "classe" | "interface" | "fiche" if nommee => {
+                    self.pos += 1;
+                    self.adjectifs();
                     let nom = self.noter(self.pos, Some(Sorte::Classe));
                     self.pos += 1;
-                    self.valeurs(fin);
+                    self.heritage(fin);
                     return Some(self.ouvrir(true, nom));
                 }
+                "attribut" if nommee && interne => {
+                    self.pos += 1;
+                    self.adjectifs();
+                    self.noter(self.pos, Some(Sorte::Variable));
+                    self.pos += 1;
+                    self.valeurs(fin);
+                    return None;
+                }
+                "propriété" if nommee && interne => return Some(self.fonction(fin)),
+                "constructeur"
+                    if interne && self.est(self.pos + 1, "(") && self.est(fin - 1, ":") =>
+                {
+                    self.pos += 1;
+                    let interieur = self.ouvrir(false, None);
+                    self.parametres(interieur);
+                    self.valeurs(fin);
+                    return Some(interieur);
+                }
+                _ => {}
+            }
+            if ouvre {
+                self.pos += 1;
                 if supprimer {
                     self.cibles(fin);
                     return None;
@@ -292,12 +307,7 @@ impl Lecture<'_> {
         }
         match self.genre(self.pos) {
             Some(Mot(MotCle::Fonction)) if matches!(self.genre(self.pos + 1), Some(Nom(_))) => {
-                let nom = self.noter(self.pos + 1, Some(Sorte::Fonction));
-                self.pos += 2;
-                let interieur = self.ouvrir(false, nom);
-                self.parametres(interieur);
-                self.valeurs(fin);
-                return Some(interieur);
+                return Some(self.fonction(fin));
             }
             Some(Mot(MotCle::Importer)) => self.importer(fin),
             Some(Mot(MotCle::Depuis)) => self.depuis(fin),
@@ -309,6 +319,83 @@ impl Lecture<'_> {
             }
         }
         None
+    }
+
+    /// `fonction privée nom(...)`, à partir de son premier mot.
+    fn fonction(&mut self, fin: usize) -> usize {
+        self.pos += 1;
+        self.adjectifs();
+        let nom = self.noter(self.pos, Some(Sorte::Fonction));
+        self.pos += 1;
+        let interieur = self.ouvrir(false, nom);
+        self.parametres(interieur);
+        self.valeurs(fin);
+        interieur
+    }
+
+    /// Passe les adjectifs placés devant un nom.
+    fn adjectifs(&mut self) {
+        while let (Some(Nom(mot)), Some(Nom(suite))) =
+            (self.genre(self.pos), self.genre(self.pos + 1))
+        {
+            let nomme = matches!(suite.as_str(), "hérite" | "respecte")
+                && matches!(self.genre(self.pos + 2), Some(Nom(_)));
+            if Adjectif::lire(mot, true).is_none() || nomme {
+                return;
+            }
+            self.pos += 1;
+        }
+    }
+
+    /// Les bases d'une classe ; « hérite de » et « respecte » ne sont pas des
+    /// noms du programme.
+    fn heritage(&mut self, fin: usize) {
+        while self.pos < fin {
+            match self.genre(self.pos) {
+                Some(Nom(mot))
+                    if matches!(mot.as_str(), "hérite" | "de" | "respecte")
+                        && matches!(self.genre(self.pos + 1), Some(Nom(_)))
+                        && !self.apres_point(self.pos) =>
+                {
+                    self.pos += 1;
+                }
+                _ => self.valeur(),
+            }
+        }
+    }
+
+    /// Vrai si le mot placé là relie deux valeurs : `x est un Livre`,
+    /// `x pas dans liste`.
+    fn est_liaison(&self, i: usize) -> bool {
+        let Some(Nom(mot)) = self.genre(i) else {
+            return false;
+        };
+        let apres_valeur = |i: usize| {
+            i.checked_sub(1).is_some_and(|a| {
+                matches!(
+                    self.genre(a),
+                    Some(
+                        Nom(_)
+                            | TypeJeton::Entier(_)
+                            | TypeJeton::Decimal(_)
+                            | TypeJeton::Texte(_)
+                            | TypeJeton::Format(_)
+                            | Mot(MotCle::Vrai | MotCle::Faux | MotCle::Rien)
+                            | Symbole(")" | "]" | "}")
+                    )
+                )
+            })
+        };
+        match mot.as_str() {
+            "pas" => apres_valeur(i) && self.genre(i + 1) == Some(&Mot(MotCle::Dans)),
+            "est" => apres_valeur(i),
+            "un" | "une" => {
+                matches!(self.genre(i.wrapping_sub(1)), Some(Nom(m)) if m == "est")
+                    && apres_valeur(i - 1)
+                    && matches!(self.genre(i + 1), Some(Nom(_) | Symbole("(")))
+            }
+            _ => false,
+        }
     }
 
     /// Place du signe qui donne une valeur : `=`, `+=` ou le « : » d'un type.
@@ -405,6 +492,7 @@ impl Lecture<'_> {
                 }
             }
             Some(Nom(mot)) if mot == "attendre" && matches!(self.genre(i + 1), Some(Nom(_))) => {}
+            Some(Nom(_)) if self.est_liaison(i) => {}
             Some(Nom(_)) => {
                 self.noter(i, None);
             }
@@ -515,7 +603,35 @@ impl Lecture<'_> {
         place.map_or(String::new(), |p| self.s.occurrences[p].nom.clone())
     }
 
+    /// `importer nom, autre depuis module`
+    fn importer_depuis(&mut self, depuis: usize, fin: usize) {
+        let debut = self.pos;
+        self.pos = depuis + 1;
+        let module = self.chemin();
+        self.pos = debut + 1;
+        while self.pos < depuis {
+            let premier = self.pos;
+            let Some(Nom(membre)) = self.genre(premier) else {
+                self.pos += 1;
+                continue;
+            };
+            let membre = Some(membre.clone());
+            self.pos += 1;
+            let nom = self.recu(premier, Sorte::Importe);
+            self.s.imports.push(Import {
+                module: module.clone(),
+                membre,
+                nom,
+            });
+        }
+        self.pos = fin;
+    }
+
     fn importer(&mut self, fin: usize) {
+        if let Some(depuis) = (self.pos..fin).find(|i| self.genre(*i) == Some(&Mot(MotCle::Depuis)))
+        {
+            return self.importer_depuis(depuis, fin);
+        }
         while self.pos < fin {
             self.pos += 1;
             let premier = self.pos;

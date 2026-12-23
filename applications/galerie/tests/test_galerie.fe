@@ -1,0 +1,54 @@
+importer attentes
+depuis galerie importer Galerie
+depuis écran importer Bouton, Essai, THÈMES, Colonne, Texte
+
+
+fonction ouvrir():
+    renvoyer Essai(Galerie(), 1060, 720)
+
+
+fonction test_les_boutons_et_le_dialogue():
+    p = ouvrir()
+    p.cliquer("Compter")
+    p.cliquer("Compter aussi")
+    p.cliquer("Inactif")
+    attentes.est_vrai(p.contient("2 clics"))
+    p.cliquer("Ouvrir un dialogue")
+    attentes.est_vrai(p.contient("Un dialogue"))
+    p.toucher("échap")
+    attentes.est_faux(p.contient("Un dialogue"))
+
+
+fonction test_un_mot_de_passe_reste_caché():
+    p = ouvrir()
+    p.cliquer("Mot de passe")
+    p.écrire("sésame")
+    attentes.est_faux(p.contient("sésame"))
+    attentes.est_vrai(p.contient("masqué"))
+
+
+fonction test_chaque_page_dans_chaque_thème():
+    p = ouvrir()
+    pour chaque page dans ["Commandes", "Données", "Mouvement", "Thème"]:
+        p.cliquer(page)
+        pour chaque thème dans THÈMES:
+            p.changer_thème(thème)
+        pour chaque largeur dans [320, 1400]:
+            p.dimensionner(largeur, 600)
+        p.dimensionner(1060, 720)
+
+
+fonction test_mélanger_garde_les_carreaux():
+    p = ouvrir()
+    p.cliquer("Mouvement")
+    p.cliquer("Mélanger")
+    p.cliquer("Ranger")
+    noms = [nom pour (_, rôle, nom, _) dans p.lire() si rôle == "titre"]
+    attentes.égal(noms[1:], [texte(n) pour n dans intervalle(1, 13)])
+
+
+fonction test_une_erreur_se_lit():
+    attentes.échoue(fonction(): Essai(Colonne(Texte("a", largueur=3))), contenant="« largueur » n'existe pas")
+    attentes.échoue(fonction(): Essai(Colonne(Texte("a", couleur="rouge"))), contenant="couleur du thème")
+    attentes.échoue(fonction(): Essai(Colonne(Bouton("a"))).cliquer("b"), contenant="rien ne porte « b »")
+    attentes.échoue(fonction(): Essai(Colonne(12)), contenant="se compose d'éléments")

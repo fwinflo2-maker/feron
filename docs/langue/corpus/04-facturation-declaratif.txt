@@ -1,0 +1,13 @@
+données Ligne
+    produit : texte
+    quantité : entier > 0
+    prix : entier >= 0
+    total = quantité * prix
+
+données Facture
+    lignes : liste de Ligne
+    remise : entier de 0 à 100 = 0
+    brut = somme(lignes.total)
+    à_payer = brut - brut * remise / 100
+
+montrer Facture([Ligne("riz", 2, 9000), Ligne("huile", 1, 4000)], 10).à_payer

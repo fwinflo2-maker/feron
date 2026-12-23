@@ -1,0 +1,5 @@
+pour chaque ligne du fichier des mouvements
+    lire le montant, un entier positif ou nul
+    l'ajouter au total
+    si la ligne est mauvaise, la mettre de côté avec son numéro et la raison
+à la fin, afficher le total et les lignes mises de côté

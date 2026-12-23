@@ -1,0 +1,118 @@
+# Une entreprise : employés, rôles, départements et services de paie.
+
+interface Rémunéré:
+    fonction salaire(soi) -> entier
+
+
+interface Responsable:
+    fonction équipe(soi) -> liste
+
+
+classe abstraite Employé respecte Rémunéré:
+    attribut partagé privé suivant = 1
+    attribut constant matricule: entier
+    attribut nom: texte
+    attribut protégé base: entier
+    attribut interne département = rien
+
+    constructeur(soi, nom, base):
+        exige base > 0, "le salaire de base est positif"
+        soi.nom = nom
+        soi.base = base
+        soi.matricule = Employé.suivant
+        Employé.suivant += 1
+
+    fonction abstraite rôle(soi) -> texte
+
+    fonction salaire(soi):
+        renvoyer soi.base
+
+    fonction finale fiche(soi):
+        renvoyer f"{soi.nom}, {soi.rôle()} : {soi.salaire()}"
+
+    fonction augmenter(soi, pourcentage):
+        exige 0 < pourcentage <= 50, "une augmentation va de 1 à 50 %"
+        soi.base += soi.base * pourcentage // 100
+
+
+classe Technicien hérite de Employé:
+    attribut privé heures = 0
+
+    fonction rôle(soi):
+        renvoyer "technicien"
+
+    fonction travailler_en_plus(soi, heures):
+        exige heures > 0
+        soi.heures += heures
+
+    fonction salaire(soi):
+        renvoyer parent().salaire() + soi.heures * 2000
+
+
+classe Commercial hérite de Employé:
+    attribut ventes = []
+
+    fonction rôle(soi):
+        renvoyer "commercial"
+
+    fonction salaire(soi):
+        renvoyer parent().salaire() + somme(soi.ventes) * 5 // 100
+
+
+classe Directeur hérite de Employé et respecte Responsable:
+    attribut privé collègues = []
+
+    fonction rôle(soi):
+        renvoyer "directeur"
+
+    fonction diriger(soi, *employés):
+        pour chaque e dans employés:
+            si e est soi:
+                échouer("un directeur ne se dirige pas lui-même")
+            soi.collègues.ajouter(e)
+
+    fonction équipe(soi):
+        renvoyer copier(soi.collègues)
+
+    fonction salaire(soi):
+        renvoyer parent().salaire() + 10000 * longueur(soi.collègues)
+
+
+classe Département:
+    attribut constant nom: texte
+    attribut privé employés = []
+
+    constructeur(soi, nom):
+        soi.nom = nom
+
+    fonction accueillir(soi, employé):
+        exige employé est un Employé
+        ancien = employé.département
+        si ancien est soi:
+            renvoyer
+        si non ancien est rien:
+            ancien.retirer(employé)
+        employé.département = soi
+        soi.employés.ajouter(employé)
+
+    fonction privée retirer(soi, employé):
+        soi.employés = [e pour chaque e dans soi.employés si non e est employé]
+
+    propriété effectif(soi):
+        renvoyer longueur(soi.employés)
+
+    fonction parcourir(soi):
+        renvoyer copier(soi.employés)
+
+
+# Le service de paie ne connaît que l'interface : tout ce qui est rémunéré
+# lui convient, employé ou non.
+classe Paie:
+    fonction statique total(personnes):
+        renvoyer somme([p.salaire() pour chaque p dans personnes])
+
+    fonction statique bulletin(personnes):
+        pour chaque p dans personnes:
+            exige p est un Rémunéré, "le service de paie attend des personnes rémunérées"
+        ordre = trier(personnes, clé=fonction(p): p.salaire(), inverse=vrai)
+        renvoyer [f"{p.nom} {p.salaire()}" pour chaque p dans ordre]
