@@ -32,7 +32,7 @@ jobs:
         run: |
           cargo build
           feron="$PWD/target/debug/feron"
-          "$feron" formater --vérifier ../applications src/fournis
+          "$feron" formater --vérifier ../applications ../bibliotheques src/fournis
           cd ../applications/depenses
           "$feron" verifier --types
           "$feron" tester
@@ -58,6 +58,7 @@ jobs:
       - run: python -m pip install numpy pandas flask requests matplotlib
       - run: python outils/assembler.py
       - run: python outils/essayer.py
+      - run: python -X utf8 outils/essayer_bibliotheques.py
       - run: target/feron/feron diagnostic
 
   editeur:

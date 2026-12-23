@@ -6,6 +6,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | --- | --- |
 | [Démarrer](DEMARRER.md) | écrire et tester un premier projet |
 | [Outils](OUTILS.md) | commandes, éditeur, tests, décision sur Feron Studio |
+| [Bibliothèques](BIBLIOTHEQUES.md) | choisir une bibliothèque officielle, connaître ses limites, en écrire une |
 | [Architecture](ARCHITECTURE.md) | comprendre ou modifier l'interpréteur |
 | [Garanties](GARANTIES.md) | savoir ce que Feron assure, et ce qu'il n'assure pas |
 | [Performances](PERFORMANCES.md) | mesures, optimisations, pistes écartées |

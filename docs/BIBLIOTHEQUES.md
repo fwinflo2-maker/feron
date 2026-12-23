@@ -1,0 +1,117 @@
+# Bibliothèques
+
+## Cinq niveaux
+
+| Niveau | Contenu | Où | Règle d'entrée |
+| --- | --- | --- | --- |
+| A. Cœur | syntaxe, types, erreurs | `feron/src` | la sémantique en dépend |
+| B. Modules fournis | `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
+| C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `client_http` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
+| D. Cadres officiels | `web` ; `commandes` joue ce rôle pour le terminal | `bibliotheques/` | réunit des bibliothèques C, chacune restant utilisable seule |
+| E. Communauté | vos paquets | n'importe quel dépôt Git | aucune : pas d'accord à demander |
+
+Une dépendance ne va que vers le même niveau ou vers le bas, jamais en rond :
+
+```mermaid
+flowchart LR
+    web --> validation
+    web --> journal
+    commandes --> validation
+    base --> sqlite["sqlite3 (Python)"]
+    client_http --> http["http.client, ssl (Python)"]
+    web --> wsgi["wsgiref (Python)"]
+```
+
+« Python » désigne ici sa bibliothèque standard, jointe à l'installateur de Feron.
+Aucune bibliothèque officielle ne télécharge autre chose.
+
+## État
+
+Toutes sont **expérimentales** : en version 0.1, employées par une seule
+application, non publiées. Elles demandent la prochaine version de Feron.
+
+| Bibliothèque | Fait | Ne fait pas |
+| --- | --- | --- |
+| `validation` | textes, nombres, dates, choix, listes, objets imbriqués, règles entre champs, toutes les fautes d'un coup | expressions régulières ; adresses de courriel internationales |
+| `journal` | niveaux, détails nommés, contexte, texte ou JSON, rotation, secrets masqués | plusieurs programmes sur un même fichier ; masquer un secret écrit dans le message lui-même |
+| `commandes` | sous-commandes, options, variables d'environnement, aide, codes de sortie | complétion du terminal, commandes imbriquées |
+| `base` | SQLite : valeurs à part, transactions, migrations | PostgreSQL, MariaDB, réserve de connexions, ORM |
+| `client_http` | JSON, délais, tailles, redirections, certificats, connexion gardée | HTTP/2, WebSocket, serveur mandataire, lecture au fil de l'eau, asynchrone |
+| `web` | routes, corps vérifié, enveloppes, jeton, erreurs, journal, essais sans réseau | sessions, comptes, fichiers statiques, WebSocket, HTTPS |
+
+## Conventions
+
+- **Noms** en français, accents compris. Une fonction porte un verbe (`ouvrir_base`),
+  une classe un nom. Jamais le nom d'une fonction du langage : `un_texte`, pas `texte`.
+- **Import** : `importer validation`, puis `validation.un_texte()`.
+- **Valeurs** : l'indispensable d'abord, le reste par son nom avec une valeur par
+  défaut sûre. Les durées sont en secondes, les tailles en octets.
+- **Erreurs** : une donnée refusée descend d'`ErreurValeur` ; un refus du monde
+  extérieur (disque, réseau, base) descend d'`ErreurFichier`. Un programme peut donc
+  traiter les deux sans connaître la bibliothèque. Une erreur de Python ne sort pas
+  sans être traduite, sauf défaut.
+- **Absence** : `rien` pour « il n'y en a pas » (`lire_une`), une erreur pour « ça a échoué ».
+- **Ressources** : tout ce qui s'ouvre s'emploie avec `avec`.
+- **Heures** : `dates` donne l'heure locale ; `journal` écrit en temps universel, avec `Z`.
+- **Asynchrone** : ces bibliothèques attendent la réponse. `web` traite chaque demande
+  dans un fil, ce qui permet d'attendre plusieurs réponses, pas de calculer plus vite.
+
+## Versions
+
+- Les bibliothèques officielles d'un même dépôt vont ensemble : prenez-les à la même
+  version. `feron paquet` refuse d'en mélanger deux.
+- `paquets.txt` et `paquets.verrou` gardent le commit exact.
+- Une version mineure peut changer une API avant la 1.0, à condition de le dire dans
+  [les nouveautés](../NOUVEAUTES.md). Le retrait suit [la règle commune](PUBLICATION.md).
+
+Installer depuis le dépôt de Feron, dès qu'elles y seront :
+
+    feron paquet ajouter https://github.com/fwinflo2-maker/feron.git#bibliotheques/web
+
+## Devenir stable
+
+1. API documentée, exemples exécutés par les tests.
+2. Tests de chaque fonction publique, des refus et des limites, sur Windows, Linux et macOS.
+3. Employée dans trois programmes réels d'auteurs différents.
+4. Relue du point de vue de la sécurité par une autre personne.
+5. API inchangée pendant deux versions mineures.
+
+La 1 et la 2 sont en bonne voie ; la 3 et la 4 ne sont pas commencées.
+
+## Bibliothèque standard : ce qui manque
+
+| Domaine | Aujourd'hui | Priorité |
+| --- | --- | --- |
+| Texte | recherche, remplacement, découpage, casse Unicode | normalisation (`é` en un ou deux caractères), puis expressions régulières ; en attendant, `unicodedata` et `re` de Python |
+| Collections | listes, tuples, dictionnaires ordonnés | ensembles ; en attendant, un dictionnaire |
+| Dates | jours, mois, comparaisons | date avec heure, durées, fuseaux |
+| Fichiers | texte, dossiers, copie, remplacement sûr | chemins portables, octets, dates de modification |
+| Maths | usuelles | moyenne, médiane, écart type |
+| Tests | attentes, résultats, délai | tests de propriétés, préparation commune |
+
+## Études
+
+**PostgreSQL et MariaDB.** Pas maintenant : il faudrait un pilote Python à installer.
+Si le besoin vient, une bibliothèque par base avec les mêmes verbes que `base`
+(`lire`, `exécuter`, `transaction`), plutôt qu'une couche qui cache les différences.
+
+**Interfaces web.** Feron convient au serveur, avec une page écrite en HTML et
+JavaScript. L'interpréteur tourne dans le navigateur (0,7 Mo), mais n'accède pas à
+la page. Un cadre d'interface en Feron n'aurait d'intérêt qu'avec cet accès : prototype
+à faire avant toute décision.
+
+**Applications de bureau.**
+
+| Voie | Pour | Contre |
+| --- | --- | --- |
+| Tkinter, par Python | déjà là, simple | aspect daté ; absent de certains Linux |
+| Qt, par PySide6 | complet, portable | plus de 100 Mo, licence à respecter |
+| Page web locale servie par `web` | rien à installer, mêmes outils que le web | pas une vraie fenêtre |
+| Moteur graphique propre à Feron | contrôle | des années de travail : écarté |
+
+Conseil : Tkinter pour un petit outil, une page locale pour des données. Aucun
+composant officiel tant qu'une application réelle n'en montre pas le besoin.
+
+**Tâches asynchrones.** `asynchrone` et `attendre` s'appuient sur `asyncio`, qui a déjà
+l'annulation, les délais et la coordination. Une bibliothèque de plus ne ferait que
+renommer : écartée pour l'instant.

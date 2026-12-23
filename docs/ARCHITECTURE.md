@@ -40,7 +40,7 @@ requête, la mémoire grandit. C'est la limite la plus sérieuse du moteur actue
 ## Règles
 
 - `unsafe` est interdit dans la bibliothèque (`forbid`) et refusé dans la
-  commande, sauf deux appels à Windows. Le pont Python en a quelques-uns. Chacun porte un
+  commande, sauf quelques appels à Windows. Le pont Python en a quelques-uns. Chacun porte un
   commentaire `SAFETY` avec sa raison.
 - Une erreur de l'utilisateur est une `Erreur` située, jamais une panique.
 - Une fonction du monde extérieur passe par `monde.rs`.

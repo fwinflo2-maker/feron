@@ -29,6 +29,7 @@ chose d'extérieur), **non implémenté**.
 | Serveur de langage | opérationnel | non | renommage dans plusieurs fichiers |
 | Extension VS Code | en développement | non | essayée avec un éditeur factice et le vrai serveur, pas encore dans VS Code |
 | Paquets | partiel | oui | pas de registre ni de signature |
+| Bibliothèques officielles | expérimental | non | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
 | Débogueur, profileur, inspection | non implémenté | | |
 
 ## Domaines d'application
@@ -37,12 +38,13 @@ chose d'extérieur), **non implémenté**.
 | --- | --- | --- |
 | Commandes et automatisation (**prioritaire**) | opérationnel | Feron seul |
 | Données : CSV, JSON (complément) | opérationnel | Feron seul ; NumPy et pandas pour les gros volumes |
-| Serveur web (complément) | partiel | Flask, par le pont Python |
+| Serveur web (complément) | partiel | `web`, expérimental ; Flask, par le pont Python |
 | Application de bureau | partiel | bibliothèques Python, sans composant Feron |
 | Pages web interactives | non implémenté | l'interpréteur tourne dans le navigateur, sans accès à la page |
 | Système, embarqué | non implémenté | hors du domaine visé |
 
-Application de référence : [`applications/depenses`](../applications/depenses/LISEZMOI.md).
+Applications de référence : [`depenses`](../applications/depenses/LISEZMOI.md), avec Feron
+seul, et [`taches`](../applications/taches/LISEZMOI.md), avec les bibliothèques officielles.
 
 ## Fabrication et distribution
 
