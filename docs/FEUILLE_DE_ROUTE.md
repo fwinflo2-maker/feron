@@ -10,7 +10,7 @@ Cette page garde les preuves et l'ordre du travail.
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
 | 2. Autonomie | partiellement réalisé | modules courants sans Python ; pas de réseau natif |
 | 3. Innovation | partiellement réalisé | trois capacités publiées ; ni compilation ni parallélisme |
-| 4. Écosystème | en cours | outils écrits, dans la 0.5.0 à publier ; aucun contributeur extérieur |
+| 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
 ## Changer un état
@@ -23,9 +23,8 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 23 décembre 2026. « Branche » veut dire : écrit et testé, absent de la 0.4.0.
-Tout cela fait partie de la 0.5.0, prête mais pas encore publiée : la dernière version
-à télécharger est la 0.4.0.
+Relevé du 23 décembre 2026. La colonne « version » donne la première version
+qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le 24 décembre.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -33,47 +32,47 @@ Tout cela fait partie de la 0.5.0, prête mais pas encore publiée : la dernièr
 | Langage de base | terminé | `tests/langage.rs`, `instructions.rs`, `nouveautes.rs` | 0.3.0 | rien pour ce périmètre | |
 | Erreurs situées | terminé | `src/erreurs.rs`, `tests/langage.rs` | 0.1.0 | mesurer l'aide apportée | |
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
-| Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer avec la branche | |
+| Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer à chaque version | |
 | Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | lister et finir les changements incompatibles, puis geler | |
-| Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | branche | l'essayer avec des débutants, puis geler | |
-| Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | branche | références faibles, classes génériques | |
-| Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | branche | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0 et la 0.4.0 | branche | y ajouter ceux de chaque version | |
-| Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | branche | des programmes venus d'autres personnes | non-régression |
-| Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | branche | cercles qui passent par Python | |
+| Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
+| Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
+| Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0 et la 0.4.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
+| Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
 | Archives macOS | partiel | fabrications `macos-*` annulées | 0.3.0 | compléter la 0.4.0 | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
-| Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | branche | première publication | |
+| Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | 0.5.0 | refaire à chaque version | |
 | **2. Autonomie** | | | | | |
 | Fichiers, JSON, CSV, dates, hasard, maths | terminé | `tests/fournis.rs` | 0.4.0 | étendre, voir ci-dessous | |
 | Paquets Feron | partiel | `src/paquets.rs` | 0.4.0 | catalogue, signature | |
-| Verrou des dépendances | en cours | `src/paquets.rs` | branche | publier | |
-| Arguments, environnement | en cours | module `programme` | branche | publier | |
-| Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | branche | relecture, autres programmes | |
+| Verrou des dépendances | en cours | `src/paquets.rs` | 0.5.0 | retours d'autres personnes | |
+| Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
+| Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | branche, Windows | lecteurs d'écran, Linux, macOS | |
 | Réseau natif | en recherche | aucun code | | décider du chiffrement | règle « noyau sans dépendance » |
-| Date avec heure, chemins, ensembles, accents, statistiques | en cours | `tests/fournis.rs` | branche | fuseaux horaires | |
+| Date avec heure, chemins, ensembles, accents, statistiques | en cours | `tests/fournis.rs` | 0.5.0 | fuseaux horaires | |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
-| Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | branche | conditions qui modifient, retours extérieurs | |
-| Types écrits | en cours, expérimental | `src/types.rs` | branche | fonctions asynchrones | |
-| Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | branche | fichiers lus, Python | |
-| Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | branche | bac à sable du système | |
+| Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
+| Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
+| Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
+| Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
 | Code intermédiaire, machine virtuelle | en recherche | aucun code ; étude dans `PERFORMANCES.md` | | prototype | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
 | Tâches natives, plusieurs cœurs | en recherche | évaluateur sur un seul fil ; `asynchrone` passe par `asyncio` | | modèle de mémoire | code intermédiaire |
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
-| Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | branche | publier | |
-| Serveur de langage | en cours | `tests/serveur.rs` | branche | renommage multi-fichiers, publier | |
-| Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche | essai dans un vrai VS Code | serveur publié |
-| Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | serveur publié |
-| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | branche | essai dans un vrai VS Code ; modifier une variable | |
-| Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | branche | l'employer sur de vrais programmes | |
+| Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
+| Serveur de langage | en cours | `tests/serveur.rs` | 0.5.0 | renommage multi-fichiers | |
+| Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche `main` | essai dans un vrai VS Code | |
+| Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
+| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
+| Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
 | Feron Studio | écarté | décision dans `OUTILS.md` | | | |
-| Outils de Feron UI | en partie | F12, `Essai`, galerie | branche | concepteur : listes, conditions | |
-| Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | branche | trois programmes d'auteurs différents | |
-| Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | branche | publier | |
+| Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
+| Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | 0.5.0 | trois programmes d'auteurs différents | |
+| Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |
 | Contributeurs extérieurs | à venir | un seul auteur dans l'historique Git | | | version 1 |
 | **5. Compétition** | | | | | |
 | Relevé face à Python et JavaScript | terminé pour un ordinateur | `site/public/mesures` | 0.4.0 | | |
@@ -108,13 +107,13 @@ FER, avec une interface numérotée et des droits annoncés. Rien ne le presse.
 
 ## Ordre du travail
 
-### Prêt pour la 0.5.0
+### Fait dans la 0.5.0
 
 Outils (`formater`, `tester`, `diagnostic`, `serveur`), sommes de contrôle et inventaire
 des composants, contrats, rejeu, bibliothèques officielles, vocabulaire, modèle objet,
 Feron UI, nombres exacts, ramasseur de cycles, borne de mémoire, débogueur, moments,
 chemins, ensembles, accents, programmes anciens et règles reliées à leurs essais : tous
-écrits et testés, la plupart expérimentaux. Il reste à publier la version.
+écrits et testés, la plupart expérimentaux.
 
 ### Ensuite
 

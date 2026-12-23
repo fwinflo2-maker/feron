@@ -3,7 +3,7 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## 0.5.0 (à paraître)
+## 0.5.0, 24 décembre 2026
 
 ### Extension `.fe`
 
@@ -96,6 +96,11 @@ Peut changer ou disparaître sans délai.
 - Un module Python employé par un sous-module (`depuis dossier importer fichier`,
   `importer a.b`) est trouvé : Feron ne chargeait pas toujours Python dans ce cas.
 - Sous Windows, arrêter de force `feron` arrête aussi le Python qu'il a lancé.
+
+### Vitesse
+
+- Un programme qui crée énormément d'objets peut demander 20 à 30 % de temps en plus :
+  c'est le prix du ramasseur. Les autres ne changent pas nettement.
 
 ### Compatibilité
 

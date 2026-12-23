@@ -10,7 +10,7 @@ page is a courtesy, not a translation.
 - `toujours x = …` keeps a formula up to date, like a spreadsheet cell.
 - `tout ou rien:` restores memory if the block fails.
 - `pourquoi x` explains where a value came from.
-- Experimental, planned for 0.5: a revised French vocabulary, a full object model
+- Experimental, new in 0.5: a revised French vocabulary, a full object model
   (declared attributes, checked visibility, interfaces), and Feron UI, a graphical
   toolkit with its own renderer (Windows only; exposed to screen readers, not yet
   tried with their users), exact decimals (`exact("12.50")`) and a module for

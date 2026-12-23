@@ -1,8 +1,8 @@
 # État du projet
 
-Relevé du 23 décembre 2026, pour la version 0.5.0, prête mais pas encore
-publiée. La colonne « version » donne celle où la capacité arrive ; « oui » :
-déjà dans la 0.4.0 à télécharger.
+Relevé du 23 décembre 2026, pour la version 0.5.0, publiée le 24 décembre. La
+colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
+0.4.0.
 
 Statuts : **opérationnel** (employé et testé), **partiel** (marche, avec un manque
 qui compte), **en développement**, **expérimental**, **bloqué** (attend quelque
