@@ -1,16 +1,29 @@
-"""Compare Feron et Python sur des programmes équivalents.
+"""Compare Feron, Python et, au besoin, Node.js sur des programmes équivalents.
 
-    python mesurer.py CHEMIN_DE_FERON [CHEMIN_DE_PYTHON] [--essais 9]
+    python mesurer.py CHEMIN_DE_FERON [CHEMIN_DE_PYTHON]
+           [--node CHEMIN_DE_NODE] [--essais 11] [--machine "texte"]
+           [--sortie resultats.json]
 
-Chaque programme existe en deux versions, `nom.feron` et `nom.py`, qui affichent
-la même réponse ; le script s'arrête si elles diffèrent. Les deux langages
-s'exécutent en alternance, dans un nouveau processus à chaque fois. Le temps va
-du lancement du processus à sa fin, démarrage compris. La médiane est le temps
-habituel ; le minimum est l'essai le moins gêné par le reste de l'ordinateur.
+Chaque programme existe dans chaque langage, sous le même nom, et doit afficher
+la même réponse ; le script s'arrête si elles diffèrent.
+
+La méthode :
+- chaque essai est un nouveau processus ; le temps va de son lancement à sa fin,
+  démarrage compris ;
+- les langages s'exécutent à tour de rôle, dans un ordre qui tourne à chaque
+  essai, pour qu'un ralentissement de l'ordinateur les touche tous ;
+- un premier tour, qui remplit le cache du disque, n'est pas compté ;
+- la médiane est le temps habituel, le minimum l'essai le moins gêné. L'écart
+  entre les quartiles dit si l'ordinateur était calme : au-delà de 15 % de la
+  médiane, le script le signale et la mesure est à refaire.
+
+Seule la bibliothèque standard de Python est employée.
 """
 
 import argparse
 import ctypes
+import datetime
+import hashlib
 import json
 import os
 import platform
@@ -21,7 +34,21 @@ import time
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
-PROGRAMMES = ["bonjour", "boucle", "fibonacci", "premiers", "textes"]
+PROGRAMMES = [
+    "bonjour",
+    "boucle",
+    "decimaux",
+    "premiers",
+    "fibonacci",
+    "textes",
+    "grouper",
+    "memoire",
+    "rapport",
+]
+SUFFIXES = {"feron": ".feron", "python": ".py", "node": ".js"}
+CALME = 0.15
+# Feron et Node.js écrivent toujours en UTF-8 ; Python sous Windows, sur demande.
+ENVIRONNEMENT = {**os.environ, "PYTHONUTF8": "1"}
 
 
 class Compteurs(ctypes.Structure):
@@ -36,7 +63,7 @@ class Compteurs(ctypes.Structure):
 def executer(commande):
     """Durée en millisecondes, mémoire maximale en Mio et texte affiché."""
     debut = time.perf_counter()
-    p = subprocess.Popen(commande, cwd=ICI, stdout=subprocess.PIPE)
+    p = subprocess.Popen(commande, cwd=ICI, env=ENVIRONNEMENT, stdout=subprocess.PIPE)
     sortie = p.stdout.read()
     if os.name == "nt":
         code = p.wait()
@@ -57,44 +84,96 @@ def executer(commande):
     return duree * 1000, memoire, sortie.decode("utf-8").replace("\r\n", "\n")
 
 
+def resumer(mesures):
+    temps = [d for d, _ in mesures]
+    q1, mediane, q3 = statistics.quantiles(temps, n=4, method="inclusive")
+    return {
+        "mediane": round(mediane, 1),
+        "minimum": round(min(temps), 1),
+        "quartiles": [round(q1, 1), round(q3, 1)],
+        "memoire": round(max(m for _, m in mesures), 1),
+        "essais": [round(d, 1) for d in temps],
+    }
+
+
+def version(commande):
+    r = subprocess.run([commande, "--version"], capture_output=True, text=True, encoding="utf-8")
+    return r.stdout.strip()
+
+
 def main():
     lire = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     lire.add_argument("feron")
     lire.add_argument("python", nargs="?", default=sys.executable)
-    lire.add_argument("--essais", type=int, default=9)
+    lire.add_argument("--node")
+    lire.add_argument("--essais", type=int, default=11)
+    lire.add_argument("--machine", default=platform.processor())
+    lire.add_argument("--sortie", type=Path)
+    lire.add_argument("--programmes", nargs="+", default=PROGRAMMES, choices=PROGRAMMES)
     o = lire.parse_args()
-    version = lambda c: subprocess.run([c, "--version"], capture_output=True, text=True).stdout.strip()
-    langages = {"feron": [o.feron], "python": [o.python]}
+    if o.essais < 3:
+        lire.error("il faut au moins 3 essais")
+
+    langages = {"feron": o.feron, "python": o.python}
+    if o.node:
+        langages["node"] = o.node
+    versions = {nom: version(commande) for nom, commande in langages.items()}
+    if "node" in versions:
+        versions["node"] = "Node.js " + versions["node"].removeprefix("v")
+
     rapport = {
+        "date": datetime.date.today().isoformat(),
+        "machine": o.machine,
         "systeme": platform.platform(),
         "processeur": platform.processor(),
-        "feron": version(o.feron),
-        "python": version(o.python),
+        "fils": os.cpu_count(),
+        "versions": versions,
         "essais": o.essais,
+        "unites": {"temps": "millisecondes", "memoire": "mébioctets"},
         "programmes": {},
     }
-    for nom in PROGRAMMES:
-        mesures = {l: [] for l in langages}
-        reponses = set()
-        # Le premier tour chauffe le cache du disque : il n'est pas compté.
+    agites = []
+    for nom in o.programmes:
+        mesures = {langage: [] for langage in langages}
+        reponses = {}
+        ordre = list(langages)
         for tour in range(o.essais + 1):
-            for l, commande in langages.items():
-                suffixe = ".feron" if l == "feron" else ".py"
-                duree, memoire, sortie = executer(commande + [nom + suffixe])
-                reponses.add(sortie)
+            for langage in ordre:
+                duree, memoire, sortie = executer([langages[langage], nom + SUFFIXES[langage]])
+                reponses.setdefault(sortie, langage)
                 if tour:
-                    mesures[l].append((duree, memoire))
+                    mesures[langage].append((duree, memoire))
+            ordre.append(ordre.pop(0))
         if len(reponses) != 1:
             sys.exit(f"{nom} : les réponses diffèrent {reponses}")
-        rapport["programmes"][nom] = {
-            l: {
-                "mediane": round(statistics.median(d for d, _ in m), 1),
-                "minimum": round(min(d for d, _ in m), 1),
-                "memoire": round(max(k for _, k in m), 1),
-            }
-            for l, m in mesures.items()
-        }
-    print(json.dumps(rapport, ensure_ascii=False, indent=2))
+        rapport["programmes"][nom] = {langage: resumer(m) for langage, m in mesures.items()}
+        for langage, r in rapport["programmes"][nom].items():
+            q1, q3 = r["quartiles"]
+            agite = (q3 - q1) / r["mediane"] > CALME
+            if agite:
+                agites.append(f"{nom} ({langage})")
+            print(
+                f"{nom:<12} {langage:<7} médiane {r['mediane']:>8} ms   minimum {r['minimum']:>8} ms"
+                f"   mémoire {r['memoire']:>6} Mio{'   agité' if agite else ''}",
+                file=sys.stderr,
+            )
+    rapport["agites"] = agites
+    # L'empreinte prouve que le programme mesuré est bien celui qui est publié.
+    # Les fins de ligne n'y comptent pas : Git les change d'un système à l'autre.
+    rapport["empreintes"] = {
+        nom + SUFFIXES[langage]: hashlib.sha256(
+            (ICI / (nom + SUFFIXES[langage])).read_bytes().replace(b"\r\n", b"\n")
+        ).hexdigest()
+        for nom in o.programmes
+        for langage in langages
+    }
+    texte = json.dumps(rapport, ensure_ascii=False, indent=2) + "\n"
+    if o.sortie:
+        o.sortie.write_text(texte, encoding="utf-8", newline="\n")
+    else:
+        print(texte, end="")
+    if agites:
+        print("L'ordinateur n'était pas calme pour : " + ", ".join(agites), file=sys.stderr)
 
 
 if __name__ == "__main__":

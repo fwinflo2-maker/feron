@@ -1,0 +1,272 @@
+import { DEPOT, VERSION } from "./site";
+
+/**
+ * Les cinq générations, source unique de l'accueil et de la feuille de route.
+ *
+ * `disponible` : dans la version publiée. `developpement` : écrit et testé dans
+ * le dépôt, mais pas publié. `avenir` : pas commencé. Un état ne monte que si
+ * les critères le permettent ; les preuves sont dans docs/FEUILLE_DE_ROUTE.md.
+ */
+export type Statut = "encours" | "partiel" | "avenir" | "recherche" | "termine" | "bloque";
+
+export const STATUTS: Record<Statut, { nom: string; sens: string }> = {
+  encours: { nom: "En cours", sens: "Le travail avance en ce moment." },
+  partiel: { nom: "Partiellement réalisé", sens: "Une partie sert déjà. Le but n'est pas atteint." },
+  recherche: { nom: "En recherche", sens: "Des essais existent. La voie reste à confirmer." },
+  avenir: { nom: "À venir", sens: "L'objectif est fixé. Rien n'a commencé." },
+  termine: { nom: "Terminé", sens: "Tous les critères sont remplis." },
+  bloque: { nom: "Bloqué", sens: "Un obstacle précis empêche d'avancer." },
+};
+
+export type Avancee = "rempli" | "partie" | "manque";
+export const AVANCEES: Record<Avancee, string> = { rempli: "Rempli", partie: "En partie", manque: "Pas encore" };
+
+type Point = { texte: string; version?: string; lien?: string };
+type Critere = { texte: string; etat: Avancee; constat: string };
+
+export type Generation = {
+  id: string;
+  nom: string;
+  titre: string;
+  texte: string;
+  statut: Statut;
+  /** Pourquoi cet état et pas un autre. */
+  raison: string;
+  vision: string;
+  disponible: Point[];
+  developpement: Point[];
+  avenir: Point[];
+  difficultes: string;
+  criteres: Critere[];
+};
+
+export const GENERATIONS: Generation[] = [
+  {
+    id: "consolidation",
+    nom: "Consolidation",
+    titre: "Un langage sur lequel compter.",
+    texte: "Stabiliser les fondations, garantir la compatibilité et préparer la version 1 avec des tests et des mesures que chacun peut refaire.",
+    statut: "encours",
+    raison: "Le langage est complet et testé, mais sa syntaxe peut encore changer. La version 1 demande douze critères, pas seulement un numéro.",
+    vision: "Un programme écrit pour la version 1 doit fonctionner dans toutes les versions 1.x. Tout le reste s'appuie sur cette promesse.",
+    disponible: [
+      { texte: "Variables, fonctions, classes, modules et erreurs", version: "0.3.0", lien: "/docs/grammaire" },
+      { texte: "`feron verifier` trouve des erreurs sans exécuter le programme", version: "0.4.0", lien: "/docs/commandes" },
+      { texte: "Neuf programmes mesurés, avec le script et les résultats bruts", version: "0.4.0", lien: "/docs/mesures" },
+    ],
+    developpement: [
+      { texte: "Un moteur plus rapide que la 0.4.0 sur huit des neuf programmes mesurés" },
+      { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur" },
+      { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée" },
+      { texte: "Des sommes de contrôle et la liste des composants, à côté de chaque téléchargement" },
+    ],
+    avenir: [
+      { texte: "La liste des derniers changements incompatibles, puis le gel de la syntaxe" },
+      { texte: "Une collection de programmes anciens, relancée à chaque version" },
+      { texte: "Une description du langage où chaque règle renvoie à son test" },
+      { texte: "La libération des objets qui se désignent entre eux, pour les programmes qui durent" },
+    ],
+    difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants. Les archives Mac de la 0.4.0 manquent encore.",
+    criteres: [
+      { texte: "La grammaire fondamentale est stable et ses règles sont documentées", etat: "partie", constat: "La grammaire est publiée ; elle peut encore changer." },
+      { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "Leur liste n'est pas arrêtée." },
+      { texte: "La syntaxe est gelée pendant la préparation finale de la version 1", etat: "manque", constat: "Le gel commence quand la liste précédente est vide." },
+      { texte: "Chaque règle du langage a son test de conformité", etat: "partie", constat: "Les choix sont décrits, sans lien systématique avec un test." },
+      { texte: "Les fonctions de base donnent le bon résultat sur Windows, Linux et macOS", etat: "rempli", constat: "Vérifié sur les trois systèmes, NumPy compris." },
+      { texte: "Des tests de non-régression comparent chaque version à la précédente", etat: "partie", constat: "Les tests sont nombreux ; la collection de programmes anciens manque." },
+      { texte: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage", etat: "partie", constat: "La politique est écrite. Les programmes anciens qui la vérifieront manquent." },
+      { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
+      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows et Linux sont prêts ; archives Mac et signatures manquent." },
+      { texte: "Chacun peut vérifier une version publiée", etat: "partie", constat: "La fabrication est automatique ; les sommes de contrôle arrivent." },
+      { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public ; un seul ordinateur a été mesuré, sous Windows." },
+      { texte: "Les limites connues sont écrites", etat: "rempli", constat: "Voir « Venir de Python » et « Échanges et limites »." },
+    ],
+  },
+  {
+    id: "autonomie",
+    nom: "Autonomie",
+    titre: "Moins de dépendances, plus de maîtrise.",
+    texte: "Fichiers, données et dates se passent déjà de Python. Le réseau est le prochain besoin essentiel à couvrir.",
+    statut: "partiel",
+    raison: "Cinq modules fonctionnent sans Python. Le réseau, les programmes asynchrones et les bases de données en ont encore besoin.",
+    vision: "Feron doit répondre seul aux besoins courants. Les bibliothèques Python restent un choix, jamais une obligation.",
+    disponible: [
+      { texte: "Fichiers, JSON, CSV, dates, hasard et maths, sans Python", version: "0.4.0", lien: "/docs/bibliotheque" },
+      { texte: "Des paquets écrits en Feron, pris dans un dossier ou un dépôt Git", version: "0.4.0", lien: "/docs/paquets" },
+      { texte: "Les bibliothèques Python, quand un programme les demande", version: "0.3.0", lien: "/docs/python" },
+    ],
+    developpement: [
+      { texte: "Un client web, un service web et une base SQLite écrits en Feron. Tous trois emploient encore la bibliothèque standard de Python" },
+      { texte: "Validation, journal et lignes de commande : trois bibliothèques expérimentales" },
+      { texte: "Les arguments et les variables d'environnement, lus sans Python" },
+      { texte: "Un fichier de verrou, pour retrouver partout les mêmes paquets" },
+    ],
+    avenir: [
+      { texte: "Un module réseau qui ne démarre pas Python" },
+      { texte: "Les dates avec l'heure, les chemins de fichiers et les statistiques" },
+      { texte: "Les ensembles et la normalisation des accents" },
+    ],
+    difficultes: "Une adresse en https demande du chiffrement, et le noyau de Feron n'a aucune dépendance. Il faudra s'appuyer sur le système ou admettre une exception : ce choix n'est pas fait.",
+    criteres: [
+      { texte: "Fichiers, JSON, CSV, dates, hasard et maths marchent sans Python", etat: "rempli", constat: "Publié et testé dans la 0.4.0." },
+      { texte: "Un programme interroge un service web sans démarrer Python", etat: "manque", constat: "Le client web en développement passe par Python." },
+      { texte: "Textes, dates et fichiers couvrent les besoins courants", etat: "partie", constat: "Il manque l'heure dans les dates, les chemins et les ensembles." },
+      { texte: "Un projet s'installe à l'identique sur deux ordinateurs", etat: "partie", constat: "Le verrou est écrit, pas encore publié." },
+      { texte: "Chaque recours à Python est annoncé", etat: "rempli", constat: "La liste est dans la page Technologie." },
+    ],
+  },
+  {
+    id: "innovation",
+    nom: "Innovation",
+    titre: "Un moteur qui repousse ses limites.",
+    texte: "Feron sait déjà expliquer un résultat, suivre une formule et annuler une opération. Restent les types, la compilation et les tâches simultanées.",
+    statut: "partiel",
+    raison: "Trois capacités sont publiées. Le contrôle des types est à l'essai ; la compilation et le parallélisme n'ont pas commencé.",
+    vision: "Rendre un programme plus facile à comprendre et plus sûr, par le langage lui-même et non par un outil ajouté.",
+    disponible: [
+      { texte: "`pourquoi` explique d'où vient une valeur", version: "0.4.0", lien: "/docs/pourquoi" },
+      { texte: "`toujours` garde une formule à jour", version: "0.4.0", lien: "/docs/pourquoi" },
+      { texte: "`tout ou rien` rétablit la mémoire du programme si le bloc échoue", version: "0.4.0", lien: "/docs/pourquoi" },
+    ],
+    developpement: [
+      { texte: "Des contrats : `exige` avant un calcul, `garantit` après" },
+      { texte: "Le contrôle des types écrits, avant l'exécution et pour les seuls cas certains" },
+      { texte: "L'enregistrement d'une exécution, pour la rejouer à l'identique" },
+      { texte: "Une exécution limitée en nombre de tours. Ce n'est pas une protection contre un programme malveillant" },
+    ],
+    avenir: [
+      { texte: "Un code intermédiaire, plus compact que l'arbre parcouru aujourd'hui" },
+      { texte: "Des tâches propres à Feron, puis plusieurs cœurs. Aujourd'hui, Python orchestre les fonctions asynchrones" },
+    ],
+    difficultes: "Le moteur parcourt un arbre et partage ses valeurs sur un seul fil. Un code intermédiaire oblige à reprendre l'évaluateur et `pourquoi` ; plusieurs cœurs obligent à revoir la mémoire.",
+    criteres: [
+      { texte: "`pourquoi`, `toujours` et `tout ou rien` sont publiés, testés, avec leurs limites écrites", etat: "rempli", constat: "Depuis la 0.4.0." },
+      { texte: "Leur écriture fait partie de la syntaxe gelée pour la version 1", etat: "manque", constat: "Le gel n'a pas commencé." },
+      { texte: "Un type écrit et faux est signalé avant l'exécution, éléments de liste compris", etat: "partie", constat: "À l'essai pour les types simples, pas encore publié." },
+      { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Aucun prototype." },
+      { texte: "Deux calculs avancent sur deux cœurs sans abîmer leurs données", etat: "manque", constat: "Le moteur exécute une instruction à la fois." },
+      { texte: "Chaque nouveauté sert dans trois programmes d'auteurs différents", etat: "manque", constat: "Aucun retour extérieur à ce jour." },
+    ],
+  },
+  {
+    id: "ecosysteme",
+    nom: "Écosystème",
+    titre: "Un langage que chacun peut faire grandir.",
+    texte: "Construire les outils, les bibliothèques et les règles qui permettront à d'autres de participer.",
+    statut: "encours",
+    raison: "Les outils pour éditeurs sont écrits et testés, mais pas publiés. Personne d'autre que son créateur n'a encore contribué au dépôt.",
+    vision: "Un langage dure quand d'autres que son auteur peuvent l'employer, le corriger et l'étendre.",
+    disponible: [
+      { texte: "La commande `feron` : créer, exécuter, vérifier, installer", version: "0.4.0", lien: "/docs/commandes" },
+      { texte: "Le partage de paquets, sans catalogue", version: "0.4.0", lien: "/docs/paquets" },
+      { texte: "Le code du langage, de ses tests et du site", lien: DEPOT },
+    ],
+    developpement: [
+      { texte: "Un serveur de langage : erreurs, complétion, définitions, renommage" },
+      { texte: "Une extension VS Code qui s'en sert. Il reste à l'essayer dans un vrai VS Code" },
+      { texte: "La mise en forme et le lancement des tests, avec `feron formater` et `feron tester`" },
+      { texte: "Le guide de contribution, le code de conduite et le modèle pour proposer une évolution" },
+      { texte: "Deux applications complètes, qui servent d'exemples et d'essais" },
+    ],
+    avenir: [
+      { texte: "Un débogueur : points d'arrêt et exécution pas à pas" },
+      { texte: "Un catalogue de paquets, quand il y aura assez de paquets" },
+      { texte: "Un outil qui montre où un programme passe son temps" },
+    ],
+    difficultes: "Un paquet a les mêmes droits que le programme qui l'emploie, et rien ne signe son auteur. Des extensions branchées dans le moteur demanderaient des règles de sécurité : elles restent à l'étude.",
+    criteres: [
+      { texte: "Mise en forme, tests et serveur de langage sont publiés", etat: "partie", constat: "Écrits et testés, pas encore publiés." },
+      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Essayée avec un éditeur simulé." },
+      { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "manque", constat: "Pas commencé." },
+      { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Une seule application les emploie, dans le dépôt de Feron." },
+      { texte: "Les règles pour contribuer et proposer une évolution sont publiques", etat: "partie", constat: "Écrites, pas encore publiées." },
+      { texte: "Des projets utiles sont maintenus par d'autres que l'auteur du langage", etat: "manque", constat: "Aucun connu à ce jour." },
+    ],
+  },
+  {
+    id: "competition",
+    nom: "Compétition internationale",
+    titre: "Se mesurer par les résultats.",
+    texte: "Comparer Feron aux langages établis sur des domaines précis, et publier des preuves que chacun peut refaire.",
+    statut: "recherche",
+    raison: "Un premier relevé face à Python et JavaScript est publié. Aucun domaine où Feron se justifie par des chiffres n'est encore établi.",
+    vision: "Savoir où Feron est bon, où il doit progresser et où il ne faut pas le choisir. Un résultat défavorable se publie comme les autres.",
+    disponible: [
+      { texte: "Neuf programmes équivalents en Feron, Python et JavaScript, avec leur code", version: "0.4.0", lien: "/docs/mesures" },
+      { texte: "Quinze essais par programme, avec la dispersion et la mémoire", version: "0.4.0", lien: "/docs/mesures" },
+    ],
+    developpement: [{ texte: "Un outil qui compare deux versions de Feron et refuse des réponses différentes" }],
+    avenir: [
+      { texte: "Le même relevé sous Linux et macOS, puis sur d'autres ordinateurs" },
+      { texte: "Un vrai travail d'automatisation, le domaine visé en premier" },
+      { texte: "L'aide apportée par les messages d'erreur, mesurée avec des débutants" },
+      { texte: "Java, Go, C++ et Rust, comparés à part : ils compilent, Feron non" },
+    ],
+    difficultes: "Python passe devant sur les appels de fonction, les textes, les grandes quantités d'objets et le rapport de ventes ; Node.js, sur huit programmes sur neuf. La vitesse de calcul n'est pas un domaine où Feron peut prétendre gagner aujourd'hui.",
+    criteres: [
+      { texte: "Les programmes, le script et les résultats bruts sont publics", etat: "rempli", constat: "Pour les neuf programmes." },
+      { texte: "Les résultats défavorables sont publiés", etat: "rempli", constat: "Ils sont dans le même tableau que les autres." },
+      { texte: "Le relevé couvre trois systèmes et plusieurs ordinateurs", etat: "manque", constat: "Un ordinateur portable, sous Windows 11." },
+      { texte: "Chaque version est mesurée de la même façon", etat: "manque", constat: "Une seule version mesurée face aux autres langages." },
+      { texte: "Un domaine précis est comparé sur des programmes réels", etat: "partie", constat: "Un seul cas s'en approche : le rapport de ventes." },
+      { texte: "Dans un domaine au moins, les chiffres justifient de choisir Feron, et une autre personne les a retrouvés", etat: "manque", constat: "Pas démontré." },
+    ],
+  },
+];
+
+/** Ce qu'il faut avant de déclarer une génération terminée. */
+export const PASSAGES = [
+  ["Consolidation", "Rien", "Ses douze critères ouvrent la version 1."],
+  ["Autonomie", "La politique de compatibilité", "Un module fourni ne doit plus changer une fois adopté."],
+  ["Innovation", "La collection de programmes anciens et la libération des objets liés entre eux", "Sans elles, remplacer le moteur risque de casser des programmes sans qu'on le voie."],
+  ["Écosystème", "La version 1", "On ne demande pas à d'autres de bâtir sur un langage qui change."],
+  ["Compétition internationale", "La version 1 et des mesures sur trois systèmes", "Comparer un langage encore mouvant ne prouve rien de durable."],
+];
+
+/** Politique de compatibilité, résumée ; le texte complet est dans docs/PUBLICATION.md. */
+export const COMPATIBILITE = {
+  avant: [
+    "La grammaire fondamentale est stabilisée, et chaque règle est documentée.",
+    "Les changements incompatibles prévus sont terminés.",
+    "La syntaxe est gelée pendant la préparation finale. On ne corrige plus que des défauts.",
+    "Des tests de conformité et de non-régression valident chaque fonction.",
+  ],
+  promesse: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage.",
+  apres: [
+    "Une version 1.x peut ajouter, jamais casser.",
+    "Un changement incompatible attend une version majeure : 2.0, par exemple.",
+    "Une fonction dépréciée est annoncée, avec son remplacement et la façon de migrer.",
+    "Le numéro dit ce qui change : majeur pour une rupture, mineur pour un ajout, correctif pour une réparation.",
+  ],
+};
+
+/** Trois exigences qui valent pour chaque génération, plutôt qu'une sixième. */
+export const EXIGENCES = [
+  ["Fiabilité et sûreté", "Code « unsafe » interdit dans le noyau, tailles et profondeurs limitées, 90 000 programmes tirés au hasard", "Limiter la mémoire totale, libérer les objets liés entre eux"],
+  ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Compléter les archives Mac de la 0.4.0, signer les programmes"],
+  ["Qualité et reproductibilité", "Fabrication automatique, exemples du site exécutés, mesures publiées avec leurs données", "Publier les sommes de contrôle, mesurer ailleurs que sous Windows"],
+];
+
+const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/${chemin}`;
+
+/** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
+export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: VERSION,
+    generations: "Autonomie, Innovation, Écosystème",
+    apport: "`pourquoi`, `toujours`, `tout ou rien`, cinq modules sans Python, paquets, `feron verifier`",
+    tests: [
+      { titre: "les trois capacités", href: preuve(VERSION, "feron/tests/vivant.rs") },
+      { titre: "les modules", href: preuve(VERSION, "feron/tests/fournis.rs") },
+      { titre: "la vérification", href: preuve(VERSION, "feron/tests/verification.rs") },
+    ],
+  },
+  {
+    version: "0.3.0",
+    generations: "Consolidation, Autonomie",
+    apport: "Classes, modules, bibliothèques Python, installateur avec Python compris",
+    tests: [{ titre: "le langage", href: preuve("0.3.0", "feron/tests/nouveautes.rs") }],
+  },
+  { version: "0.2.0", generations: "Consolidation", apport: "Variables, boucles, fonctions, listes et dictionnaires" },
+  { version: "0.1.0", generations: "Consolidation", apport: "Expressions, console, interpréteur dans le navigateur" },
+];

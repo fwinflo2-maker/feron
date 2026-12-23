@@ -5,8 +5,8 @@
 //! deviennent des erreurs Feron, que `essayer` peut rattraper.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Essai, Expression, Instruction,
-    Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
+    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
@@ -30,6 +30,8 @@ pub(crate) const PLACE_MAX: usize = 100_000;
 pub(crate) const PLACE_MAX: usize = 4_000;
 /// Place prise par l'appel lui-même, en plus du corps de la fonction.
 const PLACE_APPEL: usize = 3;
+/// Au-delà de cette taille, en octets, le tampon des textes est rendu.
+const TAMPON_MAX: usize = 64 * 1024;
 
 /// Ce qui suit une instruction.
 pub(crate) enum Flux {
@@ -77,6 +79,8 @@ pub struct Evaluateur {
     /// Adresse sous laquelle il faut changer de pile ; 0 si `place` suffit.
     plancher: usize,
     recoltes: Vec<Recolte>,
+    /// Place où s'écrivent les textes formatés.
+    tampon: String,
     /// Erreurs traitées par les blocs `sauf` en cours.
     pub(crate) traitees: Vec<Erreur>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
@@ -110,6 +114,7 @@ impl Evaluateur {
             place: 0,
             plancher,
             recoltes: Vec::new(),
+            tampon: String::new(),
             traitees: Vec::new(),
             suivi: None,
         }
@@ -162,6 +167,9 @@ impl Evaluateur {
     /// Le pont, ou une erreur si le programme s'exécute sans Python.
     pub(crate) fn pont_requis(&self, quoi: &str, e: Etendue) -> Resultat<Rc<dyn Pont>> {
         self.pont().ok_or_else(|| {
+            if self.monde.isole {
+                return refus_isole(quoi, e);
+            }
             Erreur::nouvelle(Genre::Import, format!("{quoi} a besoin de Python"), e)
                 .avec_aide("tapez « feron python » pour savoir comment l'installer")
                 .into()
@@ -261,9 +269,69 @@ impl Evaluateur {
             Action::Essayer(essai) => return self.essayer(essai, i.etendue),
             Action::Avec(ressources, corps) => return self.avec(ressources, corps),
             Action::Recolter(a, b) => self.recolter(a, b.as_ref())?,
+            Action::Exiger(c) => self.exiger(c)?,
+            Action::Garantir(g) => return self.garantir(g, i.etendue),
             autre => self.definir(autre, i.etendue)?,
         }
         Ok(Flux::Suite)
+    }
+
+    #[inline(never)]
+    fn garantir(&mut self, g: &Garantie, e: Etendue) -> Resultat<Flux> {
+        let flux = self.bloc(&g.corps)?;
+        if self.monde.contrats {
+            let valeur = match &flux {
+                Flux::Retour(v) => v.clone(),
+                _ => Rien,
+            };
+            self.donner(&g.resultat, valeur, e)?;
+            for contrat in &g.contrats {
+                self.exiger(contrat)?;
+            }
+        }
+        Ok(flux)
+    }
+
+    fn exiger(&mut self, c: &Contrat) -> Resultat<()> {
+        if !self.monde.contrats || self.condition(&c.condition)? {
+            return Ok(());
+        }
+        let message = match &c.message {
+            Some(m) => {
+                let v = self.evaluer(m)?;
+                self.en_texte(&v, m.etendue)?
+            }
+            None => match (&*c.fonction, c.garantie) {
+                ("", _) => "cette condition n'est pas remplie".into(),
+                (nom, false) => format!("{nom}() exige une condition qui n'est pas remplie"),
+                (nom, true) => format!("{nom}() ne tient pas sa garantie"),
+            },
+        };
+        let mut noms = Vec::new();
+        c.condition.variables(&mut noms);
+        let mut valeurs = Vec::new();
+        for variable in noms {
+            let Ok(v) = self.lire(variable, c.condition.etendue) else {
+                continue;
+            };
+            let simple = !matches!(
+                v,
+                Valeur::Interne(_) | Valeur::Fonction(_) | Valeur::Classe(_) | Valeur::Module(_)
+            );
+            if simple && valeurs.len() < 4 {
+                let Ok(texte) = self.representation(&v) else {
+                    continue;
+                };
+                let court: String = texte.chars().take(60).collect();
+                let suite = if court.len() < texte.len() { "..." } else { "" };
+                valeurs.push(format!("{} = {court}{suite}", variable.nom));
+            }
+        }
+        let mut erreur = Erreur::nouvelle(Genre::Contrat, message, c.condition.etendue);
+        if !valeurs.is_empty() {
+            erreur = erreur.avec_aide(format!("ici, {}", valeurs.join(", ")));
+        }
+        Err(erreur.into())
     }
 
     /// Exécute un bloc choisi par une condition.
@@ -900,7 +968,36 @@ impl Evaluateur {
         Ok(())
     }
 
+    /// Valeur d'un nombre écrit dans le programme ou d'une variable ordinaire.
+    /// La moitié des expressions en sont : y répondre sur place évite l'appel
+    /// de la grande fonction récursive. `None` laisse les autres cas, et les
+    /// variables sans valeur, suivre le chemin général.
+    #[inline(always)]
+    fn feuille(&self, e: &Expression) -> Option<Valeur> {
+        let ordinaire = |v: &Option<Valeur>| match v {
+            None | Some(Valeur::Formule(_)) => None,
+            Some(v) => Some(v.clone()),
+        };
+        match &e.noeud {
+            Noeud::Entier(n) => Some(Entier(*n)),
+            Noeud::Nom(variable) if self.suivi.is_none() => match variable.adresse {
+                Adresse::Locale(rang) => ordinaire(&self.locales[self.base + rang]),
+                Adresse::Globale(rang) => ordinaire(&self.module.globales.borrow().valeurs[rang]),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    #[inline]
     pub(crate) fn evaluer(&mut self, e: &Expression) -> Resultat<Valeur> {
+        match self.feuille(e) {
+            Some(valeur) => Ok(valeur),
+            None => self.evaluer_noeud(e),
+        }
+    }
+
+    fn evaluer_noeud(&mut self, e: &Expression) -> Resultat<Valeur> {
         match &e.noeud {
             Noeud::Entier(n) => Ok(Entier(*n)),
             Noeud::Decimal(d) => Ok(Decimal(*d)),
@@ -1060,20 +1157,32 @@ impl Evaluateur {
         match noeud {
             Noeud::Points => Ok(Valeur::Points),
             Noeud::Format(morceaux) => {
-                let mut texte = String::new();
+                // Tout s'écrit dans un tampon gardé d'un texte à l'autre ; le
+                // résultat en est une copie à la bonne taille.
+                let mut texte = std::mem::take(&mut self.tampon);
+                texte.clear();
                 for morceau in morceaux {
                     match morceau {
                         Morceau::Texte(t) => texte.push_str(t),
                         Morceau::Valeur(expression, format) => {
                             let valeur = self.evaluer(expression)?;
-                            texte.push_str(&self.formater(&valeur, format, expression.etendue)?);
+                            let e = expression.etendue;
+                            if format.is_empty() {
+                                self.ajouter_texte(&mut texte, &valeur, e)?;
+                            } else {
+                                texte.push_str(&self.formater(&valeur, format, e)?);
+                            }
                         }
                     }
                     if texte.len() > crate::valeurs::TEXTE_MAX {
                         return Err(crate::operations::texte_trop_long(e).into());
                     }
                 }
-                Ok(Valeur::texte(texte))
+                let resultat = Valeur::texte(texte.as_str());
+                if texte.capacity() <= TAMPON_MAX {
+                    self.tampon = texte;
+                }
+                Ok(resultat)
             }
             Noeud::Tranche(bornes) => {
                 let mut valeurs = [Rien, Rien, Rien];
@@ -1473,6 +1582,17 @@ impl Evaluateur {
 
 /// Erreur pour un nom qui n'a de valeur nulle part, avec une correction
 /// cherchée parmi `noms`.
+/// Erreur d'un programme isolé qui veut sortir de son espace.
+pub(crate) fn refus_isole(quoi: &str, e: Etendue) -> Box<Erreur> {
+    Erreur::nouvelle(
+        Genre::Fichier,
+        format!("{quoi} est refusé en mode isolé"),
+        e,
+    )
+    .avec_aide("retirez l'option --isolé si vous avez confiance dans ce programme")
+    .into()
+}
+
 pub(crate) fn nom_inconnu<'a>(
     nom: &str,
     noms: impl Iterator<Item = &'a str>,

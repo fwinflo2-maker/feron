@@ -1,6 +1,6 @@
 # Grammaire de Feron
 
-Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
+Cette page décrit ce que Feron 0.4 accepte. La grammaire formelle est dans
 [grammaire.ebnf](grammaire.ebnf). La dernière partie liste les différences avec Python.
 
 ## Écriture d'un programme
@@ -11,7 +11,8 @@ Cette page décrit ce que Feron 0.3 accepte. La grammaire formelle est dans
 - Une instruction occupe une ligne. Elle ne peut continuer sur la suivante qu'entre
   parenthèses, crochets ou accolades, ou dans un texte entre triples guillemets.
 - `#` commence un commentaire.
-- `rien` seul sur sa ligne sert de bloc vide.
+- `rien` est une valeur, celle de `None`. Seule sur sa ligne, elle n'a aucun effet : elle sert
+  donc aussi de bloc vide.
 
 ### Mots-clés
 
@@ -87,6 +88,19 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 ### Erreurs
 
 Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
+
+### `exige` et `garantit` (expérimental)
+
+`exige condition, "message"` arrête la fonction si la condition est fausse.
+`garantit condition` s'écrit directement dans le corps d'une fonction et se vérifie
+quand elle renvoie sa valeur, que `résultat` désigne. L'erreur, de classe
+`ErreurContrat`, montre la valeur des noms de la condition. Une garantie n'est pas
+vérifiée si la fonction échoue.
+
+Ces mots restent des noms ordinaires : ils n'ont ce sens que devant un nom, un
+nombre, un texte ou `non`, en début d'instruction. `exige (a > b)` est donc un
+appel de fonction ; écrivez `exige a > b`. `FERON_CONTRATS=0` ignore tous les
+contrats.
 
 ## Priorité des opérateurs
 
@@ -225,7 +239,8 @@ Ordre de recherche : le dossier du programme, `paquets/` à côté du `paquets.t
 modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe avant le module fourni
 `dates`.
 
-Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`. Dans le
+Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
+`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur). Dans le
 navigateur, `fichiers` signale une erreur.
 
 Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`
@@ -259,10 +274,10 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 | Python | Feron |
 | --- | --- |
 | `x not in l` | `non x dans l` |
-| `x is None` | `x == rien` |
+| `None`, `x is None` | `rien`, `x == rien` |
 | `raise Exception("…")` | `échouer("…")` |
 | `lambda x: x + 1` | `fonction(x): x + 1` |
-| `pass` | `rien` |
+| `pass` | `rien`, seul sur sa ligne |
 | `"a" "b"` | `"a" + "b"` |
 | `"\x41"`, `"\u0041"` | `"\u{41}"` |
 | `0x1f`, `0b101` | `31`, `5` |

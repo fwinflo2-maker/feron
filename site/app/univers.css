@@ -1,0 +1,78 @@
+/* Découvrir, Technologie, Construire : trois pages d'orientation, sur la charte du site. */
+.univers h2 { font-size: clamp(1.45rem, 2.6vw, 2rem); }
+.univers .chapeau { max-width: 40em; }
+.univers .chapeau + .actions { margin-top: 0; }
+.univers > .section { margin-top: clamp(64px, 8vw, 104px); }
+.suite-univers { margin-top: clamp(64px, 8vw, 104px); scroll-margin-top: 90px; }
+.suite-univers > p { margin-top: 14px; max-width: 42em; color: var(--texte); }
+
+/* L'état d'un chantier. La braise signale, comme partout, ce qui est en cours. */
+.etat { display: inline-flex; align-items: center; gap: 8px; font: 650 13.5px/1.4 var(--titres); white-space: nowrap; color: var(--marine); }
+.etat::before { content: ""; flex: none; width: 11px; height: 11px; border: 2px solid var(--marque); border-radius: 50%; background: var(--fond); }
+.etat[data-etat="operationnel"] { --marque: var(--bleu); --fond: var(--bleu); }
+.etat[data-etat="developpement"] { --marque: var(--braise); --fond: linear-gradient(90deg, var(--braise) 50%, transparent 50%); }
+.etat[data-etat="etude"] { --marque: #5b7299; --fond: transparent; }
+.etat[data-etat="non-planifie"] { --fond: linear-gradient(#5b7299, #5b7299) center / 100% 2px no-repeat; color: var(--texte); }
+.etat[data-etat="non-planifie"]::before { border-color: transparent; border-width: 2px 0; }
+
+.etats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 28px; padding: 22px 24px; border-radius: 14px; background: var(--voile); }
+.etats dd { margin: 6px 0 0; font-size: 15px; line-height: 1.5; color: var(--texte); }
+
+.axes { margin-top: clamp(32px, 4vw, 48px); }
+.axes > section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: 12px clamp(28px, 5vw, 72px); padding-block: clamp(28px, 3.4vw, 40px); border-top: 1px solid var(--ligne); scroll-margin-top: 80px; }
+.axe-tete .etat { margin-top: 12px; }
+.axe-corps > p { max-width: 42em; color: var(--texte); }
+.axe-corps h3 { margin-top: 20px; font-size: 1rem; }
+.axe-corps ul { display: grid; gap: 8px; margin-top: 8px; padding: 0; list-style: none; }
+.axe-corps li { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr); gap: 16px; align-items: baseline; font-size: 16px; line-height: 1.55; color: var(--texte); }
+.axe-corps ul + p { margin-top: 16px; }
+
+.autonomie { gap: 40px clamp(32px, 6vw, 88px); }
+.autonomie ul { margin-top: 14px; padding: 0; list-style: none; }
+.autonomie li { padding-block: 12px; border-top: 1px solid #2b3f68; color: #d6e0ee; }
+
+.idees { display: grid; gap: clamp(40px, 5vw, 64px); margin-top: clamp(40px, 5vw, 64px); }
+.idees > section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px clamp(28px, 5vw, 72px); align-items: center; }
+.idees p { margin-top: 12px; color: var(--texte); }
+.univers .idees + p { margin: 32px 0 0; }
+
+.portes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(28px, 5vw, 72px); margin-top: 24px; padding: 0; list-style: none; }
+.portes li { padding-block: 20px; border-top: 1px solid var(--ligne); }
+.portes a { font: 650 1.15rem/1.4 var(--titres); }
+.portes p { margin-top: 4px; color: var(--texte); }
+.portes-liens { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-top: 16px; padding: 0; list-style: none; }
+.portes-liens a { display: inline-block; padding-block: 8px; font: 600 16px/1.4 var(--titres); }
+
+.gestes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 28px; margin-top: clamp(56px, 7vw, 88px); }
+.gestes > section { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 12px; }
+.gestes p { color: var(--texte); }
+
+.outils th[scope="row"] { min-width: 11rem; font: 650 15.5px/1.5 var(--titres); }
+
+.etapes-outils { margin-top: 28px; padding: 0; list-style: none; counter-reset: etape; }
+.etapes-outils li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.7fr) minmax(0, 1.2fr); gap: 10px clamp(20px, 3vw, 44px); padding-block: 26px; border-top: 1px solid var(--ligne); counter-increment: etape; }
+.etapes-outils h3::before { content: counter(etape) ". "; }
+.etapes-outils p { color: var(--texte); font-size: 16px; }
+.etapes-outils .etat { margin-top: 8px; }
+.etape-raison { margin-top: 8px; }
+.etape-critere strong { display: block; color: var(--bleu); font: 650 15px/1.6 var(--titres); }
+
+@media (max-width: 960px) {
+  .etats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .axes > section, .idees > section, .etapes-outils li { grid-template-columns: minmax(0, 1fr); }
+  .gestes { grid-template-columns: minmax(0, 1fr); }
+  .gestes > section { display: block; }
+  .gestes > section > * + * { margin-top: 12px; }
+}
+@media (max-width: 600px) {
+  .etats, .portes { grid-template-columns: minmax(0, 1fr); }
+  .axe-corps li { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  /* Sur téléphone, chaque outil devient une fiche : rien ne se cache hors de l'écran. */
+  .outils table, .outils tbody { display: block; }
+  .outils thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .outils tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding-block: 14px; border-bottom: 1px solid var(--ligne); }
+  .outils tbody th, .outils td { padding: 0; border: 0; }
+  .outils th[scope="row"] { min-width: 0; }
+  .outils td:last-child { flex-basis: 100%; }
+  .outils td code { white-space: normal; }
+}

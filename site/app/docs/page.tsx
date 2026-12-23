@@ -13,8 +13,8 @@ export default function Presentation() {
     <>
       <h1>Documentation de Feron</h1>
       <p className="chapo">
-        Feron est un langage de programmation dont les mots-clés sont en français. Sa syntaxe suit celle de Python, son
-        interpréteur est écrit en Rust et il utilise les bibliothèques Python. Cette documentation décrit la version{" "}
+        Feron est un langage de programmation en français, exécuté par son propre interpréteur, écrit en Rust. Sa syntaxe est
+        proche de celle de Python, dont il sait aussi employer les bibliothèques. Cette documentation décrit la version{" "}
         {VERSION}.
       </p>
       <Essai>{`classe Élève:
@@ -74,6 +74,10 @@ pour élève dans classe_de_sixième:
         <li>
           Des <Link href="/docs/exceptions">erreurs</Link> que l'on rattrape par genre, et des messages qui montrent la
           ligne, la colonne et une correction.
+        </li>
+        <li>
+          Trois instructions propres à Feron : <Link href="/docs/pourquoi">expliquer une valeur, garder une formule à
+          jour, annuler une opération ratée</Link>.
         </li>
         <li>
           Des <Link href="/docs/modules">modules</Link>, pour répartir un programme dans plusieurs fichiers.

@@ -1,151 +1,781 @@
 {
+  "date": "2026-12-22",
   "machine": "un ordinateur portable Intel Core i5-4300U, 8 Go de mémoire",
-  "systeme": "Windows 11",
-  "feron": "Feron 0.3.0",
-  "python": "Python 3.13.18",
-  "essais": 18,
+  "systeme": "Windows-11-10.0.26300-SP0",
+  "processeur": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
+  "fils": 4,
+  "versions": {
+    "feron": "Feron 0.4.0",
+    "python": "Python 3.13.17",
+    "node": "Node.js 26.15.0"
+  },
+  "essais": 15,
   "unites": {
     "temps": "millisecondes",
     "memoire": "mébioctets"
   },
-  "series": [
-    {
-      "systeme": "Windows-11-10.0.26300-SP0",
-      "processeur": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
-      "feron": "Feron 0.3.0",
-      "python": "Python 3.13.18",
-      "essais": 9,
-      "programmes": {
-        "bonjour": {
-          "feron": {
-            "mediane": 43.3,
-            "minimum": 38,
-            "memoire": 4.9
-          },
-          "python": {
-            "mediane": 80.7,
-            "minimum": 73.8,
-            "memoire": 11.2
-          }
-        },
-        "boucle": {
-          "feron": {
-            "mediane": 583.1,
-            "minimum": 553.8,
-            "memoire": 4.9
-          },
-          "python": {
-            "mediane": 864.4,
-            "minimum": 671.2,
-            "memoire": 11.2
-          }
-        },
-        "fibonacci": {
-          "feron": {
-            "mediane": 387.6,
-            "minimum": 246,
-            "memoire": 5
-          },
-          "python": {
-            "mediane": 243,
-            "minimum": 142.7,
-            "memoire": 11.3
-          }
-        },
-        "premiers": {
-          "feron": {
-            "mediane": 784.9,
-            "minimum": 363.8,
-            "memoire": 14.1
-          },
-          "python": {
-            "mediane": 1652.9,
-            "minimum": 518.6,
-            "memoire": 16
-          }
-        },
-        "textes": {
-          "feron": {
-            "mediane": 2449.5,
-            "minimum": 1096.7,
-            "memoire": 5.1
-          },
-          "python": {
-            "mediane": 1919.2,
-            "minimum": 819.9,
-            "memoire": 11.4
-          }
-        }
+  "programmes": {
+    "bonjour": {
+      "feron": {
+        "mediane": 45.0,
+        "minimum": 34.0,
+        "quartiles": [
+          40.9,
+          47.4
+        ],
+        "memoire": 4.9,
+        "essais": [
+          38.9,
+          62.7,
+          35.0,
+          50.5,
+          48.2,
+          45.2,
+          34.0,
+          36.4,
+          46.5,
+          45.0,
+          45.6,
+          44.0,
+          57.7,
+          43.9,
+          42.9
+        ]
+      },
+      "python": {
+        "mediane": 116.1,
+        "minimum": 96.6,
+        "quartiles": [
+          103.0,
+          121.2
+        ],
+        "memoire": 11.2,
+        "essais": [
+          104.1,
+          116.1,
+          116.2,
+          103.4,
+          108.7,
+          122.1,
+          120.3,
+          100.1,
+          125.7,
+          102.6,
+          96.6,
+          185.4,
+          102.5,
+          126.3,
+          118.1
+        ]
+      },
+      "node": {
+        "mediane": 156.4,
+        "minimum": 131.1,
+        "quartiles": [
+          146.9,
+          201.8
+        ],
+        "memoire": 52.9,
+        "essais": [
+          131.1,
+          154.1,
+          146.4,
+          223.5,
+          312.4,
+          156.4,
+          191.7,
+          180.6,
+          137.2,
+          143.1,
+          211.8,
+          147.4,
+          190.1,
+          233.6,
+          152.0
+        ]
       }
     },
-    {
-      "systeme": "Windows-11-10.0.26300-SP0",
-      "processeur": "Intel64 Family 6 Model 69 Stepping 1, GenuineIntel",
-      "feron": "Feron 0.3.0",
-      "python": "Python 3.13.18",
-      "essais": 9,
-      "programmes": {
-        "bonjour": {
-          "feron": {
-            "mediane": 45.9,
-            "minimum": 36.1,
-            "memoire": 4.9
-          },
-          "python": {
-            "mediane": 139.2,
-            "minimum": 99.1,
-            "memoire": 11.2
-          }
-        },
-        "boucle": {
-          "feron": {
-            "mediane": 697.6,
-            "minimum": 654.7,
-            "memoire": 4.9
-          },
-          "python": {
-            "mediane": 863.1,
-            "minimum": 796.9,
-            "memoire": 11.2
-          }
-        },
-        "fibonacci": {
-          "feron": {
-            "mediane": 272.4,
-            "minimum": 239.8,
-            "memoire": 5
-          },
-          "python": {
-            "mediane": 176.7,
-            "minimum": 162.9,
-            "memoire": 11.3
-          }
-        },
-        "premiers": {
-          "feron": {
-            "mediane": 409.8,
-            "minimum": 352.9,
-            "memoire": 14.1
-          },
-          "python": {
-            "mediane": 607.7,
-            "minimum": 420,
-            "memoire": 16
-          }
-        },
-        "textes": {
-          "feron": {
-            "mediane": 1039.3,
-            "minimum": 880.2,
-            "memoire": 5.1
-          },
-          "python": {
-            "mediane": 793.1,
-            "minimum": 646.8,
-            "memoire": 11.4
-          }
-        }
+    "boucle": {
+      "feron": {
+        "mediane": 820.2,
+        "minimum": 661.0,
+        "quartiles": [
+          702.1,
+          832.2
+        ],
+        "memoire": 5.0,
+        "essais": [
+          775.1,
+          827.9,
+          822.7,
+          820.2,
+          886.3,
+          749.0,
+          1043.9,
+          835.8,
+          828.6,
+          849.5,
+          710.2,
+          694.0,
+          669.0,
+          670.5,
+          661.0
+        ]
+      },
+      "python": {
+        "mediane": 1075.7,
+        "minimum": 801.2,
+        "quartiles": [
+          922.7,
+          1131.5
+        ],
+        "memoire": 11.3,
+        "essais": [
+          965.3,
+          1075.7,
+          1898.6,
+          1102.2,
+          1390.6,
+          1496.7,
+          1045.0,
+          1057.9,
+          1080.3,
+          1160.8,
+          880.1,
+          801.2,
+          835.9,
+          872.1,
+          1082.2
+        ]
+      },
+      "node": {
+        "mediane": 197.1,
+        "minimum": 172.3,
+        "quartiles": [
+          185.3,
+          235.1
+        ],
+        "memoire": 54.9,
+        "essais": [
+          188.3,
+          177.6,
+          266.4,
+          182.2,
+          241.1,
+          229.1,
+          225.3,
+          252.4,
+          206.0,
+          495.5,
+          194.5,
+          176.6,
+          197.0,
+          172.3,
+          197.1
+        ]
+      }
+    },
+    "decimaux": {
+      "feron": {
+        "mediane": 556.5,
+        "minimum": 521.4,
+        "quartiles": [
+          538.4,
+          648.3
+        ],
+        "memoire": 5.1,
+        "essais": [
+          572.3,
+          556.5,
+          533.6,
+          628.2,
+          891.0,
+          669.6,
+          539.5,
+          521.4,
+          540.7,
+          537.3,
+          568.1,
+          778.2,
+          668.3,
+          548.4,
+          535.6
+        ]
+      },
+      "python": {
+        "mediane": 587.9,
+        "minimum": 481.4,
+        "quartiles": [
+          553.3,
+          670.0
+        ],
+        "memoire": 11.3,
+        "essais": [
+          820.7,
+          550.8,
+          726.6,
+          564.4,
+          590.9,
+          912.6,
+          512.1,
+          555.8,
+          481.4,
+          587.9,
+          628.0,
+          653.3,
+          564.5,
+          686.8,
+          516.4
+        ]
+      },
+      "node": {
+        "mediane": 178.6,
+        "minimum": 144.3,
+        "quartiles": [
+          173.3,
+          184.1
+        ],
+        "memoire": 53.8,
+        "essais": [
+          183.5,
+          177.0,
+          184.8,
+          177.8,
+          280.1,
+          172.9,
+          187.2,
+          180.7,
+          144.3,
+          213.3,
+          173.8,
+          155.9,
+          179.7,
+          178.6,
+          161.8
+        ]
+      }
+    },
+    "premiers": {
+      "feron": {
+        "mediane": 410.9,
+        "minimum": 387.5,
+        "quartiles": [
+          399.3,
+          443.3
+        ],
+        "memoire": 14.1,
+        "essais": [
+          448.4,
+          461.8,
+          397.2,
+          435.4,
+          390.9,
+          405.8,
+          387.5,
+          401.4,
+          425.0,
+          557.4,
+          473.0,
+          389.4,
+          410.9,
+          409.1,
+          438.3
+        ]
+      },
+      "python": {
+        "mediane": 466.6,
+        "minimum": 399.9,
+        "quartiles": [
+          433.0,
+          526.8
+        ],
+        "memoire": 15.9,
+        "essais": [
+          466.6,
+          441.0,
+          418.5,
+          471.4,
+          452.1,
+          427.0,
+          438.8,
+          534.5,
+          519.1,
+          513.2,
+          549.3,
+          765.2,
+          427.3,
+          399.9,
+          648.6
+        ]
+      },
+      "node": {
+        "mediane": 215.7,
+        "minimum": 188.2,
+        "quartiles": [
+          195.5,
+          240.4
+        ],
+        "memoire": 57.6,
+        "essais": [
+          215.2,
+          242.4,
+          197.2,
+          193.8,
+          189.2,
+          212.9,
+          346.9,
+          246.3,
+          238.3,
+          215.7,
+          264.5,
+          235.4,
+          188.2,
+          217.6,
+          191.6
+        ]
+      }
+    },
+    "fibonacci": {
+      "feron": {
+        "mediane": 293.8,
+        "minimum": 272.7,
+        "quartiles": [
+          288.9,
+          301.0
+        ],
+        "memoire": 5.0,
+        "essais": [
+          278.3,
+          296.8,
+          288.1,
+          289.8,
+          272.7,
+          293.8,
+          303.4,
+          352.7,
+          292.1,
+          411.9,
+          294.0,
+          276.3,
+          290.4,
+          298.7,
+          307.1
+        ]
+      },
+      "python": {
+        "mediane": 194.7,
+        "minimum": 174.8,
+        "quartiles": [
+          188.6,
+          208.1
+        ],
+        "memoire": 11.3,
+        "essais": [
+          205.9,
+          217.4,
+          185.6,
+          191.5,
+          193.4,
+          186.1,
+          194.7,
+          208.0,
+          176.2,
+          248.7,
+          217.2,
+          191.2,
+          208.1,
+          208.0,
+          174.8
+        ]
+      },
+      "node": {
+        "mediane": 176.4,
+        "minimum": 158.6,
+        "quartiles": [
+          166.7,
+          183.6
+        ],
+        "memoire": 53.1,
+        "essais": [
+          185.6,
+          179.7,
+          161.4,
+          168.5,
+          170.7,
+          182.8,
+          194.3,
+          169.7,
+          158.6,
+          207.2,
+          180.5,
+          184.5,
+          162.8,
+          176.4,
+          164.9
+        ]
+      }
+    },
+    "textes": {
+      "feron": {
+        "mediane": 832.9,
+        "minimum": 766.0,
+        "quartiles": [
+          809.0,
+          878.3
+        ],
+        "memoire": 5.2,
+        "essais": [
+          840.2,
+          920.8,
+          832.9,
+          811.9,
+          766.0,
+          863.6,
+          780.9,
+          842.3,
+          829.7,
+          893.0,
+          1000.7,
+          781.9,
+          980.8,
+          832.5,
+          806.2
+        ]
+      },
+      "python": {
+        "mediane": 689.6,
+        "minimum": 608.9,
+        "quartiles": [
+          663.9,
+          833.4
+        ],
+        "memoire": 11.4,
+        "essais": [
+          664.1,
+          689.6,
+          804.5,
+          699.1,
+          633.0,
+          862.3,
+          874.8,
+          1010.7,
+          663.7,
+          1026.1,
+          672.7,
+          665.3,
+          608.9,
+          795.9,
+          652.9
+        ]
+      },
+      "node": {
+        "mediane": 280.3,
+        "minimum": 250.4,
+        "quartiles": [
+          271.5,
+          303.0
+        ],
+        "memoire": 54.9,
+        "essais": [
+          321.6,
+          308.4,
+          280.3,
+          280.0,
+          250.4,
+          285.0,
+          257.9,
+          297.4,
+          278.4,
+          356.6,
+          297.6,
+          271.1,
+          271.4,
+          271.6,
+          376.6
+        ]
+      }
+    },
+    "grouper": {
+      "feron": {
+        "mediane": 558.8,
+        "minimum": 512.9,
+        "quartiles": [
+          538.3,
+          694.3
+        ],
+        "memoire": 24.4,
+        "essais": [
+          671.0,
+          542.5,
+          746.0,
+          903.9,
+          577.1,
+          830.7,
+          558.8,
+          666.1,
+          539.0,
+          552.0,
+          717.6,
+          537.5,
+          520.2,
+          521.5,
+          512.9
+        ]
+      },
+      "python": {
+        "mediane": 505.5,
+        "minimum": 474.4,
+        "quartiles": [
+          478.5,
+          519.7
+        ],
+        "memoire": 28.3,
+        "essais": [
+          479.6,
+          514.3,
+          514.6,
+          475.9,
+          474.4,
+          513.3,
+          505.5,
+          524.7,
+          549.1,
+          596.1,
+          702.5,
+          492.1,
+          477.4,
+          494.3,
+          477.3
+        ]
+      },
+      "node": {
+        "mediane": 378.1,
+        "minimum": 318.3,
+        "quartiles": [
+          358.6,
+          392.4
+        ],
+        "memoire": 77.9,
+        "essais": [
+          374.7,
+          383.7,
+          359.1,
+          452.0,
+          449.4,
+          378.1,
+          445.7,
+          371.3,
+          318.3,
+          391.4,
+          393.5,
+          358.1,
+          344.9,
+          378.9,
+          339.8
+        ]
+      }
+    },
+    "memoire": {
+      "feron": {
+        "mediane": 502.1,
+        "minimum": 473.7,
+        "quartiles": [
+          488.8,
+          542.0
+        ],
+        "memoire": 81.5,
+        "essais": [
+          525.9,
+          520.0,
+          612.3,
+          491.9,
+          491.3,
+          498.8,
+          502.1,
+          473.7,
+          789.8,
+          558.2,
+          485.0,
+          486.4,
+          510.7,
+          473.8,
+          619.3
+        ]
+      },
+      "python": {
+        "mediane": 328.4,
+        "minimum": 306.6,
+        "quartiles": [
+          318.4,
+          337.2
+        ],
+        "memoire": 61.2,
+        "essais": [
+          384.7,
+          323.8,
+          339.6,
+          330.6,
+          316.7,
+          306.6,
+          328.4,
+          334.8,
+          330.8,
+          349.3,
+          321.3,
+          347.0,
+          317.4,
+          308.3,
+          319.4
+        ]
+      },
+      "node": {
+        "mediane": 256.5,
+        "minimum": 225.1,
+        "quartiles": [
+          247.6,
+          268.0
+        ],
+        "memoire": 93.6,
+        "essais": [
+          255.1,
+          256.5,
+          256.8,
+          245.9,
+          249.4,
+          241.3,
+          268.9,
+          290.3,
+          267.1,
+          240.3,
+          249.7,
+          225.1,
+          276.7,
+          276.5,
+          260.4
+        ]
+      }
+    },
+    "rapport": {
+      "feron": {
+        "mediane": 524.9,
+        "minimum": 493.8,
+        "quartiles": [
+          519.2,
+          534.9
+        ],
+        "memoire": 11.1,
+        "essais": [
+          493.8,
+          543.4,
+          534.3,
+          559.0,
+          534.2,
+          535.5,
+          523.6,
+          519.5,
+          524.5,
+          539.1,
+          526.2,
+          524.9,
+          517.6,
+          512.8,
+          518.9
+        ]
+      },
+      "python": {
+        "mediane": 330.7,
+        "minimum": 304.5,
+        "quartiles": [
+          319.7,
+          339.4
+        ],
+        "memoire": 16.7,
+        "essais": [
+          337.2,
+          337.2,
+          305.9,
+          341.5,
+          336.3,
+          512.8,
+          375.7,
+          373.2,
+          321.9,
+          317.8,
+          330.7,
+          321.6,
+          328.9,
+          304.5,
+          307.0
+        ]
+      },
+      "node": {
+        "mediane": 344.5,
+        "minimum": 295.3,
+        "quartiles": [
+          335.0,
+          348.6
+        ],
+        "memoire": 80.9,
+        "essais": [
+          395.8,
+          328.3,
+          370.0,
+          295.3,
+          344.2,
+          345.1,
+          345.3,
+          341.8,
+          345.9,
+          317.8,
+          351.3,
+          344.5,
+          315.4,
+          378.9,
+          341.7
+        ]
       }
     }
-  ]
+  },
+  "agites": [
+    "bonjour (python)",
+    "bonjour (node)",
+    "boucle (feron)",
+    "boucle (python)",
+    "boucle (node)",
+    "decimaux (feron)",
+    "decimaux (python)",
+    "premiers (python)",
+    "premiers (node)",
+    "textes (python)",
+    "grouper (feron)"
+  ],
+  "empreintes": {
+    "bonjour.feron": "f76eb15a6bd653f5c5be0dbddb321097b10cc36f9c9eba0963a3445ae5cebe77",
+    "bonjour.py": "ec2d311102fb3cea60a627b953bfbe5e5e622dcd41a65d3358150b41930624bf",
+    "bonjour.js": "f76743503837e74133b982d3067fc7c1ce9c5b08928453cf70b9ece408e6de99",
+    "boucle.feron": "8bb9f4057ca3f6bfbc12bc5a74348ef34f711baf42110e1466d0251843f7a54c",
+    "boucle.py": "9ceca0617cf15f4bf7259b1534c0e598f2f16f24bfc37adbe5bf2065505178a9",
+    "boucle.js": "bc051803a819a40279700224a6258994294acbd09f8d64a6d996036769c02048",
+    "decimaux.feron": "1f513d99daa08ba612a548fd3bad9ac4896608ac22997bd2abe78a8caceafd7e",
+    "decimaux.py": "ff169bcd3f1ba4e73e60b57195a29695d785307e8923b997726ece99f8482d37",
+    "decimaux.js": "06aeb04e6effef8b8ab45a44999ef9b9ba448bfab613a5ed4687db28780d1005",
+    "premiers.feron": "dcca9697dc3daacf9b86521054622c4e7baada8be701ec63b25b0cd208d84b0c",
+    "premiers.py": "019559e797b253d41d202ba442322e6cb8030a76e37f7aa276ffdb30e1a5f1af",
+    "premiers.js": "5f7d4b99e5b5580ab45fbf86deb49b6e21f516bf204ab89bc0d57d05bb6817d5",
+    "fibonacci.feron": "d6c5e222b57c8dadc8bd18adac1bea4b6e7cd4962ab335ab7cf893e2ba578bde",
+    "fibonacci.py": "cee8b387aa6e8c33170e80b42473036d1a0b53f09380abc5395c99fb78bf91f0",
+    "fibonacci.js": "e0f02d6a587526413f6d31258f1d97c1b331e1a0246f764753fcc5b71fc6732f",
+    "textes.feron": "16bf40234ec869f03d1342ebb994508a73023dff692bf05f0b0b450698167f9c",
+    "textes.py": "90749cdd9cc1ce9ca10552aab942f816db5ca53bc3e1c0c9f094b754d8aa58f0",
+    "textes.js": "88f103648bacb65b211e90e4788c926d850a827dbfc8c294b15553483917e44e",
+    "grouper.feron": "1aa42198730ff289ced1dd894b6e981c6d0ca6a312d86b203f6a90d67d51cb2f",
+    "grouper.py": "cfe66c137dc2b9f858bd5af68d6dcb67258be8d153099d5f399e300ff928fbf3",
+    "grouper.js": "e4338d05d0c3a6e10d9cab692159d4415240a3bd3003423da33f8e216b1c9d6b",
+    "memoire.feron": "9bdea37eda698e361b19e772f5a7a72a93c858e8981590335487187d5f5b5ba3",
+    "memoire.py": "6246d344b6ee124634500a7126b946dc6c7984964f1053d18ad0def5ba95ef5e",
+    "memoire.js": "122b8d10b6634b761fe8311fcf499517d1b4217b3ce6f8c0f76012a3b4ecdeff",
+    "rapport.feron": "1be15ee1c94cad84d29c31b890002c4a5356b6428bc108b8ba9505dcd69b2939",
+    "rapport.py": "8c4a6f4155c0d0ffef83203160db5e1daf04c3b385ddeaaf5e810e6ab3bb6999",
+    "rapport.js": "910d498391bdd70e5f90f08ac18bb6009b1506ce08d9cb35b767c3a61fe87dcd"
+  }
 }

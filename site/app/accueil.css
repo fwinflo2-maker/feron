@@ -254,17 +254,25 @@
 .avenir a { color: #9fd8ec; }
 .avenir-tete h2 { font-size: clamp(2.4rem, 6.4vw, 5.6rem); line-height: 1; }
 .avenir-tete p { margin-top: 24px; max-width: 36em; font-size: 1.12rem; }
-.generations { margin-top: clamp(40px, 5vw, 72px); padding: 0; list-style: none; }
-.generations li { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px clamp(28px, 5vw, 80px); align-items: center; padding-block: clamp(20px, 2.4vw, 34px); border-top: 1px solid #223a63; }
+.generations { margin-top: clamp(40px, 5vw, 72px); padding: 0; list-style: none; counter-reset: generation; }
+.generations li { counter-increment: generation; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 10px clamp(28px, 5vw, 80px); align-items: center; padding-block: clamp(20px, 2.4vw, 34px); border-top: 1px solid #223a63; }
 .generations h3 { font-weight: 800; font-size: clamp(2.1rem, 5.6vw, 5rem); line-height: 1.02; letter-spacing: -.035em; color: var(--nuit); -webkit-text-stroke: 3px #5b86bd; paint-order: stroke fill; overflow-wrap: break-word; }
-.generations [data-encours] h3 { color: transparent; -webkit-text-stroke: 0; background: linear-gradient(100deg, #ffd9a8, var(--braise-vive) 35%, var(--braise)); background-clip: text; -webkit-background-clip: text; }
+/* Le numéro, à l'échelle du texte : le nom reste la vedette. */
+.generations h3::before { content: counter(generation); display: block; margin-bottom: 10px; font: 700 1.05rem/1 var(--titres); letter-spacing: 0; color: #8fa6c9; -webkit-text-stroke: 0; -webkit-text-fill-color: #8fa6c9; }
+/* Le dégradé s'arrête au bord de la boîte : il faut de la place sous la ligne pour le « y ». */
+.generations li[data-statut="encours"] h3 { padding-bottom: .14em; }
+/* Partiellement réalisé : le métal a refroidi dans le moule, il n'est plus vide. */
+.generations [data-statut="partiel"] h3 { color: #a9c6e8; -webkit-text-stroke: 0; }
+.generations li[data-statut="encours"] h3 { color: transparent; -webkit-text-stroke: 0; background: linear-gradient(100deg, #ffd9a8, var(--braise-vive) 35%, var(--braise)); background-clip: text; -webkit-background-clip: text; }
 .generations strong { color: #fff; }
-.generations .critere { margin-top: 6px; font: 600 14.5px/1.5 var(--titres); color: #8fa6c9; }
-.generations [data-encours] .critere { color: var(--braise-vive); }
+.generations .critere { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; margin-top: 6px; font: 600 14.5px/1.5 var(--titres); }
+.generations .critere a { padding-block: 8px; }
+.generations .statut { --marque: #a9c6e8; color: #dbe7f5; }
+.generations .statut[data-statut="encours"] { --marque: var(--braise-vive); color: var(--braise-vive); }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     /* Le métal se verse dans le premier nom à mesure qu'il monte à l'écran. */
-    .generations [data-encours] h3 { background: linear-gradient(100deg, #ffd9a8, var(--braise-vive) 22%, var(--braise) 48%, #27406b 52%) 0 0 / 210% 100%; background-clip: text; -webkit-background-clip: text; animation: couler linear both; animation-timeline: view(); animation-range: entry 60% cover 45%; }
+    .generations li[data-statut="encours"] h3 { background: linear-gradient(100deg, #ffd9a8, var(--braise-vive) 22%, var(--braise) 48%, #27406b 52%) 0 0 / 210% 100%; background-clip: text; -webkit-background-clip: text; animation: couler linear both; animation-timeline: view(); animation-range: entry 60% cover 45%; }
   }
 }
 @keyframes couler { from { background-position: 100% 0; } to { background-position: 0 0; } }

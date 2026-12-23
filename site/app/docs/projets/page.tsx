@@ -73,6 +73,7 @@ feron principal.feron`}</Code>
           celui du dossier <code>.venv</code> du projet, ou d'un dossier parent ;
         </li>
         <li>l'environnement Python actif dans le terminal ;</li>
+        <li>le Python fourni avec Feron, si vous l'avez téléchargé ;</li>
         <li>le Python installé sur l'ordinateur.</li>
       </ol>
       <p>

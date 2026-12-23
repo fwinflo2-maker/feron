@@ -40,8 +40,29 @@ pub enum Action {
     Importer(Vec<Importation>),
     /// `depuis module importer nom comme autre`
     Depuis(Rc<str>, Vec<(Rc<str>, Variable)>),
+    /// `exige condition, "message"`
+    Exiger(Contrat),
+    /// Corps d'une fonction qui contient des `garantit`.
+    Garantir(Box<Garantie>),
     /// Ajoute une valeur, ou une clé et sa valeur, à la compréhension en cours.
     Recolter(Expression, Option<Expression>),
+}
+
+/// Condition qu'un programme promet de respecter.
+pub struct Contrat {
+    pub condition: Expression,
+    pub message: Option<Expression>,
+    /// Vrai pour `garantit`, faux pour `exige`.
+    pub garantie: bool,
+    /// Fonction qui contient le contrat ; vide au niveau du programme.
+    pub fonction: Rc<str>,
+}
+
+pub struct Garantie {
+    pub corps: Bloc,
+    /// Variable `résultat`, que lisent les conditions.
+    pub resultat: Variable,
+    pub contrats: Vec<Contrat>,
 }
 
 pub struct Essai {
@@ -336,6 +357,33 @@ impl fmt::Display for OpComparaison {
     }
 }
 
+impl Expression {
+    /// Variables que l'expression lit directement, sans doublon.
+    pub fn variables<'a>(&'a self, noms: &mut Vec<&'a Variable>) {
+        match &self.noeud {
+            Noeud::Nom(v) if noms.iter().all(|n| n.nom != v.nom) => noms.push(v),
+            Noeud::Unaire(_, a) | Noeud::Attribut(a, _) => a.variables(noms),
+            Noeud::Binaire(_, a, b) | Noeud::Element(a, b) => {
+                a.variables(noms);
+                b.variables(noms);
+            }
+            Noeud::Comparaison(a, suites) => {
+                a.variables(noms);
+                suites.iter().for_each(|(_, _, e)| e.variables(noms));
+            }
+            Noeud::Appel(a, arguments) | Noeud::Methode(a, _, _, arguments) => {
+                a.variables(noms);
+                for argument in &arguments.valeurs {
+                    if let Argument::Simple(e) | Argument::Nomme(_, e) = argument {
+                        e.variables(noms);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 impl Default for Arguments {
     fn default() -> Self {
         Self {
@@ -539,6 +587,15 @@ impl Cible {
     }
 }
 
+impl Contrat {
+    fn arbre(&self) -> Arbre {
+        let mut enfants = vec![self.condition.arbre()];
+        enfants.extend(self.message.as_ref().map(Expression::arbre));
+        let titre = if self.garantie { "garantit" } else { "exige" };
+        Arbre::nouveau(titre, enfants)
+    }
+}
+
 impl Instruction {
     pub fn arbre(&self) -> Arbre {
         let feuille = |t: &str| Arbre::nouveau(t, Vec::new());
@@ -601,6 +658,12 @@ impl Instruction {
             ),
             Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
             Action::Pourquoi(e) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Exiger(c) => c.arbre(),
+            Action::Garantir(g) => {
+                let mut arbre = bloc("corps", &g.corps);
+                arbre.enfants.extend(g.contrats.iter().map(Contrat::arbre));
+                arbre
+            }
             Action::Essayer(essai) => {
                 let mut enfants = vec![bloc("essai", &essai.corps)];
                 let titre = if essai.atomique {

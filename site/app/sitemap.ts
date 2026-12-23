@@ -3,5 +3,5 @@ import { ADRESSE, DOCS } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["/", "/pourquoi", "/console", "/exemples", "/atelier", ...DOCS.map((d) => d.href), ...LECONS.map((l) => `/visite/${l.id}`)].map((chemin) => ({ url: ADRESSE + chemin }));
+  return ["/", "/decouvrir", "/technologie", "/construire", "/pourquoi", "/console", "/exemples", "/atelier", ...DOCS.map((d) => d.href), ...LECONS.map((l) => `/visite/${l.id}`)].map((chemin) => ({ url: ADRESSE + chemin }));
 }

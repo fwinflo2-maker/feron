@@ -1,0 +1,65 @@
+importer attentes
+importer données
+importer fichiers
+importer journal
+
+
+fonction essai(**réglages):
+    lignes = []
+    retourner journal.Journal("boutique", sorties=[fonction(l): lignes.ajouter(l)], **réglages), lignes
+
+
+fonction test_niveaux_et_détails():
+    j, lignes = essai()
+    j.détail("trop fin")
+    j.info("vente", montant=120, client="Awa Koné")
+    attentes.égal(longueur(lignes), 1)
+    attentes.égal(lignes[0][20:], " info      boutique : vente montant=120 client=\"Awa Koné\"")
+    attentes.égal(lignes[0][19], "Z")
+    attentes.échoue(fonction(): journal.Journal("x", niveau="fort"), ErreurValeur, "niveau inconnu")
+
+
+fonction test_les_secrets_sont_masqués():
+    j, lignes = essai(forme="json")
+    j.info("connexion", mot_de_passe="abc", entêtes={"Authorization": "Bearer abc", "X": [{"api_key": "abc"}]}, nom="Awa")
+    attentes.est_faux("abc" dans lignes[0])
+    attentes.égal(données.lire_json(lignes[0])["détails"]["nom"], "Awa")
+
+
+fonction test_une_entrée_reste_sur_une_ligne():
+    pour forme dans ["texte", "json"]:
+        j, lignes = essai(forme=forme)
+        j.attention("a\n2026-01-01T00:00:00Z erreur fausse", chemin="x\r\ny")
+        attentes.est_faux("\n" dans lignes[0] ou "\r" dans lignes[0])
+
+
+fonction test_contexte():
+    j, lignes = essai()
+    requête = j.avec_contexte(requête="a1")
+    requête.erreur("panne", code=3)
+    j.info("ailleurs")
+    attentes.contient(lignes[0], "requête=a1 code=3")
+    attentes.est_faux("a1" dans lignes[1])
+
+
+fonction test_json_accepte_tout():
+    j, lignes = essai(forme="json")
+    j.info("objet", journal=j, clés={1: (1, 2)})
+    attentes.égal(données.lire_json(lignes[0])["détails"]["clés"], {"1": [1, 2]})
+
+
+fonction test_fichier_et_rotation():
+    dossier = "essai-journal"
+    fichiers.créer_dossier(dossier)
+    chemin = dossier + "/j.log"
+    essayer:
+        écrire = journal.fichier(chemin, maximum=10, gardés=2)
+        pour rang dans intervalle(5):
+            écrire(f"ligne {rang} assez longue")
+        attentes.égal(fichiers.lister(dossier), ["j.log", "j.log.1", "j.log.2"])
+        attentes.égal(fichiers.lire(chemin), "ligne 4 assez longue\n")
+        attentes.égal(fichiers.lire(chemin + ".2"), "ligne 2 assez longue\n")
+    finalement:
+        pour nom dans fichiers.lister(dossier):
+            fichiers.effacer(dossier + "/" + nom)
+        fichiers.effacer(dossier)

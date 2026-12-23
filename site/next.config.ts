@@ -14,6 +14,13 @@ const config: NextConfig = {
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
         ],
       },
+      {
+        // Sans cette ligne, Next annonce les pages valables un an pour les caches
+        // partagés : l'un d'eux pourrait montrer longtemps une ancienne version.
+        // Les fichiers de _next/ portent une empreinte et gardent leur durée longue.
+        source: "/((?!_next/|.*\\.).*)",
+        headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }],
+      },
     ];
   },
 };

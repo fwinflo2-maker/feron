@@ -1,12 +1,12 @@
-//! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`
-//! et `maths`. Aucun de ces modules n'a besoin de Python.
+//! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
+//! `maths`, `attentes` et `programme`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
 //! celui du module, comme « fichiers.lire ».
 
 use crate::erreurs::{Erreur, Etendue, Genre};
-use crate::eval::{Evaluateur, Resultat};
+use crate::eval::{refus_isole, Evaluateur, Resultat};
 use crate::internes::{
     attendu, erreur_de_valeur, extrait, option, texte_produit, tronquer, Interne,
 };
@@ -19,12 +19,14 @@ use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 5] = [
+const MODULES: [(&str, &str); 7] = [
     ("fichiers", include_str!("fournis/vide.feron")),
     ("données", include_str!("fournis/vide.feron")),
     ("dates", include_str!("fournis/dates.feron")),
     ("hasard", include_str!("fournis/hasard.feron")),
     ("maths", include_str!("fournis/maths.feron")),
+    ("attentes", include_str!("fournis/attentes.feron")),
+    ("programme", include_str!("fournis/vide.feron")),
 ];
 
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
@@ -113,6 +115,30 @@ fn fini(f: Interne, d: f64, e: Etendue) -> Resultat<Valeur> {
 }
 
 /// Lit un fichier de texte, sans la marque que Windows place parfois au début.
+/// Écrit tout le texte à côté, puis prend la place du fichier : une coupure
+/// laisse l'ancien contenu ou le nouveau, jamais un mélange.
+pub(crate) fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
+    // Un raccourci garde sa cible.
+    let chemin = std::fs::canonicalize(chemin).unwrap_or_else(|_| chemin.to_path_buf());
+    let mut provisoire = chemin.clone().into_os_string();
+    provisoire.push(format!(".{}.provisoire", std::process::id()));
+    let provisoire = PathBuf::from(provisoire);
+    let mut fichier = std::fs::File::create_new(&provisoire)?;
+    let resultat = fichier
+        .write_all(texte.as_bytes())
+        .and_then(|()| fichier.sync_all())
+        .and_then(|()| match std::fs::metadata(&chemin) {
+            Ok(ancien) => std::fs::set_permissions(&provisoire, ancien.permissions()),
+            Err(_) => Ok(()),
+        });
+    drop(fichier);
+    let resultat = resultat.and_then(|()| std::fs::rename(&provisoire, &chemin));
+    if resultat.is_err() {
+        let _ = std::fs::remove_file(&provisoire);
+    }
+    resultat
+}
+
 fn lire_texte(chemin: &str, e: Etendue) -> Resultat<String> {
     let illisible = |cause: &io::Error| refus("de lire", chemin, cause, e);
     if Path::new(chemin).is_dir() {
@@ -169,6 +195,9 @@ impl Evaluateur {
                 .avec_aide("exécutez ce programme avec Feron installé sur votre ordinateur")
                 .into());
             }
+            if self.monde.isole {
+                return Err(refus_isole(&format!("{}()", f.nom()), e));
+            }
             return self.native_fichier(f, chaine(f, premier, e)?, second, e);
         }
         match f {
@@ -195,6 +224,43 @@ impl Evaluateur {
                 let (ms, decalage) = (self.monde.horloge)();
                 let parties = calendrier(ms.div_euclid(1000) + decalage * 60);
                 Ok(Valeur::tuple(parties.map(Entier).to_vec()))
+            }
+            Interne::Arguments => {
+                let arguments = self.monde.arguments.iter();
+                Ok(Valeur::liste(
+                    arguments.map(|a| Valeur::texte(a.clone())).collect(),
+                ))
+            }
+            Interne::Variable => {
+                let nom = chaine(f, premier, e)?;
+                if self.monde.isole {
+                    return Err(refus_isole(&format!("{}()", f.nom()), e));
+                }
+                // Ces noms feraient paniquer la bibliothèque de Rust.
+                let lue = match nom.is_empty() || nom.contains(['=', '\0']) {
+                    true => None,
+                    false => std::env::var_os(nom),
+                };
+                match lue.map(std::ffi::OsString::into_string) {
+                    None => Ok(second.clone()),
+                    Some(Ok(valeur)) => texte_produit(valeur, e),
+                    Some(Err(_)) => {
+                        let message = format!("la variable « {nom} » n'est pas un texte en UTF-8");
+                        Err(erreur_de_valeur(message, e).into())
+                    }
+                }
+            }
+            Interne::Signaler => {
+                let message = format!("{}\n", chaine(f, premier, e)?);
+                let mut sortie = self.monde.sortie.borrow_mut();
+                // Le navigateur n'a qu'un écran.
+                if cfg!(target_family = "wasm") {
+                    let _ = sortie.write_all(message.as_bytes());
+                } else {
+                    let _ = sortie.flush();
+                    let _ = io::stderr().write_all(message.as_bytes());
+                }
+                Ok(Rien)
             }
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
@@ -293,6 +359,11 @@ impl Evaluateur {
                 let contenu = chaine(f, second, e)
                     .map_err(|x| x.avec_aide("convertissez le contenu avec texte(...)"))?;
                 fait("d'écrire", std::fs::write(chemin, contenu))
+            }
+            Interne::RemplacerFichier => {
+                let contenu = chaine(f, second, e)
+                    .map_err(|x| x.avec_aide("convertissez le contenu avec texte(...)"))?;
+                fait("de remplacer", remplacer(chemin, contenu))
             }
             Interne::AjouterFichier => {
                 let contenu = chaine(f, second, e)
@@ -601,7 +672,7 @@ fn lignes_csv(texte: &str, separateur: char, e: Etendue) -> Resultat<Vec<(usize,
     Ok(lignes)
 }
 
-fn texte_json(sortie: &mut String, t: &str) {
+pub(crate) fn texte_json(sortie: &mut String, t: &str) {
     sortie.push('"');
     for c in t.chars() {
         match c {
@@ -618,7 +689,7 @@ fn texte_json(sortie: &mut String, t: &str) {
 }
 
 /// Lecteur de JSON.
-struct Json<'a> {
+pub(crate) struct Json<'a> {
     texte: &'a str,
     /// Position en octets.
     ici: usize,
@@ -627,7 +698,7 @@ struct Json<'a> {
 }
 
 impl<'a> Json<'a> {
-    fn nouveau(texte: &'a str, e: Etendue) -> Self {
+    pub(crate) fn nouveau(texte: &'a str, e: Etendue) -> Self {
         Self {
             texte,
             ici: 0,
@@ -636,7 +707,7 @@ impl<'a> Json<'a> {
         }
     }
 
-    fn document(mut self) -> Resultat<Valeur> {
+    pub(crate) fn document(mut self) -> Resultat<Valeur> {
         let valeur = self.valeur(0)?;
         self.espaces();
         match self.suivant() {

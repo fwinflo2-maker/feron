@@ -1,0 +1,5 @@
+nom = web
+version = 0.1.0
+description = Construit un service web : routes, données vérifiées, erreurs, journal, essais sans réseau.
+dépend = validation ../validation
+dépend = journal ../journal

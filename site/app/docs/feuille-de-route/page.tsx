@@ -1,39 +1,141 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GENERATIONS, PHASES } from "@/lib/site";
+import { COMPATIBILITE, AVANCEES, EXIGENCES, GENERATIONS, PASSAGES, STATUTS, VERSIONS, type Generation, type Statut } from "@/lib/generations";
+import { DEPOT, PHASES, VERSION } from "@/lib/site";
+import { cellule, Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Feuille de route",
-  description: "Les cinq générations de Feron, les phases de la version 1, ses critères et ce qui en est exclu.",
+  description: "Les cinq générations de Feron : ce qui sert déjà, ce qui s'écrit, ce qui viendra, et les critères pour le vérifier.",
 };
+
+const Marque = ({ de }: { de: Statut }) => (
+  <span className="statut" data-statut={de}>
+    {STATUTS[de].nom}
+  </span>
+);
+
+function Points({ titre, points }: { titre: string; points: Generation["disponible"] }) {
+  return (
+    <>
+      <h3>{titre}</h3>
+      <ul>
+        {points.map((p) => (
+          <li key={p.texte}>
+            {p.lien ? <Link href={p.lien}>{cellule(p.texte)}</Link> : cellule(p.texte)}
+            {p.version && <span className="version"> (depuis la {p.version})</span>}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
 
 export default function FeuilleDeRoute() {
   return (
     <>
       <h1>Feuille de route</h1>
       <p className="chapo">
-        Cinq générations, de la version 1 à la comparaison avec les langages établis. Seule la première est en cours, et
-        aucune date n'est fixée.
+        Cinq générations, du langage stable à la comparaison avec les langages établis. Plusieurs avancent ensemble, aucune
+        n'est terminée et aucune date n'est promise.
       </p>
-      <ol className="phases">
-        {GENERATIONS.map((g) => (
-          <li key={g.nom} className={g.encours ? "faite" : undefined}>
-            <h3>{g.nom}</h3>
-            <p>{g.texte}</p>
-            <p className="porte">
-              <strong>{g.encours ? "En cours. Critère à remplir" : "Envisagé. Critère à remplir"}</strong>
-              {g.critere}
-            </p>
+
+      <h2>Où en est Feron</h2>
+      <ol className="route-tete">
+        {GENERATIONS.map((g, i) => (
+          <li key={g.id}>
+            <div>
+              <a href={`#${g.id}`}>
+                {i + 1}. {g.nom}
+              </a>
+              <Marque de={g.statut} />
+            </div>
+            <p>{cellule(g.raison)}</p>
           </li>
         ))}
       </ol>
+      <h3>Ce que veulent dire les états</h3>
+      <dl className="route-sens">
+        {(Object.keys(STATUTS) as Statut[]).map((s) => (
+          <div key={s}>
+            <dt>
+              <Marque de={s} />
+            </dt>
+            <dd>{STATUTS[s].sens}</dd>
+          </div>
+        ))}
+      </dl>
       <p>
-        Les générations suivantes sont une ambition : leur contenu peut changer. Les raisons de cet ordre sont dans la page{" "}
-        <Link href="/docs/vision">Vision</Link>.
+        « En développement » désigne ci-dessous ce qui est écrit et testé, mais absent de la version {VERSION} que vous
+        téléchargez. Ces nouveautés peuvent encore changer ou disparaître.
       </p>
 
-      <h2>La première génération, phase par phase</h2>
-      <p>Chaque phase a un critère à remplir avant de passer à la suivante.</p>
+      {GENERATIONS.map((g, i) => (
+        <section key={g.id} id={g.id} className="route-generation">
+          <h2>
+            {i + 1}. {g.nom}
+          </h2>
+          <Marque de={g.statut} />
+          <p className="route-vision">{g.titre}</p>
+          <p>{cellule(g.vision)}</p>
+          <Points titre="Disponible" points={g.disponible} />
+          <Points titre="En développement" points={g.developpement} />
+          <Points titre="À venir" points={g.avenir} />
+          <h3>Ce qui est difficile</h3>
+          <p>{cellule(g.difficultes)}</p>
+          <h3>Terminée quand</h3>
+          <ul className="route-criteres">
+            {g.criteres.map((c) => (
+              <li key={c.texte} data-etat={c.etat}>
+                <strong>{AVANCEES[c.etat]}</strong>
+                <span>
+                  {cellule(c.texte)}
+                  <small>{cellule(c.constat)}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+
+      <h2>D'une génération à l'autre</h2>
+      <p>
+        Le travail peut avancer sur plusieurs générations à la fois. Pour déclarer l'une d'elles terminée, il faut tous ses
+        critères, et ce dont elle dépend.
+      </p>
+      <Tableau titres={["Génération", "Elle dépend de", "Pourquoi"]} lignes={PASSAGES} />
+
+      <h2>Trois exigences, partout</h2>
+      <p>Elles ne forment pas une sixième étape : chaque génération doit les respecter.</p>
+      <Tableau titres={["Exigence", "Aujourd'hui", "Reste à faire"]} lignes={EXIGENCES} />
+
+      <h2>Ce que chaque version a apporté</h2>
+      <ul>
+        {VERSIONS.map((v) => (
+          <li key={v.version}>
+            <strong>{v.version}</strong> ({v.generations}). {cellule(v.apport)}.
+            {v.tests && (
+              <>
+                {" "}
+                Tests :{" "}
+                {v.tests.map((t, i) => (
+                  <span key={t.href}>
+                    {i > 0 && ", "}
+                    <a href={t.href}>{t.titre}</a>
+                  </span>
+                ))}
+                .
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p>
+        Le détail est dans les <Link href="/docs/nouveautes">notes de version</Link>, et le code dans{" "}
+        <a href={DEPOT}>le dépôt</a>.
+      </p>
+
+      <h2>Le chemin vers la version 1</h2>
       <ol className="phases">
         {PHASES.map((p) => (
           <li key={p.nom} className={p.faite ? "faite" : undefined}>
@@ -47,32 +149,31 @@ export default function FeuilleDeRoute() {
         ))}
       </ol>
 
-      <h2>Les critères de la version 1</h2>
+      <h3 id="compatibilite">Avant la version 1 : stabiliser, puis geler</h3>
       <ul>
-        <li>Un programme d'exemple par fonction du langage donne le bon résultat.</li>
-        <li>Les erreurs indiquent la ligne et la colonne.</li>
-        <li>L'appel de NumPy sur un tableau renvoie le résultat attendu.</li>
-        <li>Une exception Python s'affiche comme une erreur Feron.</li>
-        <li>Aucun programme invalide de la suite de tests ne fait planter l'interpréteur.</li>
-        <li>Les tests passent sur Windows, Linux et macOS.</li>
-        <li>
-          Un comparatif de vitesse est publié. Un <Link href="/docs/mesures">premier relevé</Link> est en ligne ; il reste à
-          l'étendre à Linux et macOS.
-        </li>
+        {COMPATIBILITE.avant.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
       </ul>
-
-      <h2>Ce qui reste à faire</h2>
+      <h3>Après la version 1 : la promesse</h3>
       <p>
-        Stabiliser le langage pour qu'un programme écrit aujourd'hui fonctionne encore demain, vérifier chaque version sur
-        les trois systèmes, et refaire les mesures à chaque version. Les écarts connus avec
-        Python sont dans <Link href="/docs/depuis-python">Venir de Python</Link>.
+        <strong>{COMPATIBILITE.promesse}</strong>
+      </p>
+      <ul>
+        {COMPATIBILITE.apres.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <p>
+        Les fonctions expérimentales ne sont pas couvertes, et sont signalées comme telles. La réparation d'un défaut peut
+        changer un résultat faux.
       </p>
 
-      <h2>Hors de la version 1</h2>
+      <h3>Hors de la version 1</h3>
       <p>
-        Pour livrer, le périmètre reste tenu. Ne sont pas prévus dans cette version : la compilation native ou JIT, le
-        débogueur graphique, un catalogue de paquets en ligne, la concurrence avancée, le support mobile et les
-        extensions pour éditeurs de code.
+        La version 1 ne contiendra ni compilation native, ni débogueur graphique, ni catalogue de paquets en ligne, ni
+        parallélisme, ni application mobile. Les outils pour éditeurs avancent à part, sans la retenir : leur ordre est dans{" "}
+        <Link href="/construire#outils">Construire</Link>.
       </p>
     </>
   );

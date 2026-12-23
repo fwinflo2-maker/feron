@@ -1,0 +1,3 @@
+nom = base
+version = 0.1.0
+description = Range des données dans une base SQLite : requêtes avec valeurs à part, transactions, migrations.

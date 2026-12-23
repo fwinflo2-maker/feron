@@ -57,7 +57,7 @@ export default function Instructions() {
       <p>
         Un bloc suit une ligne terminée par un deux-points. Ses lignes sont décalées du même nombre d'espaces, quatre
         par habitude. Une tabulation est refusée. Un bloc contient au moins une instruction ; pour ne rien faire,
-        écrivez <code>rien</code>.
+        écrivez <code>rien</code> seul sur sa ligne. C'est la valeur vide du langage : posée là, elle n'a aucun effet.
       </p>
       <Essai>{'si vrai:\nafficher("mal décalé")'}</Essai>
 

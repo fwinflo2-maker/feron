@@ -1,0 +1,3 @@
+nom = validation
+version = 0.1.0
+description = Vérifie des données venues de l'extérieur et dit précisément ce qui ne va pas.

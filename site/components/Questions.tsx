@@ -3,7 +3,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Pourquoi ne pas utiliser Python directement ?",
     reponse:
-      "Si l'anglais ne vous gêne pas, Python est un très bon choix : il est plus ancien, plus complet et bien mieux documenté. Feron s'adresse à ceux que les mots anglais ralentissent, et leur laisse l'accès aux bibliothèques de Python.",
+      "Python est un très bon choix : il est plus ancien, plus complet et bien mieux documenté. Feron fait d'autres paris : programmer en français, savoir d'où vient une valeur, annuler une opération ratée, avec un interpréteur qui lui appartient. Il garde l'accès aux bibliothèques de Python.",
   },
   {
     question: "Ce que j'apprends me servira-t-il ailleurs ?",
@@ -28,7 +28,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Feron est-il plus rapide que Python ?",
     reponse:
-      "Parfois. Dans nos premières mesures, il démarre plus vite et occupe moins de mémoire, mais Python l'emporte sur les appels de fonction et les textes. La page Mesures de la documentation donne les chiffres et la méthode.",
+      "Parfois. Dans nos mesures, il démarre plus vite et passe devant sur une longue boucle, mais Python l'emporte sur les appels de fonction et les textes. La page Mesures de la documentation donne les chiffres et la méthode.",
   },
   {
     question: "Un collègue qui ne parle pas français peut-il m'aider ?",

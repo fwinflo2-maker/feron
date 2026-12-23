@@ -20,7 +20,7 @@
   <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs"><b>Documentation</b></a>
 </p>
 
-Feron est un langage de programmation à la syntaxe proche de Python, avec des mots-clés en français. Son interpréteur est écrit en Rust. Il utilise les bibliothèques Python : NumPy, pandas, scikit-learn, TensorFlow et Flask s'importent en une ligne.
+Feron est un langage de programmation en français, avec son propre interpréteur, écrit en Rust. Il explique d'où vient une valeur, garde une formule à jour et annule une opération ratée : trois capacités qui font partie du langage. Sa syntaxe est proche de celle de Python, et les bibliothèques Python s'importent en une ligne quand un programme en a besoin.
 
 Le nom vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble.
 
@@ -135,7 +135,7 @@ Les appels, les objets, les fonctions données en paramètre et les erreurs pass
 - Modules et paquets, pour répartir un projet sur plusieurs fichiers.
 - Modules fournis, sans Python : `fichiers`, `données`, `dates`, `hasard` et `maths`.
 - `essayer`, `sauf`, `finalement` et `avec` ; `asynchrone` et `attendre`.
-- Listes, tuples, dictionnaires, ensembles et textes formatés comme `f"{total:.2f}"`.
+- Listes, tuples, dictionnaires et textes formatés comme `f"{total:.2f}"`.
 
 La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte plus de quarante pages.
 
@@ -207,7 +207,9 @@ Python n'est lancé que si un programme en a besoin. Le noyau n'a aucune dépend
 
 ## Feuille de route
 
-Chaque phase a un critère à remplir avant de passer à la suivante.
+Feron avance en cinq générations : consolidation, autonomie, innovation, écosystème, compétition internationale. Aucune n'est terminée ; [leur état, leurs critères et leurs preuves](docs/FEUILLE_DE_ROUTE.md) sont publics.
+
+La première mène à la version 1. Chaque phase a un critère à remplir avant de passer à la suivante.
 
 | Phase | Contenu | Critère |
 | --- | --- | --- |
@@ -222,6 +224,10 @@ Chaque phase a un critère à remplir avant de passer à la suivante.
 | --- | --- |
 | [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples`, pont Python et module WebAssembly |
 | [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix de conception](feron/docs/GRAMMAIRE.md) |
+| [`docs/`](docs/README.md) | Le projet : architecture, garanties, performances, état, feuille de route |
+| [`bibliotheques/`](bibliotheques/LISEZMOI.md) | Six bibliothèques officielles écrites en Feron, expérimentales |
+| `applications/` | Deux applications complètes : [dépenses](applications/depenses/LISEZMOI.md), avec Feron seul, et [tâches](applications/taches/LISEZMOI.md), avec un service web |
+| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, en développement |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 
@@ -235,6 +241,10 @@ npm run dev
 ```
 
 Les tests couvrent le lexer, le parser, l'évaluateur et l'exécutable. Ils lancent aussi 90 000 programmes assemblés au hasard, pour vérifier qu'aucun ne fait planter l'interpréteur.
+
+## Contribuer
+
+Le [guide](CONTRIBUTING.md) dit par où commencer, le [code de conduite](CODE_OF_CONDUCT.md) comment nous nous parlons, et [ce qui arrive dans la prochaine version](NOUVEAUTES.md) ce qui n'est pas encore publié. *An [overview in English](docs/EN.md) is available.*
 
 ## Créateur
 

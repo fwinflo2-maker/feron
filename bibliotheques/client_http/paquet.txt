@@ -1,0 +1,3 @@
+nom = client_http
+version = 0.1.0
+description = Interroge un service web : délais, taille et redirections bornés, certificats vérifiés.

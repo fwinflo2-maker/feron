@@ -224,7 +224,7 @@ export default async function Pourquoi() {
               </thead>
               <tbody>
                 {MOTS_CLES.map(([feron, python, role]) => (
-                  <tr key={feron}>
+                  <tr key={`${feron}|${python}`}>
                     <td>
                       <code>{feron}</code>
                     </td>

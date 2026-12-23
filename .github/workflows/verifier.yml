@@ -28,6 +28,14 @@ jobs:
         env:
           PYO3_BUILD_EXTENSION_MODULE: 1
       - run: cargo test --workspace --exclude feron-python
+      - name: Outils livrés avec Feron
+        run: |
+          cargo build
+          feron="$PWD/target/debug/feron"
+          "$feron" formater --vérifier ../applications ../bibliotheques src/fournis
+          cd ../applications/depenses
+          "$feron" verifier --types
+          "$feron" tester
 
   pont:
     name: Pont Python (${{ matrix.systeme }}, Python ${{ matrix.python }})
@@ -50,3 +58,62 @@ jobs:
       - run: python -m pip install numpy pandas flask requests matplotlib
       - run: python outils/assembler.py
       - run: python outils/essayer.py
+      - run: python -X utf8 outils/essayer_bibliotheques.py
+      - run: target/feron/feron diagnostic
+
+  editeur:
+    name: Extension VS Code
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build
+        working-directory: feron
+      - run: node --test essais.mjs
+        working-directory: editeurs/vscode
+        env:
+          FERON: ${{ github.workspace }}/feron/target/debug/feron
+
+  navigateur:
+    name: Même résultat dans le navigateur
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown && rustup default stable
+      - run: cargo build --release && cargo build --release -p feron-wasm --target wasm32-unknown-unknown
+      - run: node outils/comparer_wasm.mjs target/wasm32-unknown-unknown/release/feron_wasm.wasm target/release/feron
+
+  dependances:
+    name: Failles connues
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo install cargo-audit --locked
+      - run: cargo audit
+        working-directory: feron
+      - run: npm audit --omit=dev --audit-level=high
+        working-directory: site
+
+  site:
+    name: Site et exemples
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run exemples
+      - run: npm run build

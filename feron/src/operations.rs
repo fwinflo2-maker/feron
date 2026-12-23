@@ -45,6 +45,26 @@ impl Secours for Juge<'_> {
     }
 }
 
+/// Écrit un entier chiffre à chiffre, plus vite que la mise en forme générale
+/// de Rust.
+fn ecrire_entier(sortie: &mut String, n: i64) {
+    let mut chiffres = ['0'; 20];
+    let mut debut = chiffres.len();
+    let mut reste = n.unsigned_abs();
+    loop {
+        debut -= 1;
+        chiffres[debut] = char::from(b'0' + (reste % 10) as u8);
+        reste /= 10;
+        if reste == 0 {
+            break;
+        }
+    }
+    if n < 0 {
+        sortie.push('-');
+    }
+    sortie.extend(&chiffres[debut..]);
+}
+
 /// Méthodes spéciales d'un opérateur : quand l'objet est à gauche, à droite.
 fn speciale(op: OpBinaire) -> (&'static str, &'static str) {
     use OpBinaire::*;
@@ -165,6 +185,21 @@ impl Evaluateur {
             Valeur::Tuple(t) if t.0.len() == 1 => self.en_texte(&t.0[0], e)?,
             _ => self.texte_entre_guillemets(&donnees, e)?,
         }))
+    }
+
+    /// Écrit à la suite de `sortie` le texte montré par `afficher`.
+    pub(crate) fn ajouter_texte(
+        &mut self,
+        sortie: &mut String,
+        v: &Valeur,
+        e: Etendue,
+    ) -> Resultat<()> {
+        match v {
+            Texte(t) => sortie.push_str(t),
+            Entier(n) => ecrire_entier(sortie, *n),
+            _ => sortie.push_str(&self.en_texte(v, e)?),
+        }
+        Ok(())
     }
 
     /// Texte montré par `afficher`.
@@ -1060,4 +1095,16 @@ fn decimaux(op: OpBinaire, a: f64, b: f64, e: Etendue) -> Result<Valeur, Erreur>
         _ => return Err(sans_nombre(op, e)),
     };
     decimal(resultat, e)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn les_entiers_s_ecrivent_comme_rust_les_ecrit() {
+        for n in [0, 7, -7, 10, 99, 100, -1_234_567, i64::MAX, i64::MIN] {
+            let mut obtenu = String::from("n=");
+            super::ecrire_entier(&mut obtenu, n);
+            assert_eq!(obtenu, format!("n={n}"));
+        }
+    }
 }

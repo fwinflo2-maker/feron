@@ -7,14 +7,16 @@
 import Link from "next/link";
 import { useRef, useState, type CSSProperties } from "react";
 import { DEPOT } from "@/lib/site";
-import { FLAMME, Logo } from "./Logo";
+import { Logo } from "./Logo";
+import { Braise, Flamme } from "./Plume";
 import "./menu-forge.css";
 
 // Chaque résultat est celui que Feron donne réellement pour la ligne.
 const LIENS = [
-  { href: "/pourquoi", titre: "Pourquoi", code: 'afficher("Je lis, donc je comprends.")', reponse: "Je lis, donc je comprends." },
+  { href: "/decouvrir", titre: "Découvrir", code: 'afficher("Je lis, donc je comprends.")', reponse: "Je lis, donc je comprends." },
+  { href: "/technologie", titre: "Technologie", code: 'type(3 / 2)', reponse: '"décimal"' },
+  { href: "/construire", titre: "Construire", code: '["fer"] + ["feu"]', reponse: '["fer", "feu"]' },
   { href: "/#installer", titre: "Installer", code: "feron nouveau mon-projet", reponse: "Windows, Linux, macOS", terminal: true },
-  { href: "/visite", titre: "Visite", code: '"pas " * 3', reponse: '"pas pas pas "' },
   { href: "/docs", titre: "Documentation", code: 'longueur("documentation")', reponse: "13" },
   { href: "/console", titre: "Console", code: "6 * 7", reponse: "42" },
   { href: DEPOT, titre: "GitHub", code: '"ouvert".majuscules()', reponse: '"OUVERT"' },
@@ -23,14 +25,6 @@ const LIENS = [
 type Lien = (typeof LIENS)[number];
 
 const invite = (l: Lien) => (l.terminal ? "$ " : ">>> ");
-
-function Flamme() {
-  return (
-    <svg viewBox="50 46 52 44" aria-hidden="true">
-      <path d={FLAMME} />
-    </svg>
-  );
-}
 
 export function MenuForge() {
   const [vu, setVu] = useState<Lien | null>(null);
@@ -68,12 +62,7 @@ export function MenuForge() {
               ))}
             </Link>
           ))}
-          <span className="braise" aria-hidden="true" style={{ "--x": `${braise.x}px`, "--l": `${braise.l}px` } as CSSProperties}>
-            <Flamme />
-            <i />
-            <i />
-            <i />
-          </span>
+          <Braise style={{ "--x": `${braise.x}px`, "--l": `${braise.l}px` } as CSSProperties} />
         </nav>
         <p className="echo" aria-hidden="true">
           {vu && (

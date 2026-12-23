@@ -1,0 +1,217 @@
+# Interroge un service web, en HTTP ou en HTTPS.
+#
+# S'appuie sur `http.client` et `ssl`, livrés avec Python. Chaque demande a un
+# délai et une taille maximale ; les certificats sont toujours vérifiés.
+
+importer données
+importer builtins
+importer http.client
+importer socket
+importer ssl
+importer urllib.parse
+
+REDIRECTIONS = [301, 302, 303, 307, 308]
+# Ces entêtes ne suivent pas une redirection vers un autre serveur.
+PRIVÉS = ["authorization", "cookie", "proxy-authorization"]
+
+
+# Le service n'a pas pu répondre : adresse, connexion, délai, certificat.
+classe ErreurRéseau(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Le service a répondu par un refus ; `réponse` donne le détail.
+classe ErreurRéponse(ErreurRéseau):
+    fonction __créer__(soi, réponse):
+        soi.réponse = réponse
+        parent().__créer__(f"{réponse.adresse} a répondu {réponse.code}")
+
+
+classe Réponse:
+    # `entêtes` : noms en minuscules. `octets` : le corps tel que reçu.
+    fonction __créer__(soi, adresse, code, entêtes, octets):
+        soi.adresse = adresse
+        soi.code = code
+        soi.entêtes = entêtes
+        soi.octets = octets
+
+    @propriété
+    fonction réussie(soi):
+        retourner 200 <= soi.code < 300
+
+    fonction texte(soi):
+        essayer:
+            retourner soi.octets.decode("utf-8")
+        sauf ErreurValeur:
+            échouer(ErreurValeur(f"la réponse de {soi.adresse} n'est pas un texte en UTF-8"))
+
+    fonction json(soi):
+        essayer:
+            retourner données.lire_json(soi.texte())
+        sauf ErreurValeur comme e:
+            échouer(ErreurValeur(f"la réponse de {soi.adresse} n'est pas du JSON : {e}"))
+
+    # Renvoie la réponse si elle est réussie, signale une erreur sinon.
+    fonction vérifier(soi):
+        si non soi.réussie:
+            échouer(ErreurRéponse(soi))
+        retourner soi
+
+
+# Garde la connexion ouverte d'une demande à l'autre vers le même serveur.
+# Un client sert à un seul fil à la fois.
+classe Client:
+    # `base` : début commun des adresses. `délai` en secondes, pour chaque
+    # attente du réseau. `maximum` : octets acceptés dans une réponse.
+    fonction __créer__(soi, base="", entêtes=rien, délai=10, maximum=10000000, redirections=5):
+        soi.base = base
+        soi.entêtes = {} si entêtes == rien sinon entêtes
+        soi.délai = délai
+        soi.maximum = maximum
+        soi.redirections = redirections
+        soi.connexion = rien
+        soi.serveur = rien
+
+    fonction obtenir(soi, chemin, paramètres=rien, entêtes=rien):
+        retourner soi.demander("GET", chemin, paramètres=paramètres, entêtes=entêtes)
+
+    fonction envoyer(soi, chemin, json, entêtes=rien):
+        retourner soi.demander("POST", chemin, json=json, entêtes=entêtes)
+
+    # `paramètres` s'ajoute à l'adresse. `json` devient le corps ; sinon `corps`, un texte.
+    fonction demander(soi, méthode, chemin, paramètres=rien, json=rien, corps=rien, entêtes=rien):
+        adresse = composer(soi.base, chemin, paramètres)
+        tous = {"user-agent": "feron", "accept-encoding": "identity"}
+        pour source dans [soi.entêtes, {} si entêtes == rien sinon entêtes]:
+            pour nom, valeur dans source.éléments():
+                tous[nom.minuscules()] = texte(valeur)
+        si json != rien:
+            corps = données.écrire_json(json)
+            tous["content-type"] = "application/json; charset=utf-8"
+        octets = corps.encode("utf-8") si corps != rien sinon rien
+        pour rang dans intervalle(soi.redirections + 1):
+            réponse = soi.échanger(méthode, adresse, octets, tous)
+            suite = réponse.entêtes.obtenir("location")
+            si non (réponse.code dans REDIRECTIONS) ou suite == rien:
+                retourner réponse
+            suivante = urllib.parse.urljoin(adresse, suite)
+            si adresse.commence_par("https:") et non suivante.commence_par("https:"):
+                échouer(ErreurRéseau(f"{adresse} renvoie vers une adresse non protégée"))
+            si découper(suivante)[0:3] != découper(adresse)[0:3]:
+                tous = {n: v pour n, v dans tous.éléments() si non (n dans PRIVÉS)}
+            # Comme les navigateurs : seuls 307 et 308 renvoient le même message.
+            si réponse.code dans [301, 302, 303] et méthode != "HEAD":
+                méthode = "GET"
+                octets = rien
+                tous = {n: v pour n, v dans tous.éléments() si n != "content-type"}
+            adresse = suivante
+        échouer(ErreurRéseau(f"plus de {soi.redirections} redirections depuis {composer(soi.base, chemin, rien)}"))
+
+    fonction échanger(soi, méthode, adresse, octets, entêtes):
+        protocole, hôte, port, cible = découper(adresse)
+        essayer:
+            réutilisée = soi.connexion != rien et soi.serveur == (protocole, hôte, port)
+            si non réutilisée:
+                soi.connecter(protocole, hôte, port)
+            essayer:
+                soi.connexion.request(méthode, cible, body=octets, headers=entêtes)
+                reçue = soi.connexion.getresponse()
+            sauf (http.client.RemoteDisconnected, http.client.CannotSendRequest, builtins.ConnectionError):
+                # Le serveur a pu fermer une connexion restée ouverte. Une demande
+                # qui modifie quelque chose n'est jamais envoyée deux fois.
+                si non réutilisée ou non (méthode dans ["GET", "HEAD"]):
+                    échouer()
+                soi.connecter(protocole, hôte, port)
+                soi.connexion.request(méthode, cible, body=octets, headers=entêtes)
+                reçue = soi.connexion.getresponse()
+            lus = reçue.read(soi.maximum + 1)
+            si longueur(lus) > soi.maximum:
+                soi.fermer()
+                échouer(ErreurRéseau(f"la réponse de {adresse} dépasse {soi.maximum} octets"))
+            noms = {nom.minuscules(): valeur pour nom, valeur dans reçue.getheaders()}
+            retourner Réponse(adresse, reçue.status, noms, lus)
+        sauf ErreurRéseau:
+            échouer()
+        sauf ssl.SSLCertVerificationError comme e:
+            soi.fermer()
+            échouer(ErreurRéseau(f"le certificat de {hôte} n'est pas valable : {e.verify_message}"))
+        sauf socket.gaierror:
+            soi.fermer()
+            échouer(ErreurRéseau(f"le serveur {hôte} est introuvable"))
+        sauf builtins.TimeoutError:
+            soi.fermer()
+            échouer(ErreurRéseau(f"{hôte} n'a pas répondu en {soi.délai} secondes"))
+        sauf (builtins.OSError, http.client.HTTPException) comme e:
+            soi.fermer()
+            échouer(ErreurRéseau(f"échange avec {hôte} impossible : {e}"))
+
+    fonction connecter(soi, protocole, hôte, port):
+        soi.fermer()
+        si protocole == "https":
+            soi.connexion = http.client.HTTPSConnection(hôte, port, timeout=soi.délai, context=ssl.create_default_context())
+        sinon:
+            soi.connexion = http.client.HTTPConnection(hôte, port, timeout=soi.délai)
+        soi.serveur = (protocole, hôte, port)
+
+    fonction fermer(soi):
+        si soi.connexion != rien:
+            soi.connexion.close()
+        soi.connexion = rien
+
+    fonction __entrer__(soi):
+        retourner soi
+
+    fonction __sortir__(soi, genre, valeur, trace):
+        soi.fermer()
+
+
+# Une seule demande, sans garder la connexion.
+fonction obtenir(adresse, paramètres=rien, entêtes=rien, délai=10):
+    avec Client(délai=délai) comme c:
+        retourner c.obtenir(adresse, paramètres, entêtes)
+
+
+fonction envoyer(adresse, json, entêtes=rien, délai=10):
+    avec Client(délai=délai) comme c:
+        retourner c.envoyer(adresse, json, entêtes)
+
+
+# --- Détails ---
+
+
+fonction composer(base, chemin, paramètres):
+    complète = chemin si "://" dans chemin ou base == "" sinon f"{sans_fin(base)}/{sans_début(chemin)}"
+    si paramètres:
+        complète += ("&" si "?" dans complète sinon "?") + urllib.parse.urlencode(paramètres, doseq=vrai)
+    retourner complète
+
+
+fonction sans_fin(écrit):
+    retourner écrit[0:-1] si écrit.finit_par("/") sinon écrit
+
+
+fonction sans_début(écrit):
+    retourner écrit[1:] si écrit.commence_par("/") sinon écrit
+
+
+# Protocole, hôte, port et reste de l'adresse.
+fonction découper(adresse):
+    pour lettre dans adresse:
+        si lettre <= " ":
+            échouer(ErreurValeur("une adresse web n'a ni espace ni retour à la ligne"))
+    essayer:
+        lue = urllib.parse.urlsplit(adresse)
+        port = lue.port
+    sauf ErreurValeur:
+        échouer(ErreurValeur(f"adresse web illisible : {adresse}"))
+    si non (lue.scheme dans ["http", "https"]) ou non lue.hostname:
+        échouer(ErreurValeur(f"une adresse web commence par https:// ou http://, reçu : {adresse}"))
+    si lue.username != rien ou lue.password != rien:
+        échouer(ErreurValeur("un mot de passe ne s'écrit pas dans une adresse : utilisez les entêtes"))
+    cible = urllib.parse.quote(lue.path ou "/", safe="/%:@!$&'()*+,;=~-._")
+    si lue.query:
+        cible += "?" + urllib.parse.quote(lue.query, safe="/%:@!$&'()*+,;=~-._?")
+    si port == rien:
+        port = 443 si lue.scheme == "https" sinon 80
+    retourner lue.scheme, lue.hostname, port, cible

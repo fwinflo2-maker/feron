@@ -1,0 +1,102 @@
+# Les dépenses et leur fichier. Rien ici n'affiche ni ne lit le clavier.
+
+importer dates
+importer données
+importer fichiers
+
+VERSION = 1
+
+
+classe Dépense:
+    fonction __créer__(soi, date, montant: entier, catégorie: texte, note: texte = ""):
+        exige montant > 0, "une dépense est un montant positif"
+        exige catégorie != "", "une dépense a une catégorie"
+        soi.date = date
+        soi.montant = montant
+        soi.catégorie = catégorie
+        soi.note = note
+
+    fonction en_dictionnaire(soi) -> dictionnaire:
+        retourner {"date": texte(soi.date), "montant": soi.montant, "catégorie": soi.catégorie, "note": soi.note}
+
+
+classe Registre:
+    fonction __créer__(soi):
+        soi.dépenses = []
+        soi.budgets = {}
+
+    fonction ajouter(soi, dépense):
+        soi.dépenses.ajouter(dépense)
+        soi.dépenses.trier(clé=fonction(d): texte(d.date))
+
+    # Retire la dépense de ce numéro, à partir de 1, et la renvoie.
+    fonction retirer(soi, numéro: entier):
+        si numéro < 1 ou numéro > longueur(soi.dépenses):
+            échouer(ErreurValeur(f"il n'y a pas de dépense numéro {numéro}"))
+        retourner soi.dépenses.retirer(numéro - 1)
+
+    fonction fixer_budget(soi, catégorie: texte, montant: entier):
+        exige montant >= 0, "un budget n'est pas négatif"
+        si montant == 0:
+            soi.budgets.retirer(catégorie, rien)
+        sinon:
+            soi.budgets[catégorie] = montant
+
+    # Dépenses d'un mois écrit « 2026-03 », ou toutes.
+    fonction du_mois(soi, mois: texte = "") -> liste:
+        retourner [d pour d dans soi.dépenses si texte(d.date).commence_par(mois)]
+
+
+# Lit un registre. Un fichier absent donne un registre vide ; un fichier abîmé
+# est une erreur, pour ne jamais écraser des données illisibles.
+fonction charger(chemin: texte):
+    registre = Registre()
+    si non fichiers.existe(chemin):
+        retourner registre
+    essayer:
+        contenu = données.lire_json(fichiers.lire(chemin))
+        si contenu["version"] != VERSION:
+            échouer(ErreurValeur(f"version {contenu['version']} inconnue"))
+        pour d dans contenu["dépenses"]:
+            registre.ajouter(Dépense(dates.lire(d["date"]), d["montant"], d["catégorie"], d["note"]))
+        registre.budgets = contenu["budgets"]
+    sauf (ErreurValeur, ErreurAccès, ErreurType, ErreurContrat) comme e:
+        échouer(ErreurValeur(f"le registre « {chemin} » est illisible : {e}"))
+    retourner registre
+
+
+# Le fichier est remplacé d'un coup : une coupure laisse l'ancien ou le nouveau.
+fonction enregistrer(registre, chemin: texte):
+    contenu = {
+        "version": VERSION,
+        "dépenses": [d.en_dictionnaire() pour d dans registre.dépenses],
+        "budgets": registre.budgets,
+    }
+    fichiers.remplacer(chemin, données.écrire_json(contenu, retrait=2) + "\n")
+
+
+# Ajoute les lignes d'un fichier CSV : toutes, ou aucune si l'une est fausse.
+fonction importer_csv(registre, contenu: texte, séparateur: texte, lire_montant) -> entier:
+    lignes = données.lire_csv(contenu, séparateur=séparateur)
+    avant = registre.dépenses.copier()
+    numéro = 1
+    essayer:
+        pour ligne dans lignes:
+            numéro += 1
+            registre.ajouter(Dépense(
+                dates.lire(ligne["date"]),
+                lire_montant(ligne["montant"]),
+                ligne["catégorie"].nettoyer(),
+                ligne.obtenir("note", ""),
+            ))
+    sauf Erreur comme e:
+        registre.dépenses = avant
+        échouer(ErreurValeur(f"ligne {numéro} : {e} ; rien n'a été importé"))
+    retourner longueur(lignes)
+
+
+fonction exporter_csv(dépenses: liste, séparateur: texte, écrire_montant) -> texte:
+    lignes = [{"date": texte(d.date), "montant": écrire_montant(d.montant), "catégorie": d.catégorie, "note": d.note} pour d dans dépenses]
+    si non lignes:
+        retourner séparateur.joindre(["date", "montant", "catégorie", "note"]) + "\n"
+    retourner données.écrire_csv(lignes, séparateur=séparateur)

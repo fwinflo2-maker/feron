@@ -512,6 +512,7 @@ fn type_exception(py: Python<'_>, genre: Genre) -> Bound<'_, PyType> {
         Genre::Fichier | Genre::Sortie => py.get_type::<ex::PyOSError>(),
         Genre::Valeur => py.get_type::<ex::PyValueError>(),
         Genre::Limite => py.get_type::<ex::PyRecursionError>(),
+        Genre::Contrat => py.get_type::<ex::PyAssertionError>(),
         Genre::Lexicale | Genre::Syntaxe => py.get_type::<ex::PySyntaxError>(),
         Genre::Interruption => py.get_type::<ex::PyKeyboardInterrupt>(),
         Genre::Programme | Genre::Python => py.get_type::<ex::PyException>(),

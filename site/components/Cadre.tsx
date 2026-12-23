@@ -8,20 +8,13 @@ import { Logo } from "./Logo";
 import { MenuForge } from "./MenuForge";
 
 const LIENS = [
-  { href: "/pourquoi", titre: "Pourquoi Feron" },
-  { href: "/visite", titre: "Visite guidée" },
-  { href: "/docs", titre: "Documentation" },
-  { href: "/exemples", titre: "Exemples" },
-  { href: "/atelier", titre: "Atelier" },
-  { href: "/console", titre: "Console" },
+  { href: "/decouvrir", titre: "Découvrir", univers: /^\/(decouvrir|pourquoi|visite|exemples)/ },
+  { href: "/technologie", titre: "Technologie", univers: /^\/(technologie|atelier)/ },
+  { href: "/construire", titre: "Construire", univers: /^\/construire/ },
+  { href: "/docs", titre: "Documentation", univers: /^\/docs/ },
+  { href: "/console", titre: "Console", univers: /^\/console/ },
   { href: DEPOT, titre: "GitHub" },
 ];
-
-function estActif(href: string, chemin: string) {
-  if (href === "/docs") return chemin.startsWith("/docs");
-  if (href === "/visite") return chemin.startsWith("/visite");
-  return chemin === href;
-}
 
 export function EnTete() {
   const chemin = usePathname();
@@ -47,7 +40,8 @@ export function EnTete() {
             <Link
               key={l.href}
               href={l.href}
-              aria-current={estActif(l.href, chemin) ? "page" : undefined}
+              // « page » pour la page elle-même, « true » pour celles du même univers.
+              aria-current={l.href === chemin ? "page" : l.univers?.test(chemin) || undefined}
               onClick={() => setOuvert(false)}
             >
               {l.titre}

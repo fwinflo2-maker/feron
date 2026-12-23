@@ -1,0 +1,32 @@
+importer attentes
+importer client_http
+importer socket
+
+
+fonction test_adresses():
+    attentes.égal(client_http.découper("https://ex.org/été?a=1 "[0:-1]), ("https", "ex.org", 443, "/%C3%A9t%C3%A9?a=1"))
+    attentes.égal(client_http.découper("http://ex.org:8080"), ("http", "ex.org", 8080, "/"))
+    attentes.égal(client_http.composer("http://ex.org/api/", "/a?b=1", {"c": "é"}), "http://ex.org/api/a?b=1&c=%C3%A9")
+    pour adresse dans ["file:///etc/passwd", "ex.org", "http://", "http://a b/", "http://a/\r\nX: y", "http://moi:secret@ex.org/", "http://a:99999/"]:
+        attentes.échoue(fonction(): client_http.découper(adresse), ErreurValeur)
+
+
+fonction test_service_absent():
+    # Un port réservé puis rendu : personne n'y répond.
+    prise = socket.socket()
+    prise.bind(("127.0.0.1", 0))
+    port = prise.getsockname()[1]
+    prise.close()
+    attentes.échoue(fonction(): client_http.obtenir(f"http://127.0.0.1:{port}/", délai=3), client_http.ErreurRéseau)
+
+
+fonction test_délai():
+    # Ce serveur accepte la connexion et ne dit rien.
+    prise = socket.socket()
+    prise.bind(("127.0.0.1", 0))
+    prise.listen(1)
+    adresse = f"http://127.0.0.1:{prise.getsockname()[1]}/"
+    essayer:
+        attentes.échoue(fonction(): client_http.obtenir(adresse, délai=0.2), client_http.ErreurRéseau, "n'a pas répondu")
+    finalement:
+        prise.close()

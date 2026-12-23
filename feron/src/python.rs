@@ -272,7 +272,7 @@ pub fn pont() -> Option<PathBuf> {
 }
 
 /// Retire le préfixe `\\?\` que Python n'attend pas dans un chemin.
-fn ordinaire(chemin: PathBuf) -> PathBuf {
+pub fn ordinaire(chemin: PathBuf) -> PathBuf {
     match chemin.to_str().and_then(|c| c.strip_prefix(r"\\?\")) {
         Some(court) if !court.starts_with("UNC") => court.into(),
         _ => chemin,
@@ -296,9 +296,12 @@ pub fn remplacer(mut commande: Command) -> i32 {
     #[cfg(not(unix))]
     let resultat = {
         laisser_ctrl_c_a_python();
-        commande
-            .status()
-            .map(|statut| statut.code().unwrap_or(feron::commande::ECHEC))
+        commande.spawn().and_then(|mut enfant| {
+            #[cfg(windows)]
+            lier(&enfant);
+            let statut = enfant.wait()?;
+            Ok(statut.code().unwrap_or(feron::commande::ECHEC))
+        })
     };
     resultat.unwrap_or_else(|cause| {
         let nom = commande.get_program().to_string_lossy();
@@ -306,6 +309,66 @@ pub fn remplacer(mut commande: Command) -> i32 {
             "Erreur de Python : impossible de lancer « {nom} » ({cause})\n   = aide : la commande « feron python » montre ce qui est installé"
         ))
     })
+}
+
+/// Python s'arrête avec cette commande, même si on la tue : sans cela, un service
+/// resterait ouvert sans que rien ne le montre. Les programmes que Python lance
+/// ne sont pas concernés. Si Windows refuse, tout marche comme avant.
+#[cfg(windows)]
+#[allow(unsafe_code)]
+fn lier(enfant: &std::process::Child) {
+    use std::ffi::c_void;
+    use std::os::windows::io::AsRawHandle;
+
+    // JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+    #[repr(C)]
+    #[derive(Default)]
+    struct Limites {
+        temps: [i64; 2],
+        drapeaux: u32,
+        memoire_vive: [usize; 2],
+        processus: u32,
+        affinite: usize,
+        priorites: [u32; 2],
+        echanges: [u64; 6],
+        memoire: [usize; 4],
+    }
+    const LIMITES_ETENDUES: i32 = 9;
+    const ARRETER_A_LA_FERMETURE: u32 = 0x2000;
+    const LAISSER_LES_DESCENDANTS: u32 = 0x1000;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateJobObjectW(securite: *const c_void, nom: *const u16) -> *mut c_void;
+        fn SetInformationJobObject(
+            groupe: *mut c_void,
+            genre: i32,
+            limites: *const Limites,
+            taille: u32,
+        ) -> i32;
+        fn AssignProcessToJobObject(groupe: *mut c_void, processus: *mut c_void) -> i32;
+    }
+
+    let limites = Limites {
+        drapeaux: ARRETER_A_LA_FERMETURE | LAISSER_LES_DESCENDANTS,
+        ..Limites::default()
+    };
+    // SAFETY : `limites` a la forme attendue et vit pendant l'appel ; le processus
+    // est encore tenu par `enfant`. Le groupe n'est jamais fermé ici : Windows le
+    // ferme à la fin de cette commande, ce qui arrête Python.
+    unsafe {
+        let groupe = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+        if !groupe.is_null()
+            && SetInformationJobObject(
+                groupe,
+                LIMITES_ETENDUES,
+                &limites,
+                std::mem::size_of::<Limites>() as u32,
+            ) != 0
+        {
+            AssignProcessToJobObject(groupe, enfant.as_raw_handle());
+        }
+    }
 }
 
 /// Windows envoie Ctrl+C aux deux programmes. Python doit s'arrêter

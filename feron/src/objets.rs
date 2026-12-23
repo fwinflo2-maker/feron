@@ -2,7 +2,7 @@
 
 use crate::ast::Source;
 use crate::erreurs::{Erreur, Etendue, Genre};
-use crate::eval::{situe, Donnees, Evaluateur};
+use crate::eval::{refus_isole, situe, Donnees, Evaluateur};
 use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
@@ -585,6 +585,9 @@ impl Evaluateur {
             }
         }
         let Some(pont) = self.pont() else {
+            if self.monde.isole {
+                return Err(refus_isole(&format!("le module « {chemin} »"), e));
+            }
             return Err(sans_module(chemin, e));
         };
         let module = situe(pont.importer(chemin), e)?;
@@ -620,6 +623,7 @@ impl Evaluateur {
         }
         match self.pont() {
             Some(pont) => situe(pont.depuis(chemin, nom), e),
+            None if self.monde.isole => Err(refus_isole(&format!("le module « {chemin} »"), e)),
             None => Err(sans_module(chemin, e)),
         }
     }

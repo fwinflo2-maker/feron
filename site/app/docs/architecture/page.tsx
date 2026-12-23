@@ -23,9 +23,13 @@ const MODULES = [
   ["`objets`", "Gère les classes, les objets, les attributs et les modules"],
   ["`internes`", "Contient les fonctions et les méthodes fournies"],
   ["`fournis`", "Contient les modules `fichiers`, `données`, `dates`, `hasard` et `maths`"],
+  ["`raisons`", "Retient d'où vient chaque valeur, pour `pourquoi`"],
+  ["`retour`", "Remet la mémoire dans son état de départ, pour `tout ou rien`"],
+  ["`verification`", "Cherche les erreurs d'un projet sans l'exécuter, pour `feron verifier`"],
   ["`format`", "Met en forme les textes `f\"...\"`"],
   ["`monde`", "Relie le programme à l'écran, au clavier, aux fichiers et à Python"],
   ["`erreurs`", "Met en forme la ligne, la colonne, l'extrait et l'aide"],
+  ["`commande`", "Exécute un fichier ou un texte depuis le terminal"],
   ["`repl`", "Console interactive"],
   ["`projet`, `paquets`, `python`", "Créent un projet, installent bibliothèques et paquets, trouvent Python"],
 ];
@@ -87,7 +91,11 @@ export default function PageArchitecture() {
 
       <h2>Ce qui protège des plantages</h2>
       <ul>
-        <li>Le code « unsafe » est interdit à la compilation dans le noyau.</li>
+        <li>
+          Le code « unsafe » est interdit à la compilation dans le noyau. Autour de lui, la commande <code>feron</code> en
+          contient deux passages, pour lire l'heure et recevoir Ctrl + C sous Windows ; le pont vers Python s'appuie sur
+          PyO3.
+        </li>
         <li>Les débordements, les divisions par zéro et les mélanges de types deviennent des erreurs Feron.</li>
         <li>La profondeur des expressions, des blocs et des appels est limitée, ce qui protège la pile.</li>
         <li>La suite de tests exécute 90 000 programmes assemblés au hasard et vérifie qu'aucun ne plante.</li>

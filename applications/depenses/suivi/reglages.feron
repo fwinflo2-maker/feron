@@ -1,0 +1,25 @@
+# Réglages : des valeurs par défaut, puis depenses.json s'il existe.
+
+importer données
+importer fichiers
+
+DÉFAUTS = {"registre": "registre.json", "devise": "F", "séparateur": ";"}
+
+
+fonction charger(chemin: texte) -> dictionnaire:
+    réglages = DÉFAUTS.copier()
+    si non fichiers.existe(chemin):
+        retourner réglages
+    essayer:
+        lus = données.lire_json(fichiers.lire(chemin))
+        si type(lus) != "dictionnaire":
+            échouer(ErreurValeur("un dictionnaire est attendu"))
+    sauf ErreurValeur comme e:
+        échouer(ErreurValeur(f"réglages « {chemin} » illisibles : {e}"))
+    pour nom, valeur dans lus.éléments():
+        si non (nom dans DÉFAUTS):
+            échouer(ErreurValeur(f"réglage inconnu dans « {chemin} » : {nom}"))
+        si type(valeur) != "texte" ou valeur == "":
+            échouer(ErreurValeur(f"le réglage « {nom} » attend un texte"))
+        réglages[nom] = valeur
+    retourner réglages

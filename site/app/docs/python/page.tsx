@@ -49,8 +49,7 @@ export default function BibliothequesPython() {
       <p>
         Feron ne tient pas de liste. Il charge un vrai Python, celui du projet, de Feron ou de votre ordinateur : si la bibliothèque s'installe et
         s'importe dans ce Python, elle s'importe aussi dans Feron, y compris celles qui sont écrites en C ou en Rust. Les essais du projet portent sur NumPy, pandas, matplotlib,
-        Flask, requests et une partie de la bibliothèque standard. La
-        page <Link href="/docs/python-exemples">Choisir selon le domaine</Link> donne un point de départ pour chaque
+        scikit-learn, TensorFlow, Flask, requests et une partie de la bibliothèque standard. La page <Link href="/docs/python-exemples">Choisir selon le domaine</Link> donne un point de départ pour chaque
         usage.
       </p>
 

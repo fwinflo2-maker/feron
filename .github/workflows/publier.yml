@@ -67,10 +67,13 @@ jobs:
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           path: archives
           merge-multiple: true
+      - name: Écrire l'inventaire des composants
+        run: python3 feron/outils/inventaire.py > "archives/feron-${GITHUB_REF_NAME#v}-inventaire.cdx.json"
       - name: Créer la version, ou la compléter
         run: |
           ls -l archives
@@ -80,6 +83,13 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" archives/* --title "Feron ${GITHUB_REF_NAME#v}" --generate-notes
           fi
+          # Les sommes portent sur ce que GitHub sert vraiment, archives
+          # ajoutées par une fabrication précédente comprises.
+          mkdir publiees && cd publiees
+          gh release download "$GITHUB_REF_NAME"
+          rm -f SHA256SUMS.txt
+          sha256sum -- * > ../SHA256SUMS.txt
+          gh release upload "$GITHUB_REF_NAME" ../SHA256SUMS.txt --clobber
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

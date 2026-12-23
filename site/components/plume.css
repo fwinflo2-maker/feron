@@ -1,0 +1,24 @@
+/* La flamme du logo se déplace d'un lien à l'autre : dans le menu de l'accueil,
+   puis partout ailleurs avec .plume. */
+.braise { position: absolute; left: 0; bottom: -1px; width: var(--l); height: 2px; transform: translateX(var(--x)); background: linear-gradient(90deg, transparent, var(--braise-vive), transparent); opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.3, 1.3, .4, 1), width .45s, opacity .2s; }
+.chaude .braise { opacity: 1; }
+.braise svg { position: absolute; left: 50%; bottom: 0; width: 16px; margin-left: -8px; fill: var(--braise-vive); filter: drop-shadow(0 0 6px var(--braise)); transform-origin: 50% 100%; animation: vaciller .7s ease-in-out infinite alternate; }
+.braise i { position: absolute; bottom: 3px; left: 50%; width: 3px; height: 3px; border-radius: 50%; background: #ffd08a; opacity: 0; }
+.chaude .braise i { animation: etincelle 1.1s ease-out infinite; }
+.braise i:nth-of-type(1) { --dx: -22px; }
+.braise i:nth-of-type(2) { --dx: 17px; animation-delay: .35s !important; }
+.braise i:nth-of-type(3) { --dx: 30px; animation-delay: .7s !important; }
+@keyframes vaciller { to { transform: scale(.85, 1.2) rotate(6deg); } }
+@keyframes etincelle { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), -34px); opacity: 0; } }
+
+/* Partout ailleurs : un point fixe, posé au bas à gauche de l'élément visé. */
+.plume { position: fixed; inset: 0 auto auto 0; display: block; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 60; pointer-events: none; }
+.plume.glisse { transition: transform .45s cubic-bezier(.3, 1.3, .4, 1); }
+.plume .braise { transform: none; transition: opacity .2s; }
+.plume.glisse .braise { transition: width .45s, opacity .2s; }
+/* À cheval sur le bord, la flamme laisse lire le mot au-dessus. */
+.plume .braise svg { bottom: -7px; }
+/* Un lien dans une phrase : une flamme plus petite, sous le mot. */
+.plume.dessous .braise svg { bottom: -10px; width: 11px; margin-left: -5.5px; }
+.plume.dessous .braise i { bottom: -6px; }
+@media print { .plume { display: none; } }

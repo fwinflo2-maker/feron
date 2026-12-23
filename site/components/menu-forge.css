@@ -7,18 +7,6 @@
 .forge-nav a span { display: inline-block; white-space: pre; transition: color .25s calc(var(--i) * 28ms), transform .3s cubic-bezier(.3, 1.8, .5, 1) calc(var(--i) * 28ms), text-shadow .25s calc(var(--i) * 28ms); }
 .forge-nav a[data-vu] span { color: #ffd0a6; transform: translateY(-3px); text-shadow: 0 0 14px rgb(255 122 40 / .85); }
 
-/* La flamme du logo se déplace d'un lien à l'autre. */
-.braise { position: absolute; left: 0; bottom: -1px; width: var(--l); height: 2px; transform: translateX(var(--x)); background: linear-gradient(90deg, transparent, var(--braise-vive), transparent); opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.3, 1.3, .4, 1), width .45s, opacity .2s; }
-.chaude .braise { opacity: 1; }
-.braise svg { position: absolute; left: 50%; bottom: 0; width: 16px; margin-left: -8px; fill: var(--braise-vive); filter: drop-shadow(0 0 6px var(--braise)); transform-origin: 50% 100%; animation: vaciller .7s ease-in-out infinite alternate; }
-.braise i { position: absolute; bottom: 3px; left: 50%; width: 3px; height: 3px; border-radius: 50%; background: #ffd08a; opacity: 0; }
-.chaude .braise i { animation: etincelle 1.1s ease-out infinite; }
-.braise i:nth-of-type(1) { --dx: -22px; }
-.braise i:nth-of-type(2) { --dx: 17px; animation-delay: .35s !important; }
-.braise i:nth-of-type(3) { --dx: 30px; animation-delay: .7s !important; }
-@keyframes vaciller { to { transform: scale(.85, 1.2) rotate(6deg); } }
-@keyframes etincelle { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), -34px); opacity: 0; } }
-
 /* La ligne de Feron : hors du flux, rien ne bouge autour. */
 .echo { position: absolute; right: 0; top: calc(100% - 12px); margin: 0; pointer-events: none; font: 500 13px/1.5 var(--mono); font-variant-ligatures: none; white-space: nowrap; }
 .echo > span { display: inline-flex; gap: 16px; align-items: center; padding: 6px 12px; border-radius: 8px; background: rgb(10 23 48 / .92); border: 1px solid rgb(255 154 77 / .35); }
@@ -45,7 +33,7 @@ html:has(.foyer[open]) { overflow: hidden; }
 @keyframes allumer { from { clip-path: circle(0 at calc(100% - 50px) 40px); } to { clip-path: circle(150% at calc(100% - 50px) 40px); } }
 @keyframes monter { from { opacity: 0; transform: translateY(26px); } }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .forge-nav, .echo { display: none; }
   .foyer-bouton { display: inline-flex; }
 }

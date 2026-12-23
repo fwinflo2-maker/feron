@@ -72,48 +72,6 @@ export const FICHIERS = [
   { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 28 },
 ].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}` }));
 
-/**
- * Les cinq générations : une direction, pas un bilan. Seule la première est en
- * cours ; les phases ci-dessous en donnent le détail.
- */
-export const GENERATIONS = [
-  {
-    nom: "Consolidation",
-    titre: "Un langage sur lequel compter.",
-    texte: "Stabiliser la syntaxe, atteindre la version 1 et publier des mesures que chacun peut refaire.",
-    critere: "Un programme écrit pour la version 1 fonctionne encore dans les suivantes.",
-    encours: true,
-  },
-  {
-    nom: "Autonomie",
-    titre: "Moins de dépendances.",
-    texte: "Compléter la bibliothèque de Feron : après les fichiers, les dates et les paquets, le réseau.",
-    critere: "Lire un fichier ou interroger un service web sans démarrer Python.",
-    encours: false,
-  },
-  {
-    nom: "Innovation",
-    titre: "Un moteur qui va plus loin.",
-    texte: "Compiler les programmes, vérifier les types, exécuter plusieurs tâches à la fois, expliquer d'où vient un résultat.",
-    critere: "Un gain mesuré et publié sur chacun de ces points.",
-    encours: false,
-  },
-  {
-    nom: "Écosystème",
-    titre: "Un langage que d'autres construisent.",
-    texte: "Extensions pour les éditeurs, débogueur, paquets partagés, contributions de tous les pays.",
-    critere: "Des projets utiles, maintenus par d'autres que l'auteur du langage.",
-    encours: false,
-  },
-  {
-    nom: "Compétition internationale",
-    titre: "Se mesurer aux langages établis.",
-    texte: "Choisir des domaines précis, y comparer Feron aux meilleurs et montrer les résultats, bons ou mauvais.",
-    critere: "Au moins un domaine où choisir Feron se justifie par des chiffres.",
-    encours: false,
-  },
-];
-
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
 export const phasesFaites = () => ["aucune", "une", "deux", "trois", "quatre"][PHASES.filter((p) => p.faite).length];
 
@@ -167,5 +125,6 @@ export const MOTS_CLES: [feron: string, python: string, role: string][] = [
   ["et / ou / non", "and / or / not", "Combiner des conditions"],
   ["dans", "in", "Tester une appartenance"],
   ["vrai / faux", "True / False", "Les deux booléens"],
-  ["rien", "None / pass", "L'absence de valeur, ou un bloc vide"],
+  ["rien", "None", "L'absence de valeur"],
+  ["rien", "pass", "Seul sur sa ligne : un bloc qui ne fait rien"],
 ];

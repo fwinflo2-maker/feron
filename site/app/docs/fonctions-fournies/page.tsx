@@ -114,8 +114,8 @@ maximum(mots, clé=longueur)`}</Essai>
       <Tableau titres={TITRES} lignes={NOMBRES} />
       <Essai>{"afficher(arrondir(3.14159, 2), arrondir(2.5), arrondir(-2.5))\nabsolu(-7)"}</Essai>
       <p>
-        Pour les racines, les logarithmes ou le hasard, importez <code>math</code> et <code>random</code>, livrés avec{" "}
-        <Link href="/docs/python">Python</Link>. Une racine carrée s'écrit aussi <code>x ** 0.5</code>.
+        Pour les racines, les logarithmes ou le hasard, importez <code>maths</code> et <code>hasard</code>, deux{" "}
+        <Link href="/docs/bibliotheque">modules de Feron</Link> qui n'ont pas besoin de Python. Une racine carrée s'écrit aussi <code>x ** 0.5</code>.
       </p>
 
       <h2>Types, classes et erreurs</h2>

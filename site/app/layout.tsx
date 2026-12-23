@@ -6,6 +6,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { EnTete } from "@/components/Cadre";
 import { Pied } from "@/components/Pied";
+import { Plume } from "@/components/Plume";
 import { ADRESSE } from "@/lib/site";
 
 const DESCRIPTION =
@@ -34,6 +35,7 @@ export default function Racine({ children }: { children: ReactNode }) {
         <EnTete />
         <main id="contenu">{children}</main>
         <Pied />
+        <Plume />
       </body>
     </html>
   );

@@ -1,0 +1,75 @@
+{
+  "name": "feron",
+  "displayName": "Feron",
+  "description": "Le langage Feron : couleurs, erreurs, complétion, navigation, renommage et mise en page.",
+  "version": "0.1.0",
+  "publisher": "nexus-technologies",
+  "author": "Winamou Florent",
+  "license": "SEE LICENSE IN LICENSE",
+  "private": true,
+  "preview": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Programming Languages", "Formatters", "Linters"],
+  "main": "./extension.js",
+  "activationEvents": ["onLanguage:feron"],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Dans un dossier non approuvé, seules les couleurs sont actives : la commande feron n'est pas lancée."
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "feron",
+        "aliases": ["Feron", "feron"],
+        "extensions": [".feron"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "feron",
+        "scopeName": "source.feron",
+        "path": "./syntaxes/feron.tmLanguage.json"
+      }
+    ],
+    "taskDefinitions": [{ "type": "feron" }],
+    "commands": [
+      { "command": "feron.executer", "title": "Exécuter ce programme", "category": "Feron", "icon": "$(play)" },
+      { "command": "feron.tester", "title": "Lancer les tests du projet", "category": "Feron" },
+      { "command": "feron.relancer", "title": "Relancer le serveur de langage", "category": "Feron" }
+    ],
+    "menus": {
+      "editor/title/run": [
+        { "command": "feron.executer", "when": "resourceLangId == feron", "group": "navigation" }
+      ],
+      "commandPalette": [
+        { "command": "feron.executer", "when": "editorLangId == feron" }
+      ]
+    },
+    "configuration": {
+      "title": "Feron",
+      "properties": {
+        "feron.commande": {
+          "type": "string",
+          "default": "feron",
+          "scope": "machine",
+          "description": "Commande feron à lancer, ou son chemin complet."
+        },
+        "feron.types": {
+          "type": "boolean",
+          "default": true,
+          "description": "Signaler les valeurs qui contredisent les types écrits dans le programme."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[feron]": {
+        "editor.insertSpaces": true,
+        "editor.tabSize": 4,
+        "editor.detectIndentation": false
+      }
+    }
+  }
+}

@@ -1,0 +1,149 @@
+# Commandes de l'application. `lancer` renvoie le code de sortie : 0 si tout va
+# bien, 1 si l'opération a échoué, 2 si la commande est mal écrite.
+
+importer dates
+importer fichiers
+importer suivi.argent comme argent
+importer suivi.rapports comme rapports
+importer suivi.registre comme registre
+importer suivi.reglages comme reglages
+
+AIDE = """Suivi de dépenses
+
+  ajouter MONTANT CATÉGORIE [NOTE] [--date 2026-03-14]
+  lister [MOIS]                       dépenses numérotées, par exemple 2026-03
+  bilan [MOIS]                        totaux par catégorie ; avec les budgets pour un mois
+  budget CATÉGORIE MONTANT            budget de chaque mois ; 0 pour l'effacer
+  retirer NUMÉRO                      le numéro que donne « lister »
+  importer FICHIER.csv                colonnes date, montant, catégorie, note
+  exporter FICHIER.csv
+  aide
+
+  --réglages FICHIER                  à la place de depenses.json"""
+
+
+# Commande mal écrite : l'aide suit le message.
+classe ErreurUsage(Erreur):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+fonction lancer(arguments: liste) -> entier:
+    essayer:
+        afficher(exécuter(arguments))
+        retourner 0
+    sauf ErreurUsage comme e:
+        afficher(f"{e}\n\n{AIDE}")
+        retourner 2
+    sauf (ErreurValeur, ErreurFichier, ErreurContrat) comme e:
+        afficher("Erreur :", e)
+        retourner 1
+
+
+# Exécute une commande et renvoie le texte à montrer.
+fonction exécuter(arguments: liste) -> texte:
+    reste, options = séparer_options(arguments, ["--date", "--réglages"])
+    commande = reste[0] si reste sinon "aide"
+    valeurs = reste[1:]
+    si commande == "aide":
+        retourner AIDE
+    si non (commande dans COMMANDES):
+        échouer(ErreurUsage(f"« {commande} » n'est pas une commande"))
+    minimum_attendu, maximum_attendu, action = COMMANDES[commande]
+    si longueur(valeurs) < minimum_attendu ou longueur(valeurs) > maximum_attendu:
+        échouer(ErreurUsage(f"« {commande} » n'a pas reçu ce qu'il attend"))
+    si "--date" dans options et commande != "ajouter":
+        échouer(ErreurUsage("--date ne sert qu'avec « ajouter »"))
+    réglages = reglages.charger(options.obtenir("--réglages", "depenses.json"))
+    r = registre.charger(réglages["registre"])
+    retourner action(r, réglages, valeurs, options)
+
+
+# Sépare « --nom valeur » du reste des arguments.
+fonction séparer_options(arguments: liste, connues: liste):
+    reste = []
+    options = {}
+    rang = 0
+    tant que rang < longueur(arguments):
+        a = arguments[rang]
+        si a.commence_par("--"):
+            si non (a dans connues):
+                échouer(ErreurUsage(f"option inconnue : {a}"))
+            si rang + 1 >= longueur(arguments):
+                échouer(ErreurUsage(f"{a} attend une valeur"))
+            options[a] = arguments[rang + 1]
+            rang += 2
+        sinon:
+            reste.ajouter(a)
+            rang += 1
+    retourner reste, options
+
+
+fonction lire_mois(valeurs: liste) -> texte:
+    si non valeurs:
+        retourner ""
+    dates.lire(valeurs[0] + "-01")
+    retourner valeurs[0]
+
+
+fonction ajouter(r, réglages, valeurs, options):
+    date = dates.lire(options["--date"]) si "--date" dans options sinon dates.aujourd_hui()
+    note = valeurs[2] si longueur(valeurs) == 3 sinon ""
+    d = registre.Dépense(date, argent.lire(valeurs[0]), valeurs[1], note)
+    r.ajouter(d)
+    registre.enregistrer(r, réglages["registre"])
+    retourner f"Ajouté : {argent.écrire(d.montant)} {réglages['devise']} en {d.catégorie}, le {d.date}."
+
+
+fonction lister(r, réglages, valeurs, options):
+    mois = lire_mois(valeurs)
+    si mois == "":
+        retourner rapports.liste_des_dépenses(r.dépenses, réglages["devise"])
+    # Les numéros restent ceux du registre entier, pour « retirer ».
+    lignes = rapports.liste_des_dépenses(r.dépenses, réglages["devise"]).séparer("\n")
+    choisies = [l pour l, d dans associer(lignes, r.dépenses) si texte(d.date).commence_par(mois)]
+    retourner "\n".joindre(choisies) si choisies sinon "Aucune dépense."
+
+
+fonction bilan(r, réglages, valeurs, options):
+    mois = lire_mois(valeurs)
+    retourner rapports.bilan(r.du_mois(mois), r.budgets, réglages["devise"], mois != "")
+
+
+fonction budget(r, réglages, valeurs, options):
+    r.fixer_budget(valeurs[0], argent.lire(valeurs[1]))
+    registre.enregistrer(r, réglages["registre"])
+    retourner f"Budget de {valeurs[0]} : {argent.écrire(argent.lire(valeurs[1]))} {réglages['devise']} par mois."
+
+
+fonction retirer(r, réglages, valeurs, options):
+    si non argent.chiffres(valeurs[0]) ou longueur(valeurs[0]) > 9:
+        échouer(ErreurUsage("« retirer » attend un numéro"))
+    d = r.retirer(entier(valeurs[0]))
+    registre.enregistrer(r, réglages["registre"])
+    retourner f"Retiré : {argent.écrire(d.montant)} {réglages['devise']} en {d.catégorie}, le {d.date}."
+
+
+fonction importer_fichier(r, réglages, valeurs, options):
+    nombre = registre.importer_csv(r, fichiers.lire(valeurs[0]), réglages["séparateur"], argent.lire)
+    registre.enregistrer(r, réglages["registre"])
+    retourner f"{nombre} dépense(s) importée(s)."
+
+
+fonction exporter_fichier(r, réglages, valeurs, options):
+    si fichiers.existe(valeurs[0]):
+        échouer(ErreurValeur(f"« {valeurs[0]} » existe déjà ; choisissez un autre nom"))
+    fichiers.écrire(valeurs[0], registre.exporter_csv(r.dépenses, réglages["séparateur"], argent.écrire))
+    retourner f"{longueur(r.dépenses)} dépense(s) exportée(s) vers {valeurs[0]}."
+
+
+# Nom : (nombre minimal de valeurs, nombre maximal, fonction).
+COMMANDES = {
+    "ajouter": (2, 3, ajouter),
+    "lister": (0, 1, lister),
+    "bilan": (0, 1, bilan),
+    "budget": (2, 2, budget),
+    "retirer": (1, 1, retirer),
+    "importer": (1, 1, importer_fichier),
+    "exporter": (1, 1, exporter_fichier),
+}

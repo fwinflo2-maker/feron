@@ -1,0 +1,4 @@
+nom = commandes
+version = 0.1.0
+description = Construit un programme en ligne de commande : sous-commandes, options, aide, codes de sortie.
+dépend = validation ../validation

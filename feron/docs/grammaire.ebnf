@@ -8,6 +8,8 @@
      asynchrone                devant « fonction », en début d'instruction ;
      attendre                  devant un nom ;
      finalement                devant « : », après un bloc essayer ou sauf ;
+     exige, garantit           devant une condition, en début d'instruction
+                               (expérimental) ;
      parent                    suivi de « () », dans une méthode.
    Les conditions entre « ? » ne s'écrivent pas en EBNF. *)
 
@@ -24,6 +26,8 @@ simple       = expression
              | "supprimer" cible { "," cible }
              | "toujours" NOM "=" valeurs             (* formule relue à chaque usage *)
              | "pourquoi" expression                 (* commence par un nom *)
+             | "exige" expression [ "," expression ]      (* message facultatif *)
+             | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
              | "retourner" [ valeurs ]                (* dans une fonction *)
              | "arrêter" | "continuer"                (* dans une boucle *)
              | importer | depuis ;

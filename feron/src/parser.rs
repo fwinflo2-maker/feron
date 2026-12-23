@@ -3,9 +3,9 @@
 //! dans `docs/grammaire.ebnf`.
 
 use crate::ast::{
-    Action, Argument, Arguments, Bloc, Cible, Definition, DefinitionClasse, Essai, Expression,
-    Importation, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Parametre, Place,
-    Sauf, Sorte, Variable,
+    Action, Argument, Arguments, Bloc, Cible, Contrat, Definition, DefinitionClasse, Essai,
+    Expression, Garantie, Importation, Instruction, Morceau, Noeud, OpBinaire, OpComparaison,
+    OpUnaire, Parametre, Place, Sauf, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, Methode};
@@ -49,6 +49,8 @@ pub fn analyser(jetons: &[Jeton]) -> Result<Bloc, Erreur> {
         classe: None,
         objet: None,
         directement_dans_classe: false,
+        fonction: "".into(),
+        directement_dans_fonction: false,
     };
     let mut programme = Vec::new();
     while !matches!(parser.genre(), Some(TypeJeton::Fin) | None) {
@@ -70,6 +72,52 @@ struct Parser<'a> {
     classe: Option<Rc<str>>,
     objet: Option<Rc<str>>,
     directement_dans_classe: bool,
+    /// Fonction en cours, pour nommer ses contrats.
+    fonction: Rc<str>,
+    /// Vrai entre les instructions du corps d'une fonction, faux dans les
+    /// blocs qu'il contient.
+    directement_dans_fonction: bool,
+}
+
+/// Réunit les `garantit` d'un corps : ils se vérifient à chaque sortie de la
+/// fonction, où qu'elle ait lieu.
+fn avec_garanties(corps: Bloc) -> Bloc {
+    let est_garantie = |i: &Instruction| matches!(&i.action, Action::Exiger(c) if c.garantie);
+    let Some(etendue) = corps.iter().find(|i| est_garantie(i)).map(|i| i.etendue) else {
+        return corps;
+    };
+    let mut contrats = Vec::new();
+    let mut suite = Vec::new();
+    for instruction in corps {
+        match instruction.action {
+            Action::Exiger(c) if c.garantie => contrats.push(c),
+            action => suite.push(Instruction {
+                action,
+                etendue: instruction.etendue,
+            }),
+        }
+    }
+    // Le texte qui documente la fonction reste sa première instruction.
+    let documentee = matches!(
+        suite.first(),
+        Some(Instruction {
+            action: Action::Expression(Expression {
+                noeud: Noeud::Texte(_),
+                ..
+            }),
+            ..
+        })
+    );
+    let mut bloc: Bloc = suite.drain(..usize::from(documentee)).collect();
+    bloc.push(Instruction {
+        action: Action::Garantir(Box::new(Garantie {
+            corps: suite,
+            resultat: Variable::nouvelle("résultat"),
+            contrats,
+        })),
+        etendue,
+    });
+    bloc
 }
 
 /// Nom à montrer dans un message : `__init__` s'écrit `__créer__` en Feron.
@@ -252,6 +300,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
                 Ok(Action::Pourquoi(self.expression(TOUT)?))
             }
+            Some(TypeJeton::Nom(_)) if self.est_contrat() => self.contrat(),
             Some(TypeJeton::Nom(_)) if self.est_debut("supprimer") => {
                 self.pos += 1;
                 let mut cibles = Vec::new();
@@ -264,6 +313,47 @@ impl<'a> Parser<'a> {
             }
             _ => self.affectation(),
         }
+    }
+
+    /// Vrai devant `exige` ou `garantit` suivi d'une condition. Devant une
+    /// parenthèse, ces mots restent des noms de fonctions.
+    fn est_contrat(&self) -> bool {
+        matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "exige" || n == "garantit")
+            && matches!(
+                self.plus_loin(1),
+                Some(
+                    TypeJeton::Nom(_)
+                        | TypeJeton::Entier(_)
+                        | TypeJeton::Decimal(_)
+                        | TypeJeton::Texte(_)
+                        | TypeJeton::Format(_)
+                        | TypeJeton::Mot(MotCle::Non | MotCle::Vrai | MotCle::Faux | MotCle::Rien)
+                )
+            )
+    }
+
+    /// `exige condition` ou `garantit condition, "message"`
+    fn contrat(&mut self) -> Result<Action, Erreur> {
+        let garantie = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "garantit");
+        if garantie && !self.directement_dans_fonction {
+            return Err(self
+                .erreur("« garantit » s'écrit directement dans le corps d'une fonction")
+                .avec_aide(
+                    "placez-le au début de la fonction ; « résultat » y désigne la valeur renvoyée",
+                ));
+        }
+        self.pos += 1;
+        let condition = self.condition()?;
+        let message = match self.passer(",") {
+            true => Some(self.expression(TOUT)?),
+            false => None,
+        };
+        Ok(Action::Exiger(Contrat {
+            condition,
+            message,
+            garantie,
+            fonction: self.fonction.clone(),
+        }))
     }
 
     fn est_tout_ou_rien(&self) -> bool {
@@ -690,7 +780,9 @@ impl<'a> Parser<'a> {
         if directement {
             self.objet = parametres.first().map(|p| p.nom.clone());
         }
-        let corps = self.bloc("fonction");
+        let englobante = std::mem::replace(&mut self.fonction, nom.clone());
+        let corps = self.bloc("fonction").map(avec_garanties);
+        self.fonction = englobante;
         self.boucles = boucles;
         self.dans_fonction = dans_fonction;
         self.directement_dans_classe = directement;
@@ -1006,6 +1098,7 @@ impl<'a> Parser<'a> {
         }
         self.pos += 1;
         self.blocs += 1;
+        let directement = std::mem::replace(&mut self.directement_dans_fonction, mot == "fonction");
         let mut bloc = Vec::new();
         while !matches!(
             self.genre(),
@@ -1015,6 +1108,7 @@ impl<'a> Parser<'a> {
         }
         self.pos += 1;
         self.blocs -= 1;
+        self.directement_dans_fonction = directement;
         Ok(bloc)
     }
 
@@ -1376,6 +1470,8 @@ impl<'a> Parser<'a> {
             classe: self.classe.clone(),
             objet: self.objet.clone(),
             directement_dans_classe: false,
+            fonction: "".into(),
+            directement_dans_fonction: false,
         };
         let expression = interieur.expression(TOUT)?;
         match interieur.genre() {

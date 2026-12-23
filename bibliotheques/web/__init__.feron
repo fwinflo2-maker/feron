@@ -1,0 +1,293 @@
+# Construit un service web qui parle JSON.
+#
+# Une application suit la norme WSGI de Python : `servir` suffit pour
+# travailler, et un serveur WSGI éprouvé peut la recevoir en production.
+
+importer dates
+importer données
+importer hmac
+importer io
+importer journal comme journaux
+importer secrets
+importer urllib.parse
+importer validation
+depuis http importer HTTPStatus
+depuis socketserver importer ThreadingMixIn
+depuis wsgiref.simple_server importer WSGIRequestHandler, WSGIServer, make_server
+
+
+# Arrête la demande en cours : `échouer(web.Refus(404, "tâche inconnue"))`.
+classe Refus(Erreur):
+    fonction __créer__(soi, code, message, entêtes=rien, détails=rien):
+        soi.code = code
+        soi.entêtes = {} si entêtes == rien sinon entêtes
+        soi.détails = détails
+        parent().__créer__(message)
+
+
+classe Requête:
+    fonction __créer__(soi, environ, maximum):
+        soi.numéro = secrets.token_hex(4)
+        soi.méthode = environ["REQUEST_METHOD"]
+        soi.entêtes = lire_entêtes(environ)
+        # Remplis par le routage, puis par vos fonctions `autour`.
+        soi.variables = {}
+        soi.contexte = {}
+        soi.environ = environ
+        soi.maximum = maximum
+        soi.lu = rien
+        essayer:
+            # WSGI donne les octets de l'adresse un par un.
+            soi.chemin = environ["PATH_INFO"].encode("latin-1").decode("utf-8") ou "/"
+            paires = urllib.parse.parse_qsl(environ.get("QUERY_STRING", ""), keep_blank_values=vrai, errors="strict", max_num_fields=100)
+        sauf ErreurValeur:
+            échouer(Refus(400, "adresse illisible"))
+        # Ce qui suit « ? ». Un nom répété garde sa dernière valeur.
+        soi.paramètres = dictionnaire([(nom, valeur) pour nom, valeur dans paires])
+
+    # Le jeton de « Authorization: Bearer ... », ou un texte vide.
+    @propriété
+    fonction jeton(soi):
+        écrit = soi.entêtes.obtenir("authorization", "")
+        retourner écrit[7:].nettoyer() si écrit[0:7].minuscules() == "bearer " sinon ""
+
+    # Le corps, un texte.
+    fonction corps(soi):
+        si soi.lu == rien:
+            si "transfer-encoding" dans soi.entêtes:
+                échouer(Refus(411, "la longueur du corps est demandée"))
+            essayer:
+                taille = entier(soi.entêtes.obtenir("content-length", "0") ou "0")
+            sauf ErreurValeur:
+                échouer(Refus(400, "longueur du corps illisible"))
+            si taille < 0:
+                échouer(Refus(400, "longueur du corps illisible"))
+            si taille > soi.maximum:
+                échouer(Refus(413, f"{soi.maximum} octets au plus"))
+            octets = soi.environ["wsgi.input"].read(taille)
+            si longueur(octets) < taille:
+                échouer(Refus(400, "corps incomplet"))
+            essayer:
+                soi.lu = octets.decode("utf-8")
+            sauf ErreurValeur:
+                échouer(Refus(400, "le corps n'est pas un texte en UTF-8"))
+        retourner soi.lu
+
+    fonction json(soi):
+        genre = soi.entêtes.obtenir("content-type", "").séparer(";")[0].nettoyer().minuscules()
+        # Un formulaire d'un autre site ne peut pas envoyer ce type sans accord.
+        si genre != "application/json":
+            échouer(Refus(415, "le corps doit être annoncé comme application/json"))
+        essayer:
+            retourner données.lire_json(soi.corps())
+        sauf ErreurValeur comme e:
+            échouer(Refus(400, f"JSON illisible : {e}"))
+
+    # Le JSON du corps, vérifié par un modèle de `validation`. Les fautes
+    # deviennent une réponse 422 qui les donne toutes.
+    fonction valider(soi, modèle):
+        retourner modèle.valider(soi.json())
+
+
+classe Réponse:
+    # `contenu` : un texte tel quel ; `rien` pour un corps vide ; sinon du JSON.
+    fonction __créer__(soi, contenu=rien, code=200, entêtes=rien):
+        soi.code = code
+        soi.entêtes = {"Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff", "Server": "feron"}
+        si type(contenu) == "texte":
+            soi.corps = contenu
+            soi.entêtes["Content-Type"] = "text/plain; charset=utf-8"
+        sinon si contenu == rien:
+            soi.corps = ""
+            supprimer soi.entêtes["Content-Type"]
+        sinon:
+            soi.corps = données.écrire_json(contenu)
+        pour nom, valeur dans ({} si entêtes == rien sinon entêtes).éléments():
+            si "\n" dans texte(valeur) ou "\r" dans texte(valeur):
+                échouer(ErreurValeur(f"l'entête {nom} contient un retour à la ligne"))
+            soi.entêtes[nom] = texte(valeur)
+
+    fonction json(soi):
+        retourner données.lire_json(soi.corps)
+
+
+# Une page HTML. Protégez ce qui vient de l'extérieur avec `html.escape`.
+fonction page(html, code=200):
+    retourner Réponse(html, code, {"Content-Type": "text/html; charset=utf-8"})
+
+
+# Compare deux secrets sans révéler par la durée où ils diffèrent.
+fonction même_secret(reçu, attendu):
+    retourner hmac.compare_digest(reçu.encode("utf-8"), attendu.encode("utf-8"))
+
+
+classe Application:
+    # `maximum` : octets acceptés dans le corps d'une demande.
+    fonction __créer__(soi, nom, journal=rien, maximum=1000000):
+        soi.nom = nom
+        soi.journal = journaux.Journal(nom) si journal == rien sinon journal
+        soi.maximum = maximum
+        soi.routes = []
+        soi.enveloppes = []
+
+    # `@app.route("GET", "/taches/{numéro}")` ; la fonction reçoit la requête, et
+    # `requête.variables["numéro"]` est un texte.
+    fonction route(soi, méthode, chemin):
+        fonction noter(action):
+            soi.routes.ajouter((méthode.majuscules(), chemin.séparer("/"), action))
+            retourner action
+        retourner noter
+
+    # `@app.autour` : la fonction reçoit la requête et `suite`, qu'elle appelle, ou
+    # non, pour obtenir la réponse. La première déclarée est la plus extérieure.
+    fonction autour(soi, action):
+        soi.enveloppes.ajouter(action)
+        retourner action
+
+    # Point d'entrée WSGI.
+    fonction __appeler__(soi, environ, début):
+        départ = dates.secondes()
+        méthode = environ["REQUEST_METHOD"]
+        chemin = "?"
+        journal = soi.journal
+        essayer:
+            requête = Requête(environ, soi.maximum)
+            chemin = requête.chemin
+            journal = journal.avec_contexte(requête=requête.numéro)
+            requête.contexte["journal"] = journal
+            réponse = en_réponse(soi.traverser(requête, 0))
+        sauf Refus comme e:
+            réponse = refuser(e.code, texte(e), e.détails, e.entêtes)
+        sauf validation.ErreurValidation comme e:
+            fautes = [{"endroit": f.endroit, "message": f.message} pour f dans e.fautes]
+            réponse = refuser(422, "données refusées", fautes, {})
+        sauf Erreur comme e:
+            # Le détail reste dans le journal : il renseignerait un attaquant.
+            journal.erreur("échec", méthode=méthode, chemin=chemin, cause=texte(e))
+            réponse = refuser(500, "erreur interne", rien, {})
+        journal.info("demande", méthode=méthode, chemin=chemin, code=réponse.code, ms=arrondir((dates.secondes() - départ) * 1000))
+        octets = réponse.corps.encode("utf-8")
+        entêtes = [(nom, valeur) pour nom, valeur dans réponse.entêtes.éléments()]
+        si non (réponse.code dans [204, 304]):
+            entêtes.ajouter(("Content-Length", texte(longueur(octets))))
+        début(f"{réponse.code} {HTTPStatus(réponse.code).phrase}", entêtes)
+        retourner [] si méthode == "HEAD" sinon [octets]
+
+    fonction traverser(soi, requête, rang):
+        si rang < longueur(soi.enveloppes):
+            enveloppe = soi.enveloppes[rang]
+            retourner enveloppe(requête, fonction(): en_réponse(soi.traverser(requête, rang + 1)))
+        action = soi.chercher(requête)
+        retourner action(requête)
+
+    fonction chercher(soi, requête):
+        morceaux = requête.chemin.séparer("/")
+        # HEAD demande la même chose que GET, sans le corps.
+        méthode = "GET" si requête.méthode == "HEAD" sinon requête.méthode
+        permises = []
+        pour attendue, modèle, action dans soi.routes:
+            variables = correspondre(modèle, morceaux)
+            si variables != rien:
+                si attendue == méthode:
+                    requête.variables = variables
+                    retourner action
+                permises.ajouter(attendue)
+        si permises:
+            échouer(Refus(405, "méthode refusée", {"Allow": ", ".joindre(permises)}))
+        échouer(Refus(404, "adresse inconnue"))
+
+    # Une demande complète sans réseau, pour les tests.
+    fonction essayer_demande(soi, méthode, chemin, json=rien, corps="", entêtes=rien):
+        adresse = urllib.parse.urlsplit(chemin)
+        si json != rien:
+            corps = données.écrire_json(json)
+        octets = corps.encode("utf-8")
+        environ = {
+            "REQUEST_METHOD": méthode,
+            "PATH_INFO": urllib.parse.unquote(adresse.path, encoding="latin-1"),
+            "QUERY_STRING": adresse.query,
+            "CONTENT_LENGTH": texte(longueur(octets)),
+            "wsgi.input": io.BytesIO(octets),
+        }
+        si json != rien:
+            environ["CONTENT_TYPE"] = "application/json"
+        pour nom, valeur dans ({} si entêtes == rien sinon entêtes).éléments():
+            clé = nom.majuscules().remplacer("-", "_")
+            environ[clé si clé dans ["CONTENT_TYPE", "CONTENT_LENGTH"] sinon "HTTP_" + clé] = valeur
+        reçu = {}
+        fonction début(statut, liste_des_entêtes):
+            reçu["code"] = entier(statut[0:3])
+            reçu["entêtes"] = dictionnaire(liste_des_entêtes)
+        morceaux = soi(environ, début)
+        réponse = Réponse("".joindre([m.decode("utf-8") pour m dans morceaux]), reçu["code"])
+        réponse.entêtes = reçu["entêtes"]
+        retourner réponse
+
+    # Serveur d'essai. `port=0` choisit un port libre, dans `serveur.server_port`.
+    fonction créer_serveur(soi, port=8000, hôte="127.0.0.1"):
+        retourner make_server(hôte, port, soi, server_class=Serveur, handler_class=Lecteur)
+
+    # Répond jusqu'à Ctrl+C. Pour travailler : en production, placez l'application
+    # derrière un serveur WSGI et un serveur frontal en HTTPS.
+    fonction servir(soi, port=8000, hôte="127.0.0.1"):
+        serveur = soi.créer_serveur(port, hôte)
+        soi.journal.info("service ouvert", adresse=f"http://{hôte}:{serveur.server_port}")
+        essayer:
+            serveur.serve_forever()
+        finalement:
+            serveur.server_close()
+
+
+# Une demande lente n'arrête pas les autres. Python n'exécute qu'un fil de calcul
+# à la fois : les fils servent à attendre, pas à calculer plus vite.
+classe Serveur(ThreadingMixIn, WSGIServer):
+    daemon_threads = vrai
+
+
+classe Lecteur(WSGIRequestHandler):
+    # Une connexion muette est fermée.
+    timeout = 10
+
+    fonction log_message(soi, *reste):
+        rien
+
+
+# --- Détails ---
+
+
+fonction en_réponse(valeur):
+    si est_un(valeur, Réponse):
+        retourner valeur
+    retourner Réponse(valeur, 204 si valeur == rien sinon 200)
+
+
+fonction refuser(code, message, détails, entêtes):
+    contenu = {"erreur": message}
+    si détails != rien:
+        contenu["détails"] = détails
+    retourner Réponse(contenu, code, entêtes)
+
+
+fonction lire_entêtes(environ):
+    lus = {}
+    pour nom, valeur dans environ.items():
+        si nom dans ["CONTENT_TYPE", "CONTENT_LENGTH"]:
+            lus[nom.minuscules().remplacer("_", "-")] = valeur
+        sinon si nom.commence_par("HTTP_"):
+            lus[nom[5:].minuscules().remplacer("_", "-")] = valeur
+    retourner lus
+
+
+# Variables du chemin, ou `rien` s'il ne correspond pas.
+fonction correspondre(modèle, morceaux):
+    si longueur(modèle) != longueur(morceaux):
+        retourner rien
+    variables = {}
+    pour attendu, reçu dans associer(modèle, morceaux):
+        si attendu.commence_par("{") et attendu.finit_par("}"):
+            si reçu == "":
+                retourner rien
+            variables[attendu[1:-1]] = reçu
+        sinon si attendu != reçu:
+            retourner rien
+    retourner variables
