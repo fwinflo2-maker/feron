@@ -392,6 +392,7 @@ fn besoin(
         return false;
     };
     let mut modules: Vec<String> = Vec::new();
+    let mut probables: Vec<String> = Vec::new();
     let mut i = 0;
     while let Some(jeton) = jetons.get(i) {
         i += 1;
@@ -413,10 +414,28 @@ fn besoin(
                     }
                     i += 1;
                 }
-                modules.push(chemin);
+                // `a.b.c` exécute d'abord `a`, puis `a.b`.
+                let points = chemin.match_indices('.').map(|(rang, _)| rang);
+                probables.extend(points.map(|rang| chemin[..rang].to_string()));
+                modules.push(chemin.clone());
                 if *m == MotCle::Depuis {
-                    // Ce qui suit « importer » n'est pas un module.
+                    // Ce qui suit « importer » est un module du dossier, ou un
+                    // nom de ce module.
                     i += 1;
+                    if matches!(jetons.get(i), Some(j) if j.genre == TypeJeton::Symbole("(")) {
+                        i += 1;
+                    }
+                    while let Some(TypeJeton::Nom(nom)) = jetons.get(i).map(|j| &j.genre) {
+                        probables.push(format!("{chemin}.{nom}"));
+                        i += 1;
+                        if matches!(jetons.get(i), Some(j) if j.genre == TypeJeton::Mot(MotCle::Comme))
+                        {
+                            i += 2;
+                        }
+                        if matches!(jetons.get(i), Some(j) if j.genre == TypeJeton::Symbole(",")) {
+                            i += 1;
+                        }
+                    }
                     break;
                 }
                 if matches!(jetons.get(i), Some(j) if j.genre == TypeJeton::Mot(MotCle::Comme)) {
@@ -430,8 +449,10 @@ fn besoin(
             _ => {}
         }
     }
+    probables.retain(|module| trouver(racine, programme, module).is_some());
     modules
         .iter()
+        .chain(&probables)
         .any(|module| match trouver(racine, programme, module) {
             None => true,
             Some(None) => false,
@@ -442,4 +463,41 @@ fn besoin(
                         .is_ok_and(|texte| besoin(&texte, racine, programme, vus))
             }
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::a_besoin_de_python;
+
+    #[test]
+    fn python_se_devine_a_travers_les_modules() {
+        let ici = std::env::temp_dir().join(format!("feron-besoin-{}", std::process::id()));
+        std::fs::create_dir_all(ici.join("avec")).unwrap();
+        std::fs::create_dir_all(ici.join("sans")).unwrap();
+        for (nom, texte) in [
+            ("avec/__init__.feron", "importer sqlite3\n"),
+            ("avec/calme.feron", "x = 1\n"),
+            ("sans/calme.feron", "x = 1\n"),
+            ("sans/bas.feron", "importer sqlite3\n"),
+        ] {
+            std::fs::write(ici.join(nom), texte).unwrap();
+        }
+        for (source, attendu) in [
+            ("depuis sans importer calme", false),
+            ("depuis sans importer calme, bas", true),
+            ("depuis sans importer (calme comme c,\n    bas)", true),
+            ("depuis sans.calme importer x", false),
+            ("depuis sans.calme importer x\nimporter sans.bas", true),
+            // Le début du dossier s'exécute avant le module.
+            ("importer avec.calme", true),
+            ("importer maths\ndepuis maths importer pi", false),
+        ] {
+            assert_eq!(
+                a_besoin_de_python(source, Some(&ici), None),
+                attendu,
+                "{source}"
+            );
+        }
+        std::fs::remove_dir_all(ici).unwrap();
+    }
 }
