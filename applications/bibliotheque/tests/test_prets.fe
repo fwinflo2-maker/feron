@@ -1,0 +1,82 @@
+importer attentes
+importer Bibliothèque, Document, ErreurPrêt, Livre, Revue, Usuel, Emprunt depuis modeles
+
+
+fonction prête():
+    b = Bibliothèque("essai")
+    pour chaque n dans intervalle(5):
+        b.ajouter(Livre(f"L{n}", f"Livre {n}", "Anonyme"))
+    b.ajouter(Revue("R", "Revue"))
+    b.ajouter(Usuel("U", "Dictionnaire", "collectif"))
+    b.inscrire("Awa")
+    renvoyer b
+
+
+fonction refus(action):
+    essayer:
+        action()
+    rattraper ErreurPrêt comme e:
+        renvoyer e.message
+    échouer("cette action devait être refusée")
+
+
+fonction test_un_document_sort_une_seule_fois():
+    b = prête()
+    b.inscrire("Koffi")
+    b.prêter("L1", "Awa", 1)
+    attentes.est_vrai("ne peut pas sortir" dans refus(fonction(): b.prêter("L1", "Koffi", 1)))
+    b.reprendre("L1", 2)
+    b.prêter("L1", "Koffi", 2)
+
+
+fonction test_un_usuel_ne_sort_pas():
+    b = prête()
+    attentes.est_vrai("ne peut pas sortir" dans refus(fonction(): b.prêter("U", "Awa", 1)))
+
+
+fonction test_trois_documents_au_plus():
+    b = prête()
+    pour chaque code dans ["L0", "L1", "L2"]:
+        b.prêter(code, "Awa", 1)
+    attentes.est_vrai("a déjà 3 documents" dans refus(fonction(): b.prêter("L3", "Awa", 1)))
+    # Le refus n'a rien changé : le livre est toujours là.
+    b.reprendre("L0", 1)
+    b.prêter("L3", "Awa", 1)
+    attentes.est_vrai(b.inscrire("Awa").titres == ["Livre 1", "Livre 2", "Livre 3"])
+
+
+fonction test_chaque_document_a_sa_durée():
+    b = prête()
+    attentes.est_vrai(b.prêter("L0", "Awa", 1).échéance == 22)
+    attentes.est_vrai(b.prêter("R", "Awa", 1).échéance == 8)
+    attentes.est_vrai(b.retardataires(8) == [])
+    attentes.est_vrai(b.retardataires(9) == ["Awa"])
+    attentes.est_vrai(b.reprendre("R", 10) == 2)
+
+
+fonction test_un_document_garde_son_titre():
+    livre = Livre("A", "Titre", "Auteur")
+    essayer:
+        livre.titre = "Autre"
+    rattraper ErreurAttribut comme e:
+        attentes.est_vrai("constant" dans e.message)
+        renvoyer
+    échouer("le titre a changé")
+
+
+fonction test_seul_le_module_fait_sortir_un_document():
+    livre = Livre("A", "Titre", "Auteur")
+    essayer:
+        livre.marquer(vrai)
+    rattraper ErreurAttribut comme e:
+        attentes.est_vrai("interne" dans e.message)
+        renvoyer
+    échouer("un autre module a fait sortir le livre")
+
+
+fonction test_un_document_abstrait_ne_se_crée_pas():
+    essayer:
+        Document("A", "Titre")
+    rattraper ErreurType:
+        renvoyer
+    échouer("Document est abstraite")

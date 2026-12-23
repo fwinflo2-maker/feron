@@ -1,0 +1,15 @@
+# Les textes tels qu'on les lit. `normaliser`, `décomposer` et `sans_accents`
+# sont écrites en Rust.
+
+
+# À donner à `trier` : « école » se range avant « facile », et non après « zèbre ».
+# Les accents puis les majuscules ne départagent que des mots autrement égaux.
+fonction clé_de_tri(écrit):
+    composé = normaliser(écrit)
+    retourner (sans_accents(composé).minuscules(), composé.minuscules(), composé)
+
+
+# Vrai si deux textes ne diffèrent que par les accents, les majuscules ou les
+# espaces du bord.
+fonction se_ressemblent(a, b):
+    retourner sans_accents(a.nettoyer()).minuscules() == sans_accents(b.nettoyer()).minuscules()

@@ -6,7 +6,7 @@
 
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, DefinitionClasse,
-    Expression, Morceau, Noeud, Place, Sorte, Source, Variable,
+    Expression, GenreMembre, Morceau, NatureClasse, Noeud, Place, Sorte, Source, Variable,
 };
 use crate::commande::{lire, signaler, ECHEC, SUCCES};
 use crate::erreurs::{Erreur, Etendue, Genre};
@@ -14,7 +14,8 @@ use crate::eval::nom_inconnu;
 use crate::fournis;
 use crate::internes::{mauvais_nombre, proche, Interne};
 use crate::monde::{
-    chercher, dossier_des_paquets, racine_des_tests, Contexte, Monde, LISTE_DES_PAQUETS, PAQUETS,
+    chercher, dossier_des_paquets, est_un_programme, racine_des_tests, Contexte, Monde,
+    LISTE_DES_PAQUETS, PAQUETS,
 };
 use crate::parser::nom_affiche;
 use crate::portee::resoudre;
@@ -106,7 +107,7 @@ pub fn verifier_avec(
         })?;
         if fichiers.is_empty() {
             return Err(format!(
-                "Erreur de fichier : aucun fichier .feron dans « {nom} »"
+                "Erreur de fichier : aucun fichier .fe dans « {nom} »"
             ));
         }
         (chemin.to_path_buf(), fichiers)
@@ -145,7 +146,7 @@ pub fn verifier_avec(
     Ok(projet.bilan(python))
 }
 
-/// Fichiers `.feron` que désigne un chemin : lui-même, ou ceux du dossier.
+/// Fichiers `.fe` que désigne un chemin : lui-même, ou ceux du dossier.
 pub fn fichiers_de(chemin: &Path) -> Result<Vec<PathBuf>, String> {
     let erreur = |cause: io::Error| {
         let nom = chemin.display();
@@ -159,7 +160,7 @@ pub fn fichiers_de(chemin: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(fichiers)
 }
 
-/// Fichiers `.feron` d'un dossier, sans ceux des outils et des bibliothèques.
+/// Fichiers `.fe` d'un dossier, sans ceux des outils et des bibliothèques.
 fn lister(dossier: &Path, fichiers: &mut Vec<PathBuf>) -> io::Result<()> {
     let mut entrees: Vec<_> = std::fs::read_dir(dossier)?.collect::<Result<_, _>>()?;
     entrees.sort_by_key(std::fs::DirEntry::file_name);
@@ -175,7 +176,7 @@ fn lister(dossier: &Path, fichiers: &mut Vec<PathBuf>) -> io::Result<()> {
             if !ignore {
                 lister(&chemin, fichiers)?;
             }
-        } else if chemin.extension().is_some_and(|x| x == "feron") {
+        } else if est_un_programme(&chemin) {
             fichiers.push(chemin);
         }
     }
@@ -197,8 +198,8 @@ struct Fichier {
 /// nom garde alors la même place en mémoire.
 pub fn meme_programme(avant: &str, apres: &str, ancien: &str, nouveau: &str) -> bool {
     let places = |texte: &str| -> Option<Vec<(String, Adresse)>> {
-        let textes = HashMap::from([(PathBuf::from("texte.feron"), texte.to_string())]);
-        let fichier = Fichier::lire(Path::new(""), "texte.feron".into(), &textes).ok()?;
+        let textes = HashMap::from([(PathBuf::from("texte.fe"), texte.to_string())]);
+        let fichier = Fichier::lire(Path::new(""), "texte.fe".into(), &textes).ok()?;
         let mut places = Vec::new();
         parcourir(fichier.programme.as_ref().ok()?, &mut |vu, _| match vu {
             Vu::Ecrite(v, _) | Vu::Lue(v, _) => places.push((v.nom.to_string(), v.adresse)),
@@ -520,6 +521,7 @@ impl<'a> Projet<'a> {
                 }
             });
             self.noms(rang, &mut erreurs);
+            self.classes(rang, &mut erreurs);
             if self.types {
                 self.types(rang, &mut erreurs);
             }
@@ -619,6 +621,125 @@ impl<'a> Projet<'a> {
         });
     }
 
+    /// Classe et ses ancêtres, si tous sont écrits dans le projet.
+    fn lignee(
+        &self,
+        rang: usize,
+        classe: &'a DefinitionClasse,
+        lignee: &mut Vec<&'a DefinitionClasse>,
+    ) -> Option<()> {
+        if lignee.len() > 50 {
+            return None;
+        }
+        lignee.push(classe);
+        for base in &classe.bases.valeurs {
+            let Argument::Simple(Expression {
+                noeud: Noeud::Nom(v),
+                ..
+            }) = base
+            else {
+                return None;
+            };
+            if !matches!(v.adresse, Adresse::Globale(_)) {
+                return None;
+            }
+            match self.definition_et_lieu(rang, &v.nom, 0)? {
+                (ailleurs, Origine::Classe(base)) => self.lignee(ailleurs, base, lignee)?,
+                _ => return None,
+            }
+        }
+        Some(())
+    }
+
+    /// Vérifie les classes qui déclarent leurs membres.
+    fn classes(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
+        let Some(carte) = &self.cartes[rang] else {
+            return;
+        };
+        let classes = carte.origines.values().flatten().filter_map(|o| match o {
+            Origine::Classe(c) => Some(*c),
+            _ => None,
+        });
+        for classe in classes {
+            let mut lignee = Vec::new();
+            if self.lignee(rang, classe, &mut lignee).is_none() {
+                continue;
+            }
+            let nom = &classe.definition.nom;
+            let declares = || lignee.iter().flat_map(|c| &c.declarations);
+            let defini = |membre: &str| {
+                let membres = lignee.iter().flat_map(|c| &c.definition.locales);
+                membres.into_iter().any(|n| &**n == membre)
+            };
+            if let Some(finale) = lignee[1..]
+                .iter()
+                .find(|c| c.nature == NatureClasse::Finale)
+            {
+                let e = classe.place;
+                let message = format!(
+                    "{} est une classe finale : {nom} ne peut pas en hériter",
+                    finale.definition.nom
+                );
+                erreurs.push(Erreur::nouvelle(Genre::Type, message, e));
+            }
+            if matches!(
+                classe.nature,
+                NatureClasse::Ordinaire | NatureClasse::Finale
+            ) {
+                let mut manquants: Vec<String> = declares()
+                    .filter(|d| d.abstrait && !defini(&d.nom))
+                    .filter(|d| !declares().any(|a| a.nom == d.nom && !a.abstrait))
+                    .map(|d| format!("{}()", nom_affiche(&d.nom)))
+                    .collect();
+                manquants.dedup();
+                if !manquants.is_empty() {
+                    let message = format!("la classe {nom} doit définir {}", manquants.join(", "));
+                    erreurs.push(
+                        Erreur::nouvelle(Genre::Type, message, classe.place)
+                            .avec_aide(format!("ou écrivez : classe abstraite {nom}:")),
+                    );
+                }
+            }
+            let ferme = declares().any(|d| d.genre == GenreMembre::Attribut && !d.partage);
+            let simple = classe.definition.decorateurs.is_empty()
+                && !classe
+                    .definition
+                    .corps
+                    .iter()
+                    .any(|i| matches!(i.action, Action::Classe(..)));
+            if !ferme || !simple {
+                continue;
+            }
+            parcourir(&classe.definition.corps, &mut |vu, garde| {
+                let (Vu::Membre(v, membre, e) | Vu::Appel(v, Some(membre), _, e)) = vu else {
+                    return;
+                };
+                if &*v.nom != "soi"
+                    || garde.attribut
+                    || membre.starts_with("__")
+                    || declares().any(|d| &*d.nom == membre)
+                    || defini(membre)
+                {
+                    return;
+                }
+                let message = format!("la classe {nom} ne déclare pas « {membre} »");
+                let noms = declares().map(|d| &*d.nom);
+                let noms = noms.chain(
+                    lignee
+                        .iter()
+                        .flat_map(|c| &c.definition.locales)
+                        .map(|n| &**n),
+                );
+                let noms = noms.filter(|n| !n.starts_with('·'));
+                erreurs.push(avec_proche(
+                    Erreur::nouvelle(Genre::Attribut, message, e),
+                    membre,
+                    noms,
+                ));
+            });
+        }
+    }
+
     /// Compare les types écrits par l'auteur et les valeurs connues d'avance.
     fn types(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
         let fichier = &self.fichiers[rang];
@@ -658,6 +779,16 @@ impl<'a> Projet<'a> {
 
     /// Fonction ou classe que le nom désigne, à travers les imports.
     fn definition(&self, rang: usize, nom: &str, detours: usize) -> Option<Origine<'a>> {
+        Some(self.definition_et_lieu(rang, nom, detours)?.1)
+    }
+
+    /// La même, avec le rang du fichier où elle est écrite.
+    fn definition_et_lieu(
+        &self,
+        rang: usize,
+        nom: &str,
+        detours: usize,
+    ) -> Option<(usize, Origine<'a>)> {
         // Deux modules peuvent s'importer l'un l'autre.
         if detours > 8 || self.ajouts.iter().any(|(r, n)| *r == rang && *n == nom) {
             return None;
@@ -665,11 +796,11 @@ impl<'a> Projet<'a> {
         match self.cartes[rang].as_ref()?.unique(nom)? {
             Origine::Depuis(module, nom) => match self.fichiers[rang].situer(module) {
                 Lieu::Feron(Some(chemin)) => {
-                    self.definition(*self.rangs.get(&chemin)?, nom, detours + 1)
+                    self.definition_et_lieu(*self.rangs.get(&chemin)?, nom, detours + 1)
                 }
                 _ => None,
             },
-            origine => Some(origine),
+            origine => Some((rang, origine)),
         }
     }
 
@@ -734,11 +865,11 @@ fn introuvable(fichier: &Fichier, module: &str, certain: bool, e: Etendue) -> Er
     }
     let chemin = module.replace('.', "/");
     erreur.avec_aide(if certain {
-        format!("créez {chemin}.feron")
+        format!("créez {chemin}.fe")
     } else {
         format!(
             "si c'est une bibliothèque, installez-la avec feron installer ; \
-             si c'est un module Feron, créez {chemin}.feron"
+             si c'est un module Feron, créez {chemin}.fe"
         )
     })
 }
@@ -762,6 +893,15 @@ fn appel_fourni(nom: &str, arguments: &Arguments, e: Etendue) -> Option<Erreur> 
 
 /// Vérifie la création d'un objet.
 fn creation(nom: &str, c: &DefinitionClasse, arguments: &Arguments, e: Etendue) -> Option<Erreur> {
+    let quoi = match c.nature {
+        NatureClasse::Abstraite => Some("une classe abstraite"),
+        NatureClasse::Interface => Some("une interface"),
+        _ => None,
+    };
+    if let Some(quoi) = quoi {
+        let message = format!("{nom} est {quoi} : elle ne crée pas d'objet");
+        return Some(Erreur::nouvelle(Genre::Type, message, e));
+    }
     // Une classe de base peut apporter son propre `__créer__`.
     if !c.bases.valeurs.is_empty() {
         return None;

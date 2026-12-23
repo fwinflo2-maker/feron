@@ -4,12 +4,14 @@
 //! mélanges de types, les rangs hors limites et la récursion sans fin
 //! deviennent des erreurs Feron, que `essayer` peut rattraper.
 
+use crate::annotations::{Signature, Type};
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
     Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
+use crate::modele::Modele;
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
 use crate::operations::cle;
@@ -69,6 +71,8 @@ pub struct Evaluateur {
     pub(crate) monde: Rc<Monde>,
     /// Module du code en cours.
     pub(crate) module: Rc<Module>,
+    /// Règles de la classe où ce code est écrit.
+    pub(crate) modele: Option<Rc<Modele>>,
     /// Variables locales de tous les appels en cours, bout à bout.
     pub(crate) locales: Vec<Option<Valeur>>,
     /// Début des variables de l'appel courant.
@@ -108,6 +112,7 @@ impl Evaluateur {
         Self {
             monde,
             module,
+            modele: None,
             locales: Vec::new(),
             base: 0,
             cases: Vec::new(),
@@ -123,14 +128,25 @@ impl Evaluateur {
     /// Exécute un programme dont les variables ont déjà leur adresse. Renvoie
     /// la valeur de la dernière instruction si c'est une expression.
     pub fn programme(&mut self, programme: &Bloc) -> Result<Option<Valeur>, Erreur> {
+        self.entrer_cadre(None);
+        let resultat = self.instructions(programme);
+        self.sortir_cadre();
+        resultat
+    }
+
+    fn instructions(&mut self, programme: &Bloc) -> Result<Option<Valeur>, Erreur> {
         let mut derniere = None;
         for instruction in programme {
             derniere = None;
-            if let Action::Expression(e) = &instruction.action {
+            let resultat = if let Action::Expression(e) = &instruction.action {
                 self.debuter(&instruction.etendue);
-                derniere = Some(self.evaluer(e).map_err(|e| *e)?);
+                self.evaluer(e).map(|v| derniere = Some(v))
             } else {
-                self.instruction(instruction).map_err(|e| *e)?;
+                self.instruction(instruction).map(drop)
+            };
+            if let Err(erreur) = resultat {
+                self.erreur_traverse(&erreur);
+                return Err(*erreur);
             }
         }
         Ok(derniere)
@@ -151,6 +167,8 @@ impl Evaluateur {
         let mut evaluateur = Self::nouveau(monde, module.clone());
         if let Valeur::Fonction(f) = f {
             evaluateur.suivre(&f.definition.source);
+        } else if evaluateur.monde.debogueur.is_some() {
+            evaluateur.suivre_module();
         }
         match f {
             // Une fonction asynchrone est appelée ici pour exécuter son corps.
@@ -179,16 +197,20 @@ impl Evaluateur {
     /// À appeler à chaque tour de boucle et à chaque appel.
     #[inline]
     pub(crate) fn tour(&mut self, e: Etendue) -> Resultat<()> {
-        let reste = self.monde.tours.get();
+        let mut reste = self.monde.tours.get();
         if reste & 1023 == 0 {
-            self.souffler(reste, e)?;
+            reste = self.souffler(reste, e)?;
         }
         self.monde.tours.set(reste.wrapping_sub(1));
         Ok(())
     }
 
     #[inline(never)]
-    fn souffler(&mut self, reste: u64, e: Etendue) -> Resultat<()> {
+    fn souffler(&mut self, tours: u64, e: Etendue) -> Resultat<u64> {
+        let reste = match self.monde.memoire {
+            Some(_) => self.monde.reserve.get(),
+            None => tours,
+        };
         if reste == 0 {
             return Err(Erreur::nouvelle(
                 Genre::Interruption,
@@ -198,17 +220,43 @@ impl Evaluateur {
             .avec_aide("vérifiez que chaque boucle finit par s'arrêter")
             .into());
         }
-        match self.pont() {
-            Some(pont) => situe(pont.respirer(), e),
-            None => Ok(()),
+        if let Some(borne) = self.monde.memoire {
+            if (borne.prise)() > borne.limite {
+                self.monde.ramasser();
+            }
+            if (borne.prise)() > borne.limite {
+                let limite = borne.limite / (1024 * 1024);
+                return Err(Erreur::nouvelle(
+                    Genre::Interruption,
+                    format!("le programme a été arrêté : il emploie plus de {limite} Mio"),
+                    e,
+                )
+                .avec_aide("gardez moins de valeurs à la fois, ou augmentez --mémoire")
+                .into());
+            }
+            self.monde.reserve.set(reste - 1);
         }
+        if self.monde.suspects.borrow().nombreux() {
+            self.monde.menage();
+        }
+        if let Some(pont) = self.pont() {
+            situe(pont.respirer(), e)?;
+        }
+        // Un de plus : `tour` le retire aussitôt.
+        Ok(self.monde.memoire.map_or(reste, |_| 1))
     }
 
     pub(crate) fn bloc(&mut self, instructions: &Bloc) -> Resultat<Flux> {
         for instruction in instructions {
-            match self.instruction(instruction)? {
-                Flux::Suite => {}
-                autre => return Ok(autre),
+            match self.instruction(instruction) {
+                Ok(Flux::Suite) => {}
+                Err(erreur) => {
+                    if self.suivi.is_some() {
+                        self.erreur_traverse(&erreur);
+                    }
+                    return Err(erreur);
+                }
+                autre => return autre,
             }
         }
         Ok(Flux::Suite)
@@ -362,6 +410,10 @@ impl Evaluateur {
                     let ecrite = valeur;
                     let valeur = self.evaluer(ecrite)?;
                     self.noter_ecrite(ecrite);
+                    if self.monde.types {
+                        let nomme = |t: &Type| format!("« {} » est annoncé {t}", variable.nom);
+                        Type::lire(annotation).exiger(&valeur, nomme, ecrite.etendue)?;
+                    }
                     self.donner(variable, valeur, e)?;
                 }
                 // Le type d'un attribut sert à des bibliothèques Python ;
@@ -370,7 +422,7 @@ impl Evaluateur {
                 if self.monde.pont.is_some()
                     && matches!(self.recoltes.last(), Some(Recolte::Classe(b, _)) if *b == base)
                 {
-                    let annotation = self.evaluer(annotation)?;
+                    let annotation = self.evaluer_type(annotation)?;
                     if let Some(Recolte::Classe(_, types)) = self.recoltes.last_mut() {
                         types.push((variable.nom.clone(), annotation));
                     }
@@ -393,9 +445,31 @@ impl Evaluateur {
             }
             Action::Classe(variable, d) => {
                 let donnees = self.donnees(&d.bases)?;
-                let (membres, annotations) = self.corps_de_classe(&d.definition, e)?;
-                let classe =
-                    self.creer_classe(&d.definition.nom, donnees, membres, annotations, e)?;
+                let modele = Modele::preparer(d, &donnees, &self.module, e)?;
+                let en_place = self.classe_en_place(&variable.nom, modele.as_ref(), &donnees);
+                let modele = match &en_place {
+                    Some(c) => c.modele.clone(),
+                    None => modele,
+                };
+                let autour = std::mem::replace(&mut self.modele, modele.clone());
+                let corps = self.corps_de_classe(&d.definition, e);
+                self.modele = autour;
+                let (membres, annotations) = corps?;
+                let classe = self.creer_classe(
+                    &d.definition.nom,
+                    donnees,
+                    (membres, annotations),
+                    modele,
+                    e,
+                )?;
+                let classe = match (en_place, classe) {
+                    // Les objets existants suivent leur classe.
+                    (Some(place), Valeur::Classe(neuve)) => {
+                        place.membres.swap(&neuve.membres);
+                        Valeur::Classe(place)
+                    }
+                    (_, classe) => classe,
+                };
                 self.ranger(&d.secrete, classe.clone());
                 let classe = self.decorer(&d.definition.decorateurs, classe)?;
                 self.ranger(variable, classe);
@@ -460,7 +534,15 @@ impl Evaluateur {
     fn essayer(&mut self, essai: &Essai, e: Etendue) -> Resultat<Flux> {
         let taille = self.locales.len();
         let conditions = self.conditions();
-        let resultat = match self.corps_d_essai(essai, e) {
+        let surveille = !essai.saufs.is_empty();
+        if surveille {
+            self.compter_essai(true);
+        }
+        let corps = self.corps_d_essai(essai, e);
+        if surveille {
+            self.compter_essai(false);
+        }
+        let resultat = match corps {
             // Une sortie fermée ou un arrêt demandé de l'extérieur doivent
             // terminer le programme.
             Err(erreur) if !matches!(erreur.genre, Genre::Interruption | Genre::Sortie) => {
@@ -506,6 +588,7 @@ impl Evaluateur {
                 self.ranger(variable, valeur);
                 self.fin_imposee();
             }
+            self.erreur_rattrapee();
             self.traitees.push(*erreur);
             let resultat = self.bloc(&sauf.corps);
             self.traitees.pop();
@@ -588,11 +671,11 @@ impl Evaluateur {
         if self.monde.pont.is_some() {
             for parametre in &definition.parametres {
                 if let Some(e) = &parametre.annotation {
-                    annotations.push((parametre.nom.clone(), self.evaluer(e)?));
+                    annotations.push((parametre.nom.clone(), self.evaluer_type(e)?));
                 }
             }
             if let Some(e) = &definition.retour {
-                annotations.push(("return".into(), self.evaluer(e)?));
+                annotations.push(("return".into(), self.evaluer_type(e)?));
             }
         }
         Ok(Valeur::Fonction(Rc::new(Fonction {
@@ -601,6 +684,7 @@ impl Evaluateur {
             defauts,
             annotations,
             module: self.module.clone(),
+            modele: self.modele.clone(),
             jumelle: RefCell::default(),
         })))
     }
@@ -617,6 +701,7 @@ impl Evaluateur {
             defauts: Vec::new(),
             annotations: Vec::new(),
             module: self.module.clone(),
+            modele: self.modele.clone(),
             jumelle: RefCell::default(),
         };
         let base = self.locales.len();
@@ -1044,6 +1129,11 @@ impl Evaluateur {
                     return self.methode_suivie(e, objet, nom, arguments);
                 }
                 let objet = self.evaluer(objet)?;
+                if let (Valeur::Objet(_), true, false) =
+                    (&objet, arguments.simples, objet.est_ailleurs())
+                {
+                    return self.methode_directe(objet, nom, arguments, e.etendue);
+                }
                 if let (Some(m), true, false) = (methode, arguments.simples, objet.est_ailleurs()) {
                     let mut positions = Vec::with_capacity(arguments.valeurs.len());
                     self.positions(arguments, &mut positions)?;
@@ -1275,6 +1365,8 @@ impl Evaluateur {
         }
         let mut d = Donnees::default();
         if arguments.simples {
+            // Une place de plus : l'objet d'une méthode vient devant.
+            d.positions.reserve_exact(arguments.valeurs.len() + 1);
             self.positions(arguments, &mut d.positions)?;
             return Ok(d);
         }
@@ -1387,8 +1479,13 @@ impl Evaluateur {
                 let base = self.locales.len();
                 for argument in &arguments.valeurs {
                     if let Argument::Simple(argument) = argument {
-                        let valeur = self.evaluer(argument)?;
-                        self.locales.push(Some(valeur));
+                        match self.evaluer(argument) {
+                            Ok(valeur) => self.locales.push(Some(valeur)),
+                            Err(erreur) => {
+                                self.locales.truncate(base);
+                                return Err(erreur);
+                            }
+                        }
                     }
                 }
                 return self.executer_fonction(f, base, e);
@@ -1396,6 +1493,81 @@ impl Evaluateur {
         }
         let donnees = self.donnees(arguments)?;
         self.appeler(&cible, donnees, e)
+    }
+
+    /// `objet.nom(...)` sur un objet de Feron : l'objet et les arguments sont
+    /// posés là où la méthode lira ses paramètres.
+    #[inline(never)]
+    fn methode_directe(
+        &mut self,
+        objet: Valeur,
+        nom: &Rc<str>,
+        arguments: &Arguments,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let base = self.locales.len();
+        self.locales.push(Some(objet.clone()));
+        for argument in &arguments.valeurs {
+            if let Argument::Simple(argument) = argument {
+                match self.evaluer(argument) {
+                    Ok(valeur) => self.locales.push(Some(valeur)),
+                    Err(erreur) => {
+                        self.locales.truncate(base);
+                        return Err(erreur);
+                    }
+                }
+            }
+        }
+        // La méthode se cherche après : un argument a pu la changer.
+        match self.fonction_simple(&objet, nom, e) {
+            Ok(Some(f)) => {
+                let recus = self.locales.len() - base;
+                if recus != f.definition.parametres.len() {
+                    self.locales.truncate(base);
+                    return Err(trop_ou_trop_peu(&f, recus, e));
+                }
+                self.executer_fonction(&f, base, e)
+            }
+            Ok(None) => {
+                let positions = self.locales.drain(base..).skip(1).flatten().collect();
+                self.methode(&objet, nom, None, Donnees::simples(positions), e)
+            }
+            Err(refus) => {
+                self.locales.truncate(base);
+                Err(refus)
+            }
+        }
+    }
+
+    /// La fonction que `objet.nom(...)` appelle, dans le cas courant où ses
+    /// paramètres se remplissent dans l'ordre.
+    #[inline]
+    fn fonction_simple(
+        &self,
+        objet: &Valeur,
+        nom: &str,
+        e: Etendue,
+    ) -> Resultat<Option<Rc<Fonction>>> {
+        let Valeur::Objet(o) = objet else {
+            return Ok(None);
+        };
+        if o.ailleurs.get().is_some() {
+            return Ok(None);
+        }
+        if let Some(m) = &o.classe.modele {
+            m.permettre(nom, self.modele.as_ref(), &self.module, e)?;
+        }
+        if o.attributs.borrow().obtenir(nom).is_some() {
+            return Ok(None);
+        }
+        Ok(match o.classe.membre(nom) {
+            Some(Valeur::Fonction(f))
+                if f.definition.simple && f.definition.sorte == Sorte::Fonction =>
+            {
+                Some(f)
+            }
+            _ => None,
+        })
     }
 
     /// Un appel quand le programme emploie `pourquoi`.
@@ -1459,8 +1631,7 @@ impl Evaluateur {
             }
             self.locales.extend(d.positions.into_iter().map(Some));
         } else {
-            let valeurs = lier(f, d, e)?;
-            self.locales.extend(valeurs.into_iter().map(Some));
+            self.locales.extend(lier(f, d, e)?);
         }
         self.executer_fonction(f, base, e)
     }
@@ -1470,7 +1641,80 @@ impl Evaluateur {
         self.executer_fonction(f, base, e)
     }
 
+    /// Valeur d'un type écrit, pour les bibliothèques Python qui le lisent.
+    /// Elles reçoivent `liste` à la place de `liste[entier]`.
+    fn evaluer_type(&mut self, annotation: &Expression) -> Resultat<Valeur> {
+        if let Noeud::Element(base, _) = &annotation.noeud {
+            let base = self.evaluer(base)?;
+            if matches!(base, Valeur::Interne(i) if i.est_type()) {
+                return Ok(base);
+            }
+        }
+        self.evaluer(annotation)
+    }
+
     fn executer_fonction(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
+        match &f.definition.signature {
+            Some(signature) if self.monde.types => self.executer_verifiee(f, signature, base, e),
+            _ => self.executer(f, base, e),
+        }
+    }
+
+    /// Un appel avec `feron profiler`.
+    #[cold]
+    fn executer_mesuree(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
+        let monde = self.monde.clone();
+        if let Some(profil) = &monde.profil {
+            profil.borrow_mut().entrer(&f.definition);
+        }
+        let flux = self.executer_corps(f, base, e, |_| {});
+        if let Some(profil) = &monde.profil {
+            profil.borrow_mut().sortir(&f.definition);
+        }
+        match flux? {
+            Flux::Retour(valeur) => Ok(valeur),
+            _ => Ok(Rien),
+        }
+    }
+
+    /// Un appel avec `feron --types`.
+    #[cold]
+    fn executer_verifiee(
+        &mut self,
+        f: &Fonction,
+        signature: &Signature,
+        base: usize,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let nom = nom_affiche(&f.definition.nom);
+        for (rang, parametre, t) in &signature.parametres {
+            let Some(Some(valeur)) = self.locales.get(base + rang) else {
+                continue;
+            };
+            let debut = |t: &Type| format!("{nom}() attend {t} pour « {parametre} »");
+            if let Err(refus) = t.exiger(valeur, debut, e) {
+                self.locales.truncate(base);
+                return Err(refus);
+            }
+        }
+        let valeur = self.executer(f, base, e)?;
+        if let Some(t) = &signature.retour {
+            if !t.accepte(&valeur) {
+                let recu = t.recu(&valeur);
+                let message = format!("{nom}() annonce {t} et renvoie {recu}");
+                return Err(Erreur::nouvelle(Genre::Type, message, e)
+                    .avec_aide("corrigez la valeur renvoyée, ou le type écrit après « -> »")
+                    .into());
+            }
+        }
+        Ok(valeur)
+    }
+
+    #[inline]
+    fn executer(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
+        if self.monde.profil.is_some() {
+            return self.executer_mesuree(f, base, e);
+        }
         match self.executer_corps(f, base, e, |_| {})? {
             Flux::Retour(valeur) => Ok(valeur),
             _ => Ok(Rien),
@@ -1514,6 +1758,12 @@ impl Evaluateur {
         if d.captures.len() + d.partagees > 0 {
             cases.extend(f.captures.iter().cloned());
             cases.resize_with(d.captures.len() + d.partagees, Case::default);
+            if d.partagees > 0 {
+                let mut suspects = self.monde.suspects.borrow_mut();
+                cases[d.captures.len()..]
+                    .iter()
+                    .for_each(|c| suspects.case(c));
+            }
             for (rang, case) in &d.parametres_partages {
                 cases[*case].replace(self.locales[base + rang].take());
             }
@@ -1525,9 +1775,19 @@ impl Evaluateur {
         } else {
             Some(std::mem::replace(&mut self.module, f.module.clone()))
         };
+        let meme_modele = match (&self.modele, &f.modele) {
+            (None, None) => true,
+            (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+            _ => false,
+        };
+        let modele_appelant =
+            (!meme_modele).then(|| std::mem::replace(&mut self.modele, f.modele.clone()));
         self.place += place;
         let appelant = match self.suivi {
-            Some(_) => self.entrer_appel(d),
+            Some(_) => {
+                self.entrer_cadre(Some(&f.definition));
+                self.entrer_appel(d)
+            }
             None => None,
         };
 
@@ -1544,8 +1804,12 @@ impl Evaluateur {
 
         if let Some(appelant) = appelant {
             self.sortir_appel(*appelant, d, base, &resultat);
+            self.sortir_cadre();
         }
         self.place -= place;
+        if let Some(modele) = modele_appelant {
+            self.modele = modele;
+        }
         self.cases = cases_appelant;
         self.base = base_appelant;
         if let Some(module) = module_appelant {
@@ -1629,32 +1893,32 @@ fn objet_compris(f: &Fonction) -> usize {
 
 /// Associe les valeurs données aux paramètres de `f`.
 #[inline(never)]
-fn lier(f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Vec<Valeur>> {
+fn lier(f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Vec<Option<Valeur>>> {
     let definition = &f.definition;
     let nom = nom_affiche(&definition.nom);
     let parametres = &definition.parametres;
     let erreur = |message: String| Box::new(Erreur::nouvelle(Genre::Type, message, e));
     let mut places: Vec<Option<Valeur>> = vec![None; parametres.len()];
-    let normaux: Vec<usize> = (0..parametres.len())
-        .filter(|i| parametres[*i].place == Place::Normale)
-        .collect();
     let recus = d.positions.len();
     let mut positions = d.positions.into_iter();
-    for (rang, valeur) in normaux.iter().zip(positions.by_ref()) {
-        places[*rang] = Some(valeur);
+    for (place, p) in places.iter_mut().zip(parametres) {
+        if p.place == Place::Normale {
+            *place = positions.next();
+            if place.is_none() {
+                break;
+            }
+        }
     }
     let reste: Vec<Valeur> = positions.collect();
     match parametres.iter().position(|p| p.place == Place::Reste) {
         Some(rang) => places[rang] = Some(Valeur::tuple(reste)),
         None if !reste.is_empty() => {
-            let requis = normaux
-                .iter()
-                .filter(|i| parametres[**i].defaut.is_none())
-                .count();
+            let normaux = parametres.iter().filter(|p| p.place == Place::Normale);
+            let requis = normaux.clone().filter(|p| p.defaut.is_none()).count();
             // « soi » est donné par Feron : il ne se compte pas.
             let objet = objet_compris(f);
             let requis = requis.saturating_sub(objet);
-            let nombre = normaux.len() - objet;
+            let nombre = normaux.count() - objet;
             let attendu = if requis == nombre {
                 requis.to_string()
             } else {
@@ -1698,19 +1962,19 @@ fn lier(f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Vec<Valeur>> {
             *place = f.defauts.get(i).cloned().flatten();
         }
     }
+    if places.iter().all(Option::is_some) {
+        return Ok(places);
+    }
     let manquants: Vec<String> = places
         .iter()
         .zip(parametres)
         .filter(|(place, _)| place.is_none())
         .map(|(_, p)| format!("« {} »", p.nom))
         .collect();
-    if !manquants.is_empty() {
-        return Err(erreur(format!(
-            "{nom}() attend une valeur pour {}",
-            manquants.join(" et ")
-        )));
-    }
-    Ok(places.into_iter().flatten().collect())
+    Err(erreur(format!(
+        "{nom}() attend une valeur pour {}",
+        manquants.join(" et ")
+    )))
 }
 
 /// Position dans une collection. Une liste modifiée pendant la boucle est

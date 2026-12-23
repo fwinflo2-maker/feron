@@ -5,7 +5,7 @@
   "patterns": [
     {
       "name": "meta.function.feron",
-      "match": "^\\s*(?:(asynchrone)\\s+)?(fonction)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "^\\s*(?:(asynchrone)\\s+)?(fonction)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_]))*)([\\p{L}_][\\p{L}\\p{N}_]*)",
       "captures": {
         "1": {
           "name": "storage.modifier.feron"
@@ -14,19 +14,91 @@
           "name": "storage.type.function.feron"
         },
         "3": {
+          "name": "storage.modifier.feron"
+        },
+        "4": {
           "name": "entity.name.function.feron"
         }
       }
     },
     {
       "name": "meta.class.feron",
-      "match": "^\\s*(classe)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "match": "^\\s*(classe|interface|fiche)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_])(?!(?:hérite|respecte)\\s))*)([\\p{L}_][\\p{L}\\p{N}_]*)(?:\\s+(hérite\\s+de)(?![\\p{L}\\p{N}_]))?",
       "captures": {
         "1": {
           "name": "storage.type.class.feron"
         },
         "2": {
+          "name": "storage.modifier.feron"
+        },
+        "3": {
           "name": "entity.name.type.class.feron"
+        },
+        "4": {
+          "name": "storage.modifier.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(propriété)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_]))*)([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*\\()",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.feron"
+        },
+        "2": {
+          "name": "storage.modifier.feron"
+        },
+        "3": {
+          "name": "entity.name.function.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(attribut)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_]))*)([\\p{L}_][\\p{L}\\p{N}_]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.feron"
+        },
+        "2": {
+          "name": "storage.modifier.feron"
+        },
+        "3": {
+          "name": "variable.other.property.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(constante)\\s+([\\p{L}_][\\p{L}\\p{N}_]*)(?=\\s*[=:])",
+      "captures": {
+        "1": {
+          "name": "storage.modifier.feron"
+        },
+        "2": {
+          "name": "variable.other.constant.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(constructeur)(?=\\s*\\(.*:\\s*(?:#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(rattraper)(?=[^=(]*:\\s*(?:#.*)?$)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(renvoyer)(?=\\s*$|\\s+[^=\\s.,:)])",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
         }
       }
     },
@@ -39,7 +111,7 @@
       }
     },
     {
-      "match": "^\\s*(finalement)(?=\\s*:)",
+      "match": "^\\s*(finalement|enfin)(?=\\s*:)",
       "captures": {
         "1": {
           "name": "keyword.control.feron"
@@ -486,6 +558,26 @@
       "patterns": [
         {
           "name": "keyword.control.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)pour\\s+chaque(?=\\s+[\\p{L}_(])"
+        },
+        {
+          "name": "keyword.operator.logical.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)pas\\s+dans(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.logical.feron",
+          "match": "(?<![\\p{L}\\p{N}_])n['’]est\\s+pas(?:\\s+une?(?=\\s+[\\p{L}_(]))?(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.logical.feron",
+          "match": "(?<=[\\p{L}\\p{N}_)\\]}\"'])\\s+est(?:\\s+une?(?=\\s+[\\p{L}_(]))?(?=\\s+[\\p{L}\\p{N}_(\"'])"
+        },
+        {
+          "name": "storage.modifier.feron",
+          "match": "(?<=[\\p{L}\\p{N}_)]|[\\p{L}\\p{N}_)],)\\s+(?:et\\s+)?respecte(?=\\s+[\\p{L}_][\\p{L}\\p{N}_]*.*:\\s*(?:#.*)?$)"
+        },
+        {
+          "name": "keyword.control.feron",
           "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(sinon\\s+si|tant\\s+que|si|sinon|pour|dans|arrêter|continuer|retourner|essayer|sauf|importer|depuis|comme)(?![\\p{L}\\p{N}_])"
         },
         {
@@ -512,7 +604,7 @@
     },
     "fournie": {
       "name": "support.function.feron",
-      "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(afficher|demander|longueur|type|entier|décimal|texte|booléen|liste|tuple|dictionnaire|intervalle|minimum|maximum|somme|arrondir|absolu|échouer|trier|énumérer|associer|est_un|ouvrir|quitter)(?![\\p{L}\\p{N}_])"
+      "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)(afficher|demander|longueur|type|entier|décimal|exact|texte|booléen|liste|tuple|dictionnaire|intervalle|minimum|maximum|somme|arrondir|absolu|échouer|trier|énumérer|associer|est_un|même_objet|copier|ouvrir|quitter)(?![\\p{L}\\p{N}_])"
     }
   }
 }

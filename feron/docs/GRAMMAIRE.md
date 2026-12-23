@@ -1,11 +1,11 @@
 # Grammaire de Feron
 
-Cette page décrit ce que Feron 0.4 accepte. La grammaire formelle est dans
+Cette page décrit ce que Feron 0.5 accepte. La grammaire formelle est dans
 [grammaire.ebnf](grammaire.ebnf). La dernière partie liste les différences avec Python.
 
 ## Écriture d'un programme
 
-- Un fichier porte l'extension `.feron` et s'écrit en UTF-8.
+- Un fichier porte l'extension `.fe` et s'écrit en UTF-8. L'ancienne extension, `.feron`, est toujours lue.
 - Un bloc commence par `:` et continue à la ligne suivante, en retrait. Le retrait se
   fait avec des espaces ; une tabulation est une erreur.
 - Une instruction occupe une ligne. Elle ne peut continuer sur la suivante qu'entre
@@ -26,6 +26,11 @@ un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raiso
 `avec`, `supprimer` et `attendre` doivent être suivis d'un nom : `avec (f()):` est refusé,
 `avec f():` est accepté.
 
+Mots arrivés avec la 0.5, expérimentaux : `renvoyer`, `rattraper`, `enfin`, `chaque`, `pas dans`,
+`est`, `n'est pas`, `est un`, `est une`, `constante`, `interface`, `hérite de`, `respecte`,
+`attribut`, `constructeur`, `propriété`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
+des noms ailleurs qu'à leur place. Liste et choix : [Vocabulaire](../../docs/VOCABULAIRE.md).
+
 Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 
 ## Instructions
@@ -40,12 +45,13 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Répéter | `tant que …:`, `pour x dans …:`, `pour i, x dans énumérer(l):`, avec `arrêter` et `continuer` |
 | Définir | `fonction nom(…):`, `retourner …`, `classe Nom(Base):` |
 | Décorer | `@décorateur` sur la ligne au-dessus d'une fonction ou d'une classe |
-| Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` |
+| Rattraper | `essayer:`, `sauf ErreurCalcul:`, `sauf (A, B) comme e:`, `sauf:`, `finalement:` ; ou `rattraper` et `enfin` |
 | Ouvrir puis fermer | `avec ressource() comme r:`, `avec a() comme x, b() comme y:` |
 | Garder à jour | `toujours total = prix * quantité` |
 | Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
 | Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]` |
-| Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)` |
+| Fixer | `constante TVA = 0.2` : le nom ne reçoit pas d'autre valeur |
+| Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)`, `importer a, b comme c depuis outils` |
 
 ### `toujours`
 
@@ -112,7 +118,7 @@ De la plus faible à la plus forte. Sur une même ligne, le calcul va de gauche 
 | 2 | `ou` | renvoie l'une des deux valeurs |
 | 3 | `et` | renvoie l'une des deux valeurs |
 | 4 | `non` | |
-| 5 | `==` `!=` `<` `<=` `>` `>=` `dans` | s'enchaînent : `0 <= x < 10` |
+| 5 | `==` `!=` `<` `<=` `>` `>=` `dans` `pas dans` `est` `n'est pas` `est un` `n'est pas un` | s'enchaînent : `0 <= x < 10` |
 | 6 | `\|` | bits, ou booléens |
 | 7 | `^` | bits, ou booléens |
 | 8 | `&` | bits, ou booléens |
@@ -148,6 +154,9 @@ Une fonction lit les variables qui l'entourent, mais ne peut pas les remplacer.
 
 ## Classes
 
+Les attributs déclarés, la visibilité, les interfaces et les classes abstraites sont décrits dans
+[Classes et objets](../../docs/OBJETS.md). Cette partie rappelle la forme d'origine, toujours valable.
+
 ```
 classe Chien(Animal):
     fonction __créer__(soi, nom):
@@ -157,7 +166,8 @@ classe Chien(Animal):
 - Le premier paramètre d'une méthode reçoit l'objet ; `soi` est l'usage, pas une obligation.
 - Une classe peut avoir plusieurs bases. L'ordre de recherche est celui de Python.
 - `parent()` donne accès aux méthodes et aux attributs des bases. Il s'écrit toujours sans valeur.
-- `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée.
+- `fiche Nom:` (prototype) décrit des données et leurs règles : voir [Langue](../../docs/LANGUE.md).
+- `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée ; pour cela, écrivez `propriété modifiée`.
 - `@statique` : la méthode ne reçoit pas l'objet. `@de_classe` : elle reçoit la classe.
 
 ### Méthodes spéciales
@@ -198,7 +208,8 @@ un bloc `sauf`, relance l'erreur en cours.
 `ErreurLimite`, et `ErreurPython` pour une erreur venue de Python. Une classe du programme peut s'appuyer sur chacune d'elles.
 
 Avec `sauf … comme e`, `e` est l'objet donné à `échouer`. Pour une erreur signalée par Feron
-lui-même, comme une division par zéro, `e` est le texte du message.
+lui-même, comme une division par zéro, `e` est un objet de la classe correspondante, ici
+`ErreurCalcul`, qui s'affiche comme son message.
 
 Le bloc `finalement` s'exécute dans tous les cas, même après `retourner`, `arrêter` ou `quitter()`.
 `quitter()` n'est jamais retenu par `sauf`.
@@ -228,8 +239,8 @@ Le format suit cet ordre, chaque partie étant facultative :
 
 ## Modules
 
-`importer outils` lit `outils.feron` dans le dossier du programme. Un dossier est aussi un module :
-`importer outils.texte` lit `outils/texte.feron`. S'il contient `__init__.feron`, ce fichier est
+`importer outils` lit `outils.fe` dans le dossier du programme. Un dossier est aussi un module :
+`importer outils.texte` lit `outils/texte.fe`. S'il contient `__init__.fe`, ce fichier est
 exécuté d'abord. Un module n'est exécuté qu'une fois, sauf si son exécution a échoué.
 
 Si deux modules s'importent l'un l'autre, le second voit le premier tel qu'il est à ce moment-là :
@@ -240,11 +251,30 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur). Dans le
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` signale une erreur.
 
+### Motifs
+
+`motifs.chercher(motif, texte)` donne le premier passage ou `rien`, `tous` les donne tous, `correspondre`
+veut le texte entier ; `remplacer`, `séparer` et `échapper` complètent. Un passage a `texte`, `début`,
+`fin`, `groupes` et `noms`. Écrivez le motif dans un texte brut : `r"\d+"`.
+
+| Écriture | Sens |
+| --- | --- |
+| `.` `[a-z]` `[^a-z]` | un caractère, sauf la fin de ligne ; un de la liste ; un autre |
+| `\d` `\w` `\s` | chiffre de 0 à 9 ; lettre, accents compris, chiffre ou `_` ; blanc. En majuscule : le contraire |
+| `*` `+` `?` `{2,5}` | répétition, la plus longue ; suivie de `?`, la plus courte |
+| `^` `$` `\b` `\B` | début, fin, bord de mot, ailleurs qu'à un bord |
+| `a\|b` `(…)` `(?:…)` `(?<nom>…)` | choix, groupe, groupe non retenu, groupe nommé |
+| `(?i)` `(?m)` `(?s)` au début | sans la casse ; `^` et `$` à chaque ligne ; `.` accepte la fin de ligne |
+
+Une recherche prend un temps proportionnel au texte : pas de motif piège, mais pas non plus de renvoi (`\1`)
+ni de regard alentour. `$` ne vaut qu'à la toute fin, sans tolérer un retour à la ligne comme Python. Quand un
+morceau répété peut être vide, `(a*)*`, le découpage peut différer d'autres langages.
+
 Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`
-autant de fois qu'il faut) et des fichiers `.feron`. `feron paquet ajouter` le copie sans rien exécuter.
+autant de fois qu'il faut) et des fichiers `.fe`. `feron paquet ajouter` le copie sans rien exécuter.
 
 ## Fonctions asynchrones
 
@@ -263,7 +293,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 | Clés | `1` et `1.0` sont la même clé, `vrai` en est une autre | les trois sont égales |
 | `arrondir(2.5)` | 3 : la moitié s'éloigne de zéro | 2 |
 | `position` | `rien` si la valeur est absente | `index` lève une erreur |
-| `sauf … comme e` | un texte pour les erreurs de Feron ; `e` existe encore après le bloc | un objet, effacé ensuite |
+| `sauf … comme e` | `e` existe encore après le bloc | `e` est effacé ensuite |
 | `(x pour x dans l)` | une liste | un générateur |
 | `énumérer`, `associer` | des listes | des itérateurs |
 | `__parcourir__` | renvoie une collection ; ne suffit pas pour `x dans objet` | renvoie un itérateur |
@@ -273,8 +303,9 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 | Python | Feron |
 | --- | --- |
-| `x not in l` | `non x dans l` |
-| `None`, `x is None` | `rien`, `x == rien` |
+| `x not in l` | `x pas dans l` |
+| `None`, `x is None` | `rien`, `x est rien` |
+| `isinstance(x, T)` | `x est un T` |
 | `raise Exception("…")` | `échouer("…")` |
 | `lambda x: x + 1` | `fonction(x): x + 1` |
 | `pass` | `rien`, seul sur sa ligne |
@@ -287,12 +318,11 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 - `yield` et les générateurs, ainsi que `__next__`.
 - `global` et `nonlocal`. Pour partager une valeur, utilisez une liste, un dictionnaire ou un objet.
 - `assert`, `match`, `:=`, et `else` après une boucle ou un `essayer`.
-- Les ensembles `{1, 2}`.
+- L'écriture `{1, 2}` d'un ensemble : le module `ensembles` donne `en_ensemble([1, 2])`.
 - `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.
 - Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.
 - La barre oblique inverse en fin de ligne, sauf entre triples guillemets.
 - L'indication de type sur un attribut : `soi.x: entier = 1`.
-- L'écriture d'une propriété (`setter`).
 - `depuis m importer *` et les imports relatifs.
 - Dans un texte formaté : `{x!r}`, `{x=}`, un format calculé `{x:{largeur}}`, et le même guillemet que
   celui du texte. Écrivez `f"{d['a']}"`.
@@ -308,5 +338,9 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 Au-delà, l'interpréteur signale une erreur au lieu d'épuiser la pile ou la mémoire.
 
-Limite connue : les valeurs sont libérées par comptage de références. Deux collections
-qui se contiennent l'une l'autre gardent leur mémoire jusqu'à la fin du programme.
+`feron --mémoire 256 programme.fe` arrête un programme qui emploie plus de 256 Mio. Le module
+`programme` donne `libérer()`, qui rend tout de suite la mémoire des valeurs inaccessibles.
+
+Les valeurs sont libérées dès que plus rien ne les désigne. Celles qui se désignent entre elles,
+comme un parent et son enfant, le sont un peu plus tard, par un ramasseur. Limite connue : un cercle
+qui passe par un objet Python garde sa mémoire jusqu'à la fin du programme.

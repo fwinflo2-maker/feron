@@ -2,14 +2,19 @@
 //! les expressions avec leurs niveaux de priorité. La grammaire est décrite
 //! dans `docs/grammaire.ebnf`.
 
+use crate::annotations::{facultative, Signature, Type};
 use crate::ast::{
-    Action, Argument, Arguments, Bloc, Cible, Contrat, Definition, DefinitionClasse, Essai,
-    Expression, Garantie, Importation, Instruction, Morceau, Noeud, OpBinaire, OpComparaison,
-    OpUnaire, Parametre, Place, Sauf, Sorte, Variable,
+    nom_de_depart, nom_de_modification, Action, Argument, Arguments, Bloc, Cible, Contrat,
+    Declaration, Definition, DefinitionClasse, Essai, Expression, Garantie, GenreMembre,
+    Importation, Instruction, Morceau, NatureClasse, Noeud, OpBinaire, OpComparaison, OpUnaire,
+    Parametre, Place, Sauf, Sorte, Variable, Visibilite,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::fiches;
 use crate::internes::{equivalent, Methode};
 use crate::lexer::{Fragment, Jeton, MotCle, TypeJeton};
+use crate::portee::ecrites;
+use crate::vocabulaire::Adjectif;
 use std::rc::Rc;
 
 /// Imbrication maximale (parenthèses, `non`, signes, puissances).
@@ -51,11 +56,15 @@ pub fn analyser(jetons: &[Jeton]) -> Result<Bloc, Erreur> {
         directement_dans_classe: false,
         fonction: "".into(),
         directement_dans_fonction: false,
+        nature: NatureClasse::Ordinaire,
+        declarations: Vec::new(),
+        constantes: Vec::new(),
     };
     let mut programme = Vec::new();
     while !matches!(parser.genre(), Some(TypeJeton::Fin) | None) {
         programme.push(parser.instruction()?);
     }
+    verifier_constantes(&parser.constantes, &mut programme)?;
     Ok(programme)
 }
 
@@ -77,6 +86,54 @@ struct Parser<'a> {
     /// Vrai entre les instructions du corps d'une fonction, faux dans les
     /// blocs qu'il contient.
     directement_dans_fonction: bool,
+    /// Classe en cours : ce qu'elle permet, et les membres qu'elle annonce.
+    nature: NatureClasse,
+    declarations: Vec<Declaration>,
+    /// Constantes du programme ou de la fonction en cours.
+    constantes: Vec<(Rc<str>, Etendue)>,
+}
+
+/// Une constante ne reçoit qu'une valeur dans la fonction qui la déclare.
+fn verifier_constantes(constantes: &[(Rc<str>, Etendue)], corps: &mut Bloc) -> Result<(), Erreur> {
+    if constantes.is_empty() {
+        return Ok(());
+    }
+    let ecrites = ecrites(corps);
+    for (nom, etendue) in constantes {
+        if ecrites.iter().filter(|n| *n == nom).count() > 1 {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                format!("la constante « {nom} » reçoit plusieurs valeurs"),
+                *etendue,
+            )
+            .avec_aide("retirez « constante », ou choisissez un autre nom pour l'autre valeur"));
+        }
+    }
+    Ok(())
+}
+
+/// Adjectifs écrits entre `fonction` ou `attribut` et le nom du membre.
+#[derive(Default)]
+struct Qualites {
+    visibilite: Option<Visibilite>,
+    constant: bool,
+    partage: bool,
+    statique: bool,
+    abstrait: bool,
+    finale: bool,
+    modifiee: bool,
+}
+
+impl Qualites {
+    fn aucune(&self) -> bool {
+        self.visibilite.is_none()
+            && !(self.constant
+                || self.partage
+                || self.statique
+                || self.abstrait
+                || self.finale
+                || self.modifiee)
+    }
 }
 
 /// Réunit les `garantit` d'un corps : ils se vérifient à chaque sortie de la
@@ -249,7 +306,18 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Mot(MotCle::Essayer)) => self.essayer()?,
             Some(TypeJeton::Symbole("@")) => self.decoree()?,
             Some(TypeJeton::Nom(_)) if self.est_asynchrone() => self.fonction(Vec::new())?,
-            Some(TypeJeton::Nom(_)) if self.est_debut("classe") => self.classe(Vec::new())?,
+            Some(TypeJeton::Nom(_)) if self.est_debut("classe") || self.est_debut("interface") => {
+                self.classe(Vec::new())?
+            }
+            Some(TypeJeton::Nom(_)) if fiches::commence(&self.jetons[self.pos..]) => {
+                self.fiche()?
+            }
+            Some(TypeJeton::Nom(_)) if self.est_constructeur() => self.constructeur()?,
+            Some(TypeJeton::Nom(_))
+                if self.directement_dans_classe && self.est_debut("propriété") =>
+            {
+                self.fonction(Vec::new())?
+            }
             Some(TypeJeton::Nom(_)) if self.est_avec() => self.avec()?,
             Some(TypeJeton::Nom(_)) if self.est_tout_ou_rien() => self.tout_ou_rien()?,
             _ => {
@@ -296,6 +364,8 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Mot(MotCle::Importer)) => self.importer(),
             Some(TypeJeton::Mot(MotCle::Depuis)) => self.depuis(),
             Some(TypeJeton::Nom(_)) if self.est_debut("toujours") => self.toujours(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("attribut") => self.attribut(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("constante") => self.constante(),
             Some(TypeJeton::Nom(_)) if self.est_debut("pourquoi") => {
                 self.pos += 1;
                 Ok(Action::Pourquoi(self.expression(TOUT)?))
@@ -432,7 +502,7 @@ impl<'a> Parser<'a> {
         }
         if self.est_mot(MotCle::Fonction) || self.est_asynchrone() {
             self.fonction(decorateurs)
-        } else if self.est_debut("classe") {
+        } else if self.est_debut("classe") || self.est_debut("interface") {
             self.classe(decorateurs)
         } else {
             let erreur = self
@@ -496,10 +566,30 @@ impl<'a> Parser<'a> {
                 renomme,
                 etendue,
             });
+            if self.est_mot(MotCle::Depuis) {
+                return self.importer_depuis(modules);
+            }
             if !self.passer(",") {
                 return Ok(Action::Importer(modules));
             }
         }
+    }
+
+    /// `importer racine, pi depuis maths` : la même instruction, dans l'ordre
+    /// de la phrase.
+    fn importer_depuis(&mut self, noms: Vec<Importation>) -> Result<Action, Erreur> {
+        if let Some(chemin) = noms.iter().find(|m| m.module.contains('.')) {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                format!("« {} » n'est pas un nom simple", chemin.module),
+                chemin.etendue,
+            )
+            .avec_aide("écrivez : importer nom depuis dossier.module"));
+        }
+        self.pos += 1;
+        let module = self.module()?;
+        let noms = noms.into_iter().map(|m| (m.module, m.variable)).collect();
+        Ok(Action::Depuis(module, noms))
     }
 
     fn depuis(&mut self) -> Result<Action, Erreur> {
@@ -559,12 +649,40 @@ impl<'a> Parser<'a> {
     fn classe(&mut self, decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
         let ici = self.etendue();
         self.pos += 1;
+        let interface =
+            matches!(&self.jetons[self.pos - 1].genre, TypeJeton::Nom(n) if n == "interface");
+        let mut nature = match interface {
+            true => NatureClasse::Interface,
+            false => NatureClasse::Ordinaire,
+        };
+        while let Some((adjectif, mot, place)) = self.adjectif(true)? {
+            nature = match adjectif {
+                Adjectif::Abstrait if nature == NatureClasse::Ordinaire => NatureClasse::Abstraite,
+                Adjectif::Final if nature == NatureClasse::Ordinaire => NatureClasse::Finale,
+                _ => {
+                    return Err(Erreur::nouvelle(
+                        Genre::Syntaxe,
+                        format!("« {mot} » ne convient pas ici"),
+                        place,
+                    )
+                    .avec_aide(
+                        "une classe peut être abstraite ou finale, mais pas les deux ; une interface n'est ni l'une ni l'autre",
+                    ))
+                }
+            };
+        }
+        let place = self.etendue();
         let nom = self.nom("nom de la classe attendu", "écrivez : classe Compte:")?;
-        let bases = if self.passer("(") {
+        let mut bases = if self.passer("(") {
             self.arguments()?
         } else {
             Arguments::default()
         };
+        let mut interfaces = 0;
+        self.heritage(&nom, &mut bases, &mut interfaces)?;
+        let nature_autour = std::mem::replace(&mut self.nature, nature);
+        let declarations = std::mem::take(&mut self.declarations);
+        let constantes = std::mem::take(&mut self.constantes);
         // Deux classes du même nom ne doivent pas se confondre.
         let secrete: Rc<str> = format!("·{nom}·{}·{}", ici.ligne, ici.colonne).into();
         let boucles = std::mem::take(&mut self.boucles);
@@ -573,6 +691,9 @@ impl<'a> Parser<'a> {
         let objet = self.objet.take();
         let directement = std::mem::replace(&mut self.directement_dans_classe, true);
         let corps = self.bloc("classe");
+        self.nature = nature_autour;
+        let declarations = std::mem::replace(&mut self.declarations, declarations);
+        self.constantes = constantes;
         self.boucles = boucles;
         self.dans_fonction = dans_fonction;
         self.classe = classe;
@@ -590,10 +711,321 @@ impl<'a> Parser<'a> {
             Variable::nouvelle(&nom),
             Rc::new(DefinitionClasse {
                 definition: Rc::new(definition),
+                nature,
+                place,
+                interfaces,
+                declarations,
                 bases,
                 secrete: Variable::nouvelle(&secrete),
             }),
         ))
+    }
+
+    /// `hérite de Animal et respecte Affichable, Empruntable`
+    fn heritage(
+        &mut self,
+        nom: &str,
+        bases: &mut Arguments,
+        interfaces: &mut usize,
+    ) -> Result<(), Erreur> {
+        let mot = |p: &Self, n: usize, mot: &str| matches!(p.plus_loin(n), Some(TypeJeton::Nom(m)) if m == mot);
+        if mot(self, 0, "hérite") {
+            if !bases.valeurs.is_empty() {
+                return Err(self
+                    .erreur("cette classe a déjà ses bases entre parenthèses")
+                    .avec_aide(format!("écrivez : classe {nom} hérite de Base:")));
+            }
+            self.pos += 1;
+            if !mot(self, 0, "de") {
+                return Err(self
+                    .erreur("« de » attendu après « hérite »")
+                    .avec_aide(format!("écrivez : classe {nom} hérite de Base:")));
+            }
+            self.pos += 1;
+            bases.valeurs.push(Argument::Simple(self.postfixe()?));
+            if self.est_symbole(",") {
+                return Err(self
+                    .erreur("une classe hérite d'une seule autre")
+                    .avec_aide("pour promettre d'autres méthodes, écrivez : hérite de Base et respecte Interface"));
+            }
+        }
+        let respecte = usize::from(self.est_mot(MotCle::Et) || self.est_symbole(","));
+        if mot(self, respecte, "respecte") {
+            self.pos += respecte + 1;
+            loop {
+                bases.valeurs.push(Argument::Simple(self.postfixe()?));
+                *interfaces += 1;
+                if !self.passer(",") {
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Adjectif placé avant le nom d'un membre ou d'une classe. Devant autre
+    /// chose qu'un nom, le mot est lui-même le nom.
+    fn adjectif(&mut self, feminin: bool) -> Result<Option<(Adjectif, &'a str, Etendue)>, Erreur> {
+        let (Some(TypeJeton::Nom(mot)), Some(TypeJeton::Nom(_))) =
+            (self.genre(), self.plus_loin(1))
+        else {
+            return Ok(None);
+        };
+        let Some((adjectif, attendu)) = Adjectif::lire(mot, feminin) else {
+            return Ok(None);
+        };
+        // `classe Interne hérite de` : le premier mot est le nom.
+        if matches!(self.plus_loin(1), Some(TypeJeton::Nom(n)) if n == "hérite" || n == "respecte")
+            && matches!(self.plus_loin(2), Some(TypeJeton::Nom(_)))
+        {
+            return Ok(None);
+        }
+        let place = self.etendue();
+        if let Some(attendu) = attendu {
+            return Err(self
+                .erreur(format!(
+                    "« {mot} » ne s'accorde pas avec le mot qui précède"
+                ))
+                .avec_aide(format!("écrivez « {attendu} »")));
+        }
+        self.pos += 1;
+        Ok(Some((adjectif, mot, place)))
+    }
+
+    fn qualites(&mut self, feminin: bool, permis: &[Adjectif]) -> Result<Qualites, Erreur> {
+        let mut q = Qualites::default();
+        while let Some((adjectif, mot, place)) = self.adjectif(feminin)? {
+            let mauvais = |message: String, aide: &str| {
+                Err(Erreur::nouvelle(Genre::Syntaxe, message, place).avec_aide(aide))
+            };
+            if !self.directement_dans_classe {
+                return mauvais(
+                    format!("« {mot} » s'emploie dans une classe"),
+                    "ailleurs, une fonction n'a pas de qualificatif",
+                );
+            }
+            let visibilite = match adjectif {
+                Adjectif::Public => Some(Visibilite::Publique),
+                Adjectif::Prive => Some(Visibilite::Privee),
+                Adjectif::Protege => Some(Visibilite::Protegee),
+                Adjectif::Interne => Some(Visibilite::Interne),
+                _ => None,
+            };
+            let deja = match adjectif {
+                _ if visibilite.is_some() => q.visibilite.replace(visibilite.unwrap_or_default()).is_some(),
+                _ if !permis.contains(&adjectif) => {
+                    return mauvais(
+                        format!("« {mot} » ne convient pas ici"),
+                        match feminin {
+                            true => "une fonction peut être privée, protégée, interne, publique, statique, abstraite ou finale",
+                            false => "un attribut peut être privé, protégé, interne, public, constant ou partagé",
+                        },
+                    )
+                }
+                Adjectif::Constant => std::mem::replace(&mut q.constant, true),
+                Adjectif::Partage => std::mem::replace(&mut q.partage, true),
+                Adjectif::Statique => std::mem::replace(&mut q.statique, true),
+                Adjectif::Abstrait => std::mem::replace(&mut q.abstrait, true),
+                Adjectif::Final => std::mem::replace(&mut q.finale, true),
+                _ => std::mem::replace(&mut q.modifiee, true),
+            };
+            if deja {
+                return mauvais(
+                    format!("« {mot} » est de trop"),
+                    "un membre a une seule visibilité, et chaque mot ne s'écrit qu'une fois",
+                );
+            }
+        }
+        Ok(q)
+    }
+
+    fn declarer(&mut self, declaration: Declaration) -> Result<(), Erreur> {
+        let double = self.declarations.iter().any(|d| {
+            d.nom == declaration.nom
+                && !(d.genre == GenreMembre::Propriete && declaration.genre == d.genre)
+        });
+        if double {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                format!(
+                    "« {} » est déclaré deux fois dans cette classe",
+                    declaration.nom
+                ),
+                declaration.etendue,
+            ));
+        }
+        self.declarations.push(declaration);
+        Ok(())
+    }
+
+    /// `attribut privé solde: décimal = 0`
+    fn attribut(&mut self) -> Result<Action, Erreur> {
+        if !self.directement_dans_classe {
+            return Err(self
+                .erreur("« attribut » s'écrit dans le corps d'une classe")
+                .avec_aide("ailleurs, une variable se crée en lui donnant une valeur"));
+        }
+        if self.nature == NatureClasse::Interface {
+            return Err(self
+                .erreur("une interface n'a pas d'attribut")
+                .avec_aide("écrivez : propriété nom(soi)"));
+        }
+        self.pos += 1;
+        let q = self.qualites(false, &[Adjectif::Constant, Adjectif::Partage])?;
+        let ici = self.etendue();
+        let nom = self.nom("nom de l'attribut attendu", "écrivez : attribut solde = 0")?;
+        let annotation = match self.passer(":") {
+            true => Some(self.expression(TOUT)?),
+            false => None,
+        };
+        let valeur = match self.passer("=") {
+            true => {
+                // La valeur de départ peut lire les attributs déjà donnés.
+                let objet = self.objet.clone();
+                if !q.partage {
+                    self.objet = Some("soi".into());
+                }
+                let place = self.etendue();
+                let valeur = self.valeurs();
+                self.objet = objet;
+                Some((valeur?, place))
+            }
+            false => None,
+        };
+        if q.partage && valeur.is_none() {
+            return Err(self
+                .erreur("un attribut partagé a besoin d'une valeur")
+                .avec_aide(format!("écrivez : attribut partagé {nom} = ...")));
+        }
+        let facultatif = valeur.as_ref();
+        let facultatif = facultatif.is_some_and(|(v, _)| matches!(v.noeud, Noeud::Rien));
+        let type_ = annotation.as_ref().map(Type::lire);
+        self.declarer(Declaration {
+            nom: nom.clone(),
+            genre: GenreMembre::Attribut,
+            visibilite: q.visibilite,
+            constant: q.constant,
+            partage: q.partage,
+            abstrait: false,
+            finale: false,
+            defaut: valeur.is_some(),
+            parametres: 0,
+            annotation,
+            type_: type_.map(|t| facultative(t, facultatif)),
+            etendue: ici,
+        })?;
+        let Some((valeur, place)) = valeur else {
+            return Ok(Action::Expression(noeud(Noeud::Rien, ici)?));
+        };
+        if q.partage {
+            return Ok(Action::Affectation(
+                Cible::Nom(Variable::nouvelle(&nom)),
+                valeur,
+            ));
+        }
+        let depart = Variable::nouvelle(&nom_de_depart(&nom));
+        if matches!(
+            valeur.noeud,
+            Noeud::Entier(_)
+                | Noeud::Decimal(_)
+                | Noeud::Texte(_)
+                | Noeud::Booleen(_)
+                | Noeud::Rien
+        ) {
+            return Ok(Action::Affectation(Cible::Nom(depart), valeur));
+        }
+        // Chaque objet a sa propre liste : la valeur est calculée pour lui.
+        let definition = Definition {
+            nom,
+            simple: true,
+            parametres: vec![Parametre {
+                nom: "soi".into(),
+                place: Place::Normale,
+                defaut: None,
+                annotation: None,
+            }],
+            corps: vec![Instruction {
+                action: Action::Retourner(Some(valeur)),
+                etendue: place,
+            }],
+            ..Definition::default()
+        };
+        Ok(Action::Fonction(depart, Rc::new(definition)))
+    }
+
+    /// `constante TVA = 0.2`
+    fn constante(&mut self) -> Result<Action, Erreur> {
+        if self.boucles > 0 {
+            return Err(self
+                .erreur("une constante ne se déclare pas dans une boucle")
+                .avec_aide("elle y recevrait une valeur à chaque tour : déclarez-la avant"));
+        }
+        self.pos += 1;
+        let ici = self.etendue();
+        let nom = self.nom(
+            "nom de la constante attendu",
+            "écrivez : constante TVA = 0.2",
+        )?;
+        let annotation = match self.passer(":") {
+            true => Some(self.expression(TOUT)?),
+            false => None,
+        };
+        if !self.passer("=") {
+            return Err(self
+                .erreur("une constante reçoit sa valeur en naissant")
+                .avec_aide(format!("écrivez : constante {nom} = ...")));
+        }
+        let valeur = self.valeurs()?;
+        if self.directement_dans_classe {
+            self.declarer(Declaration {
+                nom: nom.clone(),
+                genre: GenreMembre::Attribut,
+                visibilite: None,
+                constant: true,
+                partage: true,
+                abstrait: false,
+                finale: false,
+                defaut: true,
+                parametres: 0,
+                type_: annotation.as_ref().map(Type::lire),
+                annotation: None,
+                etendue: ici,
+            })?;
+        }
+        self.constantes.push((nom.clone(), ici));
+        let variable = Variable::nouvelle(&nom);
+        Ok(match annotation {
+            Some(annotation) => Action::Annotation(variable, annotation, Some(valeur)),
+            None => Action::Affectation(Cible::Nom(variable), valeur),
+        })
+    }
+
+    /// Vrai devant `constructeur(soi, ...):`, et non devant l'appel d'une
+    /// fonction qui porterait ce nom.
+    fn est_constructeur(&self) -> bool {
+        if !self.directement_dans_classe
+            || !matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "constructeur")
+            || !matches!(self.plus_loin(1), Some(TypeJeton::Symbole("(")))
+        {
+            return false;
+        }
+        let ligne = self.jetons[self.pos..]
+            .iter()
+            .take_while(|j| !matches!(j.genre, TypeJeton::NouvelleLigne | TypeJeton::Fin));
+        matches!(
+            ligne.last().map(|j| &j.genre),
+            Some(TypeJeton::Symbole(":"))
+        )
+    }
+
+    fn constructeur(&mut self) -> Result<Action, Erreur> {
+        if self.nature == NatureClasse::Interface {
+            return Err(self
+                .erreur("une interface n'a pas de constructeur")
+                .avec_aide("elle énumère des méthodes ; le constructeur appartient aux classes"));
+        }
+        // `fonction` attend un nom après son mot : la place est la même.
+        self.corps_de_fonction("__init__".into(), Sorte::Fonction, Vec::new(), None, 1)
     }
 
     /// Une affectation, ou une simple expression s'il n'y a pas de « = ».
@@ -744,23 +1176,104 @@ impl<'a> Parser<'a> {
         })
     }
 
-    fn fonction(&mut self, decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
+    fn fonction(&mut self, mut decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
         let sorte = if self.est_asynchrone() {
             self.pos += 1;
             Sorte::Asynchrone
         } else {
             Sorte::Fonction
         };
+        let propriete = matches!(self.genre(), Some(TypeJeton::Nom(_)));
         self.pos += 1;
-        let nom = self.nom(
-            "nom de la fonction attendu",
-            "écrivez : fonction doubler(n):",
-        )?;
+        let ici = self.etendue();
+        let q = match propriete {
+            true => self.qualites(
+                true,
+                &[Adjectif::Abstrait, Adjectif::Final, Adjectif::Modifiee],
+            )?,
+            false => self.qualites(
+                true,
+                &[Adjectif::Abstrait, Adjectif::Final, Adjectif::Statique],
+            )?,
+        };
+        let place = self.etendue();
+        let nom = match propriete {
+            true => self.nom(
+                "nom de la propriété attendu",
+                "écrivez : propriété aire(soi):",
+            )?,
+            false => self.nom(
+                "nom de la fonction attendu",
+                "écrivez : fonction doubler(n):",
+            )?,
+        };
         let nom: Rc<str> = if self.directement_dans_classe {
             nom_special(&nom).into()
         } else {
             nom
         };
+        if propriete && !q.modifiee {
+            decorateurs.push(noeud(Noeud::Nom(Variable::nouvelle("propriété")), ici)?);
+        }
+        if q.statique {
+            decorateurs.push(noeud(Noeud::Nom(Variable::nouvelle("statique")), ici)?);
+        }
+        let interface = self.directement_dans_classe && self.nature == NatureClasse::Interface;
+        if q.abstrait && self.nature != NatureClasse::Abstraite {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                "une fonction abstraite appartient à une classe abstraite",
+                place,
+            )
+            .avec_aide(match interface {
+                true => "dans une interface, « abstraite » est inutile : retirez ce mot",
+                false => "écrivez : classe abstraite Nom:",
+            }));
+        }
+        if q.abstrait && (q.finale || q.visibilite == Some(Visibilite::Privee)) {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                format!("« {nom} » ne pourrait jamais être définie"),
+                place,
+            )
+            .avec_aide("une fonction abstraite n'est ni finale ni privée"));
+        }
+        let declaration = (interface || propriete || !q.aucune()).then(|| Declaration {
+            nom: nom.clone(),
+            genre: match propriete {
+                true => GenreMembre::Propriete,
+                false => GenreMembre::Fonction,
+            },
+            visibilite: q.visibilite,
+            constant: false,
+            partage: false,
+            abstrait: q.abstrait || interface,
+            finale: q.finale,
+            defaut: false,
+            parametres: 0,
+            annotation: None,
+            type_: None,
+            etendue: place,
+        });
+        let nom = match q.modifiee {
+            true => nom_de_modification(&nom),
+            false => nom,
+        };
+        self.corps_de_fonction(nom, sorte, decorateurs, declaration, 0)
+    }
+
+    /// La suite d'une définition, à partir des paramètres. `sauter` passe le
+    /// mot qui les précède.
+    fn corps_de_fonction(
+        &mut self,
+        nom: Rc<str>,
+        sorte: Sorte,
+        decorateurs: Vec<Expression>,
+        declaration: Option<Declaration>,
+        sauter: usize,
+    ) -> Result<Action, Erreur> {
+        self.pos += sauter;
+        let ici = self.etendue();
         if !self.passer("(") {
             return Err(self
                 .erreur(format!("« ( » attendu après « {nom} »"))
@@ -772,10 +1285,35 @@ impl<'a> Parser<'a> {
         } else {
             None
         };
+        if let Some(mut declaration) = declaration {
+            declaration.parametres = parametres.len();
+            let abstrait = declaration.abstrait;
+            let nature = self.nature;
+            self.declarer(declaration)?;
+            if abstrait {
+                if self.est_symbole(":") {
+                    return Err(self
+                        .erreur(match nature {
+                            NatureClasse::Interface => "une fonction d'interface n'a pas de corps",
+                            _ => "une fonction abstraite n'a pas de corps",
+                        })
+                        .avec_aide("terminez la ligne sans « : » ; pour partager du code, placez-le dans une classe abstraite"));
+                }
+                if !matches!(
+                    self.genre(),
+                    Some(TypeJeton::NouvelleLigne | TypeJeton::Fin)
+                ) {
+                    return Err(self.suite_inattendue());
+                }
+                self.pos += 1;
+                return Ok(Action::Expression(noeud(Noeud::Rien, ici)?));
+            }
+        }
         // Une boucle autour de la fonction ne compte pas à l'intérieur.
         let boucles = std::mem::take(&mut self.boucles);
         let dans_fonction = std::mem::replace(&mut self.dans_fonction, true);
         let directement = std::mem::take(&mut self.directement_dans_classe);
+        let constantes = std::mem::take(&mut self.constantes);
         let objet = self.objet.clone();
         if directement {
             self.objet = parametres.first().map(|p| p.nom.clone());
@@ -787,14 +1325,18 @@ impl<'a> Parser<'a> {
         self.dans_fonction = dans_fonction;
         self.directement_dans_classe = directement;
         self.objet = objet;
+        let constantes = std::mem::replace(&mut self.constantes, constantes);
+        let mut corps = corps?;
+        verifier_constantes(&constantes, &mut corps)?;
         let definition = Definition {
             nom: nom.clone(),
             sorte,
+            signature: Signature::lire(&parametres, retour.as_ref()),
             simple: sont_simples(&parametres),
             parametres,
             retour,
             decorateurs,
-            corps: corps?,
+            corps,
             ..Definition::default()
         };
         Ok(Action::Fonction(
@@ -1026,7 +1568,7 @@ impl<'a> Parser<'a> {
             let corps = self.bloc("sauf")?;
             saufs.push(Sauf { types, nom, corps });
         }
-        let est_finalement = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "finalement")
+        let est_finalement = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "finalement" || n == "enfin")
             && matches!(self.plus_loin(1), Some(TypeJeton::Symbole(":")));
         let finalement = if est_finalement {
             self.pos += 1;
@@ -1163,6 +1705,23 @@ impl<'a> Parser<'a> {
                     suites.push((op, e, self.expression(OU_BINAIRE)?));
                 }
                 gauche = noeud(Noeud::Comparaison(Box::new(gauche), suites), etendue)?;
+            } else if COMPARAISON >= minimum && self.est_pas_dans() {
+                let etendue = self.etendue();
+                self.pos += 2;
+                let droite = self.expression(OU_BINAIRE)?;
+                let suites = vec![(OpComparaison::Dans, etendue, droite)];
+                let dedans = noeud(Noeud::Comparaison(Box::new(gauche), suites), etendue)?;
+                gauche = noeud(Noeud::Unaire(OpUnaire::Non, Box::new(dedans)), etendue)?;
+            } else if COMPARAISON >= minimum
+                && matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "est")
+            {
+                gauche = self.identite(gauche)?;
+            } else if COMPARAISON >= minimum
+                && self.genre() == Some(&TypeJeton::Symbole(crate::lexer::N_EST_PAS))
+            {
+                let etendue = self.etendue();
+                let meme = self.identite(gauche)?;
+                gauche = noeud(Noeud::Unaire(OpUnaire::Non, Box::new(meme)), etendue)?;
             } else if self.est_mot(MotCle::Si) && TOUT >= minimum {
                 let etendue = self.etendue();
                 self.pos += 1;
@@ -1179,6 +1738,33 @@ impl<'a> Parser<'a> {
                 return Ok(gauche);
             }
         }
+    }
+
+    /// `x pas dans liste`
+    fn est_pas_dans(&self) -> bool {
+        matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "pas")
+            && matches!(self.plus_loin(1), Some(TypeJeton::Mot(MotCle::Dans)))
+    }
+
+    /// `x est un Livre`, qui vaut `est_un(x, Livre)`, ou `a est b`, qui vaut
+    /// `même_objet(a, b)`.
+    fn identite(&mut self, gauche: Expression) -> Result<Expression, Erreur> {
+        let etendue = self.etendue();
+        self.pos += 1;
+        let article = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "un" || n == "une")
+            && matches!(
+                self.plus_loin(1),
+                Some(TypeJeton::Nom(_) | TypeJeton::Symbole("("))
+            );
+        self.pos += usize::from(article);
+        let droite = self.expression(OU_BINAIRE)?;
+        let nom = if article { "est_un" } else { "même_objet" };
+        let nom = noeud(Noeud::Nom(Variable::nouvelle(nom)), etendue)?;
+        let arguments = Arguments {
+            valeurs: vec![Argument::Simple(gauche), Argument::Simple(droite)],
+            simples: true,
+        };
+        noeud(Noeud::Appel(Box::new(nom), arguments), etendue)
     }
 
     fn operateur_binaire(&self) -> Option<(OpBinaire, u8)> {
@@ -1337,6 +1923,10 @@ impl<'a> Parser<'a> {
             } else if self.passer(".") {
                 let etendue = self.etendue();
                 let nom = self.membre("nom attendu après « . »")?;
+                let nom: Rc<str> = match e.noeud {
+                    Noeud::Parent(..) if &*nom == "constructeur" => "__init__".into(),
+                    _ => nom,
+                };
                 e = if self.passer("(") {
                     let methode = Methode::depuis_nom(&nom);
                     let arguments = self.arguments()?;
@@ -1458,9 +2048,19 @@ impl<'a> Parser<'a> {
         Ok(Arguments { valeurs, simples })
     }
 
-    /// Analyse les jetons placés entre les accolades d'un texte formaté.
-    fn expression_interieure(&mut self, jetons: &[Jeton]) -> Result<Expression, Erreur> {
-        let mut interieur = Parser {
+    /// `fiche Client:`, réécrite en classe.
+    fn fiche(&mut self) -> Result<Action, Erreur> {
+        let (jetons, lus) = fiches::developper(&self.jetons[self.pos..])?;
+        let mut interieur = self.a_part(&jetons);
+        interieur.blocs = self.blocs;
+        let action = interieur.classe(Vec::new())?;
+        self.pos += lus;
+        Ok(action)
+    }
+
+    /// Un parser pour des jetons pris ailleurs, avec la même classe en cours.
+    fn a_part<'b>(&self, jetons: &'b [Jeton]) -> Parser<'b> {
+        Parser {
             jetons,
             pos: 0,
             imbrication: self.imbrication,
@@ -1472,7 +2072,15 @@ impl<'a> Parser<'a> {
             directement_dans_classe: false,
             fonction: "".into(),
             directement_dans_fonction: false,
-        };
+            nature: NatureClasse::Ordinaire,
+            declarations: Vec::new(),
+            constantes: Vec::new(),
+        }
+    }
+
+    /// Analyse les jetons placés entre les accolades d'un texte formaté.
+    fn expression_interieure(&mut self, jetons: &[Jeton]) -> Result<Expression, Erreur> {
+        let mut interieur = self.a_part(jetons);
         let expression = interieur.expression(TOUT)?;
         match interieur.genre() {
             Some(TypeJeton::Fin) | None => Ok(expression),

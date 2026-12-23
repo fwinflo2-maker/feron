@@ -1,0 +1,84 @@
+importer attentes
+importer fenetres
+
+
+# Donne une fenêtre à `essai`. Sans écran, comme sur un serveur, il n'y a rien à voir.
+fonction avec_fenêtre(essai):
+    essayer:
+        f = fenetres.Fenêtre("Essai")
+    sauf fenetres.ErreurFenêtre:
+        afficher("pas d'écran : test sauté")
+        retourner rien
+    essai(f)
+
+
+fonction test_éléments():
+    fonction essai(f):
+        nom = f.champ("Nom", "Zoé")
+        priorité = f.choix("Priorité", ["haute", "basse"])
+        faite = f.case("Faite")
+        état = f.étiquette("prêt")
+        lignes = f.liste_de(["un", 2])
+        attentes.égal([nom.valeur, priorité.valeur, faite.valeur, état.valeur], ["Zoé", "haute", faux, "prêt"])
+        attentes.égal([lignes.position, lignes.valeur], [rien, rien])
+        lignes.choisir(1)
+        attentes.égal([lignes.position, lignes.valeur], [1, "2"])
+        lignes.changer(["été"])
+        attentes.égal(lignes.position, rien)
+
+        fonction agir():
+            état.changer(nom.valeur + " !")
+            f.fermer()
+        b = f.bouton("Dire", agir, principal=vrai)
+        b.activer(faux)
+        b.appuyer()
+        attentes.égal(état.valeur, "prêt")
+        b.activer()
+        # Le résultat se lit avant la fermeture.
+        vus = []
+        état.variable.trace_add("write", fonction(*reste): vus.ajouter(état.valeur))
+        f.tk.after(50, b.appuyer)
+        f.ouvrir_fenêtre()
+        attentes.égal(vus, ["Zoé !"])
+    avec_fenêtre(essai)
+
+
+# Se fermer ne doit pas attendre l'autre fenêtre.
+fonction test_deux_fenêtres():
+    fonction essai(f):
+        autre = fenetres.Fenêtre("Autre")
+        attentes.échoue(fonction(): autre.choix("vide", []), ErreurValeur, "rien à proposer")
+        f.tk.after(50, fonction(): f.fermer())
+        f.ouvrir_fenêtre()
+        attentes.est_vrai(autre.ouverte)
+        autre.fermer()
+        autre.fermer()
+        autre.ouvrir_fenêtre()
+    avec_fenêtre(essai)
+
+
+fonction test_erreurs():
+    fonction essai(f):
+        montrées = []
+        f.montrer_erreur = fonction(m): montrées.ajouter(m)
+        refus = f.bouton("a", fonction(): entier("abc"))
+        panne = f.bouton("b", fonction(): 1 / 0)
+        refus.appuyer()
+        attentes.égal(longueur(montrées), 1)
+        f.tk.after(50, panne.appuyer)
+        attentes.échoue(fonction(): f.ouvrir_fenêtre(), ErreurCalcul)
+    avec_fenêtre(essai)
+
+
+fonction test_répéter():
+    fonction essai(f):
+        fois = []
+
+        fonction agir():
+            fois.ajouter(1)
+            si longueur(fois) == 3:
+                f.fermer()
+        f.répéter(0.02, agir)
+        f.ouvrir_fenêtre()
+        attentes.égal(longueur(fois), 3)
+    avec_fenêtre(essai)

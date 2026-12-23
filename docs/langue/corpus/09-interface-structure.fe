@@ -1,0 +1,24 @@
+depuis écran importer Bouton, Champ, Colonne, Essai, Texte
+
+état = {"tâches": [], "saisie": ""}
+
+fonction saisir(valeur):
+    état["saisie"] = valeur
+
+fonction ajouter():
+    si état["saisie"] != "":
+        état["tâches"].ajouter(état["saisie"])
+        état["saisie"] = ""
+
+fonction vue():
+    renvoyer Colonne(
+        Champ("Tâche", état["saisie"], saisir),
+        Bouton("Ajouter", ajouter, désactivé=état["saisie"] == ""),
+        [Texte(tâche) pour tâche dans état["tâches"]],
+        espace=12,
+    )
+
+essai = Essai(vue)
+essai.remplir("Tâche", "lire")
+essai.cliquer("Ajouter")
+afficher(essai.contient("lire"), état["saisie"] == "")

@@ -7,31 +7,44 @@
 //! Python n'est connu qu'à travers l'interface [`monde::Pont`].
 #![forbid(unsafe_code)]
 
+pub mod adaptateur;
+mod annotations;
 pub mod ast;
 pub mod commande;
+mod debogueur;
+mod dialogue;
 mod dico;
 pub mod erreurs;
 pub mod essais;
 pub mod eval;
+pub mod exact;
+mod fiches;
 pub mod format;
 pub mod formatage;
 pub mod fournis;
 pub mod internes;
 pub mod lexer;
+mod modele;
 pub mod monde;
+mod motifs;
 mod objets;
 mod operations;
 pub mod parser;
 pub mod portee;
+mod profil;
 mod raisons;
+mod ramasseur;
+pub mod rechargement;
 pub mod rejeu;
 pub mod repl;
 mod retour;
 pub mod serveur;
 pub mod symboles;
 mod types;
+mod unicode;
 pub mod valeurs;
 pub mod verification;
+pub mod vocabulaire;
 
 /// Pile à réserver au fil qui appelle l'interpréteur, en octets.
 ///
@@ -60,6 +73,7 @@ impl Session {
     pub fn nouvelle(contexte: Contexte) -> Self {
         let monde = Monde::nouveau(contexte);
         let principal = monde.module("__main__");
+        *monde.principal.borrow_mut() = Rc::downgrade(&principal);
         Self { monde, principal }
     }
 

@@ -23,13 +23,16 @@ fn fichier_temporaire(nom: &str, contenu: &[u8]) -> PathBuf {
     chemin
 }
 
-#[test]
-fn les_exemples_donnent_le_resultat_attendu() {
-    let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join("exemples");
+/// Exécute les programmes d'un dossier et compare ce qu'ils affichent.
+fn comparer(dossier: &str) -> usize {
+    let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join(dossier);
     let mut nombre = 0;
     for entree in fs::read_dir(dossier).unwrap() {
         let chemin = entree.unwrap().path();
-        if chemin.extension().is_some_and(|e| e == "feron") {
+        if chemin
+            .extension()
+            .is_some_and(|e| e == "fe" || e == "feron")
+        {
             let sortie = feron(&[chemin.to_str().unwrap()]);
             assert!(sortie.status.success(), "{}", texte(&sortie.stderr));
             let attendu = fs::read(chemin.with_extension("attendu")).unwrap();
@@ -37,7 +40,21 @@ fn les_exemples_donnent_le_resultat_attendu() {
             nombre += 1;
         }
     }
-    assert!(nombre >= 7);
+    nombre
+}
+
+#[test]
+fn les_exemples_donnent_le_resultat_attendu() {
+    assert!(comparer("exemples") >= 7);
+}
+
+/// Les programmes livrés avec les versions publiées, tels qu'ils étaient :
+/// ces fichiers ne se corrigent pas, c'est le langage qui doit les accepter.
+/// Ceux qui se servent de Python passent par `outils/essayer.py`.
+#[test]
+fn les_programmes_des_anciennes_versions_marchent_encore() {
+    assert_eq!(comparer("tests/anciens/0.3"), 12);
+    assert_eq!(comparer("tests/anciens/0.4"), 13);
 }
 
 #[test]
@@ -50,20 +67,40 @@ fn commande_jetons_et_arbre() {
     assert!(texte(&feron(&["--jetons", "2 + 3"]).stdout).contains("1:3\tsymbole\t+"));
 }
 
+/// `--mémoire` arrête un programme qui garde tout, et laisse finir celui dont
+/// les valeurs se désignent entre elles mais ne servent plus.
+#[test]
+fn la_memoire_est_bornee() {
+    let garde = fichier_temporaire(
+        "garde.fe",
+        "l = []\ntant que vrai:\n    l.ajouter(\"x\" * 1000 + texte(longueur(l)))\n".as_bytes(),
+    );
+    let sortie = feron(&["--mémoire", "32", garde.to_str().unwrap()]);
+    assert_eq!(sortie.status.code(), Some(130));
+    let message = texte(&sortie.stderr);
+    assert!(message.contains("plus de 32 Mio"), "{message}");
+    assert!(message.contains("ligne "), "{message}");
+
+    let cercles = fichier_temporaire(
+        "cercles.fe",
+        "classe O:\n    rien\npour i dans intervalle(3000):\n    a = O()\n    a.moi = a\n    a.poids = \"x\" * 100000\nafficher(\"fini\")\n"
+            .as_bytes(),
+    );
+    let sortie = feron(&["--mémoire", "32", cercles.to_str().unwrap()]);
+    assert_eq!(texte(&sortie.stdout), "fini\n", "{}", texte(&sortie.stderr));
+
+    let sortie = feron(&["--mémoire", "beaucoup", cercles.to_str().unwrap()]);
+    assert_eq!(sortie.status.code(), Some(2));
+}
+
 #[test]
 fn les_erreurs_terminent_proprement() {
-    let latin1 = fichier_temporaire("latin1.feron", b"afficher(\"\xe9\")");
-    let faux = fichier_temporaire("faux.feron", b"afficher(1)\n1 / 0\nafficher(2)\n");
-    let profond = fichier_temporaire(
-        "profond.feron",
-        format!("{}1", "-".repeat(200_000)).as_bytes(),
-    );
-    let long = fichier_temporaire(
-        "long.feron",
-        format!("1{}", " + 1".repeat(200_000)).as_bytes(),
-    );
+    let latin1 = fichier_temporaire("latin1.fe", b"afficher(\"\xe9\")");
+    let faux = fichier_temporaire("faux.fe", b"afficher(1)\n1 / 0\nafficher(2)\n");
+    let profond = fichier_temporaire("profond.fe", format!("{}1", "-".repeat(200_000)).as_bytes());
+    let long = fichier_temporaire("long.fe", format!("1{}", " + 1".repeat(200_000)).as_bytes());
     let limite = fichier_temporaire(
-        "limite.feron",
+        "limite.fe",
         format!("afficher(1{})", " + 1".repeat(990)).as_bytes(),
     );
     assert_eq!(texte(&feron(&[limite.to_str().unwrap()]).stdout), "991\n");
@@ -77,7 +114,7 @@ fn les_erreurs_terminent_proprement() {
         vec![faux.to_str().unwrap()],
         vec![profond.to_str().unwrap()],
         vec![long.to_str().unwrap()],
-        vec!["introuvable.feron"],
+        vec!["introuvable.fe"],
         vec!["-c", "1 +"],
     ] {
         let sortie = feron(&arguments);

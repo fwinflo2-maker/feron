@@ -6,147 +6,30 @@
 //! se contredire. Rien n'est exécuté.
 
 use crate::commande::{ECHEC, SUCCES};
+use crate::dialogue::{
+    champ, champ_nombre, champ_texte, comprendre, ecrire_message, lire_message, texte, J,
+};
 use crate::erreurs::{Erreur, Etendue};
 use crate::formatage::formater;
-use crate::fournis::{self, texte_json, Json};
+use crate::fournis;
 use crate::internes::{Interne, Methode};
 use crate::monde::{racine_des_tests, trouver};
 use crate::symboles::{contient, Import, Occurrence, Sorte, Symboles};
 use crate::valeurs::Valeur;
 use crate::verification::{fichiers_de, meme_programme, verifier_avec, ModulesPython, Reglages};
+use crate::vocabulaire;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::Duration;
 
 /// Repos de l'auteur avant une nouvelle vérification.
 const REPOS: Duration = Duration::from_millis(200);
-const MESSAGE_MAX: usize = 64 * 1024 * 1024;
 
-const MOTS: [&str; 33] = [
-    "si",
-    "sinon si",
-    "sinon",
-    "pour",
-    "dans",
-    "tant que",
-    "arrêter",
-    "continuer",
-    "fonction",
-    "retourner",
-    "importer",
-    "comme",
-    "depuis",
-    "essayer",
-    "sauf",
-    "finalement",
-    "vrai",
-    "faux",
-    "rien",
-    "et",
-    "ou",
-    "non",
-    "classe",
-    "avec",
-    "toujours",
-    "pourquoi",
-    "supprimer",
-    "tout ou rien",
-    "asynchrone",
-    "attendre",
-    "parent",
-    "exige",
-    "garantit",
-];
-
-/// Réponse en JSON.
-enum J {
-    Nul,
-    Oui(bool),
-    Nombre(usize),
-    Texte(String),
-    Liste(Vec<J>),
-    Objet(Vec<(&'static str, J)>),
-    /// Objet dont les noms ne sont pas connus d'avance.
-    Table(Vec<(String, J)>),
-    /// Déjà écrit.
-    Brut(String),
-}
-
-impl J {
-    fn ecrire(&self, sortie: &mut String) {
-        let mut suite =
-            |ouvre: char, n: usize, ferme: char, un: &mut dyn FnMut(usize, &mut String)| {
-                sortie.push(ouvre);
-                for i in 0..n {
-                    if i > 0 {
-                        sortie.push(',');
-                    }
-                    un(i, sortie);
-                }
-                sortie.push(ferme);
-            };
-        match self {
-            J::Liste(xs) => suite('[', xs.len(), ']', &mut |i, s| xs[i].ecrire(s)),
-            J::Objet(xs) => suite('{', xs.len(), '}', &mut |i, s| {
-                texte_json(s, xs[i].0);
-                s.push(':');
-                xs[i].1.ecrire(s);
-            }),
-            J::Table(xs) => suite('{', xs.len(), '}', &mut |i, s| {
-                texte_json(s, &xs[i].0);
-                s.push(':');
-                xs[i].1.ecrire(s);
-            }),
-            J::Nul => sortie.push_str("null"),
-            J::Oui(b) => sortie.push_str(if *b { "true" } else { "false" }),
-            J::Nombre(n) => {
-                let _ = write!(sortie, "{n}");
-            }
-            J::Texte(t) => texte_json(sortie, t),
-            J::Brut(t) => sortie.push_str(t),
-        }
-    }
-}
-
-fn texte(t: impl Into<String>) -> J {
-    J::Texte(t.into())
-}
-
-/// Valeur rangée à ce chemin dans un message : `params.position.line`.
-fn champ(v: &Valeur, chemin: &str) -> Option<Valeur> {
-    let mut ici = v.clone();
-    for nom in chemin.split('.') {
-        let Valeur::Dictionnaire(d) = &ici else {
-            return None;
-        };
-        let suite = d.0.borrow().paires().find_map(|(cle, valeur)| match cle {
-            Valeur::Texte(t) if t.as_str() == nom => Some(valeur.clone()),
-            _ => None,
-        });
-        ici = suite?;
-    }
-    Some(ici)
-}
-
-fn champ_texte(v: &Valeur, chemin: &str) -> Option<String> {
-    match champ(v, chemin)? {
-        Valeur::Texte(t) => Some(t.to_string()),
-        _ => None,
-    }
-}
-
-fn champ_nombre(v: &Valeur, chemin: &str) -> Option<usize> {
-    match champ(v, chemin)? {
-        Valeur::Entier(n) => usize::try_from(n).ok(),
-        _ => None,
-    }
-}
-
-/// Chemin d'une adresse `file:///d%3A/Projets/a.feron`.
+/// Chemin d'une adresse `file:///d%3A/Projets/a.fe`.
 fn vers_chemin(uri: &str) -> Option<PathBuf> {
     let reste = uri.strip_prefix("file://")?;
     let mut octets = Vec::new();
@@ -298,42 +181,16 @@ pub fn commander(python: ModulesPython) -> i32 {
     }
 }
 
-/// Un message : des en-têtes, une ligne vide, puis le JSON.
-fn lire_message(entree: &mut dyn BufRead) -> Option<String> {
-    let mut taille = None;
-    loop {
-        let mut ligne = String::new();
-        if entree.take(4096).read_line(&mut ligne).ok()? == 0 {
-            return None;
-        }
-        let ligne = ligne.trim();
-        if ligne.is_empty() {
-            break;
-        }
-        if let Some((nom, valeur)) = ligne.split_once(':') {
-            if nom.eq_ignore_ascii_case("content-length") {
-                taille = valeur.trim().parse::<usize>().ok();
-            }
-        }
-    }
-    let mut octets = vec![0; taille.filter(|t| *t <= MESSAGE_MAX)?];
-    entree.read_exact(&mut octets).ok()?;
-    String::from_utf8(octets).ok()
-}
-
 impl Serveur<'_> {
     fn envoyer(&mut self, mut champs: Vec<(&'static str, J)>) {
         champs.insert(0, ("jsonrpc", texte("2.0")));
-        let mut json = String::new();
-        J::Objet(champs).ecrire(&mut json);
         // Un éditeur fermé se remarque à la lecture suivante.
-        let _ = write!(self.sortie, "Content-Length: {}\r\n\r\n{json}", json.len());
-        let _ = self.sortie.flush();
+        let _ = ecrire_message(&mut self.sortie, &J::Objet(champs).en_texte());
     }
 
     /// Traite un message ; `Some` donne le code de sortie du serveur.
     fn traiter(&mut self, message: &str) -> Option<i32> {
-        let Ok(message) = Json::nouveau(message, Etendue::nouvelle(0, 0, 0)).document() else {
+        let Some(message) = comprendre(message) else {
             let erreur = J::Objet(vec![
                 ("code", J::Brut("-32700".into())),
                 ("message", texte("message illisible")),
@@ -586,7 +443,7 @@ impl Serveur<'_> {
             let (signature, aide) = decrire(f.nom()).unwrap_or((f.nom(), ""));
             choix.push(proposition(f.nom(), 3, signature.into(), aide));
         }
-        choix.extend(MOTS.iter().map(|m| proposition(m, 14, String::new(), "")));
+        choix.extend(vocabulaire::mots().map(|t| proposition(t.mot, 14, t.syntaxe.into(), t.sens)));
         if avant.trim_start().starts_with("importer ") || avant.trim_start().starts_with("depuis ")
         {
             choix.extend(
@@ -627,7 +484,9 @@ impl Serveur<'_> {
                 None => presenter(decrire_methode(nom)?),
             }
         } else {
-            let o = s.sous(ligne, colonne)?;
+            let Some(o) = s.sous(ligne, colonne) else {
+                return Some(bulle(expliquer_mot(&document.texte, ligne, colonne)?));
+            };
             let import = s.imports.iter().find(|i| i.nom == o.nom);
             match (s.definition(o), import) {
                 (None, _) => presenter(decrire(&o.nom)?),
@@ -638,10 +497,7 @@ impl Serveur<'_> {
                 (Some(d), None) => commentee(&document.texte, d),
             }
         };
-        Some(J::Objet(vec![(
-            "contents",
-            J::Objet(vec![("kind", texte("markdown")), ("value", texte(contenu))]),
-        )]))
+        Some(bulle(contenu))
     }
 
     fn presenter_membre(&self, document: &Document, module: &str, nom: &str) -> Option<String> {
@@ -757,7 +613,7 @@ impl Serveur<'_> {
         let mot = nouveau.trim();
         let valable = mot.starts_with(|c: char| c.is_alphabetic() || c == '_')
             && mot.chars().all(|c| c.is_alphanumeric() || c == '_')
-            && !MOTS.contains(&mot);
+            && vocabulaire::chercher(mot).is_none();
         if !valable {
             return Err(format!("« {mot} » ne peut pas être un nom"));
         }
@@ -983,6 +839,10 @@ fn decrire(nom: &str) -> Option<(&'static str, &'static str)> {
         "type" => ("type(valeur)", "Nom du type de la valeur."),
         "entier" => ("entier(valeur)", "Convertit en nombre entier."),
         "décimal" => ("décimal(valeur)", "Convertit en nombre à virgule."),
+        "exact" => (
+            "exact(texte)",
+            "Nombre décimal exact, pour l'argent : exact(\"12.50\").",
+        ),
         "texte" => ("texte(valeur)", "Convertit en texte."),
         "booléen" => ("booléen(valeur)", "Convertit en vrai ou faux."),
         "liste" => (
@@ -1002,7 +862,7 @@ fn decrire(nom: &str) -> Option<(&'static str, &'static str)> {
         "maximum" => ("maximum(valeurs, clé=fonction)", "La plus grande valeur."),
         "somme" => ("somme(nombres)", "Total des nombres."),
         "arrondir" => (
-            "arrondir(nombre, chiffres)",
+            "arrondir(nombre, chiffres, arrondi)",
             "Arrondit au nombre de décimales demandé.",
         ),
         "absolu" => ("absolu(nombre)", "Le nombre sans son signe."),
@@ -1017,6 +877,14 @@ fn decrire(nom: &str) -> Option<(&'static str, &'static str)> {
         "énumérer" => ("énumérer(collection, départ)", "Paires (rang, élément)."),
         "associer" => ("associer(a, b, ...)", "Réunit les éléments de même rang."),
         "est_un" => ("est_un(valeur, type)", "Vrai si la valeur est de ce type."),
+        "même_objet" => (
+            "même_objet(a, b)",
+            "Vrai si a et b sont un seul et même objet ; s'écrit aussi : a est b.",
+        ),
+        "copier" => (
+            "copier(valeur)",
+            "Nouvel objet, liste ou dictionnaire, avec le même contenu.",
+        ),
         "propriété" => ("@propriété", "La méthode se lit comme un attribut."),
         "statique" => ("@statique", "La méthode ne reçoit pas l'objet."),
         "de_classe" => ("@de_classe", "La méthode reçoit la classe."),
@@ -1086,6 +954,30 @@ fn decrire_methode(nom: &str) -> Option<(&'static str, &'static str)> {
     })
 }
 
+fn bulle(contenu: String) -> J {
+    let contenu = J::Objet(vec![("kind", texte("markdown")), ("value", texte(contenu))]);
+    J::Objet(vec![("contents", contenu)])
+}
+
+/// Sens d'un mot du langage, tiré du catalogue.
+fn expliquer_mot(contenu: &str, ligne: usize, colonne: usize) -> Option<String> {
+    let ligne: Vec<char> = contenu
+        .lines()
+        .nth(ligne.checked_sub(1)?)?
+        .chars()
+        .collect();
+    let lettre = |c: &char| c.is_alphanumeric() || *c == '_';
+    let ici = colonne.checked_sub(1)?.min(ligne.len());
+    let debut = ici - ligne[..ici].iter().rev().take_while(|c| lettre(c)).count();
+    let suite: String = ligne[debut..].iter().collect();
+    let mot: String = suite.chars().take_while(lettre).collect();
+    // « pas dans » passe avant « pas » : la forme la plus longue l'emporte.
+    let t = vocabulaire::mots()
+        .filter(|t| suite.starts_with(t.mot) && t.mot.split([' ', '\'']).next() == Some(&*mot))
+        .max_by_key(|t| t.mot.len())?;
+    Some(format!("```feron\n{}\n```\n{}", t.syntaxe, t.sens))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1093,14 +985,25 @@ mod tests {
     #[test]
     fn adresses_des_fichiers() {
         let chemin = if cfg!(windows) {
-            r"d:\Mes Projets\été.feron"
+            r"d:\Mes Projets\été.fe"
         } else {
-            "/home/a b/été.feron"
+            "/home/a b/été.fe"
         };
         let uri = vers_uri(Path::new(chemin));
         assert!(!uri.contains(' '), "{uri}");
         assert_eq!(vers_chemin(&uri), Some(chemin.into()));
         assert_eq!(vers_chemin("untitled:Sans-titre"), None);
+    }
+
+    #[test]
+    fn les_mots_du_langage_sont_expliques() {
+        let texte = "si x pas dans y:\n    renvoyer 1\n";
+        let mot = |ligne, colonne| expliquer_mot(texte, ligne, colonne).unwrap_or_default();
+        assert!(mot(1, 1).starts_with("```feron\nsi "), "{}", mot(1, 1));
+        assert!(mot(1, 7).contains("pas dans"), "{}", mot(1, 7));
+        assert!(mot(2, 8).contains("renvoyer"), "{}", mot(2, 8));
+        assert_eq!(mot(1, 4), "");
+        assert_eq!(expliquer_mot(texte, 9, 9), None);
     }
 
     #[test]

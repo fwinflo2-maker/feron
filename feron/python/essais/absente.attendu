@@ -1,5 +1,5 @@
 Erreur d'import : le module « bibliotheque_absente » est introuvable
-  --> absente.feron, ligne 2, colonne 10
+  --> absente.fe, ligne 2, colonne 10
   |
 2 | importer bibliotheque_absente.truc
   |          ^^^^^^^^^^^^^^^^^^^^

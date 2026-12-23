@@ -1,0 +1,43 @@
+# Coût d'un calcul exact, comparé au décimal ordinaire et à l'entier.
+importer dates
+
+N = 300000
+x, y = exact("19.99"), exact("0.07")
+d, k = 19.99, 1999
+
+
+fonction mesurer(nom, action):
+    meilleur = rien
+    pour _ dans intervalle(5):
+        début = dates.secondes()
+        action()
+        durée = dates.secondes() - début
+        si meilleur est rien ou durée < meilleur:
+            meilleur = durée
+    afficher(nom, arrondir(meilleur * 1000000000 / N), "ns")
+
+
+fonction vide():
+    pour _ dans intervalle(N):
+        rien
+
+
+fonction exacts():
+    pour _ dans intervalle(N):
+        x * 3 + y
+
+
+fonction decimaux():
+    pour _ dans intervalle(N):
+        d * 3 + 0.07
+
+
+fonction entiers():
+    pour _ dans intervalle(N):
+        k * 3 + 7
+
+
+mesurer("boucle vide", vide)
+mesurer("a * 3 + b, exact", exacts)
+mesurer("a * 3 + b, décimal", decimaux)
+mesurer("a * 3 + b, entier", entiers)

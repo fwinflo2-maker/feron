@@ -1,0 +1,266 @@
+# Un dessin : un arbre d'éléments de Feron UI, qui se lit et s'écrit en Feron.
+#
+# Chaque nœud est un dictionnaire : genre, options, enfants. Le fichier produit
+# est un programme ordinaire ; il n'y a pas de format propre au concepteur.
+
+constante MARQUE = "# Dessiné avec « feron concevoir » : ce fichier peut être relu et réécrit."
+
+constante CADRES = ["Colonne", "Ligne", "Grille", "Carte", "Défilant"]
+
+# Pour chaque élément : l'option que sa première valeur remplit, ses options de
+# départ, et ce qu'il donne au programme.
+MODÈLES = {
+    "Colonne": {"premier": rien, "options": {"espace": 12}, "lien": rien},
+    "Ligne": {"premier": rien, "options": {"espace": 12}, "lien": rien},
+    "Grille": {"premier": rien, "options": {"espace": 12, "colonnes": 2}, "lien": rien},
+    "Carte": {"premier": rien, "options": {}, "lien": rien},
+    "Défilant": {"premier": rien, "options": {"espace": 12}, "lien": rien},
+    "Titre": {"premier": "écrit", "options": {"écrit": "Titre"}, "lien": rien},
+    "Texte": {"premier": "écrit", "options": {"écrit": "Texte"}, "lien": rien},
+    "Bouton": {"premier": "écrit", "options": {"écrit": "Bouton"}, "lien": "geste"},
+    "Champ": {"premier": "écrit", "options": {"écrit": "Champ"}, "lien": ""},
+    "Case": {"premier": "écrit", "options": {"écrit": "Case"}, "lien": faux},
+    "Curseur": {"premier": rien, "options": {"nom": "Curseur"}, "lien": 0},
+    "Progression": {"premier": rien, "options": {"nom": "Progression"}, "lien": 0},
+    "Séparateur": {"premier": rien, "options": {}, "lien": rien},
+    "Ressort": {"premier": rien, "options": {}, "lien": rien},
+}
+
+
+fonction créer(genre):
+    renvoyer {"genre": genre, "options": MODÈLES[genre]["options"].copier(), "enfants": []}
+
+
+fonction nouveau():
+    racine = créer("Colonne")
+    racine["options"]["intérieur"] = 24
+    renvoyer racine
+
+
+fonction copier(nœud):
+    renvoyer {"genre": nœud["genre"], "options": nœud["options"].copier(), "enfants": [copier(e) pour e dans nœud["enfants"]]}
+
+
+fonction est_cadre(nœud):
+    renvoyer nœud["genre"] dans CADRES
+
+
+# Le nom qui relie un élément au programme : son texte, ou son option « nom ».
+fonction nom_de(nœud):
+    options = nœud["options"]
+    renvoyer options.obtenir("écrit", options.obtenir("nom", ""))
+
+
+# Tous les nœuds avec leur profondeur, dans l'ordre de l'écran.
+fonction parcourir(nœud, profondeur=0):
+    tous = [(nœud, profondeur)]
+    pour chaque enfant dans nœud["enfants"]:
+        tous += parcourir(enfant, profondeur + 1)
+    renvoyer tous
+
+
+fonction parent_de(racine, cherché):
+    pour chaque nœud, _ dans parcourir(racine):
+        pour chaque enfant dans nœud["enfants"]:
+            si même_objet(enfant, cherché):
+                renvoyer nœud
+    renvoyer rien
+
+
+fonction rang_dans(parent, cherché):
+    pour chaque i, enfant dans énumérer(parent["enfants"]):
+        si même_objet(enfant, cherché):
+            renvoyer i
+    renvoyer -1
+
+
+# --- Écrire -----------------------------------------------------------------
+
+fonction littéral(v):
+    si v est un texte:
+        protégé = v.remplacer("\\", "\\\\").remplacer("\"", "\\\"").remplacer("\n", "\\n")
+        renvoyer f"\"{protégé}\""
+    si v est un booléen:
+        renvoyer "vrai" si v sinon "faux"
+    renvoyer texte(v)
+
+
+fonction valeurs_écrites(nœud):
+    genre = nœud["genre"]
+    modèle = MODÈLES[genre]
+    nom = littéral(nom_de(nœud))
+    écrites = []
+    si modèle["premier"]:
+        écrites.ajouter(nom)
+    si modèle["lien"] == "geste":
+        écrites.ajouter(f"gestes.obtenir({nom})")
+    sinon si modèle["lien"] n'est pas rien:
+        écrites.ajouter(f"valeurs.obtenir({nom}, {littéral(modèle['lien'])})")
+        si genre != "Progression":
+            écrites.ajouter(("au_changement=" si genre == "Curseur" sinon "") + f"gestes.obtenir({nom})")
+    renvoyer écrites
+
+
+fonction écrire_nœud(nœud, retrait):
+    marge = " " * retrait
+    morceaux = valeurs_écrites(nœud)
+    options = [f"{nom}={littéral(v)}" pour nom, v dans nœud["options"].éléments() si nom != "écrit"]
+    si non nœud["enfants"]:
+        renvoyer f"{marge}{nœud['genre']}({', '.joindre(morceaux + options)})"
+    lignes = [f"{marge}{nœud['genre']}("]
+    pour chaque enfant dans nœud["enfants"]:
+        lignes.ajouter(écrire_nœud(enfant, retrait + 4) + ",")
+    pour chaque option dans options:
+        lignes.ajouter(f"{marge}    {option},")
+    lignes.ajouter(f"{marge})")
+    renvoyer "\n".joindre(lignes)
+
+
+fonction écrire(racine):
+    genres = trier(liste({nœud["genre"]: vrai pour nœud, _ dans parcourir(racine)}))
+    corps = écrire_nœud(racine, 4).nettoyer()
+    lignes = [
+        MARQUE,
+        "#",
+        "# `valeurs` donne le contenu des champs et `gestes` les fonctions à appeler,",
+        "# rangés par le nom de chaque élément.",
+        "",
+        f"depuis écran importer {', '.joindre(genres)}, lancer",
+        "",
+        "",
+        "fonction vue(valeurs, gestes):",
+        f"    renvoyer {corps}",
+        "",
+        "",
+        "si __name__ == \"__main__\":",
+        "    lancer(fonction(): vue({}, {}), titre=\"Aperçu\")",
+        "",
+    ]
+    renvoyer "\n".joindre(lignes)
+
+
+# --- Lire -------------------------------------------------------------------
+
+# Lit la vue d'un fichier produit par `écrire`, même retouché à la main tant
+# qu'il ne contient que des éléments connus et des valeurs simples.
+classe Lecteur:
+    attribut privé source
+    attribut privé place = 0
+
+    constructeur(soi, source):
+        soi.source = source
+
+    fonction privée refuser(soi, attendu):
+        ligne = soi.source[:soi.place].compter("\n") + 1
+        échouer(ErreurValeur(f"ligne {ligne} : {attendu} ; le concepteur ne modifie que les vues simples, comme celles qu'il écrit"))
+
+    fonction privée avancer(soi):
+        tant que soi.place < longueur(soi.source) et soi.source[soi.place] dans " \n\r\t":
+            soi.place += 1
+
+    fonction privée passer(soi, signe):
+        soi.avancer()
+        fin = soi.place + longueur(signe)
+        si soi.source[soi.place:fin] != signe:
+            renvoyer faux
+        soi.place = fin
+        renvoyer vrai
+
+    fonction privée exiger(soi, signe):
+        si non soi.passer(signe):
+            soi.refuser(f"« {signe} » attendu")
+
+    fonction privée mot(soi):
+        soi.avancer()
+        début = soi.place
+        tant que soi.place < longueur(soi.source) et non (soi.source[soi.place] dans " \n\r\t()[]{},=:.\"'+-*/"):
+            soi.place += 1
+        renvoyer soi.source[début:soi.place]
+
+    fonction privée chaîne(soi):
+        lue = ""
+        tant que soi.place < longueur(soi.source):
+            c = soi.source[soi.place]
+            soi.place += 1
+            si c == "\"":
+                renvoyer lue
+            si c == "\\":
+                c = soi.source[soi.place]
+                soi.place += 1
+                c = "\n" si c == "n" sinon c
+            lue += c
+        soi.refuser("un texte n'est pas refermé")
+
+    fonction privée valeur(soi):
+        si soi.passer("\""):
+            renvoyer soi.chaîne()
+        signe = -1 si soi.passer("-") sinon 1
+        mot = soi.mot()
+        si mot dans ("vrai", "faux"):
+            renvoyer mot == "vrai"
+        essayer:
+            si soi.source[soi.place:soi.place + 1] == ".":
+                soi.place += 1
+                renvoyer signe * décimal(f"{mot}.{soi.mot()}")
+            renvoyer signe * entier(mot)
+        sauf ErreurValeur:
+            soi.refuser(f"« {mot} » n'est pas une valeur simple")
+
+    # `gestes.obtenir("Envoyer")` : le concepteur le refait à partir du nom.
+    fonction privée lien(soi):
+        soi.exiger(".")
+        si soi.mot() != "obtenir":
+            soi.refuser("« obtenir » attendu")
+        soi.exiger("(")
+        soi.valeur()
+        si soi.passer(","):
+            soi.valeur()
+        soi.exiger(")")
+
+    fonction nœud(soi):
+        genre = soi.mot()
+        si non (genre dans MODÈLES):
+            soi.refuser(f"l'élément « {genre} » lui est inconnu")
+        lu = {"genre": genre, "options": {}, "enfants": []}
+        soi.exiger("(")
+        tant que non soi.passer(")"):
+            soi.argument(lu)
+            si non soi.passer(","):
+                soi.exiger(")")
+                arrêter
+        renvoyer lu
+
+    fonction privée argument(soi, lu):
+        soi.avancer()
+        départ = soi.place
+        mot = soi.mot()
+        si mot dans ("gestes", "valeurs"):
+            soi.lien()
+        sinon si mot et soi.passer("="):
+            si mot == "au_changement":
+                soi.mot()
+                soi.lien()
+            sinon:
+                lu["options"][mot] = soi.valeur()
+        sinon si mot dans MODÈLES:
+            soi.place = départ
+            si non est_cadre(lu):
+                soi.refuser(f"{lu['genre']} ne contient pas d'autre élément")
+            lu["enfants"].ajouter(soi.nœud())
+        sinon:
+            soi.place = départ
+            premier = MODÈLES[lu["genre"]]["premier"]
+            si premier est rien ou premier dans lu["options"]:
+                soi.refuser("une option s'écrit avec son nom")
+            lu["options"][premier] = soi.valeur()
+
+
+fonction lire(source):
+    début = source.position("renvoyer ") si "renvoyer " dans source sinon -1
+    si non (MARQUE dans source) ou début < 0:
+        échouer(ErreurValeur("ce fichier n'a pas été dessiné avec le concepteur : il ne sera ni lu ni modifié"))
+    lecteur = Lecteur(source[début + longueur("renvoyer "):])
+    racine = lecteur.nœud()
+    si non est_cadre(racine):
+        échouer(ErreurValeur("la vue doit commencer par un cadre, comme Colonne"))
+    renvoyer racine

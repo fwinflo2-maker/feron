@@ -7,6 +7,8 @@
 use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur};
+use crate::exact::{Exact, Faute};
+use crate::ramasseur::relie;
 use crate::valeurs::{
     ecrire, egal, ordre, Cle, Forme, Intervalle, Resultat, Secours, Valeur, ELEMENTS_MAX, TEXTE_MAX,
 };
@@ -353,10 +355,14 @@ impl Evaluateur {
                 self.tour(e)?;
                 nouvelles.push(v);
             }
+            self.relier(objet, &nouvelles);
             let (a, b) = simple(bornes, l.0.borrow().len(), e)?;
             let anciennes: Vec<Valeur> = l.0.borrow_mut().splice(a..b, nouvelles).collect();
             drop(anciennes);
             return Ok(());
+        }
+        if relie(&valeur) || relie(r) {
+            self.monde.suspects.borrow_mut().collection(objet);
         }
         let ancienne = match objet {
             Valeur::Liste(l) => {
@@ -431,7 +437,8 @@ impl Evaluateur {
             return situe(pont.unaire(op, &v), e);
         }
         match (op, v) {
-            (OpUnaire::Plus, v @ (Entier(_) | Decimal(_))) => Ok(v),
+            (OpUnaire::Plus, v @ (Entier(_) | Decimal(_) | Valeur::Exact(_))) => Ok(v),
+            (OpUnaire::Moins, Valeur::Exact(x)) => Ok(Valeur::exact(x.oppose())),
             (OpUnaire::Moins, Entier(n)) => match n.checked_neg() {
                 Some(n) => Ok(Entier(n)),
                 None => Err(trop_grand(e).into()),
@@ -515,6 +522,9 @@ impl Evaluateur {
                 return situe(pont.binaire(op, &a, &b, false), e);
             }
         }
+        if let Some(resultat) = exacts(op, &a, &b, e) {
+            return Ok(resultat?);
+        }
         let (gauche, droite) = speciale(op);
         if let Some(resultat) = self.appeler_speciale(&a, gauche, std::slice::from_ref(&b), e) {
             return resultat;
@@ -523,6 +533,13 @@ impl Evaluateur {
             return resultat;
         }
         Ok(collections(op, a, b, e)?)
+    }
+
+    /// Prévient le ramasseur si `collection` reçoit de quoi fermer un cercle.
+    pub(crate) fn relier(&self, collection: &Valeur, ajoutees: &[Valeur]) {
+        if ajoutees.iter().any(relie) {
+            self.monde.suspects.borrow_mut().collection(collection);
+        }
     }
 
     /// `a += b` : une liste est complétée sur place, comme en Python.
@@ -543,6 +560,7 @@ impl Evaluateur {
             if l.0.borrow().len() + ajout.len() > ELEMENTS_MAX {
                 return Err(trop_d_elements(e).into());
             }
+            self.relier(&a, &ajout);
             l.0.borrow_mut().extend(ajout);
             return Ok(a);
         }
@@ -697,12 +715,17 @@ impl Evaluateur {
 }
 
 fn incomparables(op: OpComparaison, a: &Valeur, b: &Valeur, e: Etendue) -> Box<Erreur> {
-    Erreur::nouvelle(
+    let erreur = Erreur::nouvelle(
         Genre::Type,
         format!("« {op} » ne compare pas {} et {}", a.article(), b.article()),
         e,
-    )
-    .into()
+    );
+    match (a, b) {
+        (Valeur::Exact(_), Decimal(_)) | (Decimal(_), Valeur::Exact(_)) => {
+            erreur.avec_aide(MELANGE).into()
+        }
+        _ => erreur.into(),
+    }
 }
 
 fn fige(objet: &Valeur, e: Etendue) -> Box<Erreur> {
@@ -880,6 +903,65 @@ fn sans_element(v: &Valeur, e: Etendue) -> Box<Erreur> {
 pub(crate) fn trop_d_elements(e: Etendue) -> Erreur {
     Erreur::nouvelle(Genre::Limite, "la collection devient trop grande", e)
         .avec_aide(format!("la limite est de {ELEMENTS_MAX} éléments"))
+}
+
+/// Calcul où entre un nombre exact ; `None` si l'autre valeur n'est pas un
+/// nombre. Un décimal binaire est refusé : il est presque toujours approché.
+fn exacts(op: OpBinaire, a: &Valeur, b: &Valeur, e: Etendue) -> Option<Result<Valeur, Erreur>> {
+    let lire = |v: &Valeur| match v {
+        Entier(n) => Some(Exact::from(*n)),
+        Valeur::Exact(x) => Some(**x),
+        _ => None,
+    };
+    let (x, y) = match (a, b) {
+        (Valeur::Exact(_), Decimal(_)) | (Decimal(_), Valeur::Exact(_)) => {
+            let message = format!("« {op} » ne mélange pas un exact et un décimal");
+            return Some(Err(
+                Erreur::nouvelle(Genre::Type, message, e).avec_aide(MELANGE)
+            ));
+        }
+        (Valeur::Exact(_), _) | (_, Valeur::Exact(_)) => (lire(a)?, lire(b)?),
+        _ => return None,
+    };
+    let calcul = match op {
+        OpBinaire::Plus => x.plus(y),
+        OpBinaire::Moins => x.moins(y),
+        OpBinaire::Fois => x.fois(y),
+        OpBinaire::Divise => x.divise(y),
+        OpBinaire::DiviseEntier => x.quotient_et_reste(y).map(|r| r.0),
+        OpBinaire::Reste => x.quotient_et_reste(y).map(|r| r.1),
+        OpBinaire::Puissance => match y.entier().and_then(|n| u32::try_from(n).ok()) {
+            Some(n) => x.puissance(n),
+            None => {
+                let message = "un nombre exact n'a qu'un exposant entier et positif";
+                return Some(Err(Erreur::nouvelle(Genre::Calcul, message, e)));
+            }
+        },
+        _ => return None,
+    };
+    Some(calcul.map(Valeur::exact).map_err(|f| faute_exacte(f, e)))
+}
+
+const MELANGE: &str =
+    "un décimal est approché ; écrivez l'autre nombre entre guillemets : exact(\"0.1\")";
+
+pub(crate) fn faute_exacte(faute: Faute, e: Etendue) -> Erreur {
+    let (message, aide) = match faute {
+        Faute::DivisionParZero => return division_par_zero(e),
+        Faute::TropGrand => (
+            "ce nombre exact est trop grand",
+            "un nombre exact a au plus 38 chiffres",
+        ),
+        Faute::TropDeDecimales => (
+            "ce nombre exact a trop de décimales",
+            "il en garde au plus 28 ; arrondissez avant : arrondir(x, 2)",
+        ),
+        Faute::SansFin => (
+            "cette division ne tombe pas juste",
+            "dites comment l'arrondir : depuis métier importer diviser, puis diviser(a, b, 2)",
+        ),
+    };
+    Erreur::nouvelle(Genre::Calcul, message, e).avec_aide(aide)
 }
 
 /// `+` et `*` sur les textes, les listes et les tuples.

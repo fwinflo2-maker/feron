@@ -1,0 +1,28 @@
+# Coût de Feron UI, sans fenêtre : description en Feron, disposition, peinture.
+#     feron ecran.fe
+
+importer dates
+depuis écran importer Bouton, Colonne, Défilant, Essai, Ligne, Texte, élément
+
+
+fonction page(lignes, marque):
+    renvoyer Défilant([Ligne(Texte(f"Ligne {i}", grandir=1), Texte("un texte"), Bouton("Agir"), clé=i, espace=8) pour i dans intervalle(lignes)], Texte(f"marque {marque}", haut=0, droite=0), hauteur="100%")
+
+
+pour chaque lignes dans [25, 250, 1000]:
+    tours = 1000 // lignes + 5
+    marque = [0]
+    essai = Essai(fonction(): page(lignes, marque[0]), 1000, 700)
+    entière = essai.mesures()
+    début = dates.secondes()
+    pour i dans intervalle(tours):
+        élément(page(lignes, i))
+    décrire = (dates.secondes() - début) * 1000 / tours
+    début = dates.secondes()
+    pour i dans intervalle(tours):
+        marque[0] = i + 1
+        essai.montrer()
+    total = (dates.secondes() - début) * 1000 / tours
+    éléments, disposition, peinture, pixels, _ = essai.mesures()
+    afficher(f"{éléments} éléments : décrire {décrire:.2f} ms, tout refaire {total:.2f} ms")
+    afficher(f"    dont disposition {disposition / 1000:.2f} ms, peinture {peinture / 1000:.2f} ms ({pixels} pixels, contre {entière[3]} et {entière[2] / 1000:.2f} ms pour l'image entière)")

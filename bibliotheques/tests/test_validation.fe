@@ -74,3 +74,10 @@ fonction test_relation_entre_champs():
 
 fonction test_liste_trop_longue():
     attentes.égal(messages(v.une_liste(v.un_entier(), maximum=2), ["a"] * 1000), ["2 élément(s) au plus, 1000 reçu(s)"])
+
+
+fonction test_motif():
+    plaque = v.un_texte(motif=r"[A-Z]{2}-\d{3}-[A-Z]{2}", nom_attendu="une plaque comme AB-123-CD")
+    attentes.égal(plaque.valider("AB-123-CD"), "AB-123-CD")
+    attentes.échoue(fonction(): plaque.valider("AB-123-CDE"), v.ErreurValidation, "une plaque comme")
+    attentes.échoue(fonction(): v.un_texte(motif="(a"), ErreurValeur, "pas fermée")

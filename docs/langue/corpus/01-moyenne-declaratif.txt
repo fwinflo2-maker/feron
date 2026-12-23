@@ -1,0 +1,6 @@
+donnée notes = 12, 15, 9
+règle moyenne = somme(notes) / nombre(notes)
+contrainte nombre(notes) > 0
+règle résultat = "admis" quand moyenne >= 10
+règle résultat = "ajourné" autrement
+montrer résultat

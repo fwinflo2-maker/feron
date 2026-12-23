@@ -108,7 +108,7 @@ pub fn analyser(source: &str) -> String {
                 ",\"ligne\":{},\"colonne\":{},\"longueur\":{},\"rendu\":",
                 e.etendue.ligne, e.etendue.colonne, e.etendue.longueur
             );
-            texte(&mut json, &e.afficher(source, "essai.feron"));
+            texte(&mut json, &e.afficher(source, "essai.fe"));
             json.push('}');
         }
     }

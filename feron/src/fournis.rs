@@ -1,5 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
-//! `maths`, `attentes` et `programme`. Aucun de ces modules n'a besoin de Python.
+//! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
+//! `métier` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -7,26 +8,37 @@
 
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, Evaluateur, Resultat};
+use crate::exact::{Arrondi, Exact};
 use crate::internes::{
     attendu, erreur_de_valeur, extrait, option, texte_produit, tronquer, Interne,
 };
+use crate::internes::{decimales, mode_d_arrondi};
 use crate::monde::Nommee;
+use crate::motifs::Motif;
+use crate::operations::faute_exacte;
 use crate::operations::{cle, trop_d_elements, trop_grand};
+use crate::unicode;
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
 use std::hash::{BuildHasher, Hasher};
-use std::io::{self, Read, Write};
+use std::io::{self, BufRead, Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 7] = [
-    ("fichiers", include_str!("fournis/vide.feron")),
-    ("données", include_str!("fournis/vide.feron")),
-    ("dates", include_str!("fournis/dates.feron")),
-    ("hasard", include_str!("fournis/hasard.feron")),
-    ("maths", include_str!("fournis/maths.feron")),
-    ("attentes", include_str!("fournis/attentes.feron")),
-    ("programme", include_str!("fournis/vide.feron")),
+const MODULES: [(&str, &str); 13] = [
+    ("fichiers", include_str!("fournis/fichiers.fe")),
+    ("chemins", include_str!("fournis/chemins.fe")),
+    ("textes", include_str!("fournis/textes.fe")),
+    ("ensembles", include_str!("fournis/ensembles.fe")),
+    ("données", include_str!("fournis/vide.fe")),
+    ("dates", include_str!("fournis/dates.fe")),
+    ("hasard", include_str!("fournis/hasard.fe")),
+    ("maths", include_str!("fournis/maths.fe")),
+    ("attentes", include_str!("fournis/attentes.fe")),
+    ("programme", include_str!("fournis/vide.fe")),
+    ("motifs", include_str!("fournis/motifs.fe")),
+    ("métier", include_str!("fournis/métier.fe")),
+    ("écran", include_str!("fournis/écran.fe")),
 ];
 
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
@@ -43,7 +55,7 @@ pub fn noms() -> impl Iterator<Item = &'static str> {
 pub fn chemin(module: &str) -> Option<PathBuf> {
     noms()
         .find(|nom| *nom == module)
-        .map(|nom| Path::new(DOSSIER).join(format!("{nom}.feron")))
+        .map(|nom| Path::new(DOSSIER).join(format!("{nom}.fe")))
 }
 
 /// Nom du module fourni que désigne un chemin donné par [`chemin`].
@@ -139,6 +151,66 @@ pub(crate) fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
     resultat
 }
 
+fn lire_exact(f: Interne, v: &Valeur, e: Etendue) -> Result<Exact, Erreur> {
+    match v {
+        Entier(n) => Ok(Exact::from(*n)),
+        Valeur::Exact(x) => Ok(**x),
+        _ => Err(attendu(f.nom(), "un entier ou un exact", v, e)),
+    }
+}
+
+/// `lire_lot(chemin, position, combien)` : au plus `combien` lignes à partir
+/// d'un octet du fichier, et l'octet où commence la suivante. Un fichier de
+/// toute taille se lit ainsi sans tenir en mémoire.
+fn lire_lot(f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
+    let chemin = chaine(f, &arguments[0], e)?;
+    let depart = entier(f, &arguments[1], e)?;
+    let combien = entier(f, &arguments[2], e)?;
+    let (Ok(mut position), 1..=1_000_000) = (u64::try_from(depart), combien) else {
+        let message = "lire_lot() attend une position positive et de 1 à 1000000 lignes";
+        return Err(erreur_de_valeur(message, e).into());
+    };
+    let illisible = |cause: io::Error| refus("de lire", chemin, &cause, e);
+    let mut fichier = std::fs::File::open(chemin).map_err(illisible)?;
+    fichier
+        .seek(io::SeekFrom::Start(position))
+        .map_err(illisible)?;
+    let mut lecteur = io::BufReader::with_capacity(1 << 16, fichier);
+    let (mut lignes, mut lus) = (Vec::new(), 0);
+    while (lignes.len() as i64) < combien && lus < TEXTE_MAX {
+        let mut octets = Vec::new();
+        let limite = TEXTE_MAX as u64 + 1;
+        let n = lecteur
+            .by_ref()
+            .take(limite)
+            .read_until(b'\n', &mut octets)
+            .map_err(illisible)?;
+        if n == 0 {
+            break;
+        }
+        if n > TEXTE_MAX {
+            let message = format!("une ligne de « {chemin} » dépasse 16 Mio");
+            return Err(Erreur::nouvelle(Genre::Limite, message, e).into());
+        }
+        let debut = position;
+        position += n as u64;
+        lus += n;
+        let ligne = String::from_utf8(octets).map_err(|_| {
+            let message = format!("« {chemin} » n'est pas un texte en UTF-8, à l'octet {debut}");
+            erreur_de_fichier(message, e)
+        })?;
+        let ligne = ligne.strip_suffix('\n').unwrap_or(&ligne);
+        let ligne = ligne.strip_suffix('\r').unwrap_or(ligne);
+        let ligne = match debut {
+            0 => ligne.strip_prefix('\u{feff}').unwrap_or(ligne),
+            _ => ligne,
+        };
+        lignes.push(Valeur::texte(ligne));
+    }
+    let suite = Entier(i64::try_from(position).map_err(|_| trop_grand(e))?);
+    Ok(Valeur::tuple(vec![Valeur::liste(lignes), suite]))
+}
+
 fn lire_texte(chemin: &str, e: Etendue) -> Resultat<String> {
     let illisible = |cause: &io::Error| refus("de lire", chemin, cause, e);
     if Path::new(chemin).is_dir() {
@@ -198,9 +270,46 @@ impl Evaluateur {
             if self.monde.isole {
                 return Err(refus_isole(&format!("{}()", f.nom()), e));
             }
+            if f == Interne::LireLot {
+                return lire_lot(f, arguments, e);
+            }
+            if f == Interne::DossierCourant {
+                let ici = std::env::current_dir()
+                    .map_err(|cause| refus("de trouver", "le dossier courant", &cause, e))?;
+                return Ok(Valeur::texte(ici.to_string_lossy()));
+            }
             return self.native_fichier(f, chaine(f, premier, e)?, second, e);
         }
         match f {
+            Interne::Moteur => {
+                let action = chaine(f, premier, e)?;
+                // L'écran sait écrire une image : c'est aussi un accès au disque.
+                if self.monde.isole {
+                    return Err(refus_isole("l'écran", e));
+                }
+                match (action, arguments.get(1)) {
+                    ("recharger", _) => {
+                        return Ok(match self.recharger() {
+                            Some(noms) => {
+                                Valeur::liste(noms.into_iter().map(Valeur::texte).collect())
+                            }
+                            None => Rien,
+                        })
+                    }
+                    ("actuelle", Some(v)) => return Ok(self.actuelle(v)),
+                    _ => {}
+                }
+                let Some(bureau) = self.monde.bureau.clone() else {
+                    let message = "ce Feron n'a pas de moteur graphique";
+                    return Err(Erreur::nouvelle(Genre::Import, message, e)
+                        .avec_aide("le module « écran » est expérimental : construisez Feron avec « cargo build --release --features bureau », sans --enregistrer ni --rejouer")
+                        .into());
+                };
+                match bureau.agir(action, &arguments[1..]) {
+                    Ok(v) => Ok(v),
+                    Err(message) => Err(erreur_de_valeur(message, e).into()),
+                }
+            }
             Interne::LireJson => Json::nouveau(chaine(f, premier, e)?, e).document(),
             Interne::EcrireJson => {
                 let retrait = match option(&mut nommes, "retrait") {
@@ -262,6 +371,14 @@ impl Evaluateur {
                 }
                 Ok(Rien)
             }
+            Interne::Systeme => Ok(Valeur::texte(match std::env::consts::OS {
+                "" | "unknown" => "navigateur",
+                nom => nom,
+            })),
+            Interne::Normaliser => texte_produit(unicode::composer(chaine(f, premier, e)?), e),
+            Interne::Decomposer => texte_produit(unicode::decomposer(chaine(f, premier, e)?), e),
+            Interne::SansAccents => texte_produit(unicode::sans_accents(chaine(f, premier, e)?), e),
+            Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));
@@ -311,6 +428,14 @@ impl Evaluateur {
             }
             Interne::Plancher | Interne::Plafond => Ok(match premier {
                 Entier(n) => Entier(*n),
+                Valeur::Exact(x) => {
+                    let sens = match f {
+                        Interne::Plancher => Arrondi::Inferieur,
+                        _ => Arrondi::Superieur,
+                    };
+                    let entier = x.arrondi(0, sens).ok().and_then(Exact::entier);
+                    Entier(entier.ok_or_else(|| trop_grand(e))?)
+                }
                 _ => {
                     let d = nombre(f, premier, e)?;
                     let d = if f == Interne::Plancher {
@@ -321,6 +446,19 @@ impl Evaluateur {
                     Entier(tronquer(d, e)?)
                 }
             }),
+            Interne::Reperer => self.reperer(f, arguments, e),
+            Interne::DiviserExact => {
+                let (a, b) = (lire_exact(f, premier, e)?, lire_exact(f, second, e)?);
+                let decimales = decimales(f.nom(), &arguments[2], e)?;
+                let arrondi = mode_d_arrondi(arguments.get(3), e)?;
+                let quotient = a.divise_a(b, decimales, arrondi);
+                Ok(Valeur::exact(quotient.map_err(|f| faute_exacte(f, e))?))
+            }
+            Interne::Mesurer => {
+                let x = lire_exact(f, premier, e)?;
+                let mesures = [x.chiffres() as i64, i64::from(x.decimales())];
+                Ok(Valeur::tuple(mesures.map(Entier).to_vec()))
+            }
             Interne::Pgcd => {
                 let mut a = entier(f, premier, e)?.unsigned_abs();
                 let mut b = entier(f, second, e)?.unsigned_abs();
@@ -331,6 +469,76 @@ impl Evaluateur {
             }
             _ => Ok(Rien),
         }
+    }
+
+    /// `repérer(motif, texte, départ, combien, entier)` : pour chaque passage, son
+    /// début et sa fin en caractères, le texte de ses groupes, ceux qui ont un nom, et
+    /// le texte qui le sépare du passage précédent.
+    fn reperer(&mut self, f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
+        let ecrit = chaine(f, &arguments[0], e)?;
+        let texte = chaine(f, &arguments[1], e)?;
+        let depart = usize::try_from(entier(f, &arguments[2], e)?).unwrap_or(0);
+        let combien = match &arguments[3] {
+            Rien => usize::MAX,
+            v => usize::try_from(entier(f, v, e)?).unwrap_or(0),
+        };
+        let motif = Motif::nouveau(ecrit, matches!(arguments[4], Booleen(true)))
+            .map_err(|m| erreur_de_valeur(format!("motif « {} » : {m}", extrait(ecrit)), e))?;
+        let Some(mut octet) = texte
+            .char_indices()
+            .map(|(o, _)| o)
+            .chain([texte.len()])
+            .nth(depart)
+        else {
+            return Ok(Valeur::liste(Vec::new()));
+        };
+        // Position déjà convertie en caractères : le texte n'est compté qu'une fois.
+        let (mut compte, mut caracteres) = (octet, depart);
+        let mut rang = |o: usize| {
+            caracteres += texte[compte..o].chars().count();
+            compte = o;
+            Entier(caracteres as i64)
+        };
+        let mut trouves = Vec::new();
+        let mut precedent = octet;
+        while trouves.len() < combien {
+            self.tour(e)?;
+            let Some(passage) = motif.chercher(texte, octet) else {
+                break;
+            };
+            let Some((debut, fin)) = passage[0] else {
+                break;
+            };
+            let groupes: Vec<Valeur> = passage
+                .iter()
+                .map(|p| p.map_or(Rien, |(a, b)| Valeur::texte(texte[a..b].to_string())))
+                .collect();
+            let mut noms = Dico::default();
+            for (nom, valeur) in motif.groupes.iter().zip(&groupes[1..]) {
+                if let Some(nom) = nom {
+                    let nom = Valeur::texte(nom.clone());
+                    noms.inserer(cle(&nom, e)?, nom, valeur.clone());
+                }
+            }
+            trouves.push(Valeur::tuple(vec![
+                rang(debut),
+                rang(fin),
+                Valeur::tuple(groupes),
+                Valeur::dictionnaire(noms),
+                Valeur::texte(texte[precedent..debut].to_string()),
+            ]));
+            precedent = fin;
+            if trouves.len() > ELEMENTS_MAX {
+                return Err(trop_d_elements(e).into());
+            }
+            // Un passage vide ne se trouve pas deux fois au même endroit.
+            octet = match texte[fin..].chars().next() {
+                _ if fin > debut => fin,
+                Some(c) => fin + c.len_utf8(),
+                None => break,
+            };
+        }
+        Ok(Valeur::liste(trouves))
     }
 
     fn native_fichier(
@@ -378,6 +586,17 @@ impl Evaluateur {
                 )
             }
             Interne::Existe => Ok(Booleen(chemin.exists())),
+            Interne::EstRaccourci => Ok(Booleen(chemin.is_symlink())),
+            // Secondes depuis 1970, en temps universel.
+            Interne::Modifie => {
+                let date = std::fs::metadata(chemin)
+                    .and_then(|m| m.modified())
+                    .map_err(|cause| refus("de dater", nom, &cause, e))?;
+                Ok(Decimal(match date.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(apres) => apres.as_secs_f64(),
+                    Err(avant) => -avant.duration().as_secs_f64(),
+                }))
+            }
             Interne::EstDossier => Ok(Booleen(chemin.is_dir())),
             Interne::Taille => match std::fs::metadata(chemin) {
                 Ok(m) => Ok(Entier(i64::try_from(m.len()).unwrap_or(i64::MAX))),
@@ -468,6 +687,7 @@ impl Evaluateur {
             Booleen(b) => sortie.push_str(if *b { "true" } else { "false" }),
             Entier(n) => sortie.push_str(&n.to_string()),
             Decimal(d) => sortie.push_str(&format!("{d:?}")),
+            Valeur::Exact(x) => sortie.push_str(&x.to_string()),
             Texte(t) => texte_json(sortie, t),
             _ => {
                 if let Some(paires) = self.paires_de(v, e)? {

@@ -5,9 +5,9 @@ Cette application montre les [bibliothèques officielles](../../bibliotheques/LI
 ensemble. Il faut Python, joint à l'installateur de Feron, et rien d'autre.
 
     feron installer
-    feron taches.feron ajouter "Appeler Awa" --priorité 1 --échéance 2026-03-14
-    feron taches.feron lister
-    feron taches.feron servir
+    feron taches.fe ajouter "Appeler Awa" --priorité 1 --échéance 2026-03-14
+    feron taches.fe lister
+    feron taches.fe servir
 
 Le service demande un jeton, donné par la variable `TACHES_JETON`. Sans elle, il en
 fabrique un pour la séance et l'affiche.
@@ -23,10 +23,10 @@ fabrique un pour la séance et l'affiche.
 
 | Fichier | Rôle |
 | --- | --- |
-| `service/modeles.feron` | ce qu'une tâche accepte |
-| `service/stockage.feron` | la base, seul endroit qui connaît les tables |
-| `service/api.feron` | le service web |
-| `service/terminal.feron` | les commandes |
+| `service/modeles.fe` | ce qu'une tâche accepte |
+| `service/stockage.fe` | la base, seul endroit qui connaît les tables |
+| `service/api.fe` | le service web |
+| `service/terminal.fe` | les commandes |
 | `tests/` | parcours complet, refus, partage de la base |
 
 Réglages : `TACHES_BASE`, `TACHES_PORT`, `TACHES_JETON`, ou les options du même nom sauf

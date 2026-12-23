@@ -73,6 +73,29 @@ function colorer(source) {
 }
 const couleur = (source, mot) => colorer(source).find(([t]) => t.trim() === mot)?.[1];
 
+// Modèle objet et vocabulaire récent.
+for (const [source, mot, attendu] of [
+  ["classe abstraite Forme:", "abstraite", "storage.modifier.feron"],
+  ["classe Livre hérite de Document et respecte Empruntable:", "Livre", "entity.name.type.class.feron"],
+  ["classe Livre hérite de Document et respecte Empruntable:", "et respecte", "storage.modifier.feron"],
+  ["interface Empruntable:", "interface", "storage.type.class.feron"],
+  ["fiche Client:", "fiche", "storage.type.class.feron"],
+  ["fiche Client:", "Client", "entity.name.type.class.feron"],
+  ["    attribut privé solde: décimal = 0", "privé", "storage.modifier.feron"],
+  ["    attribut privé solde: décimal = 0", "solde", "variable.other.property.feron"],
+  ["    fonction privée finale f(soi):", "f", "entity.name.function.feron"],
+  ["    propriété modifiée âge(soi, valeur):", "âge", "entity.name.function.feron"],
+  ["    constructeur(soi, x):", "constructeur", "storage.type.function.feron"],
+  ["    renvoyer x", "renvoyer", "keyword.control.feron"],
+  ["rattraper ErreurType comme e:", "rattraper", "keyword.control.feron"],
+  ["pour chaque x dans y:", "pour chaque", "keyword.control.feron"],
+  ["si x pas dans y:", "pas dans", "keyword.operator.logical.feron"],
+  ["si x est un Livre:", "est un", "keyword.operator.logical.feron"],
+]) assert.equal(couleur(source, mot), attendu, `${mot} dans : ${source}`);
+// Ces mots restent des noms ordinaires.
+for (const source of ["renvoyer = 1", "attribut = 2", "est = 3", "fiche = 4", "constructeur(1)"])
+  assert.ok(!/keyword.control|storage/.test(couleur(source, source.split(/[ (]/)[0]) ?? ""), source);
+
 test("couleurs", () => {
   assert.match(couleur("fonction été(x):", "été"), /entity.name.function/);
   assert.match(couleur("sinon si x:", "sinon si"), /keyword.control/);
@@ -82,6 +105,9 @@ test("couleurs", () => {
   assert.match(couleur("x = 1_000.5e-3", "1_000.5e-3"), /numeric/);
   // Un mot souple reste un nom ordinaire, et « ré » ne contient pas de mot-clé.
   assert.doesNotMatch(couleur("classe = 2", "classe =") ?? "", /class/);
+  for (const mot of ["n'est pas", "n’est pas"]) assert.match(couleur(`si a ${mot} b:`, mot), /^keyword/);
+  assert.match(couleur("si a n'est pas un Livre:", "n'est pas un"), /^keyword/);
+  assert.doesNotMatch(couleur("a = n + 1", "n") ?? "", /keyword/);
   assert.equal(colorer("siècle").find(([, n]) => n.includes("keyword")), undefined);
   assert.equal(colorer("objet.type").find(([t, n]) => t === "type" && n.includes("support")), undefined);
 });
@@ -91,7 +117,7 @@ test("tous les programmes du dépôt se colorent, textes refermés", () => {
   let vus = 0;
   for (const dossier of ["feron/exemples", "feron/src/fournis", "applications"]) {
     for (const nom of readdirSync(join(racine, dossier), { recursive: true })) {
-      if (!nom.endsWith(".feron")) continue;
+      if (!nom.endsWith(".fe")) continue;
       const source = readFileSync(join(racine, dossier, nom), "utf8").replaceAll("\r\n", "\n");
       const jetons = colorer(source);
       assert.equal(jetons.map(([t]) => t).join(""), source.replaceAll("\n", ""), nom);
@@ -154,6 +180,11 @@ function editeurFactice(document) {
       },
     },
     commands: { registerCommand: () => ({ dispose() {} }) },
+    debug: {
+      registerDebugConfigurationProvider: (type, f) => ((vscode.pasAPas = [type, f]), { dispose() {} }),
+      registerDebugAdapterDescriptorFactory: (type, f) => ((vscode.adaptateur = [type, f]), { dispose() {} }),
+    },
+    DebugAdapterExecutable: Simple,
     workspace: {
       isTrusted: true,
       textDocuments: [document],
@@ -201,7 +232,7 @@ function charger(vscode) {
 test("l'extension dialogue avec le vrai serveur", { timeout: 30_000 }, async (t) => {
   const dossier = mkdtempSync(join(tmpdir(), "feron-vscode-"));
   t.after(() => rmSync(dossier, { recursive: true, force: true }));
-  const chemin = join(dossier, "essai.feron");
+  const chemin = join(dossier, "essai.fe");
   let texte = "prix=3\nafficher(prx)\n";
   writeFileSync(chemin, texte);
   const uri = pathToFileURL(chemin).href;
@@ -238,6 +269,32 @@ test("l'extension dialogue avec le vrai serveur", { timeout: 30_000 }, async (t)
   const renommage = await f.renommage.provideRenameEdits(document, debut, "cout");
   assert.equal([...renommage.values()][0].length, 2);
   await assert.rejects(f.renommage.provideRenameEdits(document, debut, "si"), /ne peut pas être un nom/);
+});
+
+test("F5 lance le débogueur sur le programme ouvert", { timeout: 30_000 }, async (t) => {
+  const document = { languageId: "feron", uri: { scheme: "file", fsPath: "essai.fe", toString: () => "file:///essai.fe" }, getText: () => "" };
+  const e = editeurFactice(document);
+  e.vscode.commande = feron;
+  e.vscode.window.activeTextEditor = { document };
+  const extension = charger(e.vscode);
+  t.after(() => extension.deactivate());
+  await extension.activate({ subscriptions: [] });
+  const { type } = json("package.json").contributes.debuggers[0];
+  const [pour, fournisseur] = e.vscode.pasAPas;
+  assert.equal(pour, type);
+  const demande = fournisseur.resolveDebugConfiguration(undefined, {});
+  assert.deepEqual([demande.type, demande.request, demande.program], [type, "launch", "essai.fe"]);
+  const choisie = { type, request: "launch", program: "autre.fe" };
+  assert.equal(fournisseur.resolveDebugConfiguration(undefined, choisie), choisie);
+
+  // Le vrai adaptateur répond à la première question de l'éditeur.
+  const [commande, arguments_] = e.vscode.adaptateur[1].createDebugAdapterDescriptor().valeurs;
+  const demandee = JSON.stringify({ seq: 1, type: "request", command: "initialize", arguments: {} });
+  const recu = execFileSync(commande, arguments_, {
+    input: `Content-Length: ${Buffer.byteLength(demandee)}\r\n\r\n${demandee}`,
+    encoding: "utf8",
+  });
+  assert.match(recu, /"success":true.*"supportsConditionalBreakpoints":true/);
 });
 
 test("une commande absente est annoncée, sans faire échouer l'extension", async () => {

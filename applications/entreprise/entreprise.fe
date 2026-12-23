@@ -1,0 +1,28 @@
+importer modeles
+
+atelier = modeles.Département("Atelier")
+ventes = modeles.Département("Ventes")
+
+awa = modeles.Directeur("Awa", 500000)
+koffi = modeles.Technicien("Koffi", 250000)
+binta = modeles.Commercial("Binta", 200000)
+
+atelier.accueillir(awa)
+atelier.accueillir(koffi)
+ventes.accueillir(binta)
+
+awa.diriger(koffi, binta)
+koffi.travailler_en_plus(6)
+binta.ventes.ajouter(900000)
+
+pour chaque département dans [atelier, ventes]:
+    afficher(f"{département.nom} ({département.effectif})")
+    pour chaque employé dans département.parcourir():
+        afficher("  ", employé.fiche())
+
+tous = [awa, koffi, binta]
+afficher("masse salariale :", modeles.Paie.total(tous))
+afficher(modeles.Paie.bulletin(tous))
+
+atelier.accueillir(binta)
+afficher(atelier.effectif, ventes.effectif)

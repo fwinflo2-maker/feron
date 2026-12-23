@@ -1,0 +1,8 @@
+état tâches = liste vide
+état saisie = ""
+
+vue Colonne espace 12
+    Champ "Tâche" lié à saisie
+    Bouton "Ajouter" inactif quand saisie = ""
+        au clic : tâches = tâches + saisie, saisie = ""
+    Texte tâche pour tâche dans tâches

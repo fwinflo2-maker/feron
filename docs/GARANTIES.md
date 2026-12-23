@@ -13,8 +13,9 @@ Cinq degrés, du plus fort au plus faible.
 | `tout ou rien` rétablit la mémoire du programme | contrôlé à l'exécution ; les fichiers et Python n'en font pas partie |
 | `fichiers.remplacer` laisse l'ancien contenu ou le nouveau | protégé par la bibliothèque, si le système de fichiers renomme d'un coup |
 | Droits d'accès aux fichiers, réseau, mémoire totale | dépend du système |
-| Vérité d'une annotation de type à l'exécution | **non garanti** |
-| Libération des cycles avant la fin | **non garanti** |
+| Vérité d'une annotation de type à l'exécution | attributs déclarés : contrôlé ; ailleurs, avec `feron --types` seulement |
+| Un programme qui dépasse `--mémoire N` s'arrête | contrôlé à l'exécution ; expérimental, mémoire de Python non comptée |
+| Libération des valeurs qui se désignent entre elles | contrôlé à l'exécution, un peu plus tard ; **non garanti** si le cercle passe par Python |
 | Comportement d'une bibliothèque Python | **non garanti** |
 | Protection contre un programme malveillant | **non garanti**, voir ci-dessous |
 
@@ -23,7 +24,7 @@ Cinq degrés, du plus fort au plus faible.
 `feron --isolé` refuse le module `fichiers`, `ouvrir` et toute bibliothèque
 Python. C'est une règle du langage, pas une barrière du système d'exploitation :
 
-- la mémoire totale n'est pas bornée, même avec `--tours` ;
+- la mémoire n'est bornée qu'avec `--mémoire`, et la commande la mesure elle-même ;
 - les modules écrits en Feron à côté du programme restent lisibles ;
 - un défaut de l'interpréteur ne serait arrêté par rien d'autre.
 
@@ -38,7 +39,7 @@ conteneur, compte sans droits, limite de mémoire.
 | Clés choisies pour ralentir un dictionnaire | empreintes à secret tiré au lancement | la fonction est rapide, pas cryptographique : moins forte que SipHash |
 | JSON ou CSV hostile | profondeur 100, taille bornée | |
 | Paquet modifié en route | `paquets.txt` et `paquets.verrou` gardent le commit Git exact, dépendances comprises | un paquet pris dans un dossier local n'est pas verrouillé ; pas de signature d'auteur |
-| Archive publiée remplacée | HTTPS de GitHub ; sommes SHA-256 préparées pour la prochaine version | binaires non signés : Windows et macOS affichent un avertissement |
+| Archive publiée remplacée | HTTPS de GitHub ; sommes SHA-256 publiées à côté des archives depuis la 0.5.0 | binaires non signés : Windows et macOS affichent un avertissement |
 | Bibliothèque Python malveillante | aucune : elle a tous les droits de l'utilisateur | choisir ses sources |
 | Dossier hostile ouvert dans VS Code | la commande n'est pas lancée tant que le dossier n'est pas approuvé | |
 
@@ -52,6 +53,9 @@ Un code 70 est toujours un défaut à signaler.
 ## Comment c'est vérifié
 
 - tests de chaque partie, et programmes entiers comparés à leur résultat ;
+- `tests/anciens` garde les programmes livrés avec chaque version publiée, sans y toucher ;
+- `tests/conformite.txt` montre chaque règle de la grammaire par un programme ;
+- `tests/memoire.rs` relie des objets au hasard et vérifie que rien d'utile ne disparaît ;
 - `tests/robustesse.rs` abîme les programmes du dépôt au hasard, avec une graine
   fixe, et exige que rien ne panique, que la mise en page soit stable et que
   l'exécution respecte son budget ;

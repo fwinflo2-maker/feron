@@ -1,0 +1,8 @@
+ventes = [("nord", 120), ("sud", 80), ("nord", 45), ("est", -3)]
+totaux = {}
+pour chaque région, montant dans ventes:
+    si montant <= 0:
+        continuer
+    totaux[région] = totaux.obtenir(région, 0) + montant
+pour chaque région dans trier(totaux.clés()):
+    afficher(région, totaux[région])

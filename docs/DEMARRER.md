@@ -1,10 +1,9 @@
 # Démarrer un projet
 
-Les commandes marquées * viennent après la version 0.4.0 : compilez le dépôt
-(`cargo build --release` dans `feron/`) en attendant la suivante.
+Les commandes marquées * demandent Feron 0.5.0 ou plus.
 
     feron nouveau boutique       crée le dossier et un premier programme
-    feron boutique/principal.feron
+    feron boutique/principal.fe
     feron verifier               cherche les erreurs sans exécuter
     feron verifier --types  *    compare aussi les types écrits
     feron tester            *    exécute les tests
@@ -14,9 +13,9 @@ Les commandes marquées * viennent après la version 0.4.0 : compilez le dépôt
 ## Rangement conseillé
 
     boutique/
-        boutique.feron           le programme à lancer, le plus court possible
+        boutique.fe           le programme à lancer, le plus court possible
         ventes/                  les modules, importés par « depuis ventes importer panier »
-        tests/test_panier.feron  les tests
+        tests/test_panier.fe  les tests
         dependances.txt          bibliothèques Python, si besoin
 
 Un fichier de `tests/` importe les modules du projet comme le fait le programme
@@ -37,7 +36,7 @@ fonction test_prix_négatif():
     attentes.échoue(fonction(): panier.total([-1]), ErreurContrat)
 ```
 
-`feron tester` lance chaque fichier `test_….feron` dans son propre processus.
+`feron tester` lance chaque fichier `test_….fe` dans son propre processus.
 Un fichier qui se bloque est arrêté après 60 secondes (`--délai`), et les autres
 continuent. `--seulement total` choisit les tests d'après leur nom.
 

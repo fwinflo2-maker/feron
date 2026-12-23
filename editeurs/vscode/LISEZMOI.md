@@ -10,25 +10,31 @@ Extension en développement, non publiée sur la place de marché.
   recherche des emplois, plan du fichier ;
 - renommage dans un fichier, refusé si le sens du programme changerait ;
 - mise en page (`feron formater`) ;
-- commandes « Exécuter ce programme » et « Lancer les tests du projet ».
+- commandes « Exécuter ce programme » et « Lancer les tests du projet » ;
+- débogueur : F5 sur un programme ouvert, sans rien configurer. Points d'arrêt,
+  avec ou sans condition, pas à pas, variables de chaque appel, expressions à
+  surveiller, arrêt sur erreur. Dans la console de débogage, `pourquoi x` dit
+  d'où vient la valeur de x ; quand le programme tourne, ce que vous y tapez
+  répond à `demander`.
 
-Les réponses viennent toutes de `feron serveur`, c'est-à-dire du lexer, du
+Les réponses viennent toutes de `feron serveur` et de `feron deboguer`, donc du lexer, du
 parser et de la vérification du langage lui-même. Un autre éditeur qui parle le
-Language Server Protocol peut lancer la même commande.
+Language Server Protocol, ou le Debug Adapter Protocol, peut lancer les mêmes
+commandes.
 
 ## Installer
 
-Il faut une version de Feron qui connaît `feron serveur` (après la 0.4.0).
+Il faut une version de Feron qui connaît `feron serveur` (0.5 pour les mots récents).
 
     node construire.mjs
-    code --install-extension feron-0.1.0.vsix
+    code --install-extension feron-0.3.0.vsix
 
 Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 « Feron : Commande ».
 
 ## Limites
 
-- Pas de débogueur.
+- Le débogueur calcule des expressions ; il ne change pas les variables.
 - Le renommage ne touche qu'un fichier. Il refuse les membres de classe, les
   noms importés et ceux qu'un autre fichier du dossier emploie.
 - Les fichiers jamais enregistrés ont les couleurs, mais pas les erreurs.

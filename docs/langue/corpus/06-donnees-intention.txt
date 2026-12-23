@@ -1,0 +1,6 @@
+avec les ventes "nord" 120, "sud" 80, "nord" 45 et "est" -3
+    garder celles dont le montant est positif
+    les regrouper par région
+    additionner les montants de chaque groupe
+    les ranger par région
+    afficher la région et le total

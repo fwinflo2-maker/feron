@@ -1,0 +1,12 @@
+fiche Client:
+    numéro: entier
+    nom: texte
+    plafond: entier = 0
+    exige numéro > 0, "un numéro est positif"
+    exige nom != "", "un client a un nom"
+    exige plafond >= 0, "un plafond n'est pas négatif"
+
+clients = [Client(1, "Awa", 50000), Client(2, "Koffi")]
+pour chaque client dans clients:
+    si client.plafond > 0:
+        afficher(client)

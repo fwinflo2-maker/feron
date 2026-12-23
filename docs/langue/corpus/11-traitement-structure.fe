@@ -1,0 +1,14 @@
+importer données
+
+lues = données.lire_csv("compte;montant\n411;1200\n411;abc\n512;-300\n", séparateur=";")
+total, refusées = 0, []
+pour chaque rang, ligne dans énumérer(lues):
+    essayer:
+        montant = entier(ligne["montant"])
+        exige montant >= 0, "montant négatif"
+        total += montant
+    rattraper (ErreurValeur, ErreurContrat) comme e:
+        refusées.ajouter((rang + 1, texte(e)))
+afficher("total :", total)
+pour chaque rang, raison dans refusées:
+    afficher("ligne", rang, ":", raison)

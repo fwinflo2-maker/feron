@@ -1,0 +1,409 @@
+# Messages en direct, dans les deux sens, par WebSocket (RFC 6455).
+#
+# Côté client, `ouvrir_canal`. Côté serveur, `Serveur`, à part de `web` : une
+# application WSGI répond puis raccroche, elle ne peut pas garder un canal ouvert.
+# S'appuie sur `socket`, `ssl` et `http.server`, livrés avec Python.
+
+importer base64
+importer builtins
+importer hashlib
+importer itertools
+importer operator
+importer os
+importer socket
+importer ssl
+importer struct
+importer threading
+importer urllib.parse
+depuis http.server importer BaseHTTPRequestHandler, ThreadingHTTPServer
+
+SIGNATURE = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+SUITE, TEXTE, OCTETS, FERMER, PING, PONG = 0, 1, 2, 8, 9, 10
+
+
+# La connexion n'a pas pu s'ouvrir, s'est coupée, ou l'autre côté ne suit pas la norme.
+classe ErreurCanal(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Rien n'est arrivé dans le délai demandé. Le canal reste utilisable.
+classe ErreurDélai(ErreurCanal):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Un canal ouvert. Plusieurs fils peuvent envoyer ; un seul reçoit.
+classe Canal:
+    fonction __créer__(soi, prise, client, tampon, maximum, veille):
+        soi.prise = prise
+        soi.client = client
+        soi.tampon = tampon
+        soi.maximum = maximum
+        soi.veille = veille
+        soi.ouvert = vrai
+        soi.sonde = faux
+        # Début d'un message reçu en plusieurs trames.
+        soi.genre = rien
+        soi.morceaux = []
+        soi.taille = 0
+        soi.verrou = threading.Lock()
+
+    # `message` : un texte, ou des octets venus de Python.
+    fonction envoyer(soi, message):
+        si non soi.ouvert:
+            échouer(ErreurCanal("le canal est fermé"))
+        si type(message) == "texte":
+            soi.écrire(TEXTE, message.encode("utf-8"))
+        sinon:
+            soi.écrire(OCTETS, message)
+
+    # Le message suivant, ou `rien` quand l'autre côté a fermé. Sans `délai`,
+    # attend tant que l'autre côté répond aux sondes, envoyées toutes les
+    # `veille` secondes de silence.
+    fonction recevoir(soi, délai=rien):
+        tant que soi.ouvert:
+            essayer:
+                genre, contenu = soi.lire_trame(délai)
+            sauf builtins.TimeoutError:
+                si délai != rien:
+                    échouer(ErreurDélai(f"aucun message en {délai} secondes"))
+                si soi.sonde:
+                    soi.couper()
+                    échouer(ErreurCanal("l'autre côté ne répond plus"))
+                soi.sonde = vrai
+                soi.écrire(PING, "".encode("utf-8"))
+                continuer
+            soi.sonde = faux
+            si genre == PING:
+                soi.écrire(PONG, contenu)
+            sinon si genre == FERMER:
+                soi.essayer_d_écrire(FERMER, contenu[0:2])
+                soi.couper()
+            sinon si genre != PONG:
+                message = soi.assembler(genre, contenu)
+                si message != rien:
+                    retourner message
+        retourner rien
+
+    # Prévient l'autre côté, puis raccroche. Peut s'appeler plusieurs fois.
+    fonction fermer(soi, code=1000):
+        si soi.ouvert:
+            soi.essayer_d_écrire(FERMER, struct.pack(">H", code))
+            soi.couper()
+
+    fonction __entrer__(soi):
+        retourner soi
+
+    fonction __sortir__(soi, genre, valeur, trace):
+        soi.fermer()
+
+    fonction couper(soi):
+        soi.ouvert = faux
+        essayer:
+            soi.prise.shutdown(socket.SHUT_WR)
+        sauf builtins.OSError:
+            rien
+        soi.prise.close()
+
+    fonction refuser(soi, code, message):
+        soi.fermer(code)
+        échouer(ErreurCanal(message))
+
+    fonction assembler(soi, genre, contenu):
+        si (genre == SUITE) != (soi.genre != rien):
+            soi.refuser(1002, "les morceaux d'un message arrivent dans le désordre")
+        si genre != SUITE:
+            soi.genre = genre
+            soi.taille = 0
+        soi.taille += longueur(contenu)
+        si soi.taille > soi.maximum:
+            soi.refuser(1009, f"un message dépasse {soi.maximum} octets")
+        soi.morceaux.ajouter(contenu)
+        si non soi.finale:
+            retourner rien
+        entier_ = "".encode("utf-8").join(soi.morceaux)
+        genre = soi.genre
+        soi.genre = rien
+        soi.morceaux = []
+        si genre == OCTETS:
+            retourner entier_
+        essayer:
+            retourner entier_.decode("utf-8")
+        sauf ErreurValeur:
+            soi.refuser(1007, "un message n'est pas un texte en UTF-8")
+
+    # Une trame n'est retirée du tampon qu'entière : un délai dépassé au milieu
+    # ne perd rien.
+    fonction lire_trame(soi, délai):
+        soi.prise.settimeout(soi.veille si délai == rien sinon délai)
+        soi.remplir(2)
+        premier, second = soi.tampon[0], soi.tampon[1]
+        genre = premier % 16
+        contrôle = genre >= 8
+        si premier // 16 % 8 != 0 ou non (genre dans [SUITE, TEXTE, OCTETS, FERMER, PING, PONG]):
+            soi.refuser(1002, "trame inconnue")
+        # Un client masque ce qu'il envoie, un serveur jamais.
+        masquée = second >= 128
+        si masquée == soi.client:
+            soi.refuser(1002, "masquage contraire à la norme")
+        taille = second % 128
+        début = 2
+        si contrôle et (taille > 125 ou premier < 128):
+            soi.refuser(1002, "trame de contrôle trop longue ou coupée")
+        si taille == 126:
+            soi.remplir(4)
+            taille = struct.unpack(">H", soi.tampon[2:4])[0]
+            début = 4
+        sinon si taille == 127:
+            soi.remplir(10)
+            # Au-delà de quatre octets, le message est de toute façon refusé.
+            haut, taille = struct.unpack(">II", soi.tampon[2:10])
+            début = 10
+            si haut > 0:
+                taille = soi.maximum + 1
+        si taille > soi.maximum:
+            soi.refuser(1009, f"un message dépasse {soi.maximum} octets")
+        clé = rien
+        si masquée:
+            soi.remplir(début + 4)
+            clé = soi.tampon[début:début + 4]
+            début += 4
+        soi.remplir(début + taille)
+        contenu = soi.tampon[début:début + taille]
+        soi.tampon = soi.tampon[début + taille:]
+        si non contrôle:
+            soi.finale = premier >= 128
+        retourner genre, masquer(contenu, clé) si masquée sinon contenu
+
+    fonction remplir(soi, taille):
+        si longueur(soi.tampon) >= taille:
+            retourner rien
+        morceaux = [soi.tampon]
+        manque = taille - longueur(soi.tampon)
+        essayer:
+            tant que manque > 0:
+                reçu = soi.prise.recv(minimum(manque, 65536))
+                si longueur(reçu) == 0:
+                    soi.couper()
+                    échouer(ErreurCanal("la connexion s'est coupée"))
+                morceaux.ajouter(reçu)
+                manque -= longueur(reçu)
+        sauf builtins.TimeoutError:
+            échouer()
+        sauf builtins.OSError comme e:
+            soi.couper()
+            échouer(ErreurCanal(f"la connexion s'est coupée : {e}"))
+        finalement:
+            soi.tampon = "".encode("utf-8").join(morceaux)
+
+    fonction écrire(soi, genre, contenu):
+        taille = longueur(contenu)
+        masque = 128 si soi.client sinon 0
+        si taille < 126:
+            entête = struct.pack(">BB", 128 + genre, masque + taille)
+        sinon si taille < 65536:
+            entête = struct.pack(">BBH", 128 + genre, masque + 126, taille)
+        sinon:
+            entête = struct.pack(">BBQ", 128 + genre, masque + 127, taille)
+        si soi.client:
+            clé = os.urandom(4)
+            entête = entête + clé
+            contenu = masquer(contenu, clé)
+        essayer:
+            avec soi.verrou:
+                soi.prise.sendall(entête + contenu)
+        sauf builtins.OSError comme e:
+            soi.couper()
+            échouer(ErreurCanal(f"la connexion s'est coupée : {e}"))
+
+    fonction essayer_d_écrire(soi, genre, contenu):
+        essayer:
+            soi.écrire(genre, contenu)
+        sauf ErreurCanal:
+            rien
+
+
+fonction masquer(contenu, clé):
+    retourner builtins.bytes(builtins.map(operator.xor, contenu, itertools.cycle(clé)))
+
+
+fonction signer(clé):
+    retourner base64.b64encode(hashlib.sha1((clé + SIGNATURE).encode("ascii")).digest()).decode("ascii")
+
+
+# Ouvre un canal vers `ws://` ou `wss://`. `délai` : secondes pour se connecter.
+fonction ouvrir_canal(adresse, entêtes=rien, délai=10, maximum=1000000, veille=30):
+    protégé, hôte, port, cible = découper(adresse)
+    clé = base64.b64encode(os.urandom(16)).decode("ascii")
+    lignes = [
+        f"GET {cible} HTTP/1.1", f"Host: {hôte}:{port}", "Upgrade: websocket", "Connection: Upgrade",
+        f"Sec-WebSocket-Key: {clé}", "Sec-WebSocket-Version: 13",
+    ]
+    pour nom, valeur dans ({} si entêtes == rien sinon entêtes).éléments():
+        ligne = f"{nom}: {valeur}"
+        si "\n" dans ligne ou "\r" dans ligne:
+            échouer(ErreurValeur(f"l'entête {nom} contient un retour à la ligne"))
+        lignes.ajouter(ligne)
+    prise = rien
+    essayer:
+        prise = socket.create_connection((hôte, port), timeout=délai)
+        si protégé:
+            prise = ssl.create_default_context().wrap_socket(prise, server_hostname=hôte)
+        prise.sendall(("\r\n".joindre(lignes) + "\r\n\r\n").encode("utf-8"))
+        fin = "\r\n\r\n".encode("ascii")
+        reçu = "".encode("ascii")
+        tant que reçu.find(fin) < 0:
+            morceau = prise.recv(4096)
+            si longueur(morceau) == 0 ou longueur(reçu) > 65536:
+                échouer(ErreurCanal(f"{hôte} n'a pas donné de réponse lisible"))
+            reçu = reçu + morceau
+        coupure = reçu.find(fin)
+        vérifier_accueil(hôte, clé, reçu[0:coupure].decode("latin-1").séparer("\r\n"))
+        retourner Canal(prise, vrai, reçu[coupure + 4:], maximum, veille)
+    sauf ErreurCanal:
+        prise.close()
+        échouer()
+    sauf builtins.OSError comme e:
+        si prise != rien:
+            prise.close()
+        échouer(ErreurCanal(f"impossible d'ouvrir un canal avec {hôte} : {e}"))
+
+
+fonction vérifier_accueil(hôte, clé, lignes):
+    code = lignes[0].séparer(" ")[1] si " " dans lignes[0] sinon "?"
+    si code != "101":
+        échouer(ErreurCanal(f"{hôte} refuse le canal (réponse {code})"))
+    signature = rien
+    pour ligne dans lignes[1:]:
+        si ligne.minuscules().commence_par("sec-websocket-accept:"):
+            signature = ligne[21:].nettoyer()
+    si signature != signer(clé):
+        échouer(ErreurCanal(f"{hôte} ne parle pas WebSocket"))
+
+
+fonction découper(adresse):
+    essayer:
+        lue = urllib.parse.urlsplit(adresse)
+        port = lue.port
+    sauf ErreurValeur:
+        échouer(ErreurValeur(f"adresse illisible : {adresse}"))
+    si non (lue.scheme dans ["ws", "wss"]) ou non lue.hostname:
+        échouer(ErreurValeur(f"l'adresse d'un canal commence par wss:// ou ws://, reçu : {adresse}"))
+    si lue.username != rien ou lue.password != rien:
+        échouer(ErreurValeur("un mot de passe ne s'écrit pas dans une adresse : utilisez les entêtes"))
+    cible = urllib.parse.quote(lue.path ou "/", safe="/%:@!$&'()*+,;=~-._")
+    si lue.query:
+        cible += "?" + urllib.parse.quote(lue.query, safe="/%:@!$&'()*+,;=~-._?")
+    protégé = lue.scheme == "wss"
+    si port == rien:
+        port = 443 si protégé sinon 80
+    retourner protégé, lue.hostname, port, cible
+
+
+# Appelle `action(canal, demande)` dans un fil pour chaque canal ; il se ferme
+# quand elle se termine. `demande` donne le `chemin`, les `paramètres` et les `entêtes`.
+#
+# Un navigateur laisse n'importe quel site ouvrir un canal avec les cookies du
+# visiteur : seules les pages du même serveur sont acceptées, et celles de
+# `origines`, comme ["https://exemple.org"]. `accepter(demande)` peut refuser en
+# renvoyant faux, par exemple si un jeton manque.
+classe Serveur:
+    fonction __créer__(soi, action, port=8001, hôte="127.0.0.1", origines=(), accepter=rien, maximum=1000000, canaux=100, veille=30):
+        soi.action = action
+        soi.origines = origines
+        soi.accepter = accepter
+        soi.maximum = maximum
+        soi.places = threading.BoundedSemaphore(canaux)
+        soi.veille = veille
+        essayer:
+            soi.écoute = Écoute((hôte, port), Accueil)
+        sauf builtins.OSError comme e:
+            échouer(ErreurCanal(f"impossible d'écouter sur {hôte}:{port} : {e}"))
+        soi.écoute.fe = soi
+        # Utile après `port=0`, qui prend un port libre.
+        soi.port = soi.écoute.server_port
+
+    # Répond jusqu'à Ctrl+C ou `arrêter_tout`.
+    fonction servir(soi):
+        essayer:
+            soi.écoute.serve_forever()
+        finalement:
+            soi.écoute.server_close()
+
+    fonction arrêter_tout(soi):
+        soi.écoute.shutdown()
+
+
+classe Demande:
+    fonction __créer__(soi, cible, entêtes):
+        lue = urllib.parse.urlsplit(cible)
+        soi.chemin = urllib.parse.unquote(lue.path)
+        # Ce qui suit « ? ». Un nom répété garde sa dernière valeur.
+        soi.paramètres = dictionnaire([(n, v) pour n, v dans urllib.parse.parse_qsl(lue.query, keep_blank_values=vrai)])
+        soi.entêtes = entêtes
+
+
+classe Écoute(ThreadingHTTPServer):
+    daemon_threads = vrai
+
+
+classe Accueil(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    # Sans réserve : ce qui suit l'accueil appartient déjà au canal.
+    rbufsize = 0
+    timeout = 10
+
+    fonction log_message(soi, *reste):
+        rien
+
+    fonction do_GET(soi):
+        soi.close_connection = vrai
+        serveur = soi.server.fe
+        entêtes = {nom.minuscules(): valeur pour nom, valeur dans soi.headers.items()}
+        demande = Demande(soi.path, entêtes)
+        clé = entêtes.obtenir("sec-websocket-key", "")
+        si entêtes.obtenir("upgrade", "").minuscules() != "websocket" ou longueur(clé) != 24:
+            retourner soi.refuser(426, {"Upgrade": "websocket"})
+        si entêtes.obtenir("sec-websocket-version") != "13":
+            retourner soi.refuser(426, {"Upgrade": "websocket", "Sec-WebSocket-Version": "13"})
+        si non origine_permise(entêtes, serveur.origines):
+            retourner soi.refuser(403, {})
+        si serveur.accepter != rien et non serveur.accepter(demande):
+            retourner soi.refuser(401, {})
+        si non serveur.places.acquire(blocking=faux):
+            retourner soi.refuser(503, {})
+        essayer:
+            soi.send_response(101)
+            soi.send_header("Upgrade", "websocket")
+            soi.send_header("Connection", "Upgrade")
+            soi.send_header("Sec-WebSocket-Accept", signer(clé))
+            soi.end_headers()
+            canal = Canal(soi.connection, faux, "".encode("ascii"), serveur.maximum, serveur.veille)
+            essayer:
+                serveur.action(canal, demande)
+            sauf ErreurCanal:
+                # Un visiteur qui disparaît n'est pas une panne.
+                rien
+            sauf Erreur:
+                canal.fermer(1011)
+                échouer()
+            canal.fermer()
+        finalement:
+            serveur.places.release()
+
+    fonction refuser(soi, code, entêtes):
+        soi.send_response(code)
+        pour nom, valeur dans entêtes.éléments():
+            soi.send_header(nom, valeur)
+        soi.send_header("Content-Length", "0")
+        soi.send_header("Connection", "close")
+        soi.end_headers()
+
+
+fonction origine_permise(entêtes, origines):
+    origine = entêtes.obtenir("origin")
+    # Un programme n'en envoie pas ; un navigateur, toujours.
+    si origine == rien ou origine dans origines:
+        retourner vrai
+    retourner "://" dans origine et origine.séparer("://")[1] == entêtes.obtenir("host")

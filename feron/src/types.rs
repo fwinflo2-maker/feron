@@ -1,7 +1,8 @@
 //! Types écrits dans un programme : `fonction doubler(n: entier) -> entier`.
 //!
-//! Ils sont facultatifs, et l'exécution ne les lit pas. `feron verifier
-//! --types` compare ceux que l'auteur a écrits aux valeurs dont le type est
+//! Ils sont facultatifs. L'exécution vérifie ceux des attributs déclarés et,
+//! avec `feron --types`, tous les autres : voir `annotations`. Ici, `feron
+//! verifier --types` compare ceux que l'auteur a écrits aux valeurs dont le type est
 //! connu sans exécuter le programme. Le reste ne donne aucun message.
 
 use crate::ast::{
@@ -11,9 +12,10 @@ use crate::ast::{
 use crate::erreurs::{Erreur, Etendue, Genre};
 
 /// Types que Feron fournit et qu'une annotation peut nommer.
-const CONNUS: [&str; 7] = [
+const CONNUS: [&str; 8] = [
     "entier",
     "décimal",
+    "exact",
     "texte",
     "booléen",
     "liste",
@@ -36,6 +38,8 @@ impl Types<'_, '_> {
         match &annotation.noeud {
             Noeud::Rien => Some("rien"),
             Noeud::Nom(v) if (self.fourni)(v) => CONNUS.into_iter().find(|t| *t == &*v.nom),
+            // `liste[entier]` est d'abord une liste.
+            Noeud::Element(base, _) => self.ecrit(base),
             _ => None,
         }
     }
@@ -82,7 +86,7 @@ impl Types<'_, '_> {
                 if (self.fourni)(v) {
                     return match &*v.nom {
                         "longueur" => Some("entier"),
-                        "est_un" => Some("booléen"),
+                        "est_un" | "même_objet" => Some("booléen"),
                         "type" => Some("texte"),
                         "trier" | "associer" | "énumérer" => Some("liste"),
                         nom => CONNUS.into_iter().find(|t| *t == nom),

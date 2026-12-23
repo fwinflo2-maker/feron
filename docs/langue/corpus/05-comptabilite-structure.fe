@@ -1,0 +1,16 @@
+soldes = {"caisse": 0, "ventes": 0, "banque": 50000}
+
+fonction passer(débits, crédits):
+    exige somme(débits.valeurs()) == somme(crédits.valeurs()), "l'écriture n'est pas équilibrée"
+    tout ou rien:
+        pour chaque compte, montant dans débits.éléments():
+            soldes[compte] += montant
+        pour chaque compte, montant dans crédits.éléments():
+            soldes[compte] -= montant
+
+passer({"caisse": 12000}, {"ventes": 12000})
+essayer:
+    passer({"caisse": 500}, {"ventes": 400})
+rattraper ErreurContrat comme e:
+    afficher("refusé :", e)
+afficher(soldes)

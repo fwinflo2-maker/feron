@@ -1,0 +1,275 @@
+# Gestion : une application de bureau écrite entièrement en Feron.
+# Lancer avec un Feron construit avec le moteur graphique :
+#     feron gestion.fe
+
+depuis modeles importer ErreurSaisie, exemple, francs
+depuis écran importer Barres, Bouton, Carte, Case, Champ, Choix, Colonne, Composant, Courbe, Dialogue, Défilant, Grille, Indicateur, Ligne, Ressort, Tableau, Texte, Titre, THÈMES, ouvertes, lancer
+
+MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+
+fonction page(titre, sous_titre, actions, *contenu):
+    renvoyer Colonne(
+        Ligne(Colonne(Titre(titre), Texte(sous_titre, couleur="discret"), espace=4, grandir=1), actions, espace=12),
+        *contenu,
+        espace=20,
+        intérieur=(24, 28),
+        grandir=1,
+    )
+
+
+classe Accueil hérite de Composant:
+    constructeur(soi, entreprise):
+        soi.entreprise = entreprise
+        soi.forme = "Barres"
+
+    fonction choisir_forme(soi, forme):
+        soi.forme = forme
+
+    fonction rendu(soi):
+        e = soi.entreprise
+        ventes = e.ventes()
+        en_attente = [c pour c dans e.commandes si non c.payée]
+        graphique = Barres si soi.forme == "Barres" sinon Courbe
+        récentes = e.commandes[-6:]
+        récentes.inverser()
+        renvoyer Défilant(page(
+            "Tableau de bord",
+            "L'année en un coup d'œil",
+            rien,
+            Grille(
+                Indicateur("Ventes de l'année", francs(somme(ventes)), f"{longueur(e.commandes)} commandes"),
+                Indicateur("À encaisser", francs(e.dû()), f"{longueur(en_attente)} commandes en attente", couleur="alerte"),
+                Indicateur("Clients", longueur(e.clients), "tous actifs", couleur="succès"),
+                largeur_case=200,
+                espace=16,
+            ),
+            Carte(
+                Ligne(Texte("Ventes par mois", gras=vrai, grandir=1), Choix(["Barres", "Courbe"], soi.forme, soi.choisir_forme)),
+                graphique(ventes, MOIS, hauteur=230, nom="Ventes par mois"),
+            ),
+            Carte(
+                Texte("Dernières commandes", gras=vrai),
+                Tableau(
+                    [("Commande", 1), ("Client", 2), ("État", 1), ("Montant", 1, "fin")],
+                    [[f"n° {c.numéro}", c.client.nom, soi.état(c), francs(c.montant)] pour c dans récentes],
+                    clés=[c.numéro pour c dans récentes],
+                ),
+            ),
+        ))
+
+    fonction état(soi, commande):
+        couleurs = {"à préparer": "alerte", "expédiée": "accent", "payée": "succès"}
+        renvoyer Texte(commande.état, couleur=couleurs[commande.état])
+
+
+# Le formulaire garde ce qui est tapé jusqu'à l'enregistrement.
+classe Formulaire hérite de Composant:
+    constructeur(soi, entreprise, client, fermer):
+        soi.entreprise = entreprise
+        soi.client = client
+        soi.fermer = fermer
+        soi.saisie = {
+            "nom": client.nom si client sinon "",
+            "ville": client.ville si client sinon "",
+            "courriel": client.courriel si client sinon "",
+        }
+        soi.erreur = rien
+
+    fonction champ(soi, nom, étiquette, indication):
+        fonction changer(écrit):
+            soi.saisie[nom] = écrit
+            si soi.erreur n'est pas rien et soi.erreur.champ == nom:
+                soi.erreur = rien
+        fautif = soi.erreur n'est pas rien et soi.erreur.champ == nom
+        renvoyer Champ(étiquette, soi.saisie[nom], changer, erreur=texte(soi.erreur) si fautif sinon rien, indication=indication, à_la_validation=fonction(_): soi.enregistrer())
+
+    fonction enregistrer(soi):
+        essayer:
+            soi.entreprise.enregistrer(soi.client, soi.saisie["nom"], soi.saisie["ville"], soi.saisie["courriel"])
+            soi.fermer()
+        rattraper ErreurSaisie comme erreur:
+            soi.erreur = erreur
+
+    fonction rendu(soi):
+        renvoyer Dialogue(
+            Titre("Modifier le client" si soi.client sinon "Nouveau client", taille=20),
+            soi.champ("nom", "Nom", "Awa Mensah"),
+            soi.champ("ville", "Ville", "Lomé"),
+            soi.champ("courriel", "Courriel", "awa@exemple.tg"),
+            Ligne(Ressort(), Bouton("Annuler", soi.fermer), Bouton("Enregistrer le client", soi.enregistrer, variante="principal"), espace=8),
+            à_la_fermeture=soi.fermer,
+        )
+
+
+classe Clients hérite de Composant:
+    constructeur(soi, entreprise):
+        soi.entreprise = entreprise
+        soi.recherche = ""
+        soi.choisi = rien
+        soi.formulaire = rien
+        soi.à_supprimer = rien
+
+    fonction chercher(soi, écrit):
+        soi.recherche = écrit
+
+    fonction fermer(soi):
+        soi.formulaire = rien
+        soi.à_supprimer = rien
+
+    fonction ajouter(soi):
+        soi.formulaire = Formulaire(soi.entreprise, rien, soi.fermer)
+
+    fonction modifier(soi):
+        soi.formulaire = Formulaire(soi.entreprise, soi.choisi, soi.fermer)
+
+    fonction demander(soi):
+        soi.à_supprimer = soi.choisi
+
+    fonction supprimer(soi):
+        soi.entreprise.supprimer(soi.à_supprimer)
+        soi.choisi = rien
+        soi.fermer()
+
+    fonction fiche(soi):
+        c = soi.choisi
+        si c est rien:
+            renvoyer rien
+        commandes = [x pour x dans soi.entreprise.commandes si x.client est c]
+        renvoyer Carte(
+            Titre(c.nom, taille=18),
+            Texte(c.ville, couleur="discret"),
+            Texte(c.courriel),
+            Texte(f"{longueur(commandes)} commandes, {francs(soi.entreprise.total(c))}", couleur="discret"),
+            Ligne(Bouton("Modifier", soi.modifier), Bouton("Supprimer", soi.demander, variante="danger"), espace=8),
+            clé="fiche",
+            largeur=270,
+            animer=160,
+        )
+
+    fonction confirmation(soi):
+        si soi.à_supprimer est rien:
+            renvoyer rien
+        renvoyer Dialogue(
+            Titre(f"Supprimer {soi.à_supprimer.nom} ?", taille=20),
+            Texte("Ses commandes seront effacées aussi. Cette action ne s'annule pas."),
+            Ligne(Ressort(), Bouton("Garder", soi.fermer), Bouton("Supprimer le client", soi.supprimer, variante="danger"), espace=8),
+            à_la_fermeture=soi.fermer,
+        )
+
+    fonction rendu(soi):
+        trouvés = soi.entreprise.chercher(soi.recherche)
+
+        fonction choisir(rang):
+            soi.choisi = trouvés[rang]
+
+        renvoyer page(
+            "Clients",
+            f"{longueur(trouvés)} sur {longueur(soi.entreprise.clients)}",
+            Bouton("Ajouter un client", soi.ajouter, variante="principal"),
+            Champ("Rechercher", soi.recherche, soi.chercher, indication="nom, ville ou courriel"),
+            Ligne(
+                Carte(Tableau(
+                    [("Nom", 2), ("Ville", 1), ("Courriel", 2)],
+                    [[c.nom, c.ville, c.courriel] pour c dans trouvés],
+                    au_clic=choisir,
+                    clés=[c.numéro pour c dans trouvés],
+                    vide="Aucun client ne correspond. Changez la recherche.",
+                    grandir=1,
+                ), grandir=1, intérieur=8),
+                soi.fiche(),
+                espace=16,
+                aligner="étirer",
+                grandir=1,
+            ),
+            soi.formulaire,
+            soi.confirmation(),
+        )
+
+
+classe Commandes hérite de Composant:
+    constructeur(soi, entreprise):
+        soi.entreprise = entreprise
+        soi.cacher_payées = vrai
+
+    fonction filtrer(soi, oui):
+        soi.cacher_payées = oui
+
+    fonction rendu(soi):
+        montrées = [c pour c dans soi.entreprise.commandes si non (soi.cacher_payées et c.payée)]
+        renvoyer page(
+            "Commandes",
+            f"{francs(soi.entreprise.dû())} à encaisser",
+            Case("Cacher les commandes payées", soi.cacher_payées, soi.filtrer),
+            Carte(Tableau(
+                [("Commande", 1), ("Client", 2), ("Montant", 1, "fin"), ("État", 1), ("", 1)],
+                [[f"n° {c.numéro}", c.client.nom, francs(c.montant), c.état, soi.suite(c)] pour c dans montrées],
+                clés=[c.numéro pour c dans montrées],
+                vide="Toutes les commandes sont payées.",
+                grandir=1,
+            ), grandir=1, intérieur=8),
+        )
+
+    fonction suite(soi, commande):
+        si commande.payée:
+            renvoyer Texte("")
+        renvoyer Bouton("Expédier" si commande.état == "à préparer" sinon "Encaisser", commande.avancer, nom=f"Avancer la commande {commande.numéro}")
+
+
+classe Application hérite de Composant:
+    constructeur(soi, entreprise):
+        soi.pages = {"Tableau de bord": Accueil(entreprise), "Clients": Clients(entreprise), "Commandes": Commandes(entreprise)}
+        soi.ici = "Tableau de bord"
+        soi.thème = "clair"
+        soi.peindre = rien
+
+    fonction aller(soi, nom):
+        fonction agir():
+            soi.ici = nom
+        renvoyer agir
+
+    fonction choisir_thème(soi, thème):
+        soi.thème = thème
+        si soi.peindre:
+            soi.peindre(thème)
+
+    fonction rendu(soi):
+        menu = [Bouton(nom, soi.aller(nom), clé=nom, aligner="début", variante="principal" si nom == soi.ici sinon "discret") pour nom dans soi.pages]
+        thèmes = [Bouton(nom, fonction(nom=nom): soi.choisir_thème(nom), nom=f"Thème {nom}", variante="" si nom == soi.thème sinon "discret") pour nom dans THÈMES]
+        renvoyer Ligne(
+            Colonne(
+                Texte("Gestion", taille=20, gras=vrai, intérieur=(4, 14)),
+                Colonne(menu, espace=4),
+                Ressort(),
+                Texte("Thème", taille=13, couleur="discret", intérieur=(0, 14)),
+                Grille(thèmes, colonnes=2, espace=4),
+                largeur=210,
+                fond="surface",
+                bordure=vrai,
+                rayon=0,
+                espace=12,
+                intérieur=12,
+            ),
+            Colonne(soi.pages[soi.ici], grandir=1, clé=soi.ici),
+            aligner="étirer",
+            hauteur="100%",
+        )
+
+
+fonction principale():
+    application = Application(exemple())
+
+    fonction peindre(thème):
+        pour chaque fenêtre dans ouvertes.valeurs():
+            fenêtre.changer_thème(thème)
+
+    application.peindre = peindre
+    lancer(application, titre="Gestion", largeur=1120, hauteur=740, raccourcis={
+        "ctrl+1": application.aller("Tableau de bord"),
+        "ctrl+2": application.aller("Clients"),
+        "ctrl+3": application.aller("Commandes"),
+    })
+
+
+si __name__ == "__main__":
+    principale()

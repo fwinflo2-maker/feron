@@ -256,11 +256,11 @@ fichiers.effacer("d/e")
 fichiers.effacer("d")
 fichiers.lire("a.txt")
 "#;
-    fs::write(ici.join("essai.feron"), programme).unwrap();
-    let sortie = feron(&ici, &["essai.feron"]);
+    fs::write(ici.join("essai.fe"), programme).unwrap();
+    let sortie = feron(&ici, &["essai.fe"]);
     assert_eq!(
         lue(&sortie.stdout),
-        "[\"un\", \"deux\", \"é\"] 10 vrai\n[\"c.txt\", \"d\", \"essai.feron\"] faux vrai\n\
+        "[\"un\", \"deux\", \"é\"] 10 vrai\n[\"c.txt\", \"d\", \"essai.fe\"] faux vrai\n\
          impossible d'effacer « d » : le dossier n'est pas vide\n« d/b.txt » existe déjà\n"
     );
     let erreur = lue(&sortie.stderr);
@@ -268,33 +268,33 @@ fichiers.lire("a.txt")
         erreur.contains("impossible de lire « a.txt » : il n'existe pas"),
         "{erreur}"
     );
-    assert!(erreur.contains("essai.feron, ligne 22"), "{erreur}");
+    assert!(erreur.contains("essai.fe, ligne 22"), "{erreur}");
 }
 
 #[test]
 fn un_module_du_projet_passe_avant() {
     let ici = dossier("priorite");
-    fs::write(ici.join("hasard.feron"), "valeur = 5").unwrap();
+    fs::write(ici.join("hasard.fe"), "valeur = 5").unwrap();
     fs::write(
-        ici.join("p.feron"),
+        ici.join("p.fe"),
         "importer hasard, maths\nafficher(hasard.valeur, maths.racine(4))",
     )
     .unwrap();
-    assert_eq!(reussit(&ici, &["p.feron"]), "5 2.0\n");
+    assert_eq!(reussit(&ici, &["p.fe"]), "5 2.0\n");
     // Un programme peut porter le nom du module fourni qu'il importe.
     fs::write(
-        ici.join("maths.feron"),
+        ici.join("maths.fe"),
         "importer maths\nafficher(maths.pi > 3)",
     )
     .unwrap();
-    assert_eq!(reussit(&ici, &["maths.feron"]), "vrai\n");
+    assert_eq!(reussit(&ici, &["maths.fe"]), "vrai\n");
 }
 
 #[test]
 fn la_verification_connait_les_modules_fournis() {
     let ici = dossier("verifier");
     let programme = "importer fichiers, dates, maths\ndepuis hasard importer nombre, choisir\nafficher(fichiers.lire, dates.Date, maths.pi, maths.racine, nombre, choisir)\nmaths.racines(4)\n";
-    fs::write(ici.join("p.feron"), programme).unwrap();
+    fs::write(ici.join("p.fe"), programme).unwrap();
     let bilan = verifier_projet(&ici, &|_| Some(Default::default())).unwrap();
     assert_eq!(bilan.fichiers, 1);
     assert_eq!(bilan.erreurs.len(), 1, "{:#?}", bilan.erreurs);
@@ -309,7 +309,7 @@ fn les_paquets() {
     let formes = "nom = formes\nversion = 1.2\ndescription = Des aires.\ndépend = geo ../geo\n";
     fs::write(ici.join("formes/paquet.txt"), formes).unwrap();
     fs::write(
-        ici.join("formes/aires.feron"),
+        ici.join("formes/aires.fe"),
         "importer geo\nfonction carré(c):\n    afficher(geo.saluer(\"carré\"))\n    retourner c * c\n",
     )
     .unwrap();
@@ -317,12 +317,12 @@ fn les_paquets() {
     let projet = ici.join("projet");
     fs::write(projet.join("dependances.txt"), "").unwrap();
     let programme = "depuis formes.aires importer carré\nafficher(carré(3))\n";
-    fs::write(projet.join("p.feron"), programme).unwrap();
-    fs::write(projet.join("sous/p.feron"), programme).unwrap();
+    fs::write(projet.join("p.fe"), programme).unwrap();
+    fs::write(projet.join("sous/p.fe"), programme).unwrap();
 
     let sortie = reussit(&projet, &["paquet", "ajouter", "../formes"]);
     assert!(sortie.contains("importer formes"), "{sortie}");
-    for fichier in ["p.feron", "sous/p.feron"] {
+    for fichier in ["p.fe", "sous/p.fe"] {
         assert_eq!(reussit(&projet, &[fichier]), "Bonjour, carré !\n9\n");
     }
     assert_eq!(
@@ -344,12 +344,12 @@ fn les_paquets() {
     // Un échec laisse tout en place.
     fs::write(ici.join("geo/paquet.txt"), "nom = autre\n").unwrap();
     echoue(&projet, &["installer"], "contient le paquet « autre »");
-    assert_eq!(reussit(&projet, &["p.feron"]), "Bonjour, carré !\n9\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "Bonjour, carré !\n9\n");
 
     // Le paquet dont « formes » avait besoin part avec lui.
     reussit(&projet, &["paquet", "retirer", "formes"]);
     assert_eq!(fs::read_dir(projet.join("paquets")).unwrap().count(), 0);
-    echoue(&projet, &["p.feron"], "« formes.aires » est introuvable");
+    echoue(&projet, &["p.fe"], "« formes.aires » est introuvable");
 
     echoue(&projet, &["paquet", "ajouter", "../absent"], "n'existe pas");
     echoue(&projet, &["paquet", "ajouter", "sous"], "paquet.txt");
@@ -381,37 +381,186 @@ fn un_paquet_dans_un_depot_git() {
         fait.unwrap().status.success()
     };
     reussit(&ici, &["paquet", "nouveau", "geo"]);
-    fs::write(ici.join("geo/__init__.feron"), "version = 1\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 1\n").unwrap();
     assert!(git(&["init", "-q"]) && git(&["add", "."]) && git(&["commit", "-qm", "un"]));
     assert!(git(&["tag", "v1"]));
-    fs::write(ici.join("geo/__init__.feron"), "version = 2\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 2\n").unwrap();
     assert!(git(&["commit", "-qam", "deux"]));
 
     let projet = ici.join("projet");
     fs::create_dir_all(&projet).unwrap();
     fs::write(projet.join("dependances.txt"), "").unwrap();
-    fs::write(
-        projet.join("p.feron"),
-        "importer geo\nafficher(geo.version)\n",
-    )
-    .unwrap();
+    fs::write(projet.join("p.fe"), "importer geo\nafficher(geo.version)\n").unwrap();
     let chemin = ici.join("geo").display().to_string().replace('\\', "/");
     let adresse = format!("file:///{}", chemin.trim_start_matches('/'));
     reussit(&projet, &["paquet", "ajouter", &adresse, "v1"]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "1\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "1\n");
     reussit(&projet, &["paquet", "ajouter", &adresse]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "2\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "2\n");
 
     // La liste garde la version exacte : une nouvelle version ne change rien.
-    fs::write(ici.join("geo/__init__.feron"), "version = 3\n").unwrap();
+    fs::write(ici.join("geo/__init__.fe"), "version = 3\n").unwrap();
     assert!(git(&["commit", "-qam", "trois"]));
     fs::remove_dir_all(projet.join("paquets")).unwrap();
     reussit(&projet, &["installer"]);
-    assert_eq!(reussit(&projet, &["p.feron"]), "2\n");
+    assert_eq!(reussit(&projet, &["p.fe"]), "2\n");
     assert!(!projet.join("paquets/geo/.git").exists());
     echoue(
         &projet,
         &["paquet", "ajouter", &adresse, "v9"],
         "pas de version « v9 »",
     );
+}
+
+#[test]
+fn les_motifs() {
+    donne(
+        r#"
+importer motifs
+t = motifs.chercher(r"(?<jour>\d+)/(\d+)", "été : 12/03")
+afficher(t, t.début, t.fin, t.groupes, t.noms, t.avant)
+afficher(motifs.chercher("x", "abc"), motifs.chercher("a", "aba", 1).début, motifs.chercher("a", "a", 9))
+afficher([t.début pour t dans motifs.tous("", "é😀")])
+afficher(motifs.remplacer("é+", "caféé, thé", "e"), motifs.remplacer(r"\d", "a1", fonction(t): f"<{t}>"))
+afficher(motifs.séparer(r"[,;]\s*", "a, b;c"), motifs.séparer("x*", "abxxc"), motifs.séparer(",", ""))
+afficher(motifs.correspondre("a|ab", "ab"), motifs.correspondre("a", "ab"))
+afficher(motifs.chercher(motifs.échapper("[1+1]"), "x[1+1]").début)
+"#,
+        "12/03 6 11 (\"12\", \"03\") {\"jour\": \"12\"} été : \nrien 2 rien\n[0, 1, 2]\ncafe, the a<1>\n[\"a\", \"b\", \"c\"] [\"ab\", \"c\"] [\"\"]\nab rien\n1\n",
+    );
+    refuse(
+        "importer motifs\nmotifs.tous(\"(a\", \"a\")",
+        "au caractère 1",
+    );
+    refuse("importer motifs\nmotifs.tous(\"a\", 3)", "un texte");
+}
+
+#[test]
+fn moments_et_durees() {
+    donne(
+        "\
+importer dates
+m = dates.Moment(2026, 12, 31, 23, 30)
+afficher(m, m.en_lettres(), m.année, m.date)
+suite = m + dates.Durée(heures=1)
+afficher(suite, suite - m, m - suite, suite > m, suite - dates.Durée(heures=1) == m)
+afficher(m.plus(jours=59, secondes=-1), [m])
+afficher(dates.depuis_secondes(0), dates.depuis_secondes(-1), dates.depuis_secondes(1.9))
+afficher(dates.lire_moment(\"2026-12-23 14:05\"), dates.lire_moment(\"2026-12-23T14:05:07\"))
+d = dates.Durée(jours=1, heures=2, minutes=30)
+afficher(d, d.heures, d.minutes, d * 2, -d, d + d == d * 2, d <= d)
+afficher(dates.maintenant() >= dates.lire_moment(\"1970-01-01 00:00\"))
+",
+        "\
+2026-12-31 23:30:00 jeudi 31 décembre 2026 à 23:30 2026 2026-12-31
+2027-01-01 00:30:00 01:00:00 -01:00:00 vrai vrai
+2027-02-28 23:29:59 [Moment(2026, 12, 31, 23, 30, 0)]
+1970-01-01 00:00:00 1969-12-31 23:59:59 1970-01-01 00:00:01
+2026-12-23 14:05:00 2026-12-23 14:05:07
+1 j 02:30:00 26.5 1590.0 2 j 05:00:00 -1 j 02:30:00 vrai vrai
+vrai",
+    );
+    refuse("importer dates\ndates.Moment(2026, 1, 1, 24)", "de 0 à 23");
+    refuse(
+        "importer dates\ndates.lire_moment(\"2026-12-23 14:05+01:00\")",
+        "n'est pas un moment",
+    );
+    refuse(
+        "importer dates\ndates.lire_moment(\"demain\")",
+        "n'est pas un moment",
+    );
+}
+
+#[test]
+fn ensembles() {
+    donne(
+        "\
+importer Ensemble depuis ensembles
+a, b = Ensemble([3, 1, 3, 2]), Ensemble([2, 4])
+afficher(a, longueur(a), 1 dans a, 4 dans a)
+afficher(a | b, a & b, a - b, a ^ b)
+afficher(a == Ensemble([1, 2, 3]), a == [1, 2, 3], Ensemble([1]) <= a, a < a, a <= a, a > Ensemble([1]))
+a.ajouter(9)
+a.retirer(3)
+a.retirer(100)
+afficher([v pour v dans a], a.copier() == a, booléen(Ensemble()))
+afficher(a.union([7]), a.sans([1]), a.commun((9, 2)))
+",
+        "\
+Ensemble([3, 1, 2]) 3 vrai faux
+Ensemble([3, 1, 2, 4]) Ensemble([2]) Ensemble([3, 1]) Ensemble([3, 1, 4])
+vrai faux vrai faux vrai vrai
+[1, 2, 9] vrai faux
+Ensemble([1, 2, 9, 7]) Ensemble([2, 9]) Ensemble([2, 9])",
+    );
+}
+
+#[test]
+fn textes_accentues() {
+    donne(
+        "\
+importer textes
+afficher(\"e\\u{301}\" == \"é\", textes.normaliser(\"e\\u{301}\") == \"é\", longueur(textes.décomposer(\"é\")))
+afficher(textes.sans_accents(\"Où est le cœur ?\"), textes.se_ressemblent(\" Élève\", \"eleve\"))
+afficher(trier([\"zèbre\", \"école\", \"Eau\", \"facile\", \"cote\", \"côte\"], clé=textes.clé_de_tri))
+",
+        "\
+faux vrai 2
+Ou est le coeur ? vrai
+[\"cote\", \"côte\", \"Eau\", \"école\", \"facile\", \"zèbre\"]",
+    );
+}
+
+#[test]
+fn chemins() {
+    donne(
+        "\
+importer chemins
+afficher(chemins.joindre(\"photos\", \"2026\", \"mer.jpg\"), chemins.joindre(\"a\", \"/b\", \"../c\"))
+pour c dans [\"a/./b//c/../d\", \"../x/..\", \"/..\", \"\", \"a/..\"]:
+    afficher(chemins.simplifier(c))
+afficher(chemins.nom(\"photos/mer.tar.gz\"), chemins.extension(\"photos/mer.tar.gz\"), [chemins.extension(\".git\"), chemins.extension(\"a.b/c\")])
+afficher(chemins.parent_de(\"photos/mer.jpg\"), chemins.parent_de(\"mer.jpg\"), chemins.parent_de(\"/\"))
+afficher(chemins.changer_extension(\"a/b.txt\", \"md\"), chemins.changer_extension(\"a/b\", \".md\"), chemins.changer_extension(\"b.txt\", \"\"))
+afficher(chemins.relatif(\"/a/b/c\", \"/a/d\"), chemins.relatif(\"x/y\"), chemins.relatif(\"x\", \"x\"), chemins.est_absolu(chemins.absolu(\"x\")))
+",
+        "\
+photos/2026/mer.jpg /c
+a/b/d
+..
+/
+.
+.
+mer.tar.gz .gz [\"\", \"\"]
+photos . /
+a/b.md a/b.md b
+../b/c x/y . vrai",
+    );
+    if cfg!(windows) {
+        donne(
+            "\
+importer chemins
+afficher(chemins.joindre(\"C:\\\\Users\", \"awa\\\\notes.txt\"), chemins.relatif(\"C:/A/b\", \"c:/a\"), chemins.parent_de(\"C:/\"))",
+            "C:/Users/awa/notes.txt b C:/",
+        );
+    }
+}
+
+#[test]
+fn parcourir_un_dossier() {
+    let ici = dossier("parcourir");
+    fs::create_dir_all(ici.join("d/b/c")).unwrap();
+    for nom in ["d/z.txt", "d/b/a.txt", "d/b/c/e.txt"] {
+        fs::write(ici.join(nom), "x").unwrap();
+    }
+    fs::write(
+        ici.join("p.fe"),
+        "importer fichiers, dates\nafficher(fichiers.parcourir(\"d\"))\nâge = dates.secondes() - fichiers.modifié(\"d/z.txt\")\nafficher(-5 < âge et âge < 600)\n",
+    )
+    .unwrap();
+    assert_eq!(
+        reussit(&ici, &["p.fe"]),
+        "[\"b/a.txt\", \"b/c/e.txt\", \"z.txt\"]\nvrai\n"
+    );
+    echoue(&ici, &["--isolé", "p.fe"], "isolé");
 }

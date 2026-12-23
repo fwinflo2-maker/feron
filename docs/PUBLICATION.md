@@ -59,6 +59,7 @@ Dans `feron/` :
     FERON_ESSAIS=200000 cargo test --release --test robustesse
     python outils/assembler.py --avec-python
     python outils/essayer.py
+    python outils/essayer_debogueur.py
     cargo build --release -p feron-wasm --target wasm32-unknown-unknown
     node outils/comparer_wasm.mjs target/wasm32-unknown-unknown/release/feron_wasm.wasm target/feron/feron
 
@@ -75,6 +76,8 @@ Seul le mainteneur le fait, volontairement.
 3. Pousser l'étiquette `vX.Y.Z`. **C'est ce geste, et lui seul, qui publie.**
 4. Vérifier que les cinq systèmes, `SHA256SUMS.txt` et l'inventaire sont présents,
    puis mettre le site à jour.
+5. Copier `exemples/` et `python/essais/` de cette version dans `tests/anciens/X.Y/` : les
+   versions suivantes devront les exécuter sans les modifier.
 
 Une version publiée n'est jamais remplacée : une erreur se corrige par une version
 suivante.

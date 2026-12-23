@@ -1,0 +1,52 @@
+importer attentes, fichiers
+depuis journal importer LIGNE, Mouvement, Écriture, balance, enregistrer, vente
+
+CHEMIN = "journal-de-test.txt"
+
+
+fonction nettoyer():
+    pour nom dans fichiers.lister("."):
+        si nom.commence_par(CHEMIN):
+            fichiers.effacer(nom)
+
+
+fonction test_la_taxe_est_juste_au_centime():
+    v = vente("2026-12-01", 1, "Awa", exact("4999.99"), exact("0.1925"))
+    attentes.égal(v.mouvements[2].crédit, exact("962.50"))
+    attentes.égal(v.total_débit, exact("5962.49"))
+    attentes.égal(v.total_débit, v.total_crédit)
+
+
+fonction test_une_écriture_déséquilibrée_est_refusée():
+    a, b = Mouvement("1", débit=exact("10.00")), Mouvement("2", crédit=exact("9.99"))
+    attentes.échoue(fonction(): Écriture("2026-12-01", 1, "x", [a, b]), ErreurContrat)
+    attentes.échoue(fonction(): Mouvement("1", exact(1), exact(1)), ErreurContrat)
+
+
+fonction test_une_ligne_se_relit_comme_elle_s_écrit():
+    v = vente("2026-12-01", 1, "Awa", exact("0.05"), exact("0.2"))
+    pour ligne dans v.lignes():
+        attentes.égal(longueur(ligne), LIGNE.largeur)
+        attentes.égal(LIGNE.écrire(LIGNE.lire(ligne)), ligne)
+
+
+fonction test_un_montant_trop_grand_n_écrit_rien():
+    nettoyer()
+    v = vente("2026-12-01", 1, "Awa", exact("99999999999.99"), exact(0))
+    attentes.échoue(fonction(): enregistrer(CHEMIN, v), ErreurValeur)
+    attentes.est_faux(fichiers.existe(CHEMIN))
+
+
+fonction test_la_balance_ne_dépend_pas_des_lots():
+    nettoyer()
+    pour i dans intervalle(1, 61):
+        enregistrer(CHEMIN, vente("2026-12-01", i, f"C{i}", exact("0.10") * i, exact("0.2")))
+    fichiers.ajouter(CHEMIN, "ligne abîmée\n")
+    entière, refusées = balance(CHEMIN)
+    par_lots, _ = balance(CHEMIN, 7)
+    nettoyer()
+    attentes.égal(entière, par_lots)
+    attentes.égal([c[0] pour c dans entière], ["411000", "445710", "701000"])
+    attentes.égal(entière[2][2], exact("183.00"))
+    attentes.égal(somme([c[3] pour c dans entière]), 0)
+    attentes.égal(longueur(refusées), 1)

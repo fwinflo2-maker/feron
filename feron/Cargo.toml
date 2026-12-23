@@ -1,11 +1,20 @@
 [package]
 name = "feron"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
 authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
 license = "MIT"
 publish = false
+
+[features]
+# Moteur graphique du module `écran`, expérimental : éteint par défaut, et
+# compris dans les archives Windows, le seul système où il ouvre une fenêtre.
+bureau = ["dep:feron-ecran"]
+
+[dependencies]
+# Partie du projet, sans dépendance à son tour. Rien ne vient d'ailleurs.
+feron-ecran = { path = "ecran", optional = true }
 
 [lib]
 name = "feron"
@@ -16,7 +25,7 @@ name = "feron"
 path = "src/main.rs"
 
 [workspace]
-members = ["wasm", "python"]
+members = ["wasm", "python", "ecran"]
 
 [profile.release]
 lto = true

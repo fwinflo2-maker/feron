@@ -25,6 +25,11 @@ export default function MotsCles() {
         s'écrivent en minuscules, avec leurs accents.
       </p>
 
+      <p className="note">
+        Plusieurs de ces mots auront une forme plus française dans la{" "}
+        <Link href="/docs/prochaine-version">version 0.5, en préparation</Link>. Ceux de cette page continueront de marcher.
+      </p>
+
       <h2>Les mots réservés</h2>
       <p>Ils ne peuvent pas servir de nom à une variable ou à une fonction :</p>
       <Code langue="texte">{`si        sinon      sinon si   pour       dans       tant que   arrêter

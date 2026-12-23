@@ -7,6 +7,7 @@
 //! va plus vite que calculer une empreinte, et une fiche de quelques champs
 //! prend bien moins de mémoire.
 
+use crate::exact::Exact;
 use crate::internes::Interne;
 use crate::valeurs::{identite, ordre_mixte, Valeur, AFFICHAGE_MAX};
 use std::cmp::Ordering;
@@ -29,6 +30,8 @@ pub enum Cle {
     Entier(i64),
     /// Représentation binaire d'un décimal sans équivalent entier.
     Decimal(u64),
+    /// Nombre exact, sans zéros finaux, qu'aucun autre nombre n'égale.
+    Exact(Rc<Exact>),
     Texte(Rc<String>),
     Tuple(Vec<Cle>),
     /// Fonction, classe, objet ou module : égal à lui seul.
@@ -58,6 +61,7 @@ impl Cle {
             Booleen(b) => Self::Booleen(*b),
             Entier(n) => Self::Entier(*n),
             Decimal(d) => Self::decimale(*d),
+            Valeur::Exact(x) => Self::exacte(x),
             Texte(t) => Self::Texte(t.clone()),
             Valeur::Tuple(t) if profondeur < AFFICHAGE_MAX => Self::Tuple(
                 t.0.iter()
@@ -68,6 +72,14 @@ impl Cle {
             _ if v.est_ailleurs() && !rangee => return None,
             _ => Self::Adresse(identite(v)?),
         })
+    }
+
+    fn exacte(x: &Exact) -> Self {
+        match (x.entier(), x.binaire()) {
+            (Some(n), _) => Self::Entier(n),
+            (None, Some(d)) => Self::Decimal(d.to_bits()),
+            (None, None) => Self::Exact(Rc::new(x.reduit())),
+        }
     }
 
     fn decimale(d: f64) -> Self {
@@ -84,6 +96,7 @@ impl Cle {
             (Self::Texte(a), Texte(b)) => Rc::ptr_eq(a, b) || a == b,
             (Self::Entier(a), Entier(b)) => a == b,
             (_, Decimal(d)) => *self == Self::decimale(*d),
+            (_, Valeur::Exact(x)) => *self == Self::exacte(x),
             (Self::Booleen(a), Booleen(b)) => a == b,
             (Self::Rien, Rien) => true,
             (Self::Interne(a), Valeur::Interne(b)) => a == b,
@@ -124,6 +137,10 @@ impl Cle {
             Self::Rien => plier(h ^ 1, facteur),
             Self::Booleen(b) => plier(h ^ (2 + u64::from(*b)), facteur),
             Self::Decimal(bits) => plier(h ^ bits, facteur),
+            Self::Exact(x) => {
+                let n = x.unites();
+                plier(plier(h ^ n as u64, facteur) ^ (n >> 64) as u64, facteur)
+            }
             Self::Adresse(a) => plier(h ^ *a as usize as u64, facteur),
             Self::Interne(i) => plier(h ^ *i as u64, facteur),
             Self::Tuple(cles) => cles

@@ -1,6 +1,7 @@
 //! Arbre syntaxique abstrait : un programme est une suite d'instructions,
 //! et une instruction contient des expressions et d'autres blocs.
 
+use crate::annotations::{Signature, Type};
 use crate::erreurs::Etendue;
 use crate::internes::Methode;
 use std::fmt;
@@ -164,6 +165,8 @@ pub struct Definition {
     /// Aucun paramètre n'a de défaut, d'étoile ni d'ordre imposé.
     pub simple: bool,
     pub retour: Option<Expression>,
+    /// Les mêmes types, prêts à être vérifiés.
+    pub signature: Option<Box<Signature>>,
     pub decorateurs: Vec<Expression>,
     pub corps: Bloc,
     /// Texte où la fonction est écrite, pour situer ses erreurs.
@@ -176,6 +179,9 @@ pub struct Definition {
     pub libres: Vec<Rc<str>>,
     /// Variables partagées à prendre à la fonction englobante.
     pub captures: Vec<usize>,
+    /// Noms des variables partagées : celles qui sont prises, puis celles qui
+    /// sont créées. Le débogueur les montre.
+    pub noms_partages: Vec<Rc<str>>,
     /// Variables partagées créées à chaque appel.
     pub partagees: usize,
     /// Paramètres partagés : rang du paramètre, rang de la case.
@@ -195,8 +201,78 @@ impl Definition {
     }
 }
 
+/// Ce qu'une classe permet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum NatureClasse {
+    #[default]
+    Ordinaire,
+    /// Ne crée pas d'objet : une classe héritière la complète.
+    Abstraite,
+    /// Aucune classe n'en hérite.
+    Finale,
+    /// Ne contient que les méthodes à définir.
+    Interface,
+}
+
+/// Code qui a le droit d'employer un membre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Visibilite {
+    #[default]
+    Publique,
+    /// Le même module.
+    Interne,
+    /// La classe et celles qui en héritent.
+    Protegee,
+    /// La seule classe qui le déclare.
+    Privee,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GenreMembre {
+    Attribut,
+    Fonction,
+    Propriete,
+}
+
+/// Membre annoncé par `attribut`, `propriété` ou une fonction qualifiée.
+pub struct Declaration {
+    pub nom: Rc<str>,
+    pub genre: GenreMembre,
+    /// `None` si l'auteur n'a rien écrit.
+    pub visibilite: Option<Visibilite>,
+    pub constant: bool,
+    /// Tenu par la classe et non par chaque objet.
+    pub partage: bool,
+    pub abstrait: bool,
+    pub finale: bool,
+    /// L'attribut a une valeur de départ.
+    pub defaut: bool,
+    /// Nombre de paramètres, objet compris, d'une fonction à définir.
+    pub parametres: usize,
+    pub annotation: Option<Expression>,
+    /// Le même type, prêt à être vérifié.
+    pub type_: Option<Type>,
+    pub etendue: Etendue,
+}
+
+/// Membre caché qui donne la valeur de départ d'un attribut.
+pub fn nom_de_depart(nom: &str) -> Rc<str> {
+    format!("·attribut·{nom}").into()
+}
+
+/// Membre caché qui reçoit la valeur donnée à une propriété.
+pub fn nom_de_modification(nom: &str) -> Rc<str> {
+    format!("·modifier·{nom}").into()
+}
+
 pub struct DefinitionClasse {
     pub definition: Rc<Definition>,
+    pub nature: NatureClasse,
+    /// Place de son nom dans le texte.
+    pub place: Etendue,
+    /// Nombre d'interfaces, placées à la fin de `bases`.
+    pub interfaces: usize,
+    pub declarations: Vec<Declaration>,
     /// Classes de base, puis options comme `metaclass=...`.
     pub bases: Arguments,
     /// Variable cachée qui garde la classe pour `parent()`.

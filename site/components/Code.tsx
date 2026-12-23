@@ -9,10 +9,10 @@ const MOTS = {
     "if elif else for in while break continue def return import as from try except finally with class lambda del raise async await True False None and or not",
 };
 // Ces mots ne sont réservés qu'en tête d'instruction : `classe = 3` reste permis.
-const EN_TETE = new Set("classe avec finalement supprimer asynchrone toujours pourquoi".split(" "));
+const EN_TETE = new Set("classe avec finalement supprimer asynchrone toujours pourquoi renvoyer rattraper enfin interface attribut constructeur constante fiche exige".split(" "));
 const FONCTIONS = new Set(
   (
-    "print afficher demander longueur type entier décimal texte booléen liste tuple intervalle minimum maximum somme " +
+    "print afficher demander longueur type entier décimal exact texte booléen liste tuple intervalle minimum maximum somme " +
     "arrondir absolu échouer dictionnaire trier énumérer associer est_un parent ouvrir quitter"
   ).split(" "),
 );

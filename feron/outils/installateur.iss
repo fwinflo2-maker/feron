@@ -33,7 +33,7 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Tasks]
 Name: "chemin"; Description: "Pouvoir taper « feron » dans un terminal (recommandé)"
-Name: "fichiers"; Description: "Associer les fichiers .feron à Feron"
+Name: "fichiers"; Description: "Associer les fichiers .fe à Feron"
 
 [InstallDelete]
 ; Une mise à jour repart d'un Python propre. Les bibliothèques des projets
@@ -47,6 +47,7 @@ Source: "..\target\feron\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdi
 Name: "{autoprograms}\Console Feron"; Filename: "{app}\feron.exe"; WorkingDir: "{userdocs}"
 
 [Registry]
+Root: HKCU; Subkey: "Software\Classes\.fe"; ValueType: string; ValueData: "Feron.Programme"; Flags: uninsdeletevalue; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\.feron"; ValueType: string; ValueData: "Feron.Programme"; Flags: uninsdeletevalue; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme"; ValueType: string; ValueData: "Programme Feron"; Flags: uninsdeletekey; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme\shell\open\command"; ValueType: string; ValueData: "cmd.exe /k """"{app}\feron.exe"" ""%1"""""; Tasks: fichiers

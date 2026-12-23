@@ -1,0 +1,71 @@
+importer attentes
+importer Département, Directeur, Employé, Paie, Technicien, Commercial, Rémunéré depuis modeles
+
+
+classe Prestataire respecte Rémunéré:
+    attribut nom = "Prestataire"
+
+    fonction salaire(soi):
+        renvoyer 1000
+
+
+fonction test_les_matricules_se_suivent():
+    a = Technicien("A", 1)
+    b = Directeur("B", 1)
+    attentes.est_vrai(b.matricule == a.matricule + 1)
+
+
+fonction test_chaque_rôle_a_son_salaire():
+    t = Technicien("T", 100000)
+    t.travailler_en_plus(2)
+    v = Commercial("V", 100000)
+    v.ventes.ajouter(200000)
+    d = Directeur("D", 100000)
+    d.diriger(t, v)
+    attentes.est_vrai([e.salaire() pour chaque e dans [t, v, d]] == [104000, 110000, 120000])
+
+
+fonction test_deux_commerciaux_n_ont_pas_les_mêmes_ventes():
+    a = Commercial("A", 1000)
+    a.ventes.ajouter(10)
+    attentes.est_vrai(Commercial("B", 1000).ventes == [])
+
+
+fonction test_changer_de_département():
+    a, b = Département("A"), Département("B")
+    t = Technicien("T", 1000)
+    a.accueillir(t)
+    a.accueillir(t)
+    attentes.est_vrai(a.effectif == 1)
+    b.accueillir(t)
+    attentes.est_vrai((a.effectif, b.effectif) == (0, 1))
+
+
+fonction test_la_paie_accepte_tout_ce_qui_est_rémunéré():
+    attentes.est_vrai(Paie.total([Prestataire(), Technicien("T", 500)]) == 1500)
+    attentes.est_vrai(Paie.bulletin([Technicien("T", 500), Prestataire()]) == ["Prestataire 1000", "T 500"])
+
+
+fonction test_une_équipe_rendue_est_une_copie():
+    d = Directeur("D", 1000)
+    d.équipe().ajouter("intrus")
+    attentes.est_vrai(d.équipe() == [])
+
+
+fonction test_une_augmentation_impossible_ne_change_rien():
+    t = Technicien("T", 1000)
+    essayer:
+        t.augmenter(80)
+    rattraper ErreurContrat:
+        rien
+    attentes.est_vrai(t.salaire() == 1000)
+    t.augmenter(10)
+    attentes.est_vrai(t.salaire() == 1100)
+
+
+fonction test_un_employé_sans_rôle_ne_se_crée_pas():
+    essayer:
+        Employé("X", 1)
+    rattraper ErreurType:
+        renvoyer
+    échouer("Employé est abstraite")

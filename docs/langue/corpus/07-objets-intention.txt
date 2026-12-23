@@ -1,0 +1,15 @@
+un employé est décrit par
+    son nom, un texte
+    sa base, un entier que lui seul connaît
+un employé doit savoir donner son salaire
+
+un vendeur est un employé
+    décrit aussi par ses ventes, 0 au départ
+    son salaire est sa base plus le dixième de ses ventes
+
+un gérant est un employé
+    son salaire est le double de sa base
+
+créer le vendeur Awa avec une base de 100000 et ajouter 50000 à ses ventes
+créer le gérant Koffi avec une base de 150000
+pour chaque employé, afficher son nom et son salaire

@@ -1,17 +1,17 @@
 {
   "name": "feron",
   "displayName": "Feron",
-  "description": "Le langage Feron : couleurs, erreurs, complétion, navigation, renommage et mise en page.",
-  "version": "0.1.0",
+  "description": "Le langage Feron : couleurs, erreurs, complétion, navigation, renommage, mise en page et débogueur.",
+  "version": "0.3.0",
   "publisher": "nexus-technologies",
   "author": "Winamou Florent",
   "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "preview": true,
   "engines": { "vscode": "^1.80.0" },
-  "categories": ["Programming Languages", "Formatters", "Linters"],
+  "categories": ["Programming Languages", "Formatters", "Linters", "Debuggers"],
   "main": "./extension.js",
-  "activationEvents": ["onLanguage:feron"],
+  "activationEvents": ["onLanguage:feron", "onDebugResolve:feron"],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
@@ -23,7 +23,7 @@
       {
         "id": "feron",
         "aliases": ["Feron", "feron"],
-        "extensions": [".feron"],
+        "extensions": [".fe", ".feron"],
         "configuration": "./language-configuration.json"
       }
     ],
@@ -35,17 +35,70 @@
       }
     ],
     "taskDefinitions": [{ "type": "feron" }],
+    "breakpoints": [{ "language": "feron" }],
+    "debuggers": [
+      {
+        "type": "feron",
+        "label": "Feron",
+        "languages": ["feron"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Programme à exécuter.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": { "type": "string" },
+                "description": "Ce que « arguments() » donnera au programme.",
+                "default": []
+              },
+              "cwd": {
+                "type": "string",
+                "description": "Dossier où l'exécuter ; celui du programme par défaut."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "S'arrêter à la première instruction.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          { "type": "feron", "request": "launch", "name": "Déboguer ce programme", "program": "${file}" }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Feron : déboguer un programme",
+            "description": "Exécute un programme pas à pas.",
+            "body": {
+              "type": "feron",
+              "request": "launch",
+              "name": "${1:Déboguer ce programme}",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ],
     "commands": [
       { "command": "feron.executer", "title": "Exécuter ce programme", "category": "Feron", "icon": "$(play)" },
+      { "command": "feron.deboguer", "title": "Déboguer ce programme", "category": "Feron", "icon": "$(debug-alt)" },
       { "command": "feron.tester", "title": "Lancer les tests du projet", "category": "Feron" },
       { "command": "feron.relancer", "title": "Relancer le serveur de langage", "category": "Feron" }
     ],
     "menus": {
       "editor/title/run": [
-        { "command": "feron.executer", "when": "resourceLangId == feron", "group": "navigation" }
+        { "command": "feron.executer", "when": "resourceLangId == feron", "group": "navigation@1" },
+        { "command": "feron.deboguer", "when": "resourceLangId == feron", "group": "navigation@2" }
       ],
       "commandPalette": [
-        { "command": "feron.executer", "when": "editorLangId == feron" }
+        { "command": "feron.executer", "when": "editorLangId == feron" },
+        { "command": "feron.deboguer", "when": "editorLangId == feron" }
       ]
     },
     "configuration": {

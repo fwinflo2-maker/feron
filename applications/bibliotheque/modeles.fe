@@ -1,0 +1,154 @@
+# Une bibliothèque de prêt : des livres, des membres et des emprunts.
+# Aucun de ces objets ne peut se trouver dans un état impossible.
+
+constante DURÉE = 21
+constante MAXIMUM = 3
+
+
+classe ErreurPrêt(ErreurValeur):
+    rien
+
+
+interface Empruntable:
+    fonction peut_sortir(soi) -> booléen
+    fonction décrire(soi) -> texte
+
+
+classe abstraite Document respecte Empruntable:
+    attribut constant code: texte
+    attribut constant titre: texte
+    attribut protégé sorti = faux
+
+    constructeur(soi, code, titre):
+        exige titre.nettoyer() != "", "un document a un titre"
+        soi.code = code
+        soi.titre = titre
+
+    fonction abstraite durée(soi) -> entier
+
+    fonction peut_sortir(soi):
+        renvoyer non soi.sorti
+
+    fonction décrire(soi):
+        état = "sorti" si soi.sorti sinon "disponible"
+        renvoyer f"{soi.titre} ({état})"
+
+    # Réservé au module : seul un emprunt fait sortir un document.
+    fonction interne marquer(soi, sorti):
+        soi.sorti = sorti
+
+
+classe Livre hérite de Document:
+    attribut constant auteur: texte
+
+    constructeur(soi, code, titre, auteur):
+        parent().constructeur(code, titre)
+        soi.auteur = auteur
+
+    fonction durée(soi):
+        renvoyer DURÉE
+
+    fonction décrire(soi):
+        renvoyer f"{parent().décrire()}, de {soi.auteur}"
+
+
+classe Revue hérite de Document:
+    fonction durée(soi):
+        renvoyer 7
+
+
+# Un dictionnaire se consulte, et ne sort jamais.
+classe Usuel hérite de Livre:
+    fonction peut_sortir(soi):
+        renvoyer faux
+
+
+classe Membre:
+    attribut constant nom: texte
+    attribut privé emprunts = []
+
+    constructeur(soi, nom):
+        soi.nom = nom
+
+    propriété nombre(soi):
+        renvoyer longueur(soi.emprunts)
+
+    propriété titres(soi):
+        renvoyer [e.document.titre pour chaque e dans soi.emprunts]
+
+    fonction interne recevoir(soi, emprunt):
+        si soi.nombre >= MAXIMUM:
+            échouer(ErreurPrêt(f"{soi.nom} a déjà {MAXIMUM} documents"))
+        soi.emprunts.ajouter(emprunt)
+
+    fonction interne rendre(soi, emprunt):
+        soi.emprunts = [e pour chaque e dans soi.emprunts si non e est emprunt]
+
+
+classe finale Emprunt:
+    attribut constant document
+    attribut constant membre
+    attribut constant échéance: entier
+
+    constructeur(soi, document, membre, jour):
+        soi.document = document
+        soi.membre = membre
+        soi.échéance = jour + document.durée()
+
+    fonction retard(soi, jour):
+        renvoyer maximum(0, jour - soi.échéance)
+
+
+classe Bibliothèque:
+    attribut constant nom: texte
+    attribut privé documents = {}
+    attribut privé membres = {}
+    attribut privé emprunts = {}
+
+    constructeur(soi, nom):
+        soi.nom = nom
+
+    fonction ajouter(soi, document):
+        exige document est un Document
+        si document.code dans soi.documents:
+            échouer(ErreurPrêt(f"le code {document.code} est déjà pris"))
+        soi.documents[document.code] = document
+
+    fonction inscrire(soi, nom):
+        si nom pas dans soi.membres:
+            soi.membres[nom] = Membre(nom)
+        renvoyer soi.membres[nom]
+
+    fonction prêter(soi, code, nom, jour):
+        document = soi.trouver(code)
+        si nom pas dans soi.membres:
+            échouer(ErreurPrêt(f"{nom} n'est pas inscrit"))
+        si non document.peut_sortir():
+            échouer(ErreurPrêt(f"« {document.titre} » ne peut pas sortir"))
+        emprunt = Emprunt(document, soi.membres[nom], jour)
+        emprunt.membre.recevoir(emprunt)
+        document.marquer(vrai)
+        soi.emprunts[code] = emprunt
+        renvoyer emprunt
+
+    # Renvoie le nombre de jours de retard.
+    fonction reprendre(soi, code, jour):
+        si code pas dans soi.emprunts:
+            échouer(ErreurPrêt(f"« {soi.trouver(code).titre} » n'est pas sorti"))
+        emprunt = soi.emprunts[code]
+        emprunt.membre.rendre(emprunt)
+        emprunt.document.marquer(faux)
+        supprimer soi.emprunts[code]
+        renvoyer emprunt.retard(jour)
+
+    fonction retardataires(soi, jour):
+        noms = [e.membre.nom pour chaque e dans soi.emprunts.valeurs() si e.retard(jour) > 0]
+        renvoyer trier(noms)
+
+    fonction catalogue(soi):
+        renvoyer [d.décrire() pour chaque d dans soi.documents.valeurs()]
+
+    fonction privée trouver(soi, code):
+        si code pas dans soi.documents:
+            échouer(ErreurPrêt(f"aucun document {code}"))
+        renvoyer soi.documents[code]

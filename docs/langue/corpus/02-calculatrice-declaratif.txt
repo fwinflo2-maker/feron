@@ -1,0 +1,6 @@
+règle calculer(a, "+", b) = a + b
+règle calculer(a, "-", b) = a - b
+règle calculer(a, "×", b) = a * b
+règle calculer(a, "÷", b) = a / b avec b != 0
+
+montrer calculer(6, "×", 7)

@@ -1,0 +1,6 @@
+fichier mouvements, séparé par ";"
+    compte : texte
+    montant : entier >= 0
+
+montrer somme(mouvements.montant)
+montrer mouvements.refusées

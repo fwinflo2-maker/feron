@@ -1,0 +1,8 @@
+données Produit
+    nom : texte non vide
+    prix : entier >= 0
+
+service /produits
+    GET : tous les Produit
+    GET /n : Produit n, sinon 404
+    POST : ajouter Produit, sinon 400

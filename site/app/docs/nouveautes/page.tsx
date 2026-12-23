@@ -13,6 +13,10 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <p className="note">
+        La <Link href="/docs/prochaine-version">version 0.5</Link> est en préparation. Elle ne se télécharge pas encore.
+      </p>
+
       <h2>Feron 0.4.0, décembre 2026</h2>
       <p>Feron explique ses résultats, et apporte ses propres modules et paquets. La syntaxe peut encore changer avant la version 1.</p>
       {VERSION_MAC !== VERSION && (

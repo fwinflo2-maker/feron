@@ -1,0 +1,9 @@
+fonction moyenne(notes):
+    exige notes, "il faut au moins une note"
+    renvoyer somme(notes) / longueur(notes)
+
+notes = [12, 15, 9]
+si moyenne(notes) >= 10:
+    afficher("admis")
+sinon:
+    afficher("ajourné")

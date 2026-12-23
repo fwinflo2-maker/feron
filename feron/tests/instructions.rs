@@ -186,7 +186,7 @@ fn appels_incorrects() {
 fn erreur_dans_une_fonction() {
     let source = "fonction f(x):\n    retourner 1 / x\nfonction g(x):\n    retourner f(x)\ng(0)";
     let e = echoue(source, Genre::Calcul, 2, "division par zéro");
-    let rendu = e.afficher(source, "essai.feron");
+    let rendu = e.afficher(source, "essai.fe");
     assert!(
         rendu.ends_with("dans f(), appelée à la ligne 4\n  = dans g(), appelée à la ligne 5"),
         "{rendu}"

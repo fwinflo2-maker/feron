@@ -1,4 +1,5 @@
-"""Exécute les programmes de python/essais et compare leur sortie.
+"""Exécute les programmes de python/essais, puis ceux des versions publiées,
+et compare leur sortie.
 
 Chaque programme se sert de vraies bibliothèques ; celles qui manquent font
 sauter les programmes qui les demandent, sauf avec --tout.
@@ -17,6 +18,7 @@ from pathlib import Path
 
 RACINE = Path(__file__).resolve().parent.parent
 ESSAIS = RACINE / "python" / "essais"
+ANCIENS = RACINE / "tests" / "anciens"
 FERON = Path(os.environ.get("FERON") or RACINE / "target" / "feron" / ("feron.exe" if os.name == "nt" else "feron"))
 
 
@@ -56,7 +58,10 @@ def presente(nom):
 def main():
     options = {a for a in sys.argv[1:] if a.startswith("--")}
     choisis = [a for a in sys.argv[1:] if not a.startswith("--")]
-    programmes = [p for p in sorted(ESSAIS.glob("*.feron")) if not choisis or p.stem in choisis]
+    programmes = sorted(ESSAIS.glob("*.fe"))
+    if "--ecrire" not in options:  # ceux-là ne changent jamais
+        programmes += sorted(ANCIENS.glob("*/python/*.feron"))
+    programmes = [p for p in programmes if not choisis or p.stem in choisis]
     a_faire, echecs = [], 0
     for p in programmes:
         absentes = manquantes(p)

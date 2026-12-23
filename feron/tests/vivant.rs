@@ -148,7 +148,7 @@ fn toujours_reste_vivant_d_un_module_a_l_autre() {
     let dossier = Path::new(env!("CARGO_TARGET_TMPDIR")).join("vivant");
     fs::create_dir_all(&dossier).unwrap();
     fs::write(
-        dossier.join("boutique.feron"),
+        dossier.join("boutique.fe"),
         "prix = [1, 2]\ntoujours total = somme(prix)\n",
     )
     .unwrap();
@@ -163,7 +163,7 @@ fn toujours_reste_vivant_d_un_module_a_l_autre() {
     let sortie = String::from_utf8(sortie.octets()).unwrap();
     assert!(sortie.starts_with("13 13\nrefusé\n"), "{sortie}");
     assert!(
-        sortie.contains("total vaut 13, boutique.feron, ligne 2 : toujours"),
+        sortie.contains("total vaut 13, boutique.fe, ligne 2 : toujours"),
         "{sortie}"
     );
 }

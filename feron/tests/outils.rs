@@ -113,7 +113,7 @@ fn tous_les_programmes_se_mettent_en_page() {
             let chemin = entree.path();
             if chemin.is_dir() {
                 visiter(&chemin, vus);
-            } else if chemin.extension().is_some_and(|x| x == "feron") {
+            } else if chemin.extension().is_some_and(|x| x == "fe") {
                 let source = fs::read_to_string(&chemin).unwrap();
                 let une = formater(&source).unwrap_or_else(|e| {
                     panic!("{}", e.afficher(&source, &chemin.display().to_string()))
@@ -133,16 +133,13 @@ fn tous_les_programmes_se_mettent_en_page() {
 
 #[test]
 fn commande_formater() {
-    let ici = dossier(
-        "formater",
-        &[("a.feron", "x=1\n"), ("sous/b.feron", "y = 2\n")],
-    );
+    let ici = dossier("formater", &[("a.fe", "x=1\n"), ("sous/b.fe", "y = 2\n")]);
     let (code, texte, _) = feron(&ici, &["formater", "--vérifier"]);
     assert_eq!(code, 1);
-    assert!(texte.contains("a.feron : à mettre en page"), "{texte}");
-    assert_eq!(fs::read_to_string(ici.join("a.feron")).unwrap(), "x=1\n");
+    assert!(texte.contains("a.fe : à mettre en page"), "{texte}");
+    assert_eq!(fs::read_to_string(ici.join("a.fe")).unwrap(), "x=1\n");
     assert_eq!(feron(&ici, &["formater"]).0, 0);
-    assert_eq!(fs::read_to_string(ici.join("a.feron")).unwrap(), "x = 1\n");
+    assert_eq!(fs::read_to_string(ici.join("a.fe")).unwrap(), "x = 1\n");
     assert_eq!(
         fs::read_dir(&ici).unwrap().count(),
         2,
@@ -150,11 +147,11 @@ fn commande_formater() {
     );
     assert_eq!(feron(&ici, &["formater", "--vérifier"]).0, 0);
     // Un programme illisible n'est pas touché.
-    fs::write(ici.join("c.feron"), "si x\n").unwrap();
-    fs::write(ici.join("c.feron"), "x = \"\n").unwrap();
+    fs::write(ici.join("c.fe"), "si x\n").unwrap();
+    fs::write(ici.join("c.fe"), "x = \"\n").unwrap();
     let (code, _, erreur) = feron(&ici, &["formater"]);
     assert_eq!(code, 1, "{erreur}");
-    assert_eq!(fs::read_to_string(ici.join("c.feron")).unwrap(), "x = \"\n");
+    assert_eq!(fs::read_to_string(ici.join("c.fe")).unwrap(), "x = \"\n");
 }
 
 #[test]
@@ -162,9 +159,9 @@ fn commande_tester() {
     let ici = dossier(
         "tester",
         &[
-            ("panier.feron", "fonction total(prix):\n    retourner somme(prix)\n"),
+            ("panier.fe", "fonction total(prix):\n    retourner somme(prix)\n"),
             (
-                "test_panier.feron",
+                "test_panier.fe",
                 "depuis panier importer total\nimporter attentes\n\n\n\
                  fonction test_total():\n    attentes.égal(total([1, 2]), 3)\n\n\n\
                  fonction test_faux():\n    afficher(\"trace\")\n    attentes.égal(total([1]), 2, \"un article\")\n\n\n\
@@ -180,7 +177,7 @@ fn commande_tester() {
         "réussi test_erreur",
         "ÉCHEC  test_faux",
         "un article (attendu : 2, obtenu : 1)",
-        "--> test_panier.feron, ligne 11",
+        "--> test_panier.fe, ligne 11",
         "| trace",
         "2 tests réussis, 1 échec",
     ] {
@@ -197,11 +194,11 @@ fn un_fichier_de_tests_bloque_ou_interrompu() {
         "bloque",
         &[
             (
-                "test_a.feron",
+                "test_a.fe",
                 "fonction test_sans_fin():\n    tant que vrai:\n        rien\n",
             ),
-            ("test_b.feron", "x = 1 / 0\n"),
-            ("test_c.feron", "fonction test_bien():\n    rien\n"),
+            ("test_b.fe", "x = 1 / 0\n"),
+            ("test_c.fe", "fonction test_bien():\n    rien\n"),
         ],
     );
     let (code, texte, _) = feron(&ici, &["tester", "--délai", "2"]);
@@ -219,20 +216,20 @@ fn contrats() {
     let ici = dossier(
         "contrats",
         &[
-            ("juste.feron", source),
-            ("entree.feron", &format!("{source}racine(-4)\n")),
-            ("sortie.feron", &format!("{source}racine(7)\n")),
+            ("juste.fe", source),
+            ("entree.fe", &format!("{source}racine(-4)\n")),
+            ("sortie.fe", &format!("{source}racine(7)\n")),
             (
-                "attrape.feron",
+                "attrape.fe",
                 &format!("{source}essayer:\n    racine(-1)\nsauf ErreurContrat comme e:\n    afficher(\"refusé :\", e)\n"),
             ),
-            ("mot.feron", "exige = 2\ngarantit = 3\nafficher(exige + garantit)\n"),
-            ("place.feron", "si vrai:\n    garantit vrai\n"),
+            ("mot.fe", "exige = 2\ngarantit = 3\nafficher(exige + garantit)\n"),
+            ("place.fe", "si vrai:\n    garantit vrai\n"),
         ],
     );
-    assert_eq!(feron(&ici, &["juste.feron"]).1, "3\n");
-    assert_eq!(feron(&ici, &["mot.feron"]).1, "5\n");
-    let (code, _, erreur) = feron(&ici, &["entree.feron"]);
+    assert_eq!(feron(&ici, &["juste.fe"]).1, "3\n");
+    assert_eq!(feron(&ici, &["mot.fe"]).1, "5\n");
+    let (code, _, erreur) = feron(&ici, &["entree.fe"]);
     assert_eq!(code, 1);
     for extrait in [
         "Contrat rompu : n doit être positif",
@@ -241,20 +238,20 @@ fn contrats() {
     ] {
         assert!(erreur.contains(extrait), "{erreur}");
     }
-    let erreur = feron(&ici, &["sortie.feron"]).2;
+    let erreur = feron(&ici, &["sortie.fe"]).2;
     assert!(
         erreur.contains("racine() ne tient pas sa garantie"),
         "{erreur}"
     );
     assert!(erreur.contains("résultat = 9, n = 7"), "{erreur}");
-    assert!(feron(&ici, &["attrape.feron"])
+    assert!(feron(&ici, &["attrape.fe"])
         .1
         .contains("refusé : n doit être positif"));
-    assert!(feron(&ici, &["place.feron"])
+    assert!(feron(&ici, &["place.fe"])
         .2
         .contains("directement dans le corps d'une fonction"));
     // Les contrats se désactivent sans toucher au programme.
-    let sortie = commande(&ici, &["sortie.feron"])
+    let sortie = commande(&ici, &["sortie.fe"])
         .env("FERON_CONTRATS", "0")
         .output()
         .unwrap();
@@ -267,21 +264,21 @@ fn mode_isole_et_budget() {
         "isole",
         &[
             (
-                "lire.feron",
+                "lire.fe",
                 "importer fichiers\nafficher(fichiers.lire(\"secret.txt\"))\n",
             ),
-            ("python.feron", "importer os\n"),
-            ("ouvrir.feron", "ouvrir(\"secret.txt\")\n"),
+            ("python.fe", "importer os\n"),
+            ("ouvrir.fe", "ouvrir(\"secret.txt\")\n"),
             (
-                "calcul.feron",
+                "calcul.fe",
                 "importer outil\nimporter maths\nafficher(outil.deux(), maths.pgcd(4, 6))\n",
             ),
-            ("outil.feron", "fonction deux():\n    retourner 2\n"),
-            ("boucle.feron", "tant que vrai:\n    rien\n"),
+            ("outil.fe", "fonction deux():\n    retourner 2\n"),
+            ("boucle.fe", "tant que vrai:\n    rien\n"),
             ("secret.txt", "caché"),
         ],
     );
-    for programme in ["lire.feron", "python.feron", "ouvrir.feron"] {
+    for programme in ["lire.fe", "python.fe", "ouvrir.fe"] {
         let (code, sortie, erreur) = feron(&ici, &["--isolé", programme]);
         assert_eq!((code, sortie.as_str()), (1, ""), "{programme}");
         assert!(
@@ -289,19 +286,19 @@ fn mode_isole_et_budget() {
             "{programme} {erreur}"
         );
     }
-    assert_eq!(feron(&ici, &["lire.feron"]).1, "caché\n");
-    assert_eq!(feron(&ici, &["--isolé", "calcul.feron"]).1, "2 2\n");
-    let (code, _, erreur) = feron(&ici, &["--tours", "5000", "boucle.feron"]);
+    assert_eq!(feron(&ici, &["lire.fe"]).1, "caché\n");
+    assert_eq!(feron(&ici, &["--isolé", "calcul.fe"]).1, "2 2\n");
+    let (code, _, erreur) = feron(&ici, &["--tours", "5000", "boucle.fe"]);
     // Le même code que Ctrl+C : aucun « sauf » ne rattrape cet arrêt.
     assert_eq!(code, 130, "{erreur}");
-    assert_eq!(feron(&ici, &["--tours", "beaucoup", "boucle.feron"]).0, 2);
+    assert_eq!(feron(&ici, &["--tours", "beaucoup", "boucle.fe"]).0, 2);
 }
 
 #[test]
 fn enregistrer_puis_rejouer() {
     let programme = "importer hasard\nimporter dates\nnom = demander(\"nom ? \")\nafficher(nom, hasard.nombre(1, 1000000000), dates.secondes())\n";
-    let ici = dossier("rejeu", &[("jeu.feron", programme)]);
-    let mut enfant = commande(&ici, &["--enregistrer", "journal.txt", "jeu.feron"])
+    let ici = dossier("rejeu", &[("jeu.fe", programme)]);
+    let mut enfant = commande(&ici, &["--enregistrer", "journal.txt", "jeu.fe"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -310,11 +307,11 @@ fn enregistrer_puis_rejouer() {
     std::io::Write::write_all(&mut enfant.stdin.take().unwrap(), "Awa\n".as_bytes()).unwrap();
     let (code, premiere, _) = issue(enfant.wait_with_output().unwrap());
     assert_eq!(code, 0);
-    let (code, seconde, erreur) = feron(&ici, &["--rejouer", "journal.txt", "jeu.feron"]);
+    let (code, seconde, erreur) = feron(&ici, &["--rejouer", "journal.txt", "jeu.fe"]);
     assert_eq!((code, &seconde), (0, &premiere), "{erreur}");
     assert!(seconde.contains("Awa"), "{seconde}");
-    fs::write(ici.join("jeu.feron"), format!("{programme}\n")).unwrap();
-    let (code, _, erreur) = feron(&ici, &["--rejouer", "journal.txt", "jeu.feron"]);
+    fs::write(ici.join("jeu.fe"), format!("{programme}\n")).unwrap();
+    let (code, _, erreur) = feron(&ici, &["--rejouer", "journal.txt", "jeu.fe"]);
     assert_eq!(code, 1);
     assert!(erreur.contains("a changé"), "{erreur}");
 }
@@ -325,20 +322,20 @@ fn types_ecrits() {
         "types",
         &[
             (
-                "faux.feron",
+                "faux.fe",
                 "fonction doubler(n: entier) -> entier:\n    retourner n * 2\n\n\n\
                  fonction nom() -> texte:\n    retourner 3\n\n\n\
                  age: entier = \"douze\"\ndoubler(\"deux\")\ndoubler(n=nom())\n",
             ),
             (
-                "juste.feron",
+                "juste.fe",
                 "fonction f(n: décimal, t: texte = rien, *r) -> liste:\n    retourner [n, t]\n\n\n\
                  f(1)\nf(2, \"a\", 3)\nf(1, t=rien)\nx: entier = longueur(\"a\") + 1\ny: Inconnu = 1\nf(x)\n",
             ),
         ],
     );
-    assert_eq!(feron(&ici, &["verifier", "faux.feron"]).0, 0);
-    let (code, _, erreur) = feron(&ici, &["verifier", "--types", "faux.feron"]);
+    assert_eq!(feron(&ici, &["verifier", "faux.fe"]).0, 0);
+    let (code, _, erreur) = feron(&ici, &["verifier", "--types", "faux.fe"]);
     assert_eq!(code, 1);
     for extrait in [
         "nom() annonce texte et renvoie entier",
@@ -348,7 +345,7 @@ fn types_ecrits() {
     ] {
         assert!(erreur.contains(extrait), "{extrait}\n{erreur}");
     }
-    let (_, _, erreur) = feron(&ici, &["verifier", "--types", "juste.feron"]);
+    let (_, _, erreur) = feron(&ici, &["verifier", "--types", "juste.fe"]);
     assert!(
         erreur.contains("« Inconnu »") || erreur.is_empty(),
         "{erreur}"
@@ -367,19 +364,19 @@ fn paquets_d_un_meme_depot() {
                 "nom = web\nversion = 1\ndépend = journal ../journal\n",
             ),
             (
-                "outils/lib/web/__init__.feron",
+                "outils/lib/web/__init__.fe",
                 "importer journal\nNOM = journal.NOM\n",
             ),
             (
                 "outils/lib/journal/paquet.txt",
                 "nom = journal\nversion = 1\n",
             ),
-            ("outils/lib/journal/__init__.feron", "NOM = \"journal\"\n"),
+            ("outils/lib/journal/__init__.fe", "NOM = \"journal\"\n"),
             (
                 "outils/fuite/paquet.txt",
                 "nom = fuite\nversion = 1\ndépend = projet ../../projet\n",
             ),
-            ("projet/essai.feron", "importer web\nafficher(web.NOM)\n"),
+            ("projet/essai.fe", "importer web\nafficher(web.NOM)\n"),
         ],
     );
     for arguments in [
@@ -405,7 +402,7 @@ fn paquets_d_un_meme_depot() {
     };
     let (code, _, erreur) = ajouter("lib/web");
     assert_eq!(code, 0, "{erreur}");
-    assert_eq!(feron(&projet, &["essai.feron"]).1, "journal\n");
+    assert_eq!(feron(&projet, &["essai.fe"]).1, "journal\n");
     assert!(ajouter("lib/absent").2.contains("n'a pas de dossier"));
     assert!(ajouter("../projet").2.contains("n'a pas de dossier"));
     assert!(ajouter("fuite").2.contains("hors de son dépôt"));
@@ -419,11 +416,11 @@ fn environnement_et_messages() {
                   afficher(programme.variable(\"FERON_ESSAI_ABSENTE\"), programme.variable(\"\", 3))\n\
                   afficher(programme.variable(\"PATH\") != rien)\n\
                   programme.signaler(\"attention\")\n";
-    let ici = dossier("environnement", &[("p.feron", source)]);
-    let (code, sortie, erreur) = feron(&ici, &["p.feron"]);
+    let ici = dossier("environnement", &[("p.fe", source)]);
+    let (code, sortie, erreur) = feron(&ici, &["p.fe"]);
     assert_eq!((code, sortie.as_str()), (0, "rien 3\nvrai\n"));
     assert_eq!(erreur, "attention\n");
-    let (code, _, erreur) = feron(&ici, &["--isolé", "p.feron"]);
+    let (code, _, erreur) = feron(&ici, &["--isolé", "p.fe"]);
     assert_eq!(code, 1);
     assert!(erreur.contains("mode isolé"), "{erreur}");
 }
@@ -435,11 +432,8 @@ fn verrou_des_paquets() {
         "verrou",
         &[
             ("base/paquet.txt", "nom = base\nversion = 1\n"),
-            ("base/__init__.feron", "VALEUR = 1\n"),
-            (
-                "projet/essai.feron",
-                "importer geo\nafficher(geo.valeur())\n",
-            ),
+            ("base/__init__.fe", "VALEUR = 1\n"),
+            ("projet/essai.fe", "importer geo\nafficher(geo.valeur())\n"),
         ],
     );
     let git = |depot: &str, arguments: &[&str]| {
@@ -465,22 +459,22 @@ fn verrou_des_paquets() {
     let description = format!("nom = geo\nversion = 1\ndépend = base {base}\n");
     fs::write(ici.join("geo/paquet.txt"), description).unwrap();
     let code = "importer base\nfonction valeur():\n    retourner base.VALEUR\n";
-    fs::write(ici.join("geo/__init__.feron"), code).unwrap();
+    fs::write(ici.join("geo/__init__.fe"), code).unwrap();
     let geo = deposer("geo");
 
     let projet = ici.join("projet");
     let (code, _, erreur) = feron(&projet, &["paquet", "ajouter", &geo]);
     assert_eq!(code, 0, "{erreur}");
-    assert_eq!(feron(&projet, &["essai.feron"]).1, "1\n");
+    assert_eq!(feron(&projet, &["essai.fe"]).1, "1\n");
 
-    fs::write(ici.join("base/__init__.feron"), "VALEUR = 2\n").unwrap();
+    fs::write(ici.join("base/__init__.fe"), "VALEUR = 2\n").unwrap();
     git("base", &["commit", "--quiet", "-am", "nouvelle version"]);
     fs::remove_dir_all(projet.join("paquets")).unwrap();
     feron(&projet, &["installer"]);
-    assert_eq!(feron(&projet, &["essai.feron"]).1, "1\n");
+    assert_eq!(feron(&projet, &["essai.fe"]).1, "1\n");
     fs::remove_file(projet.join("paquets.verrou")).unwrap();
     feron(&projet, &["installer"]);
-    assert_eq!(feron(&projet, &["essai.feron"]).1, "2\n");
+    assert_eq!(feron(&projet, &["essai.fe"]).1, "2\n");
 }
 
 #[test]
@@ -497,4 +491,77 @@ fn diagnostic() {
         0,
         "rien ne doit être créé"
     );
+}
+
+/// Trouvé par `robustesse.rs` : le commentaire partait à la marge.
+#[test]
+fn commentaire_plus_a_droite_que_son_bloc() {
+    devient(
+        "fonction f():\n    # note\n  x = 1\n  retourner x\n",
+        "fonction f():\n    # note\n    x = 1\n    retourner x\n",
+    );
+    // Après le bloc, il y reste.
+    devient(
+        "si vrai:\n  x = 1\n    # fin\ny = 2\n",
+        "si vrai:\n    x = 1\n    # fin\ny = 2\n",
+    );
+}
+
+#[test]
+fn types_verifies_pendant_l_execution() {
+    let source = "\
+fonction total(prix: dictionnaire[texte, décimal], remise: entier = rien) -> décimal:
+    retourner somme(prix.valeurs()) si remise est rien sinon \"gratuit\"
+afficher(total({\"a\": 1, \"b\": 2.5}))
+";
+    for (suite, dit) in [
+        ("total({\"a\": \"x\"})\n", "prix"),
+        ("total({}, 3)\n", "total"),
+        ("x: liste[entier] = [1, \"z\"]\n", "x"),
+    ] {
+        let ici = dossier("types_execution", &[("p.fe", &format!("{source}{suite}"))]);
+        let (code, sortie, erreur) = feron(&ici, &["--types", "p.fe"]);
+        assert_eq!((code, sortie.as_str()), (1, "3.5\n"), "{erreur}");
+        assert!(
+            erreur.contains("Erreur de type") && erreur.contains(dit),
+            "{erreur}"
+        );
+    }
+}
+
+#[test]
+fn le_profileur_compte_les_appels() {
+    let source = "fonction petit(n):\n    renvoyer n + 1\nfonction grand():\n    renvoyer somme([petit(i) pour i dans intervalle(50)])\nafficher(grand())\n";
+    let ici = dossier("profil", &[("p.fe", source)]);
+    let (code, sortie, erreur) = feron(&ici, &["profiler", "p.fe"]);
+    let tout = format!("{sortie}{erreur}");
+    assert_eq!(code, 0, "{tout}");
+    assert!(tout.contains("1275"), "{tout}");
+    let ligne = tout.lines().find(|l| l.contains("petit")).unwrap();
+    assert!(ligne.split_whitespace().any(|m| m == "50"), "{tout}");
+    assert!(tout.contains("grand"), "{tout}");
+}
+
+/// `feron suivre` ne finit pas : l'essai l'arrête.
+#[test]
+fn suivre_relance_apres_une_modification() {
+    let ici = dossier("suivre", &[("p.fe", "afficher(\"version 1\")\n")]);
+    let journal = ici.join("sortie.txt");
+    let mut enfant = commande(&ici, &["suivre", "p.fe"])
+        .stdout(fs::File::create(&journal).unwrap())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let attendre = |texte: &str| {
+        (0..150).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            lue(&fs::read(&journal).unwrap()).contains(texte)
+        })
+    };
+    let un = attendre("version 1");
+    fs::write(ici.join("p.fe"), "afficher(\"version 22\")\n").unwrap();
+    let deux = attendre("version 22");
+    enfant.kill().unwrap();
+    enfant.wait().unwrap();
+    assert!(un && deux, "{}", lue(&fs::read(&journal).unwrap()));
 }

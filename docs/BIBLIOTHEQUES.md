@@ -5,8 +5,8 @@
 | Niveau | Contenu | Où | Règle d'entrée |
 | --- | --- | --- | --- |
 | A. Cœur | syntaxe, types, erreurs | `feron/src` | la sémantique en dépend |
-| B. Modules fournis | `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
-| C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `client_http` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
+| B. Modules fournis | `fichiers`, `chemins`, `données`, `dates`, `textes`, `ensembles`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `écran` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
+| C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `client_http`, `canaux`, `fenetres` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
 | D. Cadres officiels | `web` ; `commandes` joue ce rôle pour le terminal | `bibliotheques/` | réunit des bibliothèques C, chacune restant utilisable seule |
 | E. Communauté | vos paquets | n'importe quel dépôt Git | aucune : pas d'accord à demander |
 
@@ -19,6 +19,8 @@ flowchart LR
     commandes --> validation
     base --> sqlite["sqlite3 (Python)"]
     client_http --> http["http.client, ssl (Python)"]
+    canaux --> socket["socket, http.server (Python)"]
+    fenetres --> tk["tkinter (Python)"]
     web --> wsgi["wsgiref (Python)"]
 ```
 
@@ -28,16 +30,18 @@ Aucune bibliothèque officielle ne télécharge autre chose.
 ## État
 
 Toutes sont **expérimentales** : en version 0.1, employées par une seule
-application, non publiées. Elles demandent la prochaine version de Feron.
+application. Elles demandent Feron 0.5.0 ou plus.
 
 | Bibliothèque | Fait | Ne fait pas |
 | --- | --- | --- |
-| `validation` | textes, nombres, dates, choix, listes, objets imbriqués, règles entre champs, toutes les fautes d'un coup | expressions régulières ; adresses de courriel internationales |
+| `validation` | textes, nombres, dates, choix, listes, objets imbriqués, règles entre champs, toutes les fautes d'un coup | adresses de courriel internationales |
 | `journal` | niveaux, détails nommés, contexte, texte ou JSON, rotation, secrets masqués | plusieurs programmes sur un même fichier ; masquer un secret écrit dans le message lui-même |
 | `commandes` | sous-commandes, options, variables d'environnement, aide, codes de sortie | complétion du terminal, commandes imbriquées |
 | `base` | SQLite : valeurs à part, transactions, migrations | PostgreSQL, MariaDB, réserve de connexions, ORM |
-| `client_http` | JSON, délais, tailles, redirections, certificats, connexion gardée | HTTP/2, WebSocket, serveur mandataire, lecture au fil de l'eau, asynchrone |
-| `web` | routes, corps vérifié, enveloppes, jeton, erreurs, journal, essais sans réseau | sessions, comptes, fichiers statiques, WebSocket, HTTPS |
+| `client_http` | JSON, délais, tailles, redirections, certificats, connexion gardée | HTTP/2, serveur mandataire, lecture au fil de l'eau, asynchrone |
+| `canaux` | WebSocket, client et serveur : textes, octets, sondes, origines, limites | compression, sous-protocoles, grand nombre de canaux (un fil chacun, 100 par défaut) |
+| `fenetres` | champs, choix, listes, boutons, erreurs montrées | menus, images, mise en page libre, aspect du système sous Linux |
+| `web` | routes, corps vérifié, enveloppes, jeton, erreurs, journal, essais sans réseau | sessions, comptes, fichiers statiques, HTTPS |
 
 ## Conventions
 
@@ -82,16 +86,17 @@ La 1 et la 2 sont en bonne voie ; la 3 et la 4 ne sont pas commencées.
 
 | Domaine | Aujourd'hui | Priorité |
 | --- | --- | --- |
-| Texte | recherche, remplacement, découpage, casse Unicode | normalisation (`é` en un ou deux caractères), puis expressions régulières ; en attendant, `unicodedata` et `re` de Python |
-| Collections | listes, tuples, dictionnaires ordonnés | ensembles ; en attendant, un dictionnaire |
-| Dates | jours, mois, comparaisons | date avec heure, durées, fuseaux |
-| Fichiers | texte, dossiers, copie, remplacement sûr | chemins portables, octets, dates de modification |
-| Maths | usuelles | moyenne, médiane, écart type |
+| Texte | recherche, remplacement, découpage, casse Unicode, expressions régulières (`motifs`), accents et tri à la française (`textes`) | règles de tri d'autres langues |
+| Collections | listes, tuples, dictionnaires ordonnés, `ensembles` | files, tas |
+| Dates | jours, mois, moments, durées, heure locale et universelle | fuseaux horaires |
+| Fichiers | texte, dossiers, parcours, copie, remplacement sûr, date de modification, `chemins` | octets |
+| Maths | usuelles, moyenne, médiane, écart type | corrélation, quartiles |
 | Tests | attentes, résultats, délai | tests de propriétés, préparation commune |
 
 ## Études
 
-**PostgreSQL et MariaDB.** Pas maintenant : il faudrait un pilote Python à installer.
+**PostgreSQL et MariaDB.** Pas maintenant : il faudrait un pilote Python à installer,
+et un serveur pour l'essayer dans l'intégration continue.
 Si le besoin vient, une bibliothèque par base avec les mêmes verbes que `base`
 (`lire`, `exécuter`, `transaction`), plutôt qu'une couche qui cache les différences.
 
@@ -109,8 +114,7 @@ la page. Un cadre d'interface en Feron n'aurait d'intérêt qu'avec cet accès :
 | Page web locale servie par `web` | rien à installer, mêmes outils que le web | pas une vraie fenêtre |
 | Moteur graphique propre à Feron | contrôle | des années de travail : écarté |
 
-Conseil : Tkinter pour un petit outil, une page locale pour des données. Aucun
-composant officiel tant qu'une application réelle n'en montre pas le besoin.
+Choix : `fenetres`, sur Tkinter, pour un petit outil ; une page locale pour des données.
 
 **Tâches asynchrones.** `asynchrone` et `attendre` s'appuient sur `asyncio`, qui a déjà
 l'annulation, les délais et la coordination. Une bibliothèque de plus ne ferait que

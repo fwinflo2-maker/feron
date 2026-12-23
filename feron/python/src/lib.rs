@@ -11,6 +11,12 @@ mod outils;
 mod pile;
 mod pont;
 
+/// Le même que celui de la commande : un programme peut employer Python et
+/// ouvrir une fenêtre.
+#[cfg(feature = "bureau")]
+#[path = "../../src/bureau.rs"]
+mod bureau;
+
 use conversion::{appeler as appeler_valeur, vers_python, Opaque};
 use feron::commande;
 use feron::valeurs::Valeur;
@@ -83,6 +89,8 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
             })
         }),
         arguments: arguments.get(1..).unwrap_or_default().to_vec(),
+        #[cfg(feature = "bureau")]
+        bureau: Some(Rc::new(bureau::Ecran::default())),
         ..Contexte::nouveau(std::io::sink())
     };
     let ici = std::env::current_dir().ok();

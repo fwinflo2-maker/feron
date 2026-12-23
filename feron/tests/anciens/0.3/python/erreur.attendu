@@ -1,0 +1,8 @@
+Erreur de valeur : Singular matrix
+  --> erreur.feron, ligne 5, colonne 25
+  |
+5 |     retourner np.linalg.inv(x)
+  |                         ^^^
+  = python : numpy.linalg.LinAlgError
+  = dans calculer(), appelée à la ligne 7
+[code 1]

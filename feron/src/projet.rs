@@ -43,11 +43,11 @@ pub fn nouveau(nom: &str) -> i32 {
         .file_name()
         .map_or(nom.into(), |n| n.to_string_lossy().into_owned());
     let presentation = format!(
-        "# {titre}\n\nProjet écrit en Feron.\n\n```\nferon installer\nferon principal.feron\n```\n"
+        "# {titre}\n\nProjet écrit en Feron.\n\n```\nferon installer\nferon principal.fe\n```\n"
     );
     let ecrire = || -> io::Result<()> {
         fs::create_dir_all(dossier)?;
-        fs::write(dossier.join("principal.feron"), PRINCIPAL)?;
+        fs::write(dossier.join("principal.fe"), PRINCIPAL)?;
         fs::write(dossier.join(DEPENDANCES), "")?;
         fs::write(dossier.join("LISEZMOI.md"), presentation)?;
         fs::write(dossier.join(".gitignore"), ".venv/\n__pycache__/\n")
@@ -59,7 +59,7 @@ pub fn nouveau(nom: &str) -> i32 {
     }
     dire!("Projet « {titre} » créé. Pour l'exécuter :");
     dire!("  cd {}", entre_guillemets(nom));
-    dire!("  feron principal.feron");
+    dire!("  feron principal.fe");
     SUCCES
 }
 
@@ -321,10 +321,19 @@ pub fn installation() -> i32 {
                     Some(pont) => {
                         let essai = python::preparer(&p, &pont, &["-c", "importer json"]).output();
                         match essai {
-                            Ok(s) if s.status.success() => noter(
-                                Some(true),
-                                "le pont se charge : les bibliothèques Python s'importent".into(),
-                            ),
+                            Ok(s) if s.status.success() => {
+                                noter(
+                                    Some(true),
+                                    "le pont se charge : les bibliothèques Python s'importent"
+                                        .into(),
+                                );
+                                if manque_visual_cpp(&pont) {
+                                    noter(
+                                        None,
+                                        "« msvcp140_1.dll » est absente : TensorFlow et quelques autres ne se chargeront pas\ninstallez Microsoft Visual C++ Redistributable, ou Feron avec son installateur, qui la fournit".into(),
+                                    );
+                                }
+                            }
                             Ok(s) => noter(
                                 Some(false),
                                 format!(
@@ -365,6 +374,17 @@ pub fn installation() -> i32 {
         1 => signaler("1 faute à corriger."),
         n => signaler(&format!("{n} fautes à corriger.")),
     }
+}
+
+/// Vrai si le composant de Microsoft que demandent certaines bibliothèques n'est
+/// ni à côté du pont, où l'installateur le place, ni dans Windows.
+fn manque_visual_cpp(pont: &Path) -> bool {
+    let systeme = std::env::var_os("SystemRoot").map(|r| Path::new(&r).join("System32"));
+    cfg!(windows)
+        && ![pont.parent().map(Path::to_path_buf), systeme]
+            .iter()
+            .flatten()
+            .any(|d| d.join("msvcp140_1.dll").is_file())
 }
 
 pub fn sans_pont() -> String {

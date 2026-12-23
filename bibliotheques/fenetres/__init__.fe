@@ -1,0 +1,196 @@
+# Petites fenêtres de bureau : un formulaire, une liste, des boutons.
+#
+# S'appuie sur `tkinter`, livré avec Python ; certains Linux le rangent dans un
+# paquet à part, souvent nommé `python3-tk`. Les éléments se placent de haut en
+# bas, dans l'ordre où vous les ajoutez.
+
+importer tkinter
+depuis tkinter importer filedialog, messagebox, ttk
+
+
+# Pas d'écran, ou Tk absent.
+classe ErreurFenêtre(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+classe Fenêtre:
+    fonction __créer__(soi, titre):
+        essayer:
+            soi.tk = tkinter.Tk()
+        sauf tkinter.TclError comme e:
+            échouer(ErreurFenêtre(f"impossible d'ouvrir une fenêtre : {e}"))
+        soi.titre = titre
+        soi.tk.title(titre)
+        soi.tk.protocol("WM_DELETE_WINDOW", fonction(): soi.fermer())
+        soi.ouverte = vrai
+        soi.panne = rien
+        soi.rang = 0
+        soi.cadre = ttk.Frame(soi.tk, padding=16)
+        soi.cadre.pack(fill="both", expand=vrai)
+        soi.cadre.columnconfigure(1, weight=1)
+
+    # Un texte affiché, à remplacer avec `changer`.
+    fonction étiquette(soi, écrit=""):
+        variable = tkinter.StringVar(value=écrit)
+        soi.placer(ttk.Label(soi.cadre, textvariable=variable, wraplength=420), rien)
+        retourner Élément(variable)
+
+    # Une ligne à remplir. `secret` cache ce qui est tapé.
+    fonction champ(soi, nom, valeur="", secret=faux):
+        variable = tkinter.StringVar(value=valeur)
+        dessin = ttk.Entry(soi.cadre, textvariable=variable, width=36, show="•" si secret sinon "")
+        soi.placer(dessin, nom)
+        retourner Élément(variable, dessin)
+
+    # Un choix parmi des textes. Le premier est pris d'avance.
+    fonction choix(soi, nom, possibles):
+        si non possibles:
+            échouer(ErreurValeur(f"« {nom} » n'a rien à proposer"))
+        variable = tkinter.StringVar(value=possibles[0])
+        dessin = ttk.Combobox(soi.cadre, textvariable=variable, values=possibles, state="readonly")
+        soi.placer(dessin, nom)
+        retourner Élément(variable, dessin)
+
+    # Une case à cocher. Sa `valeur` est vraie ou fausse.
+    fonction case(soi, nom, cochée=faux):
+        variable = tkinter.BooleanVar(value=cochée)
+        dessin = ttk.Checkbutton(soi.cadre, text=nom, variable=variable)
+        soi.placer(dessin, rien)
+        retourner Élément(variable, dessin)
+
+    # Une liste de textes, avec sa barre de défilement.
+    fonction liste_de(soi, éléments=(), hauteur=8):
+        cadre = ttk.Frame(soi.cadre)
+        dessin = tkinter.Listbox(cadre, height=hauteur, exportselection=faux, activestyle="none")
+        barre = ttk.Scrollbar(cadre, command=dessin.yview)
+        dessin.configure(yscrollcommand=barre.set)
+        barre.pack(side="right", fill="y")
+        dessin.pack(side="left", fill="both", expand=vrai)
+        soi.cadre.rowconfigure(soi.rang, weight=1)
+        soi.placer(cadre, rien)
+        retourner Liste(dessin, éléments)
+
+    # `action` est appelée sans valeur. Entrée fait comme le bouton `principal`.
+    fonction bouton(soi, nom, action, principal=faux):
+        protégée = fonction(*reste): soi.protéger(action)
+        dessin = ttk.Button(soi.cadre, text=nom, command=protégée)
+        soi.placer(dessin, rien)
+        # Le clavier seul doit suffire : Entrée agit sur le bouton choisi.
+        dessin.bind("<Return>", protégée)
+        si principal:
+            soi.tk.bind("<Return>", fonction(é): rien si est_un(é.widget, ttk.Button) sinon protégée())
+        retourner Bouton(dessin)
+
+    # Appelle `action` toutes les `secondes`, tant que la fenêtre est ouverte.
+    fonction répéter(soi, secondes, action):
+        fonction encore():
+            soi.protéger(action)
+            si soi.ouverte:
+                soi.tk.after(entier(secondes * 1000), encore)
+        soi.tk.after(entier(secondes * 1000), encore)
+
+    fonction informer(soi, message):
+        messagebox.showinfo(soi.titre, message, parent=soi.tk)
+
+    # Vrai si la personne accepte.
+    fonction confirmer(soi, question):
+        retourner messagebox.askyesno(soi.titre, question, parent=soi.tk)
+
+    # Un fichier existant choisi par la personne, ou `rien`.
+    fonction choisir_fichier(soi):
+        retourner filedialog.askopenfilename(parent=soi.tk) ou rien
+
+    # Montre la fenêtre et attend qu'elle se ferme.
+    fonction ouvrir_fenêtre(soi):
+        si soi.ouverte:
+            soi.tk.mainloop()
+        si soi.panne != rien:
+            échouer(soi.panne)
+
+    fonction fermer(soi):
+        si soi.ouverte:
+            soi.ouverte = faux
+            # Sans `quit`, Tk attendrait que toutes les fenêtres soient fermées.
+            soi.tk.quit()
+            soi.tk.destroy()
+
+    fonction placer(soi, dessin, nom):
+        si nom == rien:
+            dessin.grid(row=soi.rang, column=0, columnspan=2, sticky="nsew", pady=4)
+        sinon:
+            ttk.Label(soi.cadre, text=nom).grid(row=soi.rang, column=0, sticky="w", padx=(0, 12), pady=4)
+            dessin.grid(row=soi.rang, column=1, sticky="ew", pady=4)
+        soi.rang += 1
+
+    # Une donnée refusée ou un fichier absent s'affiche. Un défaut du programme
+    # ferme la fenêtre et ressort par `ouvrir_fenêtre`, avec sa trace : Tk, seul,
+    # l'écrirait dans un terminal que personne ne regarde.
+    fonction protéger(soi, action):
+        essayer:
+            action()
+        sauf (ErreurValeur, ErreurFichier) comme e:
+            soi.montrer_erreur(texte(e))
+        sauf Erreur comme e:
+            soi.panne = e
+            soi.fermer()
+
+    fonction montrer_erreur(soi, message):
+        messagebox.showerror(soi.titre, message, parent=soi.tk)
+
+
+# Ce que contient un élément se lit par `valeur` et se change par `changer`.
+classe Élément:
+    fonction __créer__(soi, variable, dessin=rien):
+        soi.variable = variable
+        soi.dessin = dessin
+
+    @propriété
+    fonction valeur(soi):
+        retourner soi.variable.get()
+
+    fonction changer(soi, valeur):
+        soi.variable.set(valeur)
+
+    # Place le curseur ici.
+    fonction viser(soi):
+        soi.dessin.focus_set()
+
+
+classe Liste:
+    fonction __créer__(soi, dessin, éléments):
+        soi.dessin = dessin
+        soi.changer(éléments)
+
+    # Position de la ligne choisie, ou `rien`.
+    @propriété
+    fonction position(soi):
+        choisies = soi.dessin.curselection()
+        retourner choisies[0] si longueur(choisies) > 0 sinon rien
+
+    # Texte de la ligne choisie, ou `rien`.
+    @propriété
+    fonction valeur(soi):
+        retourner rien si soi.position == rien sinon soi.dessin.get(soi.position)
+
+    # Remplace toutes les lignes.
+    fonction changer(soi, éléments):
+        soi.dessin.delete(0, "end")
+        pour é dans éléments:
+            soi.dessin.insert("end", texte(é))
+
+    fonction choisir(soi, position):
+        soi.dessin.selection_clear(0, "end")
+        soi.dessin.selection_set(position)
+
+
+classe Bouton:
+    fonction __créer__(soi, dessin):
+        soi.dessin = dessin
+
+    # Fait comme un clic, dans un test par exemple.
+    fonction appuyer(soi):
+        soi.dessin.invoke()
+
+    fonction activer(soi, actif=vrai):
+        soi.dessin.configure(state="normal" si actif sinon "disabled")

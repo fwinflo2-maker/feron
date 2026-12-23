@@ -1,0 +1,241 @@
+# Concepteur visuel : dessine une vue de Feron UI et l'écrit en Feron.
+#     feron concevoir accueil.fe
+
+importer écran
+importer fichiers
+importer programme
+depuis dessin importer MODÈLES, copier, créer, est_cadre, lire, nom_de, nouveau, parcourir, parent_de, rang_dans, écrire
+depuis écran importer Bouton, Carte, Case, Champ, Choix, Colonne, Composant, Curseur, Défilant, Ligne, Ressort, Séparateur, Texte, Titre, lancer, suivre
+
+# Réglages en nombre : nom de l'option, plus grande valeur.
+constante NOMBRES = [("espace", 48), ("intérieur", 64), ("grandir", 4)]
+
+
+# L'élément réel, sans contour ni geste.
+fonction montrer(nœud, dedans):
+    genre = nœud["genre"]
+    faire = {"Colonne": écran.Colonne, "Ligne": écran.Ligne, "Grille": écran.Grille, "Carte": écran.Carte, "Défilant": écran.Défilant}
+    options = nœud["options"].copier()
+    écrit = options.obtenir("écrit", "")
+    si "écrit" dans options:
+        options.retirer("écrit")
+    si genre dans faire:
+        si non dedans:
+            dedans = [Texte(f"{genre} vide : déposez un élément ici", couleur="discret", taille=13)]
+        renvoyer faire[genre](*dedans, **options)
+    si genre == "Titre":
+        renvoyer Titre(écrit, **options)
+    si genre == "Texte":
+        renvoyer Texte(écrit, **options)
+    si genre == "Bouton":
+        renvoyer Bouton(écrit, **options)
+    si genre == "Champ":
+        renvoyer Champ(écrit, "", **options)
+    si genre == "Case":
+        renvoyer Case(écrit, faux, **options)
+    si genre == "Curseur":
+        renvoyer Curseur(40, **options)
+    si genre == "Progression":
+        renvoyer écran.Progression(40, **options)
+    si genre == "Ressort":
+        renvoyer Ressort()
+    renvoyer Séparateur(**options)
+
+
+classe Concepteur hérite de Composant:
+    constructeur(soi, chemin):
+        soi.chemin = chemin
+        soi.message = ""
+        soi.faute = faux
+        soi.racine = nouveau()
+        soi.lisible = vrai
+        si fichiers.existe(chemin):
+            essayer:
+                soi.racine = lire(fichiers.lire(chemin))
+            sauf ErreurValeur comme e:
+                soi.lisible = faux
+                soi.dire(texte(e), vrai)
+        soi.choisi = soi.racine
+        soi.passé = []
+        soi.enregistré = vrai
+
+    fonction dire(soi, message, faute=faux):
+        soi.message = message
+        soi.faute = faute
+
+    # À appeler avant de changer le dessin : garde de quoi revenir en arrière.
+    fonction garder(soi):
+        rang = [même_objet(n, soi.choisi) pour n, _ dans parcourir(soi.racine)].position(vrai)
+        soi.passé.ajouter((copier(soi.racine), rang))
+        soi.enregistré = faux
+        soi.dire("")
+
+    fonction annuler(soi):
+        si soi.passé:
+            soi.racine, rang = soi.passé.retirer()
+            soi.choisi = parcourir(soi.racine)[rang][0]
+
+    fonction choisir(soi, nœud):
+        soi.choisi = nœud
+
+    # Dans le cadre choisi, ou juste après l'élément choisi.
+    fonction ajouter(soi, genre):
+        soi.garder()
+        neuf = créer(genre)
+        si est_cadre(soi.choisi):
+            soi.choisi["enfants"].ajouter(neuf)
+        sinon:
+            parent = parent_de(soi.racine, soi.choisi)
+            parent["enfants"].insérer(rang_dans(parent, soi.choisi) + 1, neuf)
+        soi.choisi = neuf
+
+    fonction retirer(soi):
+        parent = parent_de(soi.racine, soi.choisi)
+        si parent:
+            soi.garder()
+            rang = rang_dans(parent, soi.choisi)
+            parent["enfants"] = parent["enfants"][:rang] + parent["enfants"][rang + 1:]
+            soi.choisi = parent
+
+    fonction déplacer(soi, pas):
+        parent = parent_de(soi.racine, soi.choisi)
+        si parent est rien:
+            renvoyer
+        rang = rang_dans(parent, soi.choisi)
+        si 0 <= rang + pas < longueur(parent["enfants"]):
+            soi.garder()
+            frères = parent["enfants"]
+            frères[rang], frères[rang + pas] = frères[rang + pas], frères[rang]
+
+    # Arrivée d'un élément à la souris : « nouveau Titre » vient de la palette,
+    # « nœud 3 » est déjà dans le dessin.
+    fonction déposer(soi, quoi, place, cible):
+        sorte, nom = quoi.séparer(" ")
+        venu = créer(nom) si sorte == "nouveau" sinon parcourir(soi.racine)[entier(nom)][0]
+        si même_objet(venu, soi.racine) ou [n pour n, _ dans parcourir(venu) si même_objet(n, cible)]:
+            renvoyer
+        soi.garder()
+        ancien = parent_de(soi.racine, venu)
+        si ancien:
+            ancien["enfants"].retirer(rang_dans(ancien, venu))
+        si place == "dans":
+            cible["enfants"].ajouter(venu)
+        sinon:
+            parent = parent_de(soi.racine, cible)
+            parent["enfants"].insérer(rang_dans(parent, cible) + (1 si place == "après" sinon 0), venu)
+        soi.choisi = venu
+
+    # Ce qui rend un élément du dessin choisissable et déplaçable à la souris.
+    fonction gestes(soi, nœud, rang):
+        racine = même_objet(nœud, soi.racine)
+        renvoyer {
+            "déplaçable": rien si racine sinon f"nœud {rang}",
+            "dépôt": "dans" si racine sinon ("partout" si est_cadre(nœud) sinon "autour"),
+            "au_dépôt": fonction(quoi, place): soi.déposer(quoi, place, nœud),
+        }
+
+    # Le dessin tel qu'il sera, chaque élément entouré d'un cadre qui reçoit la souris.
+    fonction page(soi, nœud, rangs):
+        rang = longueur(rangs)
+        rangs.ajouter(nœud)
+        cadre = est_cadre(nœud)
+        montré = montrer(nœud, [soi.page(e, rangs) pour e dans nœud["enfants"]])
+        choisi = même_objet(nœud, soi.choisi)
+        grandir = nœud["options"].obtenir("grandir", 1 si nœud["genre"] == "Ressort" sinon 0)
+        nom = nom_de(nœud)
+        # Un cadre plein, puis un fond : cela dessine un contour.
+        dedans = Colonne(montré, fond="fond" si choisi sinon rien, rayon=5, intérieur=6 si cadre sinon 2, grandir=1)
+        renvoyer Colonne(dedans, au_clic=suivre(soi.choisir, nœud), nom=f"{nœud['genre']} {nom}".nettoyer(), clé=f"page {rang}", figé=non cadre, fond="accent" si choisi sinon rien, rayon=7, intérieur=2, grandir=grandir, **soi.gestes(nœud, rang))
+
+    fonction régler(soi, option, valeur):
+        soi.garder()
+        si valeur == "" ou valeur == 0 ou valeur est faux:
+            si option dans soi.choisi["options"] et option != "écrit":
+                soi.choisi["options"].retirer(option)
+                renvoyer
+        soi.choisi["options"][option] = valeur
+
+    fonction enregistrer(soi):
+        si non soi.lisible:
+            soi.dire("Ce fichier n'a pas été dessiné ici : choisissez un autre nom de fichier.", vrai)
+            renvoyer
+        essayer:
+            fichiers.remplacer(soi.chemin, écrire(soi.racine))
+            soi.enregistré = vrai
+            soi.dire(f"Enregistré dans {soi.chemin}")
+        sauf ErreurFichier comme e:
+            soi.dire(texte(e), vrai)
+
+    fonction palette(soi):
+        boutons = [Bouton(genre, suivre(soi.ajouter, genre), clé=f"ajouter {genre}", nom=f"Ajouter {genre}", déplaçable=f"nouveau {genre}") pour genre dans MODÈLES]
+        renvoyer Défilant(Texte("Ajouter", gras=vrai), boutons, espace=6, largeur=158, hauteur="100%", intérieur=(0, 8, 0, 0), grandir=0)
+
+    fonction arbre(soi):
+        lignes = []
+        pour chaque rang, (nœud, profondeur) dans énumérer(parcourir(soi.racine)):
+            nom = nom_de(nœud)
+            écrit = nœud["genre"] + (f" · {nom}" si nom sinon "")
+            choisi = même_objet(nœud, soi.choisi)
+            lignes.ajouter(Ligne(Colonne(largeur=profondeur * 14), Bouton(écrit, suivre(soi.choisir, nœud), variante="principal" si choisi sinon "discret", nom=f"Choisir {rang} {écrit}"), clé=rang, nom=f"Rangée {rang}", muet=vrai, **soi.gestes(nœud, rang)))
+        renvoyer Colonne(Texte("Structure", gras=vrai), Défilant(lignes, espace=2), espace=8, grandir=1)
+
+    fonction réglages(soi):
+        options = soi.choisi["options"]
+        genre = soi.choisi["genre"]
+        nommé = "écrit" si "écrit" dans options sinon "nom"
+        contenu = [Texte(genre, gras=vrai)]
+        si "écrit" dans options ou genre dans ("Curseur", "Progression"):
+            contenu.ajouter(Champ("Contenu" si nommé == "écrit" sinon "Nom", options.obtenir(nommé, ""), fonction(v): soi.régler(nommé, v)))
+        si genre == "Bouton":
+            contenu.ajouter(Case("Bouton principal", options.obtenir("variante") == "principal", fonction(v): soi.régler("variante", "principal" si v sinon "")))
+        si est_cadre(soi.choisi):
+            pour chaque nom, plus_grand dans NOMBRES:
+                contenu.ajouter(soi.nombre(nom, options.obtenir(nom, 0), plus_grand))
+        si genre == "Grille":
+            contenu.ajouter(soi.nombre("colonnes", options.obtenir("colonnes", 2), 6))
+        racine = même_objet(soi.choisi, soi.racine)
+        contenu.ajouter(Texte("Glissez un élément pour le déplacer, ou utilisez ces boutons.", taille=13, couleur="discret"))
+        contenu.ajouter(Ligne(Bouton("Monter", fonction(): soi.déplacer(-1), désactivé=racine), Bouton("Descendre", fonction(): soi.déplacer(1), désactivé=racine), espace=6))
+        contenu.ajouter(Bouton("Retirer cet élément", soi.retirer, variante="danger", désactivé=racine))
+        renvoyer Colonne(contenu, espace=12)
+
+    fonction nombre(soi, nom, valeur, plus_grand):
+        renvoyer Colonne(Texte(f"{nom} : {valeur}", taille=13, couleur="discret", muet=vrai), Curseur(valeur, 0, plus_grand, fonction(v): soi.régler(nom, entier(v)), nom=nom, clé=nom, pas=1), espace=4)
+
+    fonction rendu(soi):
+        renvoyer Colonne(
+            Ligne(
+                Texte(soi.chemin, gras=vrai),
+                Texte("" si soi.enregistré sinon "modifié", couleur="discret", taille=13),
+                Ressort(),
+                Bouton("Annuler", soi.annuler, désactivé=non soi.passé),
+                Bouton("Enregistrer", soi.enregistrer, variante="principal"),
+                espace=10,
+                aligner="centre",
+                intérieur=12,
+                fond="surface",
+            ),
+            Ligne(
+                soi.palette(),
+                Colonne(soi.page(soi.racine, []), grandir=1, fond="fond", bordure=vrai, rayon=8, hauteur="100%", défiler=vrai),
+                Colonne(soi.arbre(), Séparateur(), soi.réglages(), espace=12, largeur=290, hauteur="100%"),
+                espace=16,
+                intérieur=16,
+                grandir=1,
+            ),
+            Texte(soi.message, couleur="danger" si soi.faute sinon "succès", annoncer=vrai, intérieur=(8, 16)) si soi.message sinon rien,
+            hauteur="100%",
+        )
+
+
+fonction principal():
+    donnés = programme.arguments()
+    si longueur(donnés) != 1:
+        programme.signaler("Utilisation : feron concevoir accueil.fe")
+        quitter(2)
+    c = Concepteur(donnés[0])
+    lancer(c, titre="Concepteur Feron", largeur=1180, hauteur=760, raccourcis={"ctrl+s": c.enregistrer, "ctrl+z": c.annuler})
+
+
+si __name__ == "__main__":
+    principal()

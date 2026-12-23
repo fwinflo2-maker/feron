@@ -1,0 +1,57 @@
+# Classes partagées avec Python
+importer io
+open_nul = io.StringIO()
+importer builtins, threading, unittest, enum, abc, copy, pickle
+classe Fil(threading.Thread):
+    fonction __créer__(soi, n):
+        parent().__créer__()
+        soi.n = n
+        soi.resultat = rien
+    fonction run(soi):
+        soi.resultat = soi.n * 2
+f = Fil(21)
+f.start()
+f.join()
+afficher(f.resultat, est_un(f, threading.Thread))
+
+classe Couleur(enum.Enum):
+    ROUGE = 1
+    VERT = 2
+afficher(Couleur.ROUGE, Couleur(2).name, [c.value pour c dans Couleur])
+
+classe Compte:
+    fonction __créer__(soi, titulaire, solde=0):
+        soi.titulaire = titulaire
+        soi.solde = solde
+    @propriété
+    fonction riche(soi):
+        retourner soi.solde > 100
+    fonction __texte__(soi):
+        retourner f"<{soi.titulaire}: {soi.solde}>"
+    fonction __égal__(soi, autre):
+        retourner soi.solde == autre.solde
+c = Compte("Awa", 150)
+d = copy.deepcopy(c)
+d.solde += 1
+afficher(c, d, c == d, d.riche, c.riche)
+afficher(pickle.loads(pickle.dumps(c)))
+
+classe MonErreur(Erreur):
+    rien
+fonction boum(*a):
+    échouer(MonErreur("aïe"))
+essayer:
+    liste(builtins.map(boum, [1]))
+sauf MonErreur comme e:
+    afficher("reçue", e)
+
+classe Test(unittest.TestCase):
+    fonction test_un(soi):
+        soi.assertEqual(1 + 1, 2)
+        avec soi.assertRaises(ErreurValeur):
+            entier("x")
+bilan = unittest.main(argv=["essai"], verbosity=0, exit=faux, testRunner=unittest.TextTestRunner(stream=open_nul)).result
+afficher("tests :", bilan.testsRun, longueur(bilan.failures) + longueur(bilan.errors))
+fonction profond(n):
+    retourner 0 si n == 0 sinon 1 + maximum(builtins.map(profond, [n - 1]))
+afficher(profond(300))

@@ -1,4 +1,4 @@
-(* Grammaire de Feron 0.3 : expressions et instructions.
+(* Grammaire de Feron 0.5 : expressions et instructions.
 
    Les mots entre guillemets sont des mots-clés, sauf ceux-ci, qui restent
    des noms ordinaires ailleurs qu'à la place montrée ici :
@@ -10,6 +10,12 @@
      finalement                devant « : », après un bloc essayer ou sauf ;
      exige, garantit           devant une condition, en début d'instruction
                                (expérimental) ;
+     renvoyer, constante       en début d'instruction (expérimental) ;
+     rattraper, enfin          comme « sauf » et « finalement » (expérimental) ;
+     chaque                    après « pour » (expérimental) ;
+     pas, est                  après une valeur (expérimental) ;
+     interface, hérite, respecte, attribut, constructeur, propriété et les
+     qualités                  dans ou devant une classe (expérimental) ;
      parent                    suivi de « () », dans une méthode.
    Les conditions entre « ? » ne s'écrivent pas en EBNF. *)
 
@@ -17,7 +23,7 @@ programme    = { NOUVELLE_LIGNE | instruction } ;
 
 instruction  = simple NOUVELLE_LIGNE
              | si | tant_que | pour | essayer | tout_ou_rien | avec
-             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) ;
+             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) | interface | fiche ;
 
 simple       = expression
              | cibles "=" valeurs
@@ -28,9 +34,10 @@ simple       = expression
              | "pourquoi" expression                 (* commence par un nom *)
              | "exige" expression [ "," expression ]      (* message facultatif *)
              | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
-             | "retourner" [ valeurs ]                (* dans une fonction *)
+             | "constante" NOM [ ":" expression ] "=" valeurs
+             | ( "retourner" | "renvoyer" ) [ valeurs ]                (* dans une fonction *)
              | "arrêter" | "continuer"                (* dans une boucle *)
-             | importer | depuis ;
+             | importer | depuis | importer_de ;
 
 operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
              | "&" | "|" | "^" | "<<" | ">>" ;
@@ -47,6 +54,7 @@ importer     = "importer" module [ "comme" NOM ]
 depuis       = "depuis" module "importer"
                ( noms | "(" noms [ "," ] ")" ) ;
 noms         = MEMBRE [ "comme" NOM ] { "," MEMBRE [ "comme" NOM ] } ;
+importer_de  = "importer" noms "depuis" module ;
 module       = MEMBRE { "." MEMBRE } ;
 
 (* Instructions à blocs. *)
@@ -57,20 +65,46 @@ si           = "si" expression bloc
                { "sinon si" expression bloc }
                [ "sinon" bloc ] ;
 tant_que     = "tant que" expression bloc ;
-pour         = "pour" cibles "dans" valeurs bloc ;
+pour         = "pour" [ "chaque" ] cibles "dans" valeurs bloc ;
 
-essayer      = "essayer" bloc { sauf } [ "finalement" bloc ] ;
+essayer      = "essayer" bloc { sauf } [ fin ] ;
+fin          = ( "finalement" | "enfin" ) bloc ;
                (* ? au moins un « sauf » ou « finalement » ? *)
-sauf         = "sauf" [ valeurs ] [ "comme" NOM ] bloc ;
+sauf         = ( "sauf" | "rattraper" ) [ valeurs ] [ "comme" NOM ] bloc ;
                (* ? « sauf » sans classe d'erreur est le dernier ? ;
                   ? « valeurs » commence par un nom ou une parenthèse ? *)
 
-tout_ou_rien = "tout" "ou" "rien" bloc { sauf } [ "finalement" bloc ] ;
+tout_ou_rien = "tout" "ou" "rien" bloc { sauf } [ fin ] ;
 
 avec         = "avec" ressource { "," ressource } bloc ;
 ressource    = expression [ "comme" cible ] ;
 
-classe       = "classe" NOM [ "(" [ arguments ] ")" ] bloc ;
+classe       = "classe" { "abstraite" | "finale" } NOM
+               [ "(" [ arguments ] ")" | "hérite" "de" bases ]
+               [ "respecte" bases ] corps ;
+bases        = postfixe { "," postfixe } ;
+corps        = ":" NOUVELLE_LIGNE INDENTATION membre { membre } DESINDENTATION ;
+membre       = attribut | constructeur | methode | propriete | instruction ;
+attribut     = "attribut" { qualite } NOM [ ":" expression ] [ "=" valeurs ]
+               NOUVELLE_LIGNE ;
+constructeur = "constructeur" "(" parametres ")" bloc ;
+methode      = "fonction" { qualite } NOM "(" [ parametres ] ")"
+               [ "->" expression ] ( bloc | NOUVELLE_LIGNE ) ;
+               (* ? sans bloc si elle est abstraite ? *)
+propriete    = "propriété" { qualite | "modifiée" } NOM "(" parametres ")"
+               [ "->" expression ] ( bloc | NOUVELLE_LIGNE ) ;
+qualite      = "public" | "privé" | "protégé" | "interne" | "constant"
+             | "partagé" | "statique" | "abstrait" | "final" ;
+               (* ? accordée au nom : privée, abstraite, finale ? *)
+(* Prototype : réécrite en classe finale à attributs constants. *)
+fiche        = "fiche" NOM ":" NOUVELLE_LIGNE INDENTATION ligne_fiche { ligne_fiche }
+               DESINDENTATION ;                  (* ? au moins un champ ? *)
+ligne_fiche  = NOM ":" expression [ "=" expression ] NOUVELLE_LIGNE
+             | "exige" expression [ "," expression ] NOUVELLE_LIGNE
+             | "toujours" NOM "=" expression NOUVELLE_LIGNE
+             | TEXTE NOUVELLE_LIGNE | fonction ;
+interface    = "interface" NOM [ "hérite" "de" bases ] corps ;
+               (* ? ses fonctions et propriétés n'ont pas de bloc ? *)
 
 fonction     = [ "asynchrone" ] "fonction" NOM
                "(" [ parametres ] ")" [ "->" expression ] bloc ;
@@ -89,7 +123,8 @@ disjonction  = conjonction { "ou" conjonction } ;
 conjonction  = negation { "et" negation } ;
 negation     = "non" negation | comparaison ;
 comparaison  = ou_bits { comparateur ou_bits } ;
-comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | "dans" ;
+comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | [ "pas" ] "dans"
+             | "est" [ "un" | "une" ] | "n'est pas" [ "un" | "une" ] ;
 ou_bits      = ou_exclusif { "|" ou_exclusif } ;
 ou_exclusif  = et_bits { "^" et_bits } ;
 et_bits      = decalage { "&" decalage } ;
@@ -121,7 +156,7 @@ dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}"
              | "{" paire suite_comp "}" ;
 paire        = expression ":" expression ;
 suite_comp   = pour_comp { pour_comp | "si" disjonction } ;
-pour_comp    = "pour" cibles "dans" disjonction ;
+pour_comp    = "pour" [ "chaque" ] cibles "dans" disjonction ;
 litteral     = ENTIER | DECIMAL | TEXTE | FORMAT
              | "vrai" | "faux" | "rien" | "..." ;
 

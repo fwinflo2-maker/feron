@@ -1,0 +1,23 @@
+classe Client:
+    attribut constant numéro: entier
+    attribut constant nom: texte
+    attribut constant plafond: entier
+
+    constructeur(soi, numéro, nom, plafond=0):
+        exige numéro > 0, "un numéro est positif"
+        exige nom != "", "un client a un nom"
+        exige plafond >= 0, "un plafond n'est pas négatif"
+        soi.numéro = numéro
+        soi.nom = nom
+        soi.plafond = plafond
+
+    fonction __égal__(soi, autre):
+        renvoyer autre est un Client et (soi.numéro, soi.nom, soi.plafond) == (autre.numéro, autre.nom, autre.plafond)
+
+    fonction __texte__(soi):
+        renvoyer f"Client(numéro={soi.numéro}, nom=\"{soi.nom}\", plafond={soi.plafond})"
+
+clients = [Client(1, "Awa", 50000), Client(2, "Koffi")]
+pour chaque client dans clients:
+    si client.plafond > 0:
+        afficher(client)

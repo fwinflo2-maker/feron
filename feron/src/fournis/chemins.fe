@@ -1,0 +1,107 @@
+# Les chemins de fichiers, écrits avec « / » sur tous les systèmes : Windows
+# l'accepte aussi. Ces fonctions travaillent sur le texte ; seules `absolu` et
+# `relatif` demandent le dossier courant.
+
+importer dossier_courant depuis fichiers
+importer système depuis programme
+
+WINDOWS = système() == "windows"
+
+
+# Le chemin avec des « / », sans « . », sans « .. » inutile ni « / » en double.
+fonction simplifier(chemin):
+    racine, noms = découper(chemin)
+    gardés = []
+    pour nom dans noms:
+        si nom == "..":
+            si gardés et gardés[-1] != "..":
+                gardés.retirer()
+            sinon si racine == "":
+                gardés.ajouter(nom)
+        sinon si nom != ".":
+            gardés.ajouter(nom)
+    écrit = racine + "/".joindre(gardés)
+    retourner écrit si écrit != "" sinon "."
+
+
+# La racine, « / » ou « C:/ » ou « //serveur/ », et les noms qui la suivent.
+fonction découper(chemin):
+    si WINDOWS:
+        chemin = chemin.remplacer("\\", "/")
+    racine = ""
+    si WINDOWS et chemin.commence_par("//"):
+        racine = "//"
+    sinon si chemin.commence_par("/"):
+        racine = "/"
+    sinon si WINDOWS et chemin[1:3] == ":/":
+        racine = chemin[:3]
+    retourner racine, [nom pour nom dans chemin[longueur(racine):].séparer("/") si nom != ""]
+
+
+fonction est_absolu(chemin):
+    retourner découper(chemin)[0] != ""
+
+
+# `joindre("photos", "2026", "mer.jpg")`. Une partie absolue remplace ce qui la
+# précède.
+fonction joindre(*parties):
+    si longueur(parties) == 0:
+        échouer(ErreurValeur("joindre() attend au moins une partie"))
+    réunies = ""
+    pour partie dans parties:
+        si réunies == "" ou est_absolu(partie):
+            réunies = partie
+        sinon:
+            réunies = réunies + ("" si réunies[-1] == "/" sinon "/") + partie
+    retourner simplifier(réunies)
+
+
+# Le dernier nom : « mer.jpg » pour « photos/mer.jpg ».
+fonction nom(chemin):
+    noms = découper(simplifier(chemin))[1]
+    retourner noms[-1] si noms sinon ""
+
+
+# Le dossier qui contient ce chemin. Celui d'une racine est elle-même.
+fonction parent_de(chemin):
+    retourner joindre(chemin, "..")
+
+
+# « .jpg », ou un texte vide. Le point d'un fichier caché n'en est pas une.
+fonction extension(chemin):
+    dernier = nom(chemin)
+    morceaux = dernier.séparer(".")
+    si longueur(morceaux) < 2 ou (longueur(morceaux) == 2 et morceaux[0] == ""):
+        retourner ""
+    retourner "." + morceaux[-1]
+
+
+# Le même chemin avec une autre extension ; vide, elle retire l'ancienne.
+fonction changer_extension(chemin, nouvelle):
+    si nom(chemin) dans ["", ".", ".."]:
+        échouer(ErreurValeur(f"« {chemin} » ne désigne pas un fichier"))
+    si nouvelle != "" et non nouvelle.commence_par("."):
+        nouvelle = "." + nouvelle
+    simple = simplifier(chemin)
+    retourner simple[:longueur(simple) - longueur(extension(simple))] + nouvelle
+
+
+fonction absolu(chemin):
+    retourner joindre(dossier_courant(), chemin)
+
+
+# Le chemin à suivre depuis un dossier : « ../images/a.png ».
+fonction relatif(chemin, dossier="."):
+    racine, noms = découper(absolu(chemin))
+    autre, départ = découper(absolu(dossier))
+    si non même_nom(racine, autre):
+        échouer(ErreurValeur(f"« {chemin} » et « {dossier} » n'ont pas la même racine"))
+    communs = 0
+    tant que communs < minimum(longueur(noms), longueur(départ)) et même_nom(noms[communs], départ[communs]):
+        communs += 1
+    retourner simplifier("/".joindre([".."] * (longueur(départ) - communs) + noms[communs:]))
+
+
+# Windows ne distingue pas les majuscules.
+fonction même_nom(a, b):
+    retourner a == b ou (WINDOWS et a.minuscules() == b.minuscules())

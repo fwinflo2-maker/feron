@@ -1,0 +1,347 @@
+# Calculs d'argent, enregistrements de largeur fixe et traitements par lots.
+# `diviser` et `mesurer` sont écrites en Rust.
+importer fichiers, données
+
+
+# --- Nombres ---------------------------------------------------------------
+
+fonction limiter(valeur, chiffres: entier, décimales: entier = 0):
+    """Le nombre exact avec ces décimales, ou une erreur s'il ne tient pas.
+
+    limiter(exact("12.5"), 6, 2) donne 12.50 : quatre chiffres avant le point
+    au plus, deux après. Rien n'est arrondi.
+    """
+    x = exact(valeur)
+    fixé = arrondir(x, décimales, "tronqué")
+    si fixé != x:
+        échouer(ErreurValeur(f"{x} a plus de {décimales} décimales"))
+    si absolu(fixé) >= exact(10) ** (chiffres - décimales):
+        échouer(ErreurValeur(f"{x} dépasse {chiffres - décimales} chiffres avant le point"))
+    renvoyer fixé
+
+
+fonction répartir(montant, parts, décimales: entier = 2):
+    """Partage un montant selon des parts, sans perdre ni créer un centime.
+
+    Chaque part est arrondie vers le bas ; ce qui reste va, une unité à la
+    fois, à celles qui ont le plus perdu, puis dans l'ordre.
+    """
+    parts = liste(parts)
+    total = somme(parts)
+    si longueur([p pour p dans parts si p < 0]) > 0 ou total <= 0:
+        échouer(ErreurValeur("répartir() attend des parts positives, dont une au moins n'est pas nulle"))
+    montant = exact(montant)
+    si arrondir(montant, décimales) != montant:
+        échouer(ErreurValeur(f"{montant} a plus de {décimales} décimales : arrondissez-le avant de le répartir"))
+    unité = diviser(1, 10 ** décimales, décimales)
+    reçues = [diviser(montant * p, total, décimales, "inférieur") pour p dans parts]
+    perdues = [montant * p - r * total pour p, r dans associer(parts, reçues)]
+    reste = montant - somme(reçues)
+    pour rang dans trier(intervalle(longueur(parts)), clé=fonction(i): -perdues[i]):
+        si reste == 0:
+            arrêter
+        reçues[rang] = reçues[rang] + unité
+        reste = reste - unité
+    renvoyer reçues
+
+
+classe finale Montant:
+    """Une somme d'argent et sa monnaie. Deux monnaies ne se mélangent pas."""
+    attribut constant valeur: exact
+    attribut constant monnaie: texte
+
+    constructeur(soi, valeur, monnaie: texte):
+        soi.valeur = exact(valeur)
+        soi.monnaie = monnaie
+
+    fonction privée autre_valeur(soi, autre):
+        si non (autre est un Montant):
+            échouer(ErreurType(f"un montant se combine avec un autre montant, pas avec {type(autre)}"))
+        si autre.monnaie != soi.monnaie:
+            échouer(ErreurValeur(f"passer de {autre.monnaie} à {soi.monnaie} demande un taux : converti(taux, \"{soi.monnaie}\")"))
+        renvoyer autre.valeur
+
+    fonction __plus__(soi, autre):
+        renvoyer Montant(soi.valeur + soi.autre_valeur(autre), soi.monnaie)
+
+    fonction __moins__(soi, autre):
+        renvoyer Montant(soi.valeur - soi.autre_valeur(autre), soi.monnaie)
+
+    fonction __fois__(soi, nombre):
+        renvoyer Montant(soi.valeur * nombre, soi.monnaie)
+
+    fonction __opposé__(soi):
+        renvoyer Montant(-soi.valeur, soi.monnaie)
+
+    fonction __égal__(soi, autre):
+        renvoyer autre est un Montant et (soi.valeur, soi.monnaie) == (autre.valeur, autre.monnaie)
+
+    fonction __inférieur__(soi, autre):
+        renvoyer soi.valeur < soi.autre_valeur(autre)
+
+    fonction __texte__(soi):
+        renvoyer f"{soi.valeur} {soi.monnaie}"
+
+    fonction __représentation__(soi):
+        renvoyer f"Montant({soi.valeur}, \"{soi.monnaie}\")"
+
+    fonction arrondi(soi, décimales: entier = 2, mode: texte = "commercial"):
+        renvoyer Montant(arrondir(soi.valeur, décimales, mode), soi.monnaie)
+
+    fonction réparti(soi, parts, décimales: entier = 2):
+        renvoyer [Montant(v, soi.monnaie) pour v dans répartir(soi.valeur, parts, décimales)]
+
+    fonction converti(soi, taux, monnaie: texte, décimales: entier = 2, mode: texte = "commercial"):
+        "`taux` : ce que vaut une unité de cette monnaie dans l'autre."
+        renvoyer Montant(arrondir(soi.valeur * exact(taux), décimales, mode), monnaie)
+
+
+# --- Enregistrements de largeur fixe ---------------------------------------
+
+classe abstraite Zone:
+    "Une place dans la ligne : `nom`, `largeur`, et comment lire et écrire."
+
+    fonction abstraite lire(soi, écrit)
+    fonction abstraite écrire(soi, valeur)
+
+
+classe ZoneTexte hérite de Zone:
+    constructeur(soi, nom, largeur):
+        soi.nom = nom
+        soi.largeur = largeur
+
+    fonction lire(soi, écrit):
+        fin = longueur(écrit)
+        tant que fin > 0 et écrit[fin - 1] == " ":
+            fin -= 1
+        renvoyer écrit[:fin]
+
+    fonction écrire(soi, valeur):
+        si non (valeur est un texte):
+            échouer(ErreurType(f"« {soi.nom} » attend un texte, pas {type(valeur)}"))
+        si longueur(valeur) > soi.largeur ou "\n" dans valeur:
+            échouer(ErreurValeur(f"« {soi.nom} » : « {valeur} » ne tient pas en {soi.largeur} caractères"))
+        renvoyer valeur + " " * (soi.largeur - longueur(valeur))
+
+
+classe ZoneNombre hérite de Zone:
+    constructeur(soi, nom, chiffres, décimales, signé):
+        soi.nom = nom
+        soi.chiffres = chiffres
+        soi.décimales = décimales
+        soi.signé = signé
+        soi.largeur = chiffres + (1 si signé sinon 0)
+
+    fonction lire(soi, écrit):
+        signe = écrit[0] si soi.signé sinon "+"
+        chiffres = écrit[1:] si soi.signé sinon écrit
+        si signe pas dans ("+", "-") ou longueur([c pour c dans chiffres si c pas dans "0123456789"]) > 0:
+            échouer(ErreurValeur(f"« {soi.nom} » : « {écrit} » n'est pas un nombre de {soi.chiffres} chiffres"))
+        coupe = soi.chiffres - soi.décimales
+        si soi.décimales == 0:
+            valeur = exact(chiffres)
+        sinon:
+            valeur = exact((chiffres[:coupe] ou "0") + "." + chiffres[coupe:])
+        renvoyer -valeur si signe == "-" sinon valeur
+
+    fonction écrire(soi, valeur):
+        essayer:
+            x = limiter(valeur, soi.chiffres, soi.décimales)
+        rattraper ErreurValeur comme e:
+            échouer(ErreurValeur(f"« {soi.nom} » : {e}"))
+        si x < 0 et non soi.signé:
+            échouer(ErreurValeur(f"« {soi.nom} » n'a pas de signe et ne peut pas contenir {x}"))
+        chiffres = texte(absolu(x)).remplacer(".", "")
+        chiffres = "0" * (soi.chiffres - longueur(chiffres)) + chiffres
+        si soi.signé:
+            renvoyer ("-" si x < 0 sinon "+") + chiffres[-soi.chiffres:]
+        renvoyer chiffres[-soi.chiffres:]
+
+
+classe ZoneGroupe hérite de Zone:
+    constructeur(soi, nom, format, fois):
+        soi.nom = nom
+        soi.format = format
+        soi.fois = fois
+        soi.largeur = format.largeur * (fois ou 1)
+
+    fonction lire(soi, écrit):
+        n = soi.format.largeur
+        lus = [soi.format.lire(écrit[i * n:(i + 1) * n]) pour i dans intervalle(soi.fois ou 1)]
+        renvoyer lus[0] si soi.fois est rien sinon lus
+
+    fonction écrire(soi, valeur):
+        valeurs = [valeur] si soi.fois est rien sinon valeur
+        si longueur(valeurs) != (soi.fois ou 1):
+            échouer(ErreurValeur(f"« {soi.nom} » contient {soi.fois} groupes, pas {longueur(valeurs)}"))
+        renvoyer "".joindre([soi.format.écrire(v) pour v dans valeurs])
+
+
+fonction zone_texte(nom: texte, largeur: entier):
+    renvoyer ZoneTexte(nom, largeur)
+
+
+fonction zone_nombre(nom: texte, chiffres: entier, décimales: entier = 0, signé: booléen = faux):
+    "Des chiffres sans point : 001250 avec deux décimales vaut 12.50. Le signe éventuel est devant."
+    renvoyer ZoneNombre(nom, chiffres, décimales, signé)
+
+
+fonction zone_groupe(nom: texte, zones: liste, fois=rien):
+    "Un enregistrement dans l'enregistrement, répété si `fois` est donné."
+    renvoyer ZoneGroupe(nom, Format(zones), fois)
+
+
+classe Format:
+    "L'ordre et la largeur des zones d'une ligne."
+
+    constructeur(soi, zones: liste):
+        noms = [z.nom pour z dans zones]
+        pour nom dans noms:
+            si noms.compter(nom) > 1:
+                échouer(ErreurValeur(f"deux zones s'appellent « {nom} »"))
+        soi.zones = zones
+        soi.largeur = somme([z.largeur pour z dans zones])
+
+    fonction positions(soi):
+        "Début et fin de chaque zone, comptés à partir de 0."
+        résultat = {}
+        début = 0
+        pour z dans soi.zones:
+            résultat[z.nom] = (début, début + z.largeur)
+            début += z.largeur
+        renvoyer résultat
+
+    fonction lire(soi, ligne: texte):
+        si longueur(ligne) != soi.largeur:
+            échouer(ErreurValeur(f"la ligne a {longueur(ligne)} caractères au lieu de {soi.largeur}"))
+        valeurs = {}
+        début = 0
+        pour z dans soi.zones:
+            valeurs[z.nom] = z.lire(ligne[début:début + z.largeur])
+            début += z.largeur
+        renvoyer valeurs
+
+    fonction écrire(soi, valeurs):
+        pour nom dans valeurs:
+            si nom pas dans [z.nom pour z dans soi.zones]:
+                échouer(ErreurValeur(f"ce format n'a pas de zone « {nom} »"))
+        morceaux = []
+        pour z dans soi.zones:
+            si z.nom pas dans valeurs:
+                échouer(ErreurValeur(f"il manque la zone « {z.nom} »"))
+            morceaux.ajouter(z.écrire(valeurs[z.nom]))
+        renvoyer "".joindre(morceaux)
+
+
+# --- Traitements par lots --------------------------------------------------
+
+fonction traiter(chemin: texte, action, reprise=rien, taille: entier = 5000):
+    """Donne le fichier à `action` par listes de lignes ; renvoie leur nombre.
+
+    `action(lignes, premier)` reçoit aussi le numéro de la première ligne. Avec
+    `reprise`, un fichier garde la place atteinte après chaque lot : relancé
+    après un arrêt, le traitement continue au lot qui n'était pas fini. Ce lot
+    peut donc passer deux fois : `action` doit le supporter.
+    """
+    position, lues = 0, 0
+    si reprise n'est pas rien et fichiers.existe(reprise):
+        point = données.lire_json(fichiers.lire(reprise))
+        si point["fichier"] != chemin:
+            échouer(ErreurValeur(f"« {reprise} » est la reprise de « {point['fichier']} », pas de « {chemin} »"))
+        position, lues = point["position"], point["lignes"]
+    tant que vrai:
+        lignes, suite = fichiers.lire_lot(chemin, position, taille)
+        si longueur(lignes) == 0:
+            arrêter
+        action(lignes, lues + 1)
+        position = suite
+        lues += longueur(lignes)
+        si reprise n'est pas rien:
+            point = {"fichier": chemin, "position": position, "lignes": lues}
+            fichiers.remplacer(reprise, données.écrire_json(point))
+    si reprise n'est pas rien et fichiers.existe(reprise):
+        fichiers.effacer(reprise)
+    renvoyer lues
+
+
+fonction ruptures(éléments, clé):
+    "Groupes d'éléments voisins qui ont la même clé : [(clé, éléments), ...]."
+    groupes = []
+    pour x dans éléments:
+        c = clé(x)
+        si longueur(groupes) > 0 et groupes[-1][0] == c:
+            groupes[-1][1].ajouter(x)
+        sinon:
+            groupes.ajouter((c, [x]))
+    renvoyer groupes
+
+
+classe Lecteur:
+    "Lit un fichier ligne à ligne, un lot en mémoire."
+
+    constructeur(soi, chemin, taille):
+        soi.chemin = chemin
+        soi.taille = taille
+        soi.suite = 0
+        soi.lignes = []
+        soi.rang = 0
+        soi.avancer()
+
+    fonction avancer(soi):
+        soi.rang += 1
+        si soi.rang >= longueur(soi.lignes):
+            soi.lignes, soi.suite = fichiers.lire_lot(soi.chemin, soi.suite, soi.taille)
+            soi.rang = 0
+
+    propriété fini(soi):
+        renvoyer longueur(soi.lignes) == 0
+
+    propriété ligne(soi):
+        renvoyer soi.lignes[soi.rang]
+
+
+fonction trier_fichier(source: texte, destination: texte, clé, taille: entier = 50000):
+    """Trie les lignes d'un fichier de toute taille ; renvoie leur nombre.
+
+    Des morceaux triés sont écrits à côté de la destination, puis réunis. Deux
+    lignes de même clé gardent leur ordre. La destination n'apparaît qu'à la
+    fin, entière.
+    """
+    morceaux = []
+    provisoire = destination + ".en-cours"
+
+    fonction ranger(lignes, premier):
+        nom = f"{destination}.tri-{longueur(morceaux)}"
+        morceaux.ajouter(nom)
+        fichiers.écrire(nom, "\n".joindre(trier(lignes, clé=clé)) + "\n")
+
+    essayer:
+        total = traiter(source, ranger, taille=taille)
+        fichiers.écrire(provisoire, "")
+        lecteurs = [Lecteur(m, maximum(1, taille // longueur(morceaux))) pour m dans morceaux]
+        clés = [clé(l.ligne) pour l dans lecteurs]
+        prêtes = []
+        tant que longueur(lecteurs) > 0:
+            meilleur = 0
+            pour i dans intervalle(1, longueur(clés)):
+                si clés[i] < clés[meilleur]:
+                    meilleur = i
+            lecteur = lecteurs[meilleur]
+            prêtes.ajouter(lecteur.ligne)
+            lecteur.avancer()
+            si lecteur.fini:
+                supprimer lecteurs[meilleur]
+                supprimer clés[meilleur]
+            sinon:
+                clés[meilleur] = clé(lecteur.ligne)
+            si longueur(prêtes) >= taille ou longueur(lecteurs) == 0:
+                fichiers.ajouter(provisoire, "\n".joindre(prêtes) + "\n")
+                prêtes = []
+        si fichiers.existe(destination):
+            fichiers.effacer(destination)
+        fichiers.renommer(provisoire, destination)
+    enfin:
+        pour m dans morceaux + [provisoire]:
+            si fichiers.existe(m):
+                fichiers.effacer(m)
+    renvoyer total

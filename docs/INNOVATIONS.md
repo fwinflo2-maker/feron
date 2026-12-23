@@ -24,7 +24,7 @@ fiches 1 et 3.
 
 ## Fiche 1 : contrats
 
-- **Statut : expérimental**, dans la branche de développement, non publié.
+- **Statut : expérimental**, depuis la 0.5.0.
 - Problème : une fonction reçoit une valeur absurde, et l'erreur apparaît bien
   plus loin.
 - Écriture :
@@ -47,20 +47,20 @@ fonction racine(n):
 
 ## Fiche 2 : exécution à budget
 
-- **Statut : expérimental**, non publié.
+- **Statut : expérimental**, depuis la 0.5.0.
 - Problème : essayer un programme reçu, ou corriger cent exercices, sans boucle
   sans fin ni fichier effacé.
-- Écriture : `feron --isolé --tours 1000000 exercice.feron`
+- Écriture : `feron --isolé --tours 1000000 exercice.fe`
 - Limites : voir [Garanties](GARANTIES.md). Ce n'est pas un bac à sable, et la
   mémoire n'est pas bornée.
 - Critères : borne de mémoire, puis revue de sécurité par une autre personne.
 
 ## Fiche 3 : enregistrer et rejouer
 
-- **Statut : expérimental**, non publié.
+- **Statut : expérimental**, depuis la 0.5.0.
 - Problème : « l'erreur ne se produit qu'une fois sur dix ».
-- Écriture : `feron --enregistrer journal.txt jeu.feron`, puis
-  `feron --rejouer journal.txt jeu.feron`
+- Écriture : `feron --enregistrer journal.txt jeu.fe`, puis
+  `feron --rejouer journal.txt jeu.fe`
 - Le journal garde l'heure, le hasard, le clavier et une empreinte de ce qui a
   été affiché. Le rejeu dit s'il a vraiment refait la même exécution.
 - **Le journal contient les réponses tapées au clavier**, mots de passe compris :

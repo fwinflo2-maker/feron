@@ -3,7 +3,9 @@
 
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Resultat};
+use crate::exact::{Arrondi, Exact};
 use crate::monde::Nommee;
+use crate::operations::faute_exacte;
 use crate::operations::{
     cle, cle_absente, hors_limites, texte_trop_long, trop_d_elements, trop_grand,
 };
@@ -38,6 +40,7 @@ noms! {
         Type = "type",
         Entier = "entier",
         Decimal = "décimal",
+        Exact = "exact",
         Texte = "texte",
         Booleen = "booléen",
         Liste = "liste",
@@ -54,6 +57,8 @@ noms! {
         Enumerer = "énumérer",
         Associer = "associer",
         EstUn = "est_un",
+        MemeObjet = "même_objet",
+        CopierValeur = "copier",
         Propriete = "propriété",
         Statique = "statique",
         DeClasse = "de_classe",
@@ -96,6 +101,19 @@ noms! {
         Arguments = "programme.arguments",
         Variable = "programme.variable",
         Signaler = "programme.signaler",
+        Liberer = "programme.libérer",
+        Systeme = "programme.système",
+        EstRaccourci = "fichiers.est_raccourci",
+        Modifie = "fichiers.modifié",
+        DossierCourant = "fichiers.dossier_courant",
+        Normaliser = "textes.normaliser",
+        Decomposer = "textes.décomposer",
+        SansAccents = "textes.sans_accents",
+        Reperer = "motifs.repérer",
+        Moteur = "écran.moteur",
+        LireLot = "fichiers.lire_lot",
+        DiviserExact = "métier.diviser",
+        Mesurer = "métier.mesurer",
     }
 }
 
@@ -130,7 +148,7 @@ impl Interne {
     fn arite(self) -> (usize, usize) {
         match self {
             Self::Afficher | Self::Associer => (0, usize::MAX),
-            Self::Minimum | Self::Maximum => (1, usize::MAX),
+            Self::Minimum | Self::Maximum | Self::Moteur => (1, usize::MAX),
             Self::Demander
             | Self::Liste
             | Self::Tuple
@@ -139,6 +157,7 @@ impl Interne {
             | Self::Quitter => (0, 1),
             Self::Enumerer | Self::Ouvrir => (1, 2),
             Self::EstUn
+            | Self::MemeObjet
             | Self::EcrireFichier
             | Self::AjouterFichier
             | Self::RemplacerFichier
@@ -146,11 +165,20 @@ impl Interne {
             | Self::Renommer
             | Self::Nombre
             | Self::Pgcd => (2, 2),
-            Self::Horloge | Self::Secondes | Self::Fraction | Self::Arguments => (0, 0),
+            Self::Horloge
+            | Self::Secondes
+            | Self::Fraction
+            | Self::Arguments
+            | Self::Liberer
+            | Self::Systeme
+            | Self::DossierCourant => (0, 0),
             Self::Variable => (1, 2),
+            Self::Reperer => (5, 5),
             Self::Logarithme => (1, 2),
             Self::Intervalle => (1, 3),
-            Self::Arrondir => (1, 2),
+            Self::Arrondir => (1, 3),
+            Self::DiviserExact => (3, 4),
+            Self::LireLot => (3, 3),
             _ => (1, 1),
         }
     }
@@ -171,6 +199,7 @@ impl Interne {
             self,
             Self::Entier
                 | Self::Decimal
+                | Self::Exact
                 | Self::Texte
                 | Self::Booleen
                 | Self::Liste
@@ -486,6 +515,7 @@ fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
         Entier(n) => *n,
         Booleen(b) => i64::from(*b),
         Decimal(d) => tronquer(d.trunc(), e)?,
+        Valeur::Exact(x) => i64::try_from(x.tronque()).map_err(|_| trop_grand(e))?,
         Texte(t) => t.trim().parse().map_err(|_| {
             let erreur =
                 erreur_de_valeur(format!("« {} » n'est pas un nombre entier", extrait(t)), e);
@@ -525,6 +555,7 @@ fn en_decimal(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     Ok(Decimal(match v {
         Entier(n) => *n as f64,
         Decimal(d) => *d,
+        Valeur::Exact(x) => x.approche(),
         Booleen(b) => f64::from(u8::from(*b)),
         Texte(t) => match t.trim().parse::<f64>() {
             Ok(d) if d.is_finite() => d,
@@ -542,7 +573,68 @@ fn en_decimal(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     }))
 }
 
-fn arrondir(v: &Valeur, chiffres: Option<&Valeur>, e: Etendue) -> Resultat<Valeur> {
+/// `exact("12.50")` : le texte est lu tel quel, sans arrondi.
+fn en_exact(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
+    let aide = "la partie décimale s'écrit après un point, sans espace : exact(\"1250.50\")";
+    match v {
+        Valeur::Exact(_) => Ok(v.clone()),
+        Entier(n) => Ok(Valeur::exact(Exact::from(*n))),
+        Texte(t) => match Exact::lire(t.trim()) {
+            Some(lu) => Ok(Valeur::exact(lu.map_err(|f| faute_exacte(f, e))?)),
+            None => {
+                let message = format!("« {} » n'est pas un nombre exact", extrait(t));
+                Err(erreur_de_valeur(message, e).avec_aide(aide).into())
+            }
+        },
+        Decimal(d) => {
+            let message = format!("{d:?} est déjà approché : il ne peut pas devenir exact");
+            let aide = format!("écrivez le nombre entre guillemets : exact(\"{d:?}\")");
+            Err(erreur_de_valeur(message, e).avec_aide(aide).into())
+        }
+        _ => Err(attendu("exact", "un entier ou un texte", v, e).into()),
+    }
+}
+
+/// Sens d'un arrondi donné par son nom ; « commercial » s'il n'est pas dit.
+pub(crate) fn mode_d_arrondi(v: Option<&Valeur>, e: Etendue) -> Resultat<Arrondi> {
+    let Some(v) = v else {
+        return Ok(Arrondi::Commercial);
+    };
+    let lu = match v {
+        Texte(t) => Arrondi::lire(t),
+        _ => None,
+    };
+    lu.ok_or_else(|| {
+        let noms: Vec<&str> = Arrondi::NOMS.iter().map(|(nom, _)| *nom).collect();
+        erreur_de_valeur(format!("arrondi inconnu : {}", v.representation()), e)
+            .avec_aide(format!("choisissez parmi {}", noms.join(", ")))
+            .into()
+    })
+}
+
+/// Nombre de décimales d'un résultat exact.
+pub(crate) fn decimales(f: &str, v: &Valeur, e: Etendue) -> Resultat<u8> {
+    match v {
+        Entier(n @ 0..=28) => Ok(*n as u8),
+        Entier(_) => Err(erreur_de_valeur(format!("{f}() garde de 0 à 28 décimales"), e).into()),
+        _ => Err(attendu(f, "un nombre de décimales", v, e).into()),
+    }
+}
+
+fn arrondir(
+    v: &Valeur,
+    chiffres: Option<&Valeur>,
+    mode: Option<&Valeur>,
+    e: Etendue,
+) -> Resultat<Valeur> {
+    if let Valeur::Exact(x) = v {
+        let n = chiffres.map_or(Ok(0), |c| decimales("arrondir", c, e))?;
+        let arrondi = x.arrondi(n, mode_d_arrondi(mode, e)?);
+        return Ok(Valeur::exact(arrondi.map_err(|f| faute_exacte(f, e))?));
+    }
+    if mode.is_some() {
+        return Err(attendu("arrondir", "un nombre exact pour choisir l'arrondi", v, e).into());
+    }
     let chiffres = match chiffres {
         None => None,
         Some(Entier(n @ 0..=15)) => Some(*n as i32),
@@ -730,6 +822,7 @@ impl Evaluateur {
                 (resultat, _) => resultat,
             },
             Interne::Decimal => en_decimal(premier, e),
+            Interne::Exact => en_exact(premier, e),
             Interne::Texte => Ok(Valeur::texte(self.en_texte(premier, e)?)),
             Interne::Booleen => Ok(Booleen(self.vrai(premier, e)?)),
             Interne::Liste | Interne::Tuple => {
@@ -797,17 +890,18 @@ impl Evaluateur {
                 while let Some(v) = parcours.suivant(e)? {
                     self.tour(e)?;
                     let objet = matches!(v, Valeur::Objet(_)) || v.est_ailleurs();
-                    if !objet && !matches!(v, Entier(_) | Decimal(_)) {
+                    if !objet && !matches!(v, Entier(_) | Decimal(_) | Valeur::Exact(_)) {
                         return Err(attendu("somme", "des nombres", &v, e).into());
                     }
                     total = self.binaire(crate::ast::OpBinaire::Plus, total, v, e)?;
                 }
                 Ok(total)
             }
-            Interne::Arrondir => arrondir(premier, arguments.get(1), e),
+            Interne::Arrondir => arrondir(premier, arguments.get(1), arguments.get(2), e),
             Interne::Absolu => match premier {
                 Entier(n) => Ok(Entier(n.checked_abs().ok_or_else(|| trop_grand(e))?)),
                 Decimal(d) => Ok(Decimal(d.abs())),
+                Valeur::Exact(x) => Ok(Valeur::exact(x.absolu())),
                 v => Err(attendu("absolu", "un nombre", v, e).into()),
             },
             Interne::Echouer => Err(self.echouer(arguments.first(), e)),
@@ -871,6 +965,8 @@ impl Evaluateur {
                 }
                 Ok(Valeur::liste(lignes))
             }
+            Interne::MemeObjet => Ok(Booleen(premier.est_le_meme(&arguments[1]))),
+            Interne::CopierValeur => self.copier(premier, e),
             Interne::EstUn => self.est_un(premier, &arguments[1], e).map(Booleen),
             Interne::Propriete | Interne::Statique | Interne::DeClasse => {
                 Ok(Valeur::Descripteur((f, premier.clone()).into()))
@@ -988,7 +1084,12 @@ impl Evaluateur {
             {
                 self.chercher(objet, m, arguments, e).map(Some)
             }
-            Valeur::Liste(l) => methode_liste(l, m, arguments, e),
+            Valeur::Liste(l) => {
+                if matches!(m, Methode::Ajouter | Methode::Inserer) {
+                    self.relier(objet, arguments);
+                }
+                methode_liste(l, m, arguments, e)
+            }
             Valeur::Dictionnaire(d) => methode_dictionnaire(d, m, arguments, e),
             Texte(t) if m == Methode::Joindre => {
                 verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;

@@ -1,0 +1,125 @@
+# Clients et commandes d'une petite entreprise. Rien ici ne connaît l'écran.
+
+ÉTATS = ["à préparer", "expédiée", "payée"]
+
+
+classe ErreurSaisie(ErreurValeur):
+    constructeur(soi, champ, message):
+        soi.champ = champ
+        soi.message = message
+
+    fonction __texte__(soi):
+        renvoyer soi.message
+
+
+classe Client:
+    attribut constant numéro: entier
+    attribut nom: texte
+    attribut ville: texte
+    attribut courriel: texte
+
+    constructeur(soi, numéro, nom, ville, courriel):
+        soi.numéro = numéro
+        soi.nom = nom
+        soi.ville = ville
+        soi.courriel = courriel
+
+
+classe Commande:
+    attribut constant numéro: entier
+    attribut constant client: Client
+    attribut constant montant: entier
+    attribut constant mois: entier
+    attribut privé rang = 0
+
+    constructeur(soi, numéro, client, montant, mois, rang=0):
+        soi.numéro = numéro
+        soi.client = client
+        soi.montant = montant
+        soi.mois = mois
+        soi.rang = rang
+
+    propriété état(soi):
+        renvoyer ÉTATS[soi.rang]
+
+    propriété payée(soi):
+        renvoyer soi.rang == longueur(ÉTATS) - 1
+
+    fonction avancer(soi):
+        exige non soi.payée, "cette commande est déjà payée"
+        soi.rang += 1
+
+
+classe Entreprise:
+    attribut clients
+    attribut commandes
+
+    constructeur(soi):
+        soi.clients = []
+        soi.commandes = []
+
+    # Vérifie une saisie et l'enregistre. Chaque erreur dit son champ.
+    fonction enregistrer(soi, client, nom, ville, courriel):
+        nom, ville, courriel = nom.nettoyer(), ville.nettoyer(), courriel.nettoyer()
+        si nom == "":
+            échouer(ErreurSaisie("nom", "Donnez un nom au client."))
+        si "@" pas dans courriel ou courriel.commence_par("@") ou courriel.finit_par("@"):
+            échouer(ErreurSaisie("courriel", "Écrivez une adresse comme awa@exemple.tg."))
+        pour chaque autre dans soi.clients:
+            si autre n'est pas client et autre.courriel == courriel:
+                échouer(ErreurSaisie("courriel", f"Cette adresse est déjà celle de {autre.nom}."))
+        si client est rien:
+            client = Client(1 + maximum([0] + [c.numéro pour c dans soi.clients]), nom, ville, courriel)
+            soi.clients.ajouter(client)
+        sinon:
+            client.nom, client.ville, client.courriel = nom, ville, courriel
+        renvoyer client
+
+    fonction supprimer(soi, client):
+        soi.clients = [c pour c dans soi.clients si c n'est pas client]
+        soi.commandes = [c pour c dans soi.commandes si c.client n'est pas client]
+
+    fonction commander(soi, client, montant, mois, rang=0):
+        soi.commandes.ajouter(Commande(longueur(soi.commandes) + 101, client, montant, mois, rang))
+
+    fonction chercher(soi, mot):
+        mot = mot.minuscules()
+        renvoyer [c pour c dans soi.clients si mot dans f"{c.nom} {c.ville} {c.courriel}".minuscules()]
+
+    fonction ventes(soi):
+        renvoyer [somme([c.montant pour c dans soi.commandes si c.mois == mois]) pour mois dans intervalle(1, 13)]
+
+    fonction dû(soi):
+        renvoyer somme([c.montant pour c dans soi.commandes si non c.payée])
+
+    fonction total(soi, client):
+        renvoyer somme([c.montant pour c dans soi.commandes si c.client est client])
+
+
+# Une entreprise imaginaire, toujours la même.
+fonction exemple():
+    e = Entreprise()
+    pour chaque nom, ville dans [
+        ("Awa Mensah", "Lomé"),
+        ("Kossi Adjavon", "Kpalimé"),
+        ("Librairie du Port", "Cotonou"),
+        ("Léa Bœuf", "Lyon"),
+        ("Ateliers Çelik", "Bruxelles"),
+        ("Zoé N'Diaye", "Dakar"),
+        ("Café de l'Étoile", "Paris"),
+        ("Yao Kouassi", "Abidjan"),
+    ]:
+        début = nom.minuscules().séparer(" ")[0].remplacer("é", "e")
+        e.enregistrer(rien, nom, ville, f"{début}@exemple.tg")
+    pour i dans intervalle(40):
+        e.commander(e.clients[i * 5 % 8], 18000 + i * 7919 % 95000, i % 12 + 1, minimum(2, i * 3 % 4))
+    renvoyer e
+
+
+fonction francs(n):
+    écrit = texte(n)
+    morceaux = []
+    tant que longueur(écrit) > 3:
+        morceaux.insérer(0, écrit[-3:])
+        écrit = écrit[:-3]
+    renvoyer " ".joindre([écrit] + morceaux) + " F"

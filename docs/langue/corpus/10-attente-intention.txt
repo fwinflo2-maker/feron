@@ -1,0 +1,9 @@
+opération lire une source
+    reçoit la source et la durée
+    attendre la durée
+    donner "source lu"
+
+en même temps
+    lire la source "stock" en 0.02 seconde
+    lire la source "prix" en 0.01 seconde
+puis afficher les réponses dans l'ordre demandé

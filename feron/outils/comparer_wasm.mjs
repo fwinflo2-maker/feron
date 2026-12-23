@@ -26,7 +26,7 @@ async function dansLeNavigateur(source) {
 
 const exemples = new URL("../exemples/", import.meta.url);
 const programmes = readdirSync(exemples)
-  .filter((nom) => nom.endsWith(".feron"))
+  .filter((nom) => nom.endsWith(".fe"))
   .map((nom) => [nom, readFileSync(new URL(nom, exemples), "utf8")])
   // Le navigateur n'a ni clavier, ni fichier, ni module voisin.
   .filter(([, source]) => !/demander\(|importer|ouvrir\(/.test(source));
@@ -47,7 +47,7 @@ const dossier = mkdtempSync(join(tmpdir(), "feron-wasm-"));
 let ecarts = 0;
 try {
   for (const [nom, source] of programmes) {
-    const fichier = join(dossier, "programme.feron");
+    const fichier = join(dossier, "programme.fe");
     writeFileSync(fichier, source);
     const local = spawnSync(commande, [fichier], { encoding: "utf8" });
     if (local.error) throw local.error;

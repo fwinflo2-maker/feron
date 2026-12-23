@@ -36,7 +36,7 @@ fn erreurs(nom: &str, fichiers: &[(&str, &str)]) -> Vec<String> {
 /// Vérifie que le programme donne une seule erreur, qui contient ces textes.
 #[track_caller]
 fn une_erreur(nom: &str, texte: &str, attendus: &[&str]) {
-    let erreurs = erreurs(nom, &[("principal.feron", texte)]);
+    let erreurs = erreurs(nom, &[("principal.fe", texte)]);
     assert_eq!(erreurs.len(), 1, "{erreurs:#?}");
     for attendu in attendus {
         assert!(erreurs[0].contains(attendu), "{}", erreurs[0]);
@@ -45,7 +45,7 @@ fn une_erreur(nom: &str, texte: &str, attendus: &[&str]) {
 
 #[track_caller]
 fn sans_erreur(nom: &str, texte: &str) {
-    let erreurs = erreurs(nom, &[("principal.feron", texte)]);
+    let erreurs = erreurs(nom, &[("principal.fe", texte)]);
     assert!(erreurs.is_empty(), "{erreurs:#?}");
 }
 
@@ -55,16 +55,16 @@ fn projet_de_plusieurs_fichiers() {
         "plusieurs",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "importer calculs\ndepuis outils.textes importer titre, tittre\nimporter calcul\n\
                  afficher(calculs.moyenne([1, 2], 3))\nafficher(titre(\"a\"), calculs.moyene([1]))\n",
             ),
             (
-                "calculs.feron",
+                "calculs.fe",
                 "fonction moyenne(notes):\n    retourner somme(note) / longueur(notes)\n",
             ),
-            ("outils/textes.feron", "fonction titre(t):\n    retourner t.majuscules()\n"),
-            ("outils/autre.feron", "si vrai\n    afficher(1)\n"),
+            ("outils/textes.fe", "fonction titre(t):\n    retourner t.majuscules()\n"),
+            ("outils/autre.fe", "si vrai\n    afficher(1)\n"),
         ],
     );
     let bilan = bilan(&racine);
@@ -82,8 +82,8 @@ fn projet_de_plusieurs_fichiers() {
         "le nom « note » n'est pas défini",
         "vouliez-vous écrire « notes » ?",
         "Erreur de syntaxe",
-        "autre.feron, ligne 1",
-        "calculs.feron, ligne 2, colonne 21",
+        "autre.fe, ligne 1",
+        "calculs.fe, ligne 2, colonne 21",
     ] {
         assert!(tout.contains(attendu), "{attendu}\n{tout}");
     }
@@ -94,12 +94,12 @@ fn un_fichier_et_ses_modules() {
     let racine = projet(
         "un_fichier",
         &[
-            ("a.feron", "importer b\nb.f()\n"),
-            ("b.feron", "fonction f():\n    retourner absent\n"),
-            ("c.feron", "inconnu\n"),
+            ("a.fe", "importer b\nb.f()\n"),
+            ("b.fe", "fonction f():\n    retourner absent\n"),
+            ("c.fe", "inconnu\n"),
         ],
     );
-    let bilan = bilan(&racine.join("a.feron"));
+    let bilan = bilan(&racine.join("a.fe"));
     assert_eq!(bilan.fichiers, 2);
     assert_eq!(bilan.erreurs.len(), 1);
     assert!(bilan.erreurs[0].contains("« absent »"));
@@ -161,7 +161,7 @@ fn modules_introuvables() {
     let racine = projet(
         "modules",
         &[(
-            "principal.feron",
+            "principal.fe",
             "importer math, flask, numpi\nmath.absent(1, 2, 3)\n",
         )],
     );
@@ -204,14 +204,14 @@ fn modules_modifies_ou_en_cercle() {
         "cercle",
         &[
             (
-                "principal.feron",
+                "principal.fe",
                 "importer reglages\nreglages.mode = 1\nafficher(reglages.mode, reglages.lire())\n",
             ),
             (
-                "reglages.feron",
+                "reglages.fe",
                 "importer principal\ndepuis cycle importer f\nfonction lire():\n    retourner mode\nf(1, 2, 3)\n",
             ),
-            ("cycle.feron", "depuis reglages importer f\n"),
+            ("cycle.fe", "depuis reglages importer f\n"),
         ],
     );
     assert!(trouvees.is_empty(), "{trouvees:#?}");

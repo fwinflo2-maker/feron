@@ -1,0 +1,33 @@
+classe Ligne:
+    attribut constant produit: texte
+    attribut constant quantité: entier
+    attribut constant prix: entier
+
+    constructeur(soi, produit, quantité, prix):
+        exige quantité > 0, "la quantité est positive"
+        exige prix >= 0, "un prix n'est pas négatif"
+        soi.produit = produit
+        soi.quantité = quantité
+        soi.prix = prix
+
+    propriété total(soi):
+        renvoyer soi.quantité * soi.prix
+
+
+classe Facture:
+    attribut constant lignes: liste[Ligne]
+    attribut constant remise: entier
+
+    constructeur(soi, lignes, remise=0):
+        exige 0 <= remise <= 100, "une remise va de 0 à 100 %"
+        soi.lignes = lignes
+        soi.remise = remise
+
+    propriété brut(soi):
+        renvoyer somme([ligne.total pour ligne dans soi.lignes])
+
+    propriété à_payer(soi):
+        renvoyer soi.brut - soi.brut * soi.remise // 100
+
+facture = Facture([Ligne("riz", 2, 9000), Ligne("huile", 1, 4000)], 10)
+afficher(facture.brut, facture.à_payer)

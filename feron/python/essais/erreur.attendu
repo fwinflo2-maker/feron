@@ -1,5 +1,5 @@
 Erreur de valeur : Singular matrix
-  --> erreur.feron, ligne 5, colonne 25
+  --> erreur.fe, ligne 5, colonne 25
   |
 5 |     retourner np.linalg.inv(x)
   |                         ^^^

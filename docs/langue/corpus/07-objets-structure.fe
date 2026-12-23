@@ -1,0 +1,26 @@
+classe abstraite Employé:
+    attribut constant nom: texte
+    attribut protégé base: entier
+
+    constructeur(soi, nom, base):
+        soi.nom = nom
+        soi.base = base
+
+    fonction abstraite salaire(soi) -> entier
+
+
+classe Vendeur hérite de Employé:
+    attribut ventes = 0
+
+    fonction salaire(soi):
+        renvoyer soi.base + soi.ventes // 10
+
+
+classe Gérant hérite de Employé:
+    fonction salaire(soi):
+        renvoyer soi.base * 2
+
+awa = Vendeur("Awa", 100000)
+awa.ventes += 50000
+pour chaque employé dans [awa, Gérant("Koffi", 150000)]:
+    afficher(employé.nom, employé.salaire())

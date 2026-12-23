@@ -1,0 +1,831 @@
+Chaque règle de docs/GRAMMAIRE.md, avec un programme qui la montre. Un extrait
+de la page suit le signe de paragraphe. Puis viennent le programme et son
+résultat : deux tirets avant ce qu'il affiche, deux points d'exclamation avant
+un morceau de l'erreur attendue. Deux chevrons donnent plutôt le nom d'un essai,
+quand la règle demande des fichiers, Python ou une commande.
+
+§ s'écrit en UTF-8
+>> l_ancienne_extension_marche_encore les_erreurs_terminent_proprement
+§ une tabulation est une erreur
+si vrai:
+	afficher(1)
+!! tabulation
+§ Un bloc commence par `:` et continue à la ligne suivante
+si vrai:
+    afficher(1)
+    afficher(2)
+-- 1
+2
+§ Elle ne peut continuer sur la suivante qu'entre parenthèses, crochets ou accolades
+x = [1,
+  2]
+y = (1 +
+  1)
+afficher(x, y, """a
+b""")
+-- [1, 2] 2 a
+b
+§ Elle ne peut continuer sur la suivante qu'entre parenthèses, crochets ou accolades
+x = 1 +
+  2
+!! expression incomplète
+§ `#` commence un commentaire
+afficher(1) # deux
+# trois
+-- 1
+§ elle sert donc aussi de bloc vide
+si vrai:
+    rien
+afficher(rien)
+-- rien
+§ `avec = 1` reste permis
+avec = 1
+classe = 2
+toujours = 3
+pourquoi = 4
+afficher(avec + classe + toujours + pourquoi)
+-- 10
+§ Eux aussi restent des noms ailleurs qu'à leur place
+renvoyer = 1
+enfin = 2
+attribut = 3
+est = 4
+afficher(renvoyer + enfin + attribut + est)
+-- 10
+§ `regle.si`
+classe R:
+    rien
+regle = R()
+regle.si = 5
+afficher(regle.si)
+-- 5
+§ `a, (b, c) = 1, (2, 3)`
+x = 1
+a, b = 1, 2
+a, b = b, a
+c, (d, e) = 1, (2, 3)
+l = [0, 1, 2, 3]
+l[0] = 7
+l[1:3] = [9]
+afficher(x, a, b, c, d, e, l)
+-- 1 2 1 1 2 3 [7, 9, 3]
+§ `x += 1`, et de même
+x = 7
+x += 3
+x -= 1
+x *= 4
+x //= 5
+x **= 2
+x %= 30
+x &= 13
+x |= 2
+x ^= 1
+x <<= 3
+x >>= 1
+x /= 4
+afficher(x)
+-- 2.0
+§ `âge: entier = 30` ; le type n'est pas vérifié
+âge: entier = "trente"
+afficher(âge)
+-- trente
+§ `supprimer d["a"], l[0], soi.x`
+d = {"a": 1, "b": 2}
+l = [1, 2, 3, 4]
+supprimer d["a"], l[0]
+supprimer l[1:3]
+afficher(d, l)
+-- {"b": 2} [2]
+§ `si …:`, `sinon si …:`, `sinon:`
+pour x dans [1, 2, 3]:
+    si x == 1:
+        afficher("un")
+    sinon si x == 2:
+        afficher("deux")
+    sinon:
+        afficher("autre")
+-- un
+deux
+autre
+§ `pour i, x dans énumérer(l):`, avec `arrêter` et `continuer`
+n = 0
+tant que vrai:
+    n += 1
+    si n == 2:
+        continuer
+    si n > 3:
+        arrêter
+    afficher(n)
+pour i, x dans énumérer(["a", "b"]):
+    afficher(i, x)
+-- 1
+3
+0 a
+1 b
+§ `fonction nom(…):`, `retourner …`, `classe Nom(Base):`
+classe A:
+    fonction f(soi):
+        retourner 1
+classe B(A):
+    rien
+afficher(B().f())
+-- 1
+§ `@décorateur` sur la ligne au-dessus
+fonction double(f):
+    retourner fonction(x): f(x) * 2
+@double
+fonction un(x):
+    retourner x + 1
+afficher(un(1))
+-- 4
+§ `sauf (A, B) comme e:`
+pour cas dans [0, 1, 2]:
+    essayer:
+        si cas == 0:
+            1 / 0
+        si cas == 1:
+            échouer(ErreurValeur("non"))
+    sauf (ErreurCalcul, ErreurType):
+        afficher("calcul")
+    rattraper ErreurValeur comme e:
+        afficher(e)
+    enfin:
+        afficher("fin")
+-- calcul
+fin
+non
+fin
+fin
+§ `avec a() comme x, b() comme y:`
+classe R:
+    fonction __créer__(soi, n):
+        soi.n = n
+    fonction __entrer__(soi):
+        retourner soi.n
+    fonction __sortir__(soi, genre, valeur, trace):
+        afficher("ferme", soi.n)
+avec R(1) comme x, R(2) comme y:
+    afficher(x, y)
+-- 1 2
+ferme 2
+ferme 1
+§ `toujours total = prix * quantité` |
+prix = 2
+toujours total = prix * 3
+prix = 5
+afficher(total)
+-- 15
+§ `tout ou rien:`, suivi au besoin de `sauf` et `finalement`
+x = 1
+l = [1]
+tout ou rien:
+    x = 2
+    l.ajouter(2)
+    1 / 0
+sauf ErreurCalcul:
+    afficher(x, l)
+finalement:
+    afficher("fin")
+-- 1 [1]
+fin
+§ `pourquoi total`, `pourquoi compte.solde`
+>> pourquoi_remonte_aux_valeurs_de_depart pourquoi_suit_collections_et_objets
+§ le nom ne reçoit pas d'autre valeur |
+constante TVA = 0.2
+TVA = 0.3
+!! constante
+§ `importer a, b comme c depuis outils`
+importer pi, racine comme r depuis maths
+depuis maths importer (pi comme p)
+importer maths comme m
+afficher(pi == p, r(9), m.pi == p)
+-- vrai 3.0 vrai
+§ `total = 3` est une erreur
+toujours t = 1
+t = 3
+!! suit toujours sa formule
+§ change la formule, `supprimer total` libère le nom
+toujours t = 1
+toujours t = 2
+afficher(t)
+supprimer t
+t = 3
+afficher(t)
+-- 2
+3
+§ Une erreur dans la formule apparaît à la lecture
+toujours t = 1 / 0
+afficher("défini")
+essayer:
+    afficher(t)
+sauf ErreurCalcul:
+    afficher("lu")
+-- défini
+lu
+§ `toujours aire = soi.l * soi.h`
+classe R:
+    fonction __créer__(soi):
+        soi.l = 2
+        soi.h = 3
+    toujours aire = soi.l * soi.h
+r = R()
+r.l = 10
+afficher(r.aire)
+-- 30
+§ `depuis boutique importer total` importe la formule
+>> toujours_reste_vivant_d_un_module_a_l_autre
+§ Ce qui a quitté la mémoire ne revient pas
+tout ou rien:
+    afficher("affiché")
+    1 / 0
+sauf:
+    rien
+-- affiché
+§ Les listes, dictionnaires et objets de classes Feron partagés avec Python
+>> python/essais/vivant.fe
+§ `attendre` est refusé dans le bloc
+x = 1
+tout ou rien:
+    attendre x
+!! ne s'emploie pas dans un bloc « tout ou rien »
+§ Une collection est copiée avant sa première modification
+>> tout_ou_rien_au_hasard
+§ Avec `pourquoi`, toute l'exécution est suivie
+>> pourquoi_dans_la_console
+§ L'explication montre au plus 6 niveaux et 25 lignes
+>> pourquoi_supporte_les_longues_histoires
+§ Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi
+>> python/essais/vivant.fe
+§ Un `retourner` ou un `arrêter` anticipé n'apparaît pas
+>> pourquoi_traverse_les_fonctions
+§ Un `essayer` a au moins un `sauf` ou un `finalement`
+essayer:
+    x = 1
+afficher(x)
+!! sauf
+§ Le `sauf` sans classe vient en dernier
+essayer:
+    1 / 0
+sauf:
+    rien
+sauf ErreurCalcul:
+    rien
+!! sauf
+§ `exige condition, "message"` arrête la fonction
+fonction f(n):
+    exige n > 0, "il faut un nombre positif"
+    garantit résultat > n
+    retourner n * 2
+afficher(f(2))
+f(0)
+!! il faut un nombre positif
+§ `a si c sinon b`, `fonction(x): …`
+afficher(1 si faux sinon 2 si faux sinon 3, (fonction(x): x + 1)(1))
+-- 3 2
+§ | 2 | `ou` | renvoie l'une des deux valeurs |
+afficher(0 ou "b", "a" ou "b", vrai ou faux et faux)
+-- b a vrai
+§ | 3 | `et` | renvoie l'une des deux valeurs |
+afficher(0 et "b", "a" et "b", non faux et vrai)
+-- 0 b vrai
+§ | 4 | `non` | |
+afficher(non 1 == 2)
+-- vrai
+§ s'enchaînent : `0 <= x < 10`
+x = 5
+afficher(0 <= x < 10, 0 <= x < 5, 1 | 2 == 3, 1 dans [1], 2 pas dans [1], x est un entier, x n'est pas rien)
+-- vrai faux vrai vrai vrai vrai vrai
+§ | 6 | `\|` | bits, ou booléens |
+afficher(1 | 2 ^ 2, vrai | faux)
+-- 1 vrai
+§ | 7 | `^` | bits, ou booléens |
+afficher(1 ^ 3 & 2, vrai ^ vrai)
+-- 3 faux
+§ | 8 | `&` | bits, ou booléens |
+afficher(6 & 1 << 1, vrai & faux)
+-- 2 faux
+§ | 9 | `<<` `>>` | |
+afficher(1 << 1 + 1, 16 >> 2)
+-- 4 4
+§ | 10 | `+` `-` | |
+afficher(10 - 2 - 3, 1 + 2 * 3)
+-- 5 7
+§ | 11 | `*` `/` `//` `%` `@` | |
+afficher(7 // 2 * 2, 7 % 4, 6 / 4, -2 * 3)
+-- 6 3 1.5 -6
+§ | 12 | `+x` `-x` `~x` | |
+afficher(-2 ** 2, ~5, +3)
+-- -4 -6 3
+§ `-2 ** 2` vaut `-4`, `2 ** -1` vaut `0.5`
+afficher(2 ** 3 ** 2, 2 ** -1)
+-- 512 0.5
+§ | 14 | `f(…)` `x.nom` `x[…]` | |
+afficher("a,b".séparer(",")[1] * 2, -[1, 2][1])
+-- bb -2
+§ `b` a une valeur par défaut, calculée une seule fois, à la définition
+fonction f(a, b=[]):
+    b.ajouter(a)
+    retourner b
+f(1)
+afficher(f(2))
+f()
+!! f()
+§ `*reste` reçoit dans un tuple les valeurs en trop
+fonction f(a, *reste, c):
+    retourner [a, reste, c]
+afficher(f(1, 2, 3, c=4))
+-- [1, (2, 3), 4]
+§ `*` seule oblige à nommer la suite
+fonction f(a, *, précis):
+    retourner précis
+afficher(f(1, précis=2))
+f(1, 2)
+!! f()
+§ `**options` reçoit dans un dictionnaire
+fonction f(a, **options):
+    retourner options
+afficher(f(1, b=2, si=3))
+-- {"b": 2, "si": 3}
+§ `a: entier` et `-> texte` sont des indications
+fonction f(a: entier) -> texte:
+    retourner a
+afficher(f("x"), f(1.5))
+-- x 1.5
+§ `f(1, c=3)`, `f(*liste, **dictionnaire)`
+fonction f(a, b, c):
+    retourner a - b - c
+afficher(f(1, c=3, b=2), f(*[9, 1], **{"c": 2}))
+-- -4 6
+§ Elle ne peut pas commencer une ligne
+fonction(x): x
+!! nom
+§ Une fonction lit les variables qui l'entourent, mais ne peut pas les remplacer
+x = 1
+fonction f():
+    x = 2
+    retourner x
+fonction g():
+    retourner x
+afficher(f(), g(), x)
+-- 2 1 1
+§ `soi` est l'usage, pas une obligation
+classe A:
+    fonction moi(objet):
+        retourner objet.x
+a = A()
+a.x = 3
+afficher(a.moi())
+-- 3
+§ L'ordre de recherche est celui de Python
+classe A:
+    nom = "A"
+classe B(A):
+    rien
+classe C(A):
+    nom = "C"
+classe D(B, C):
+    rien
+afficher(D().nom)
+-- C
+§ `parent()` donne accès aux méthodes et aux attributs des bases
+classe A:
+    n = 1
+    fonction f(soi):
+        retourner "A"
+classe B(A):
+    fonction f(soi):
+        retourner parent().f() + "B" + texte(parent().n)
+afficher(B().f())
+-- AB1
+§ `fiche Nom:` (prototype)
+fiche Client:
+    nom: texte
+    âge: entier = 0
+afficher(Client("Ada").âge)
+-- 0
+§ Elle ne peut pas être affectée
+classe A:
+    @propriété
+    fonction x(soi):
+        retourner 1
+a = A()
+afficher(a.x)
+a.x = 2
+!! x
+§ `@statique` : la méthode ne reçoit pas l'objet
+classe A:
+    @statique
+    fonction s(x):
+        retourner x
+    @de_classe
+    fonction c(classe_):
+        retourner classe_.n
+    n = 4
+afficher(A.s(3), A().s(3), A.c())
+-- 3 3 4
+§ | `__créer__` | `__init__` |
+classe A:
+    fonction __créer__(soi, x):
+        soi.x = x
+classe B:
+    fonction __init__(soi, x):
+        soi.x = x
+afficher(A(1).x, B(2).x)
+-- 1 2
+§ | `__texte__` | `__str__` |
+classe A:
+    fonction __texte__(soi):
+        retourner "moi"
+afficher(A(), texte(A()))
+-- moi moi
+§ | `__représentation__` | `__repr__` |
+classe A:
+    fonction __représentation__(soi):
+        retourner "<A>"
+afficher([A()])
+-- [<A>]
+§ un objet de longueur 0 est faux
+classe A:
+    fonction __longueur__(soi):
+        retourner 0
+afficher(longueur(A()), booléen(A()))
+-- 0 faux
+§ | `__booléen__` | `__bool__` |
+classe A:
+    fonction __booléen__(soi):
+        retourner faux
+afficher("oui" si A() sinon "non")
+-- non
+§ | `__appeler__` | `__call__` |
+classe A:
+    fonction __appeler__(soi, x):
+        retourner x + 1
+afficher(A()(2))
+-- 3
+§ | `__parcourir__` | `__iter__` |
+classe A:
+    fonction __parcourir__(soi):
+        retourner [1, 2]
+pour x dans A():
+    afficher(x)
+-- 1
+2
+§ | `__contient__` | `__contains__` |
+classe A:
+    fonction __contient__(soi, x):
+        retourner x == 3
+afficher(3 dans A(), 4 dans A())
+-- vrai faux
+§ | `__élément__` | `__getitem__` |
+classe A:
+    fonction __élément__(soi, i):
+        retourner i * 2
+afficher(A()[4])
+-- 8
+§ | `__changer_élément__` | `__setitem__` |
+classe A:
+    fonction __changer_élément__(soi, i, v):
+        afficher(i, v)
+A()[1] = 2
+-- 1 2
+§ | `__retirer_élément__` | `__delitem__` |
+classe A:
+    fonction __retirer_élément__(soi, i):
+        afficher("retire", i)
+a = A()
+supprimer a[5]
+-- retire 5
+§ | `__entrer__` | `__enter__` |
+classe A:
+    fonction __entrer__(soi):
+        retourner "entrée"
+    fonction __sortir__(soi, genre, valeur, trace):
+        rien
+avec A() comme x:
+    afficher(x)
+-- entrée
+§ `vrai` absorbe l'erreur
+classe A:
+    fonction __entrer__(soi):
+        retourner soi
+    fonction __sortir__(soi, genre, valeur, trace):
+        afficher(genre)
+        retourner vrai
+avec A():
+    1 / 0
+avec A():
+    rien
+-- Erreur de calcul
+rien
+§ | `__égal__` | `__eq__` |
+classe A:
+    fonction __égal__(soi, autre):
+        retourner vrai
+afficher(A() == 1, A() != 1)
+-- vrai faux
+§ | `__inférieur__` | `__lt__` |
+classe A:
+    fonction __créer__(soi, n):
+        soi.n = n
+    fonction __inférieur__(soi, autre):
+        retourner soi.n < autre.n
+a, b = A(1), A(2)
+afficher(a < b, a > b, [x.n pour x dans trier([b, a])], maximum([a, b]).n)
+-- vrai faux [1, 2] 2
+§ | `__plus__`, `__moins__` |
+classe A:
+    fonction __plus__(soi, x):
+        retourner x + 1
+    fonction __moins__(soi, x):
+        retourner x - 1
+afficher(A() + 1, A() - 1)
+-- 2 0
+§ | `__fois__`, `__divisé__` |
+classe A:
+    fonction __fois__(soi, x):
+        retourner x * 10
+    fonction __divisé__(soi, x):
+        retourner x / 10
+afficher(A() * 2, A() / 5)
+-- 20 0.5
+§ | `__opposé__` | `__neg__` |
+classe A:
+    fonction __opposé__(soi):
+        retourner "moins"
+afficher(-A())
+-- moins
+§ `__floordiv__`, `__le__`, `__radd__`
+classe A:
+    fonction __floordiv__(soi, x):
+        retourner "f"
+    fonction __le__(soi, x):
+        retourner vrai
+    fonction __radd__(soi, x):
+        retourner "r"
+afficher(A() // 1, A() <= 1, 1 + A())
+-- f vrai r
+§ `échouer()` sans valeur, pendant un bloc `sauf`, relance l'erreur en cours
+essayer:
+    échouer("zut")
+sauf:
+    échouer()
+!! zut
+§ Une classe du programme peut s'appuyer sur chacune d'elles
+classe Refus(ErreurValeur):
+    rien
+essayer:
+    échouer(Refus("non"))
+sauf ErreurValeur comme e:
+    afficher(e est un Refus, e)
+-- vrai non
+§ Avec `sauf … comme e`, `e` est l'objet donné à `échouer`
+classe Refus(Erreur):
+    rien
+r = Refus("non")
+essayer:
+    échouer(r)
+sauf comme e:
+    afficher(e est r)
+essayer:
+    1 / 0
+sauf comme e:
+    afficher(e est un ErreurCalcul, e)
+-- vrai
+vrai division par zéro
+§ Le bloc `finalement` s'exécute dans tous les cas
+fonction f():
+    essayer:
+        retourner 1
+    finalement:
+        afficher("fin")
+afficher(f())
+-- fin
+1
+§ `quitter()` n'est jamais retenu par `sauf`
+>> quitter
+§ **Tranches** : `x[début:fin:pas]`
+l = [0, 1, 2, 3, 4]
+afficher(l[1:3], l[-2:], l[::2], "abc"[::-1], (1, 2, 3)[1:99], intervalle(9)[2:4])
+l[1:3] = []
+supprimer l[1:]
+afficher(l)
+-- [1, 2] [3, 4] [0, 2, 4] cba (2, 3) intervalle(2, 4)
+[0]
+§ **Compréhensions** : `[x * 2 pour x dans l si x > 0]`
+x = "dehors"
+afficher([x * 2 pour x dans [0, 1, 2] si x > 0], {a: b pour a, b dans [(1, 2)]}, [a + b pour a dans [1, 2] pour b dans [10]])
+afficher(x)
+-- [2, 4] {1: 2} [11, 12]
+dehors
+§ Avec le préfixe `r`, `\` est un caractère ordinaire
+afficher('a\'b', "\u{e9}", r"\n", longueur("\n\t\r\\\""))
+-- a'b é \n 5
+§ Pour une accolade, doublez-la : `{{`
+nom = "stylo"
+prix = 1234.5
+afficher(f"{nom} : {prix:>10,.2f} {{}}")
+-- stylo :   1,234.50 {}
+§ `f"{'ab':*^6}"`
+afficher(f"{'ab':*^6}", f"{'ab':<4}|", f"{'ab':>4}", f"{-5:0=4}")
+-- **ab** ab  |   ab -005
+§ `f"{5:+}"`
+afficher(f"{5:+}", f"{-5:+}", f"{5: }")
+-- +5 -5  5
+§ `f"{42:06}"`
+afficher(f"{42:06}")
+-- 000042
+§ `f"{42:6}"`
+afficher(f"{42:6}")
+--     42
+§ `f"{1234567:,}"`
+afficher(f"{1234567:,}", f"{1234567:_}")
+-- 1,234,567 1_234_567
+§ `f"{3.14159:.2f}"`
+afficher(f"{3.14159:.2f}")
+-- 3.14
+§ `f"{0.256:.1%}"`
+afficher(f"{0.256:.1%}", f"{255:x} {255:X} {5:b} {8:o} {3:d} {1500.0:.1e} {'a':s}")
+-- 25.6% ff FF 101 10 3 1.5e+03 a
+§ Un module n'est exécuté qu'une fois
+>> importer_un_module importer_un_dossier module_qui_echoue_est_relu
+§ Si deux modules s'importent l'un l'autre
+>> import_circulaire
+§ Ordre de recherche : le dossier du programme
+>> un_module_du_projet_passe_avant les_paquets
+§ `motifs.chercher(motif, texte)` donne le premier passage ou `rien`
+>> les_motifs
+§ | `.` `[a-z]` `[^a-z]` |
+importer motifs
+afficher([p.texte pour p dans motifs.tous(r"[a-c].[^a-z]", "ax1 bx\n cyz a 2")])
+-- ["ax1", "bx\n", "a 2"]
+§ | `\d` `\w` `\s` |
+importer motifs
+afficher([p.texte pour p dans motifs.tous(r"\w+", "été_1, ok")], motifs.chercher(r"\D\s\d", "a 1").texte)
+-- ["été_1", "ok"] a 1
+§ | `*` `+` `?` `{2,5}` |
+importer motifs
+afficher(motifs.chercher("a+", "baaa").texte, motifs.chercher("a+?", "baaa").texte, motifs.chercher("a{2,5}", "aaaaaaa").texte)
+-- aaa a aaaaa
+§ | `^` `$` `\b` `\B` |
+importer motifs
+afficher(motifs.chercher(r"\bcar\b", "carte car").début, motifs.chercher("^b", "ab"), motifs.chercher("b$", "ab").début)
+-- 6 rien 1
+§ `(?<nom>…)`
+importer motifs
+p = motifs.chercher("(?<a>x|y)(?:z)(w)", "yzw")
+afficher(p.noms, p.groupes)
+-- {"a": "y"} ("y", "w")
+§ | `(?i)` `(?m)` `(?s)` au début |
+importer motifs
+afficher(motifs.chercher("(?i)AB", "ab").texte, motifs.chercher("(?m)^b", "a\nb").début, motifs.chercher("(?s)a.b", "a\nb").fin)
+-- ab 2 3
+§ Une recherche prend un temps proportionnel au texte
+>> motif_piege motifs_refuses
+§ `feron paquet ajouter` le copie sans rien exécuter
+>> les_paquets
+§ sans lui, Feron signale une erreur
+asynchrone fonction f():
+    retourner 1
+f()
+!! Python
+§ 64 bits ; un dépassement est une erreur claire
+afficher(9223372036854775807)
+9223372036854775807 + 1
+!! -9223372036854775808 à
+§ jamais d'infini ni de NaN
+1e308 * 10
+!! dépasse la capacité
+§ `vrai == 1` est faux, `~vrai` est `faux`
+afficher(vrai == 1, ~vrai)
+vrai + 1
+!! booléen
+§ `1` et `1.0` sont la même clé, `vrai` en est une autre
+afficher({1: "a", 1.0: "b", vrai: "c"})
+-- {1: "b", vrai: "c"}
+§ | `arrondir(2.5)` | 3
+afficher(arrondir(2.5), arrondir(-2.5))
+-- 3 -3
+§ | `position` | `rien` si la valeur est absente
+afficher([1, 2].position(3), "abc".position("z"))
+-- rien rien
+§ `e` existe encore après le bloc
+essayer:
+    échouer("zut")
+sauf comme e:
+    rien
+afficher(e)
+-- zut
+§ | `(x pour x dans l)` | une liste |
+afficher((x pour x dans [1, 2]))
+-- [1, 2]
+§ | `énumérer`, `associer` | des listes |
+afficher(énumérer(["a"]), associer([1], [2]))
+-- [(0, "a")] [(1, 2)]
+§ ne suffit pas pour `x dans objet`
+classe A:
+    fonction __parcourir__(soi):
+        retourner [1]
+1 dans A()
+!! A
+§ toujours permis comme clés
+classe A:
+    fonction __égal__(soi, x):
+        retourner vrai
+afficher(longueur({A(): 1}))
+-- 1
+§ | `x not in l` | `x pas dans l` |
+afficher(3 pas dans [1])
+-- vrai
+§ | `None`, `x is None` | `rien`, `x est rien` |
+x = rien
+afficher(x est rien)
+-- vrai
+§ | `isinstance(x, T)` | `x est un T` |
+afficher(1 est un entier, 1 est un texte)
+-- vrai faux
+§ | `raise Exception("…")` | `échouer("…")` |
+échouer("cassé")
+!! cassé
+§ | `lambda x: x + 1` | `fonction(x): x + 1` |
+f = fonction(x): x + 1
+afficher(f(1))
+-- 2
+§ | `pass` | `rien`, seul sur sa ligne |
+fonction f():
+    rien
+afficher(f())
+-- rien
+§ | `"a" "b"` | `"a" + "b"` |
+afficher("a" "b")
+!! inattendu
+§ | `"\x41"`, `"\u0041"` | `"\u{41}"` |
+afficher("\u{41}")
+"\x41"
+!! \x
+§ | `0x1f`, `0b101` | `31`, `5` |
+0x1f
+!! x1f
+§ `yield` et les générateurs, ainsi que `__next__`
+fonction f():
+    yield 1
+!! yield
+§ `global` et `nonlocal`
+fonction f():
+    global x
+!! global
+§ `assert`, `match`, `:=`
+assert vrai
+!! assert
+§ `assert`, `match`, `:=`
+x := 1
+!! :
+§ L'écriture `{1, 2}` d'un ensemble
+x = {1, 2}
+!! :
+§ `a = b = 1`, `a, *b = l`
+a = b = 1
+!! =
+§ `a = b = 1`, `a, *b = l`
+l = [1]
+x = [*l]
+!! *
+§ ni `;`, ni `si x: y`
+si vrai: afficher(1)
+!! ligne
+§ La barre oblique inverse en fin de ligne
+x = 1 + \
+  2
+!! \
+§ `soi.x: entier = 1`
+classe A:
+    fonction __créer__(soi):
+        soi.x: entier = 1
+!! :
+§ `depuis m importer *` et les imports relatifs
+depuis maths importer *
+!! *
+§ Écrivez `f"{d['a']}"`
+d = {"a": 1}
+afficher(f"{d['a']}")
+f"{d!r}"
+!! !
+§ Une tranche avec un pas ne se remplace pas
+l = [1, 2, 3]
+l[::2] = [1]
+!! pas
+§ 200 niveaux d'imbrication et 1000 opérations
+>> profondeur_bornee textes_extremes les_erreurs_terminent_proprement
+§ 100 blocs imbriqués
+>> textes_extremes
+§ 16 Mio pour un texte, 10 millions d'éléments
+>> ressources_bornees
+§ plus de 10 000 appels d'une fonction simple
+fonction f(n):
+    retourner 0 si n == 0 sinon 1 + f(n - 1)
+afficher(f(10000))
+fonction g():
+    retourner g()
+g()
+!! trop d'appels imbriqués
+§ Dans le navigateur : moins d'appels imbriqués
+>> outils/comparer_wasm.mjs
