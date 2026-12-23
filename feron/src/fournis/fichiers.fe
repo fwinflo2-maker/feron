@@ -1,0 +1,19 @@
+# Les fichiers. Les autres fonctions sont écrites en Rust.
+
+
+# Tous les fichiers d'un dossier et de ses sous-dossiers, dans l'ordre des noms,
+# avec leur chemin depuis `dossier`. Un raccourci vers un dossier n'est pas suivi :
+# il pourrait ramener au départ.
+fonction parcourir(dossier):
+    trouvés = []
+    à_voir = [""]
+    tant que à_voir:
+        sous_dossier = à_voir.retirer()
+        pour nom dans lister(f"{dossier}/{sous_dossier}"):
+            relatif = sous_dossier + nom
+            complet = f"{dossier}/{relatif}"
+            si est_dossier(complet) et non est_raccourci(complet):
+                à_voir.ajouter(relatif + "/")
+            sinon:
+                trouvés.ajouter(relatif)
+    retourner trier(trouvés)

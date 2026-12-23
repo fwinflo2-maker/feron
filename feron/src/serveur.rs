@@ -6,9 +6,12 @@
 //! se contredire. Rien n'est exécuté.
 
 use crate::commande::{ECHEC, SUCCES};
+use crate::dialogue::{
+    champ, champ_nombre, champ_texte, comprendre, ecrire_message, lire_message, texte, J,
+};
 use crate::erreurs::{Erreur, Etendue};
 use crate::formatage::formater;
-use crate::fournis::{self, texte_json, Json};
+use crate::fournis;
 use crate::internes::{Interne, Methode};
 use crate::monde::{racine_des_tests, trouver};
 use crate::symboles::{contient, Import, Occurrence, Sorte, Symboles};
@@ -18,98 +21,13 @@ use crate::vocabulaire;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::Write as _;
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, RecvTimeoutError};
 use std::time::Duration;
 
 /// Repos de l'auteur avant une nouvelle vérification.
 const REPOS: Duration = Duration::from_millis(200);
-const MESSAGE_MAX: usize = 64 * 1024 * 1024;
-
-/// Réponse en JSON.
-enum J {
-    Nul,
-    Oui(bool),
-    Nombre(usize),
-    Texte(String),
-    Liste(Vec<J>),
-    Objet(Vec<(&'static str, J)>),
-    /// Objet dont les noms ne sont pas connus d'avance.
-    Table(Vec<(String, J)>),
-    /// Déjà écrit.
-    Brut(String),
-}
-
-impl J {
-    fn ecrire(&self, sortie: &mut String) {
-        let mut suite =
-            |ouvre: char, n: usize, ferme: char, un: &mut dyn FnMut(usize, &mut String)| {
-                sortie.push(ouvre);
-                for i in 0..n {
-                    if i > 0 {
-                        sortie.push(',');
-                    }
-                    un(i, sortie);
-                }
-                sortie.push(ferme);
-            };
-        match self {
-            J::Liste(xs) => suite('[', xs.len(), ']', &mut |i, s| xs[i].ecrire(s)),
-            J::Objet(xs) => suite('{', xs.len(), '}', &mut |i, s| {
-                texte_json(s, xs[i].0);
-                s.push(':');
-                xs[i].1.ecrire(s);
-            }),
-            J::Table(xs) => suite('{', xs.len(), '}', &mut |i, s| {
-                texte_json(s, &xs[i].0);
-                s.push(':');
-                xs[i].1.ecrire(s);
-            }),
-            J::Nul => sortie.push_str("null"),
-            J::Oui(b) => sortie.push_str(if *b { "true" } else { "false" }),
-            J::Nombre(n) => {
-                let _ = write!(sortie, "{n}");
-            }
-            J::Texte(t) => texte_json(sortie, t),
-            J::Brut(t) => sortie.push_str(t),
-        }
-    }
-}
-
-fn texte(t: impl Into<String>) -> J {
-    J::Texte(t.into())
-}
-
-/// Valeur rangée à ce chemin dans un message : `params.position.line`.
-fn champ(v: &Valeur, chemin: &str) -> Option<Valeur> {
-    let mut ici = v.clone();
-    for nom in chemin.split('.') {
-        let Valeur::Dictionnaire(d) = &ici else {
-            return None;
-        };
-        let suite = d.0.borrow().paires().find_map(|(cle, valeur)| match cle {
-            Valeur::Texte(t) if t.as_str() == nom => Some(valeur.clone()),
-            _ => None,
-        });
-        ici = suite?;
-    }
-    Some(ici)
-}
-
-fn champ_texte(v: &Valeur, chemin: &str) -> Option<String> {
-    match champ(v, chemin)? {
-        Valeur::Texte(t) => Some(t.to_string()),
-        _ => None,
-    }
-}
-
-fn champ_nombre(v: &Valeur, chemin: &str) -> Option<usize> {
-    match champ(v, chemin)? {
-        Valeur::Entier(n) => usize::try_from(n).ok(),
-        _ => None,
-    }
-}
 
 /// Chemin d'une adresse `file:///d%3A/Projets/a.fe`.
 fn vers_chemin(uri: &str) -> Option<PathBuf> {
@@ -263,42 +181,16 @@ pub fn commander(python: ModulesPython) -> i32 {
     }
 }
 
-/// Un message : des en-têtes, une ligne vide, puis le JSON.
-fn lire_message(entree: &mut dyn BufRead) -> Option<String> {
-    let mut taille = None;
-    loop {
-        let mut ligne = String::new();
-        if entree.take(4096).read_line(&mut ligne).ok()? == 0 {
-            return None;
-        }
-        let ligne = ligne.trim();
-        if ligne.is_empty() {
-            break;
-        }
-        if let Some((nom, valeur)) = ligne.split_once(':') {
-            if nom.eq_ignore_ascii_case("content-length") {
-                taille = valeur.trim().parse::<usize>().ok();
-            }
-        }
-    }
-    let mut octets = vec![0; taille.filter(|t| *t <= MESSAGE_MAX)?];
-    entree.read_exact(&mut octets).ok()?;
-    String::from_utf8(octets).ok()
-}
-
 impl Serveur<'_> {
     fn envoyer(&mut self, mut champs: Vec<(&'static str, J)>) {
         champs.insert(0, ("jsonrpc", texte("2.0")));
-        let mut json = String::new();
-        J::Objet(champs).ecrire(&mut json);
         // Un éditeur fermé se remarque à la lecture suivante.
-        let _ = write!(self.sortie, "Content-Length: {}\r\n\r\n{json}", json.len());
-        let _ = self.sortie.flush();
+        let _ = ecrire_message(&mut self.sortie, &J::Objet(champs).en_texte());
     }
 
     /// Traite un message ; `Some` donne le code de sortie du serveur.
     fn traiter(&mut self, message: &str) -> Option<i32> {
-        let Ok(message) = Json::nouveau(message, Etendue::nouvelle(0, 0, 0)).document() else {
+        let Some(message) = comprendre(message) else {
             let erreur = J::Objet(vec![
                 ("code", J::Brut("-32700".into())),
                 ("message", texte("message illisible")),

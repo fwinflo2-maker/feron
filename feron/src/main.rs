@@ -1,16 +1,17 @@
-// Deux exceptions, pour des appels à Windows : `python.rs` laisse Ctrl+C à
-// Python, `heure.rs` lit l'heure locale.
+// Trois exceptions : `python.rs` laisse Ctrl+C à Python, `heure.rs` lit l'heure
+// locale de Windows, `memoire.rs` compte les octets réservés.
 #![deny(unsafe_code)]
 
 #[cfg(feature = "bureau")]
 mod bureau;
 mod heure;
+mod memoire;
 mod paquets;
 mod projet;
 mod python;
 
 use feron::commande::{self, signaler};
-use feron::monde::{a_besoin_de_python, horloge, lire_ligne, racine_des_tests, Bureau};
+use feron::monde::{a_besoin_de_python, horloge, lire_ligne, racine_des_tests, Borne, Bureau};
 use feron::{essais, lexer, rejeu, verification, Contexte};
 use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
@@ -52,6 +53,7 @@ Paquets écrits en Feron :
 À placer avant le nom du programme (expérimental, sans Python) :
   feron --isolé essai.fe  refuse l'accès aux fichiers
   feron --tours 1000000 ...  arrête le programme après ce nombre d'étapes
+  feron --mémoire 256 ...    l'arrête s'il emploie plus de 256 Mio
   feron --enregistrer j ...  note dans le journal j l'heure, le hasard et le clavier
   feron --rejouer j ...      refait la même exécution
   feron --types ...          vérifie pendant l'exécution les types écrits,
@@ -60,6 +62,7 @@ Paquets écrits en Feron :
 Pour comprendre l'interpréteur :
   feron diagnostic           examine l'installation, sans rien changer
   feron serveur              renseigne un éditeur de texte (protocole LSP)
+  feron deboguer             exécute pas à pas pour un éditeur (protocole DAP)
   feron --jetons \"2 + 3\"     montre les jetons produits par le lexer
   feron --arbre \"2 + 3\"      montre l'arbre produit par le parser
   feron --version | --aide";
@@ -91,7 +94,8 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
     let sortie = io::stdout();
     // Vers un fichier ou un autre programme, écrire par gros blocs est bien
     // plus rapide ; dans un terminal, chaque ligne s'affiche tout de suite.
-    let sortie: Box<dyn Write> = if sortie.is_terminal() {
+    let suivie = std::env::var_os("FERON_DEBOGUEUR").is_some();
+    let sortie: Box<dyn Write> = if sortie.is_terminal() || suivie {
         Box::new(sortie)
     } else {
         Box::new(BufWriter::new(sortie))
@@ -153,6 +157,7 @@ fn commander(arguments: &[&str]) -> i32 {
         ["serveur"] => {
             feron::serveur::commander(&|modules| python::trouver(Path::new("."))?.connus(modules))
         }
+        ["deboguer" | "déboguer"] => feron::adaptateur::commander(),
         ["moderniser", suite @ ..] => feron::vocabulaire::commander_moderniser(suite),
         ["vocabulaire", suite @ ..] => feron::vocabulaire::commander(suite),
         ["formater", suite @ ..] => feron::formatage::commander(suite),
@@ -251,10 +256,12 @@ fn dans_python(dossier: &Path, arguments: &[&str]) -> Option<i32> {
 }
 
 /// Options qui précèdent le nom d'un programme.
-const OPTIONS: [&str; 5] = [
+const OPTIONS: [&str; 7] = [
     "--isolé",
     "--isole",
     "--tours",
+    "--mémoire",
+    "--memoire",
     "--enregistrer",
     "--rejouer",
 ];
@@ -268,6 +275,7 @@ fn avec_options(arguments: &[&str]) -> i32 {
         commande::USAGE
     };
     let (mut isole, mut tours, mut journal) = (false, u64::MAX, None);
+    let mut memoire = None;
     let mut suite = arguments.iter();
     let chemin = loop {
         match suite.next().copied() {
@@ -276,6 +284,13 @@ fn avec_options(arguments: &[&str]) -> i32 {
                 Some(n) => tours = n,
                 None => return mal_ecrit("--tours attend un nombre entier"),
             },
+            Some("--mémoire" | "--memoire") => {
+                let lue = suite.next().and_then(|n| n.parse::<usize>().ok());
+                match lue.and_then(|n| n.checked_mul(1024 * 1024)) {
+                    Some(limite @ 1..) => memoire = Some(limite),
+                    _ => return mal_ecrit("--mémoire attend un nombre entier de Mio"),
+                }
+            }
             Some(option @ ("--enregistrer" | "--rejouer")) => match suite.next() {
                 Some(chemin) if journal.is_none() => {
                     journal = Some((option == "--enregistrer", Path::new(chemin)));
@@ -303,6 +318,13 @@ fn avec_options(arguments: &[&str]) -> i32 {
     let mut contexte = Contexte {
         isole,
         tours_max: tours,
+        memoire: memoire.map(|limite| {
+            memoire::limiter(limite);
+            Borne {
+                limite,
+                prise: memoire::prise,
+            }
+        }),
         ..contexte(racine, suite.as_slice())
     };
     if journal.is_some() {

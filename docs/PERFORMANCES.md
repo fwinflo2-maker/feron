@@ -94,3 +94,19 @@ abandonné s'il ne divise pas au moins par deux le temps des trois.
 - Un écart de moins de 5 % ne se distingue pas du bruit sur la machine employée.
 - Une optimisation arrive avec ses mesures et un test qui compare avant et après.
 - Une mesure qui se dégrade est publiée comme les autres.
+
+## Prix du ramasseur de cycles
+
+Relevé du 24 décembre 2026, même ordinateur, médiane de sept essais, avant et après
+l'ajout du ramasseur, du débogueur et de la borne de mémoire.
+
+| Programme | Avant, ms | Après, ms |
+| --- | --- | --- |
+| beaucoup d'objets créés puis oubliés | 1453 | 1895 |
+| un grand arbre d'objets | 798 | 976 |
+| des cercles, jamais libérés avant | 841 | 1311 |
+
+Les neuf programmes des mesures publiées ne montrent pas de changement net : de −11 % à
++10 % selon le programme, dans les deux sens, et +34 % sur `bonjour`, dont le minimum n'a
+pas bougé (30 et 31 ms). Un programme qui crée des centaines de milliers d'objets paie donc
+de 20 à 30 % de temps en plus ; en échange, sa mémoire ne grandit plus avec les cercles.

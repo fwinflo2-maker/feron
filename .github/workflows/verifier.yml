@@ -69,6 +69,7 @@ jobs:
       - run: python outils/assembler.py
       - run: python outils/essayer.py
       - run: python -X utf8 outils/essayer_bibliotheques.py
+      - run: python outils/essayer_debogueur.py
       - run: target/feron/feron diagnostic
       - name: Feron UI avec le pont
         if: runner.os == 'Windows'

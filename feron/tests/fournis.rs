@@ -434,3 +434,133 @@ afficher(motifs.chercher(motifs.échapper("[1+1]"), "x[1+1]").début)
     );
     refuse("importer motifs\nmotifs.tous(\"a\", 3)", "un texte");
 }
+
+#[test]
+fn moments_et_durees() {
+    donne(
+        "\
+importer dates
+m = dates.Moment(2026, 12, 31, 23, 30)
+afficher(m, m.en_lettres(), m.année, m.date)
+suite = m + dates.Durée(heures=1)
+afficher(suite, suite - m, m - suite, suite > m, suite - dates.Durée(heures=1) == m)
+afficher(m.plus(jours=59, secondes=-1), [m])
+afficher(dates.depuis_secondes(0), dates.depuis_secondes(-1), dates.depuis_secondes(1.9))
+afficher(dates.lire_moment(\"2026-12-23 14:05\"), dates.lire_moment(\"2026-12-23T14:05:07\"))
+d = dates.Durée(jours=1, heures=2, minutes=30)
+afficher(d, d.heures, d.minutes, d * 2, -d, d + d == d * 2, d <= d)
+afficher(dates.maintenant() >= dates.lire_moment(\"1970-01-01 00:00\"))
+",
+        "\
+2026-12-31 23:30:00 jeudi 31 décembre 2026 à 23:30 2026 2026-12-31
+2027-01-01 00:30:00 01:00:00 -01:00:00 vrai vrai
+2027-02-28 23:29:59 [Moment(2026, 12, 31, 23, 30, 0)]
+1970-01-01 00:00:00 1969-12-31 23:59:59 1970-01-01 00:00:01
+2026-12-23 14:05:00 2026-12-23 14:05:07
+1 j 02:30:00 26.5 1590.0 2 j 05:00:00 -1 j 02:30:00 vrai vrai
+vrai",
+    );
+    refuse("importer dates\ndates.Moment(2026, 1, 1, 24)", "de 0 à 23");
+    refuse(
+        "importer dates\ndates.lire_moment(\"2026-12-23 14:05+01:00\")",
+        "n'est pas un moment",
+    );
+    refuse(
+        "importer dates\ndates.lire_moment(\"demain\")",
+        "n'est pas un moment",
+    );
+}
+
+#[test]
+fn ensembles() {
+    donne(
+        "\
+importer Ensemble depuis ensembles
+a, b = Ensemble([3, 1, 3, 2]), Ensemble([2, 4])
+afficher(a, longueur(a), 1 dans a, 4 dans a)
+afficher(a | b, a & b, a - b, a ^ b)
+afficher(a == Ensemble([1, 2, 3]), a == [1, 2, 3], Ensemble([1]) <= a, a < a, a <= a, a > Ensemble([1]))
+a.ajouter(9)
+a.retirer(3)
+a.retirer(100)
+afficher([v pour v dans a], a.copier() == a, booléen(Ensemble()))
+afficher(a.union([7]), a.sans([1]), a.commun((9, 2)))
+",
+        "\
+Ensemble([3, 1, 2]) 3 vrai faux
+Ensemble([3, 1, 2, 4]) Ensemble([2]) Ensemble([3, 1]) Ensemble([3, 1, 4])
+vrai faux vrai faux vrai vrai
+[1, 2, 9] vrai faux
+Ensemble([1, 2, 9, 7]) Ensemble([2, 9]) Ensemble([2, 9])",
+    );
+}
+
+#[test]
+fn textes_accentues() {
+    donne(
+        "\
+importer textes
+afficher(\"e\\u{301}\" == \"é\", textes.normaliser(\"e\\u{301}\") == \"é\", longueur(textes.décomposer(\"é\")))
+afficher(textes.sans_accents(\"Où est le cœur ?\"), textes.se_ressemblent(\" Élève\", \"eleve\"))
+afficher(trier([\"zèbre\", \"école\", \"Eau\", \"facile\", \"cote\", \"côte\"], clé=textes.clé_de_tri))
+",
+        "\
+faux vrai 2
+Ou est le coeur ? vrai
+[\"cote\", \"côte\", \"Eau\", \"école\", \"facile\", \"zèbre\"]",
+    );
+}
+
+#[test]
+fn chemins() {
+    donne(
+        "\
+importer chemins
+afficher(chemins.joindre(\"photos\", \"2026\", \"mer.jpg\"), chemins.joindre(\"a\", \"/b\", \"../c\"))
+pour c dans [\"a/./b//c/../d\", \"../x/..\", \"/..\", \"\", \"a/..\"]:
+    afficher(chemins.simplifier(c))
+afficher(chemins.nom(\"photos/mer.tar.gz\"), chemins.extension(\"photos/mer.tar.gz\"), [chemins.extension(\".git\"), chemins.extension(\"a.b/c\")])
+afficher(chemins.parent_de(\"photos/mer.jpg\"), chemins.parent_de(\"mer.jpg\"), chemins.parent_de(\"/\"))
+afficher(chemins.changer_extension(\"a/b.txt\", \"md\"), chemins.changer_extension(\"a/b\", \".md\"), chemins.changer_extension(\"b.txt\", \"\"))
+afficher(chemins.relatif(\"/a/b/c\", \"/a/d\"), chemins.relatif(\"x/y\"), chemins.relatif(\"x\", \"x\"), chemins.est_absolu(chemins.absolu(\"x\")))
+",
+        "\
+photos/2026/mer.jpg /c
+a/b/d
+..
+/
+.
+.
+mer.tar.gz .gz [\"\", \"\"]
+photos . /
+a/b.md a/b.md b
+../b/c x/y . vrai",
+    );
+    if cfg!(windows) {
+        donne(
+            "\
+importer chemins
+afficher(chemins.joindre(\"C:\\\\Users\", \"awa\\\\notes.txt\"), chemins.relatif(\"C:/A/b\", \"c:/a\"), chemins.parent_de(\"C:/\"))",
+            "C:/Users/awa/notes.txt b C:/",
+        );
+    }
+}
+
+#[test]
+fn parcourir_un_dossier() {
+    let ici = dossier("parcourir");
+    fs::create_dir_all(ici.join("d/b/c")).unwrap();
+    for nom in ["d/z.txt", "d/b/a.txt", "d/b/c/e.txt"] {
+        fs::write(ici.join(nom), "x").unwrap();
+    }
+    fs::write(
+        ici.join("p.fe"),
+        "importer fichiers, dates\nafficher(fichiers.parcourir(\"d\"))\nâge = dates.secondes() - fichiers.modifié(\"d/z.txt\")\nafficher(-5 < âge et âge < 600)\n",
+    )
+    .unwrap();
+    assert_eq!(
+        reussit(&ici, &["p.fe"]),
+        "[\"b/a.txt\", \"b/c/e.txt\", \"z.txt\"]\nvrai\n"
+    );
+    echoue(&ici, &["--isolé", "p.fe"], "isolé");
+}

@@ -176,7 +176,7 @@ impl Apercu {
 }
 
 /// Écrit une valeur en peu de mots, sans exécuter le code du programme.
-fn resumer(v: &Valeur, detail: bool) -> String {
+pub(crate) fn resumer(v: &Valeur, detail: bool) -> String {
     const MONTRES: usize = 8;
     let nombre = |n: usize| match n {
         0 | 1 => format!("{} de {n} élément", v.article()),
@@ -508,6 +508,13 @@ impl Evaluateur {
         }
     }
 
+    /// Texte du programme en cours ; vide si rien n'est suivi.
+    pub(crate) fn source_suivie(&self) -> Rc<Source> {
+        self.suivi
+            .as_ref()
+            .map_or_else(Rc::default, |s| s.source.clone())
+    }
+
     #[inline]
     pub(crate) fn marque(&self) -> usize {
         self.suivi.as_ref().map_or(0, |s| s.lectures.len())
@@ -527,6 +534,9 @@ impl Evaluateur {
     #[cold]
     #[inline(never)]
     fn debuter_suivi(&mut self, e: Etendue) {
+        if let Some(debogueur) = self.monde.debogueur.clone() {
+            self.etape(&debogueur, e);
+        }
         if let Some(s) = &mut self.suivi {
             s.ici = e;
             s.ecrite = false;
@@ -958,6 +968,44 @@ impl Evaluateur {
     #[cold]
     #[inline(never)]
     pub(crate) fn pourquoi(&mut self, e: &Expression, etendue: Etendue) -> Resultat<()> {
+        let source = self.source_suivie();
+        let ligne = extrait(&source, etendue.ligne);
+        let ecrit = ligne.strip_prefix("pourquoi").unwrap_or(&ligne).trim();
+        let texte = self.raconter(e, etendue, source, ecrit)?;
+        self.ecrire(&texte, etendue)
+    }
+
+    /// La réponse à un `pourquoi` posé au débogueur, pendant un arrêt dans
+    /// `source`.
+    pub(crate) fn expliquer(
+        &mut self,
+        e: &Expression,
+        source: &Rc<Source>,
+        ecrit: &str,
+    ) -> Resultat<String> {
+        let Some(s) = &mut self.suivi else {
+            return Ok(String::new());
+        };
+        // L'instruction arrêtée n'a pas commencé : ses lectures ne comptent
+        // pas encore.
+        s.lectures.clear();
+        let avant = std::mem::replace(&mut s.source, source.clone());
+        let texte = self.raconter(e, sans_endroit(), source.clone(), ecrit);
+        if let Some(s) = &mut self.suivi {
+            s.source = avant;
+            s.lectures.clear();
+        }
+        texte
+    }
+
+    /// Dit d'où vient la valeur de `e`, que le programme écrit `ecrit`.
+    fn raconter(
+        &mut self,
+        e: &Expression,
+        etendue: Etendue,
+        source: Rc<Source>,
+        ecrit: &str,
+    ) -> Resultat<String> {
         let v = self.evaluer(e)?;
         // Les changements d'une collection sont montrés à part, dans l'ordre.
         let propre = match &e.noeud {
@@ -965,10 +1013,9 @@ impl Evaluateur {
             _ => None,
         };
         let Some(s) = &mut self.suivi else {
-            return Ok(());
+            return Ok(String::new());
         };
         let mut liens = std::mem::take(&mut s.lectures);
-        let source = s.source.clone();
         let simple = matches!(
             e.noeud,
             Noeud::Nom(_)
@@ -984,11 +1031,9 @@ impl Evaluateur {
             }
             derniere => {
                 liens.extend(derniere);
-                let texte = extrait(&source, etendue.ligne);
-                let texte = texte.strip_prefix("pourquoi").unwrap_or(&texte).trim();
                 let calcul = s.raison(Cause::Ecrite, etendue, std::mem::take(&mut liens));
                 Lien {
-                    nom: texte.into(),
+                    nom: ecrit.into(),
                     valeur: Apercu::de(&v),
                     raison: (!calcul.liens.is_empty()).then(|| Rc::new(calcul)),
                     creation: None,
@@ -1019,7 +1064,7 @@ impl Evaluateur {
         // Une collection a pu changer depuis qu'elle est dans la variable.
         let histoire = adresse(&v).and_then(|(a, _)| self.monde.histoires.borrow().histoire(a));
         dessin.racine(racine.raison.as_ref(), histoire.as_ref());
-        self.ecrire(&dessin.texte, etendue)
+        Ok(dessin.texte)
     }
 }
 

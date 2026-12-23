@@ -1,0 +1,82 @@
+# Des valeurs toutes différentes, dans leur ordre d'arrivée. Savoir si une valeur
+# y est prend le même temps, quelle que soit la taille.
+
+
+classe Ensemble:
+    fonction __créer__(soi, valeurs=()):
+        soi.contenu = {valeur: vrai pour valeur dans valeurs}
+
+    fonction ajouter(soi, valeur):
+        soi.contenu[valeur] = vrai
+
+    # Sans effet si la valeur n'y est pas.
+    fonction retirer(soi, valeur):
+        si valeur dans soi.contenu:
+            supprimer soi.contenu[valeur]
+
+    fonction copier(soi):
+        retourner Ensemble(soi)
+
+    fonction union(soi, autres):
+        résultat = Ensemble(soi)
+        pour valeur dans autres:
+            résultat.ajouter(valeur)
+        retourner résultat
+
+    # Les valeurs présentes des deux côtés.
+    fonction commun(soi, autres):
+        autres = en_ensemble(autres)
+        retourner Ensemble([v pour v dans soi si v dans autres])
+
+    # Les valeurs d'ici qui ne sont pas dans `autres`.
+    fonction sans(soi, autres):
+        autres = en_ensemble(autres)
+        retourner Ensemble([v pour v dans soi si non (v dans autres)])
+
+    fonction est_inclus(soi, autres):
+        autres = en_ensemble(autres)
+        pour valeur dans soi:
+            si non (valeur dans autres):
+                retourner faux
+        retourner vrai
+
+    fonction __contient__(soi, valeur):
+        retourner valeur dans soi.contenu
+
+    fonction __longueur__(soi):
+        retourner longueur(soi.contenu)
+
+    fonction __parcourir__(soi):
+        retourner soi.contenu.clés()
+
+    # L'ordre ne compte pas.
+    fonction __égal__(soi, autre):
+        retourner est_un(autre, Ensemble) et longueur(soi) == longueur(autre) et soi.est_inclus(autre)
+
+    fonction __or__(soi, autre):
+        retourner soi.union(autre)
+
+    fonction __and__(soi, autre):
+        retourner soi.commun(autre)
+
+    fonction __moins__(soi, autre):
+        retourner soi.sans(autre)
+
+    # Ce qui n'est que d'un côté.
+    fonction __xor__(soi, autre):
+        autre = en_ensemble(autre)
+        retourner soi.sans(autre).union(autre.sans(soi))
+
+    fonction __le__(soi, autre):
+        retourner soi.est_inclus(autre)
+
+    fonction __inférieur__(soi, autre):
+        autre = en_ensemble(autre)
+        retourner longueur(soi) < longueur(autre) et soi.est_inclus(autre)
+
+    fonction __représentation__(soi):
+        retourner f"Ensemble({soi.contenu.clés()})"
+
+
+fonction en_ensemble(valeurs):
+    retourner valeurs si est_un(valeurs, Ensemble) sinon Ensemble(valeurs)

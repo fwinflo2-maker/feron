@@ -1,7 +1,8 @@
 # État du projet
 
-Relevé du 23 décembre 2026, pour la version 0.5.0. La colonne « publié »
-donne la version où la capacité est arrivée ; « oui » : avant la 0.5.0.
+Relevé du 23 décembre 2026, pour la version 0.5.0, prête mais pas encore
+publiée. La colonne « version » donne celle où la capacité arrive ; « oui » :
+déjà dans la 0.4.0 à télécharger.
 
 Statuts : **opérationnel** (employé et testé), **partiel** (marche, avec un manque
 qui compte), **en développement**, **expérimental**, **bloqué** (attend quelque
@@ -9,7 +10,7 @@ chose d'extérieur), **non implémenté**.
 
 ## Langage et moteur
 
-| Domaine | Statut | Publié | Manque principal |
+| Domaine | Statut | Version | Manque principal |
 | --- | --- | --- | --- |
 | Syntaxe, classes, modules, erreurs | opérationnel | oui | |
 | Vocabulaire de la 0.5 | expérimental | 0.5.0 | retours de personnes qui apprennent |
@@ -19,14 +20,15 @@ chose d'extérieur), **non implémenté**.
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
 | Nombre décimal exact, module `métier` | expérimental | 0.5.0 | formats COBOL, états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
-| Mémoire | partiel | oui | les cycles attendent la fin du programme |
-| Limites de ressources | partiel | en partie | mémoire totale |
+| Mémoire, ramasseur de cycles | opérationnel | 0.5.0 | un cercle qui passe par Python attend la fin du programme |
+| Limites de ressources (`--tours`, `--mémoire`) | expérimental | 0.5.0 | ce ne sont pas des barrières du système |
+| Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | fuseaux horaires |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Forme intermédiaire, compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
 
-| Domaine | Statut | Publié | Manque principal |
+| Domaine | Statut | Version | Manque principal |
 | --- | --- | --- | --- |
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
@@ -36,7 +38,7 @@ chose d'extérieur), **non implémenté**.
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
 | Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
-| Débogueur | non implémenté | | |
+| Débogueur | expérimental | 0.5.0 | essayé par un éditeur factice ; ne modifie pas les variables |
 
 ## Domaines d'application
 
@@ -74,6 +76,6 @@ seul, et [`taches`](../applications/taches/LISEZMOI.md), avec les bibliothèques
 ## Risques
 
 1. **Un seul mainteneur.** Toute la connaissance tient à une personne.
-2. **Cycles non libérés** dans un programme qui dure.
+2. **Ramasseur de cycles récent** : essayé par des graphes au hasard, pas encore par des mois d'usage.
 3. **Deux fichiers à garder ensemble** : la commande et le pont Python.
 4. **Binaires non signés** : l'avertissement du système décourage un débutant.

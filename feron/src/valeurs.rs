@@ -13,7 +13,7 @@ use crate::internes::Interne;
 use crate::modele::Modele;
 use crate::monde::Module;
 use std::any::Any;
-use std::cell::{OnceCell, RefCell};
+use std::cell::{OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};
 use std::rc::Rc;
@@ -725,12 +725,12 @@ impl Intervalle {
 
 /// Libère des valeurs sans récursion : une liste imbriquée un million de fois
 /// se défait dans une boucle.
-fn demonter(mut pile: Vec<Valeur>) {
+pub(crate) fn demonter(mut pile: Vec<Valeur>) {
     while let Some(valeur) = pile.pop() {
         match valeur {
-            Valeur::Liste(mut l) => {
-                if let Some(l) = Rc::get_mut(&mut l) {
-                    pile.append(l.0.get_mut());
+            Valeur::Liste(l) => {
+                if let Some(mut l) = dernier(&l, &l.0) {
+                    pile.append(&mut l);
                 }
             }
             Valeur::Tuple(mut t) => {
@@ -738,8 +738,8 @@ fn demonter(mut pile: Vec<Valeur>) {
                     pile.append(&mut t.0);
                 }
             }
-            Valeur::Dictionnaire(mut d) => {
-                if let Some(d) = Rc::get_mut(&mut d) {
+            Valeur::Dictionnaire(d) => {
+                if let Some(mut d) = dernier(&d, &d.0) {
                     d.vider_dans(&mut pile);
                 }
             }
@@ -748,9 +748,9 @@ fn demonter(mut pile: Vec<Valeur>) {
                     f.vider_dans(&mut pile);
                 }
             }
-            Valeur::Objet(mut o) => {
-                if let Some(o) = Rc::get_mut(&mut o) {
-                    pile.extend(o.attributs.get_mut().0.drain(..).map(|(_, v)| v));
+            Valeur::Objet(o) => {
+                if let Some(mut attributs) = dernier(&o, &o.attributs) {
+                    pile.extend(attributs.0.drain(..).map(|(_, v)| v));
                 }
             }
             Valeur::Methode(m) => {
@@ -764,6 +764,17 @@ fn demonter(mut pile: Vec<Valeur>) {
     }
 }
 
+/// Donne le contenu d'une valeur si `valeur` est la dernière à la retenir.
+/// `Rc::get_mut` refuserait celles que suit le ramasseur, qui en garde une
+/// référence faible.
+fn dernier<'a, T: ?Sized, C>(valeur: &Rc<T>, contenu: &'a RefCell<C>) -> Option<RefMut<'a, C>> {
+    if Rc::strong_count(valeur) == 1 {
+        contenu.try_borrow_mut().ok()
+    } else {
+        None
+    }
+}
+
 impl Dictionnaire {
     fn vider_dans(&mut self, pile: &mut Vec<Valeur>) {
         self.0.get_mut().vider_dans(pile);
@@ -773,9 +784,9 @@ impl Dictionnaire {
 impl Fonction {
     fn vider_dans(&mut self, pile: &mut Vec<Valeur>) {
         pile.extend(self.defauts.drain(..).flatten());
-        for mut case in self.captures.drain(..) {
-            if let Some(case) = Rc::get_mut(&mut case) {
-                pile.extend(case.get_mut().take());
+        for case in self.captures.drain(..) {
+            if let Some(mut case) = dernier(&case, &case) {
+                pile.extend(case.take());
             }
         }
     }

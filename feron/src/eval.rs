@@ -128,14 +128,25 @@ impl Evaluateur {
     /// Exécute un programme dont les variables ont déjà leur adresse. Renvoie
     /// la valeur de la dernière instruction si c'est une expression.
     pub fn programme(&mut self, programme: &Bloc) -> Result<Option<Valeur>, Erreur> {
+        self.entrer_cadre(None);
+        let resultat = self.instructions(programme);
+        self.sortir_cadre();
+        resultat
+    }
+
+    fn instructions(&mut self, programme: &Bloc) -> Result<Option<Valeur>, Erreur> {
         let mut derniere = None;
         for instruction in programme {
             derniere = None;
-            if let Action::Expression(e) = &instruction.action {
+            let resultat = if let Action::Expression(e) = &instruction.action {
                 self.debuter(&instruction.etendue);
-                derniere = Some(self.evaluer(e).map_err(|e| *e)?);
+                self.evaluer(e).map(|v| derniere = Some(v))
             } else {
-                self.instruction(instruction).map_err(|e| *e)?;
+                self.instruction(instruction).map(drop)
+            };
+            if let Err(erreur) = resultat {
+                self.erreur_traverse(&erreur);
+                return Err(*erreur);
             }
         }
         Ok(derniere)
@@ -156,6 +167,8 @@ impl Evaluateur {
         let mut evaluateur = Self::nouveau(monde, module.clone());
         if let Valeur::Fonction(f) = f {
             evaluateur.suivre(&f.definition.source);
+        } else if evaluateur.monde.debogueur.is_some() {
+            evaluateur.suivre_module();
         }
         match f {
             // Une fonction asynchrone est appelée ici pour exécuter son corps.
@@ -184,16 +197,20 @@ impl Evaluateur {
     /// À appeler à chaque tour de boucle et à chaque appel.
     #[inline]
     pub(crate) fn tour(&mut self, e: Etendue) -> Resultat<()> {
-        let reste = self.monde.tours.get();
+        let mut reste = self.monde.tours.get();
         if reste & 1023 == 0 {
-            self.souffler(reste, e)?;
+            reste = self.souffler(reste, e)?;
         }
         self.monde.tours.set(reste.wrapping_sub(1));
         Ok(())
     }
 
     #[inline(never)]
-    fn souffler(&mut self, reste: u64, e: Etendue) -> Resultat<()> {
+    fn souffler(&mut self, tours: u64, e: Etendue) -> Resultat<u64> {
+        let reste = match self.monde.memoire {
+            Some(_) => self.monde.reserve.get(),
+            None => tours,
+        };
         if reste == 0 {
             return Err(Erreur::nouvelle(
                 Genre::Interruption,
@@ -203,17 +220,43 @@ impl Evaluateur {
             .avec_aide("vérifiez que chaque boucle finit par s'arrêter")
             .into());
         }
-        match self.pont() {
-            Some(pont) => situe(pont.respirer(), e),
-            None => Ok(()),
+        if let Some(borne) = self.monde.memoire {
+            if (borne.prise)() > borne.limite {
+                self.monde.ramasser();
+            }
+            if (borne.prise)() > borne.limite {
+                let limite = borne.limite / (1024 * 1024);
+                return Err(Erreur::nouvelle(
+                    Genre::Interruption,
+                    format!("le programme a été arrêté : il emploie plus de {limite} Mio"),
+                    e,
+                )
+                .avec_aide("gardez moins de valeurs à la fois, ou augmentez --mémoire")
+                .into());
+            }
+            self.monde.reserve.set(reste - 1);
         }
+        if self.monde.suspects.borrow().nombreux() {
+            self.monde.menage();
+        }
+        if let Some(pont) = self.pont() {
+            situe(pont.respirer(), e)?;
+        }
+        // Un de plus : `tour` le retire aussitôt.
+        Ok(self.monde.memoire.map_or(reste, |_| 1))
     }
 
     pub(crate) fn bloc(&mut self, instructions: &Bloc) -> Resultat<Flux> {
         for instruction in instructions {
-            match self.instruction(instruction)? {
-                Flux::Suite => {}
-                autre => return Ok(autre),
+            match self.instruction(instruction) {
+                Ok(Flux::Suite) => {}
+                Err(erreur) => {
+                    if self.suivi.is_some() {
+                        self.erreur_traverse(&erreur);
+                    }
+                    return Err(erreur);
+                }
+                autre => return autre,
             }
         }
         Ok(Flux::Suite)
@@ -491,7 +534,15 @@ impl Evaluateur {
     fn essayer(&mut self, essai: &Essai, e: Etendue) -> Resultat<Flux> {
         let taille = self.locales.len();
         let conditions = self.conditions();
-        let resultat = match self.corps_d_essai(essai, e) {
+        let surveille = !essai.saufs.is_empty();
+        if surveille {
+            self.compter_essai(true);
+        }
+        let corps = self.corps_d_essai(essai, e);
+        if surveille {
+            self.compter_essai(false);
+        }
+        let resultat = match corps {
             // Une sortie fermée ou un arrêt demandé de l'extérieur doivent
             // terminer le programme.
             Err(erreur) if !matches!(erreur.genre, Genre::Interruption | Genre::Sortie) => {
@@ -537,6 +588,7 @@ impl Evaluateur {
                 self.ranger(variable, valeur);
                 self.fin_imposee();
             }
+            self.erreur_rattrapee();
             self.traitees.push(*erreur);
             let resultat = self.bloc(&sauf.corps);
             self.traitees.pop();
@@ -1706,6 +1758,12 @@ impl Evaluateur {
         if d.captures.len() + d.partagees > 0 {
             cases.extend(f.captures.iter().cloned());
             cases.resize_with(d.captures.len() + d.partagees, Case::default);
+            if d.partagees > 0 {
+                let mut suspects = self.monde.suspects.borrow_mut();
+                cases[d.captures.len()..]
+                    .iter()
+                    .for_each(|c| suspects.case(c));
+            }
             for (rang, case) in &d.parametres_partages {
                 cases[*case].replace(self.locales[base + rang].take());
             }
@@ -1726,7 +1784,10 @@ impl Evaluateur {
             (!meme_modele).then(|| std::mem::replace(&mut self.modele, f.modele.clone()));
         self.place += place;
         let appelant = match self.suivi {
-            Some(_) => self.entrer_appel(d),
+            Some(_) => {
+                self.entrer_cadre(Some(&f.definition));
+                self.entrer_appel(d)
+            }
             None => None,
         };
 
@@ -1743,6 +1804,7 @@ impl Evaluateur {
 
         if let Some(appelant) = appelant {
             self.sortir_appel(*appelant, d, base, &resultat);
+            self.sortir_cadre();
         }
         self.place -= place;
         if let Some(modele) = modele_appelant {

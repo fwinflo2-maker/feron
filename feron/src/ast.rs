@@ -179,6 +179,9 @@ pub struct Definition {
     pub libres: Vec<Rc<str>>,
     /// Variables partagées à prendre à la fonction englobante.
     pub captures: Vec<usize>,
+    /// Noms des variables partagées : celles qui sont prises, puis celles qui
+    /// sont créées. Le débogueur les montre.
+    pub noms_partages: Vec<Rc<str>>,
     /// Variables partagées créées à chaque appel.
     pub partagees: usize,
     /// Paramètres partagés : rang du paramètre, rang de la case.

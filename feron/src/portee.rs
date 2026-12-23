@@ -112,6 +112,40 @@ pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Global
     portee.bloc(programme);
 }
 
+/// Donne ses adresses à une fonction créée hors d'un programme.
+pub(crate) fn resoudre_seule(d: &mut Definition, source: &Rc<Source>, globales: &mut Globales) {
+    preparer(d);
+    let mut portee = Portee {
+        source,
+        globales,
+        fonction: None,
+        interieures: None,
+    };
+    portee.definition(d);
+}
+
+/// Comme [`resoudre`], pour un texte lu à l'intérieur d'une fonction dont les
+/// variables sont déjà placées.
+pub(crate) fn resoudre_dans(
+    instructions: &mut Bloc,
+    source: &Rc<Source>,
+    connues: Option<HashMap<Rc<str>, Adresse>>,
+    globales: &mut Globales,
+) {
+    bloc(instructions, &mut |noeud| {
+        if let Visite::Fonction(d) = noeud {
+            preparer(d);
+        }
+    });
+    let mut portee = Portee {
+        source,
+        globales,
+        fonction: connues,
+        interieures: None,
+    };
+    portee.bloc(instructions);
+}
+
 /// Noms qui reçoivent une valeur dans un bloc, autant de fois qu'ils en
 /// reçoivent.
 pub(crate) fn ecrites(instructions: &mut Bloc) -> Vec<Rc<str>> {
@@ -532,6 +566,7 @@ impl Portee<'_> {
             if let Some(Adresse::Partagee(case)) = englobante {
                 adresses.insert(nom.clone(), Adresse::Partagee(d.captures.len()));
                 d.captures.push(*case);
+                d.noms_partages.push(nom.clone());
             }
         }
         let classe = d.sorte == Sorte::Classe;
@@ -541,6 +576,7 @@ impl Portee<'_> {
             let adresse = if (!classe || est_reserve(&nom)) && partagees.contains(&nom) {
                 let case = d.captures.len() + d.partagees;
                 d.partagees += 1;
+                d.noms_partages.push(nom.clone());
                 if rang < d.parametres.len() {
                     d.parametres_partages.push((rang, case));
                 }

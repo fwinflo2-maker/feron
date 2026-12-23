@@ -180,6 +180,11 @@ function editeurFactice(document) {
       },
     },
     commands: { registerCommand: () => ({ dispose() {} }) },
+    debug: {
+      registerDebugConfigurationProvider: (type, f) => ((vscode.pasAPas = [type, f]), { dispose() {} }),
+      registerDebugAdapterDescriptorFactory: (type, f) => ((vscode.adaptateur = [type, f]), { dispose() {} }),
+    },
+    DebugAdapterExecutable: Simple,
     workspace: {
       isTrusted: true,
       textDocuments: [document],
@@ -264,6 +269,32 @@ test("l'extension dialogue avec le vrai serveur", { timeout: 30_000 }, async (t)
   const renommage = await f.renommage.provideRenameEdits(document, debut, "cout");
   assert.equal([...renommage.values()][0].length, 2);
   await assert.rejects(f.renommage.provideRenameEdits(document, debut, "si"), /ne peut pas être un nom/);
+});
+
+test("F5 lance le débogueur sur le programme ouvert", { timeout: 30_000 }, async (t) => {
+  const document = { languageId: "feron", uri: { scheme: "file", fsPath: "essai.fe", toString: () => "file:///essai.fe" }, getText: () => "" };
+  const e = editeurFactice(document);
+  e.vscode.commande = feron;
+  e.vscode.window.activeTextEditor = { document };
+  const extension = charger(e.vscode);
+  t.after(() => extension.deactivate());
+  await extension.activate({ subscriptions: [] });
+  const { type } = json("package.json").contributes.debuggers[0];
+  const [pour, fournisseur] = e.vscode.pasAPas;
+  assert.equal(pour, type);
+  const demande = fournisseur.resolveDebugConfiguration(undefined, {});
+  assert.deepEqual([demande.type, demande.request, demande.program], [type, "launch", "essai.fe"]);
+  const choisie = { type, request: "launch", program: "autre.fe" };
+  assert.equal(fournisseur.resolveDebugConfiguration(undefined, choisie), choisie);
+
+  // Le vrai adaptateur répond à la première question de l'éditeur.
+  const [commande, arguments_] = e.vscode.adaptateur[1].createDebugAdapterDescriptor().valeurs;
+  const demandee = JSON.stringify({ seq: 1, type: "request", command: "initialize", arguments: {} });
+  const recu = execFileSync(commande, arguments_, {
+    input: `Content-Length: ${Buffer.byteLength(demandee)}\r\n\r\n${demandee}`,
+    encoding: "utf8",
+  });
+  assert.match(recu, /"success":true.*"supportsConditionalBreakpoints":true/);
 });
 
 test("une commande absente est annoncée, sans faire échouer l'extension", async () => {

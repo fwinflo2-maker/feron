@@ -208,7 +208,8 @@ un bloc `sauf`, relance l'erreur en cours.
 `ErreurLimite`, et `ErreurPython` pour une erreur venue de Python. Une classe du programme peut s'appuyer sur chacune d'elles.
 
 Avec `sauf … comme e`, `e` est l'objet donné à `échouer`. Pour une erreur signalée par Feron
-lui-même, comme une division par zéro, `e` est le texte du message.
+lui-même, comme une division par zéro, `e` est un objet de la classe correspondante, ici
+`ErreurCalcul`, qui s'affiche comme son message.
 
 Le bloc `finalement` s'exécute dans tous les cas, même après `retourner`, `arrêter` ou `quitter()`.
 `quitter()` n'est jamais retenu par `sauf`.
@@ -250,7 +251,7 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` signale une erreur.
 
 ### Motifs
@@ -292,7 +293,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 | Clés | `1` et `1.0` sont la même clé, `vrai` en est une autre | les trois sont égales |
 | `arrondir(2.5)` | 3 : la moitié s'éloigne de zéro | 2 |
 | `position` | `rien` si la valeur est absente | `index` lève une erreur |
-| `sauf … comme e` | un texte pour les erreurs de Feron ; `e` existe encore après le bloc | un objet, effacé ensuite |
+| `sauf … comme e` | `e` existe encore après le bloc | `e` est effacé ensuite |
 | `(x pour x dans l)` | une liste | un générateur |
 | `énumérer`, `associer` | des listes | des itérateurs |
 | `__parcourir__` | renvoie une collection ; ne suffit pas pour `x dans objet` | renvoie un itérateur |
@@ -317,7 +318,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 - `yield` et les générateurs, ainsi que `__next__`.
 - `global` et `nonlocal`. Pour partager une valeur, utilisez une liste, un dictionnaire ou un objet.
 - `assert`, `match`, `:=`, et `else` après une boucle ou un `essayer`.
-- Les ensembles `{1, 2}`.
+- L'écriture `{1, 2}` d'un ensemble : le module `ensembles` donne `en_ensemble([1, 2])`.
 - `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.
 - Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.
 - La barre oblique inverse en fin de ligne, sauf entre triples guillemets.
@@ -337,5 +338,9 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 Au-delà, l'interpréteur signale une erreur au lieu d'épuiser la pile ou la mémoire.
 
-Limite connue : les valeurs sont libérées par comptage de références. Deux collections
-qui se contiennent l'une l'autre gardent leur mémoire jusqu'à la fin du programme.
+`feron --mémoire 256 programme.fe` arrête un programme qui emploie plus de 256 Mio. Le module
+`programme` donne `libérer()`, qui rend tout de suite la mémoire des valeurs inaccessibles.
+
+Les valeurs sont libérées dès que plus rien ne les désigne. Celles qui se désignent entre elles,
+comme un parent et son enfant, le sont un peu plus tard, par un ramasseur. Limite connue : un cercle
+qui passe par un objet Python garde sa mémoire jusqu'à la fin du programme.

@@ -2,6 +2,7 @@
 //! Python.
 
 use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
+use crate::debogueur::Debogueur;
 use crate::erreurs::{Erreur, Genre};
 use crate::fournis;
 use crate::internes::Interne;
@@ -9,6 +10,7 @@ use crate::lexer::{decouper, MotCle, TypeJeton};
 use crate::portee::Globales;
 use crate::profil::Profil;
 use crate::raisons::Histoires;
+use crate::ramasseur::Suspects;
 use crate::rechargement::Version;
 use crate::retour::Sauvegarde;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
@@ -40,6 +42,14 @@ pub trait Bureau {
     fn agir(&self, action: &str, arguments: &[Valeur]) -> Result<Valeur, String>;
 }
 
+/// Limite de mémoire. Seul l'exécutable sait ce qu'il a pris au système.
+#[derive(Clone, Copy)]
+pub struct Borne {
+    /// En octets.
+    pub limite: usize,
+    pub prise: fn() -> usize,
+}
+
 /// Ce que le programme peut utiliser du monde extérieur.
 pub struct Contexte {
     pub sortie: Box<dyn Write>,
@@ -47,6 +57,8 @@ pub struct Contexte {
     pub entree: Option<Clavier>,
     /// Nombre de tours de boucle et d'appels avant un arrêt forcé.
     pub tours_max: u64,
+    /// Mémoire à ne pas dépasser.
+    pub memoire: Option<Borne>,
     /// Dossier où chercher les modules écrits en Feron.
     pub racine: Option<PathBuf>,
     /// Accès aux bibliothèques Python.
@@ -70,6 +82,7 @@ impl Contexte {
             sortie: Box::new(sortie),
             entree: None,
             tours_max: u64::MAX,
+            memoire: None,
             racine: None,
             pont: None,
             horloge: horloge(|| 0),
@@ -198,6 +211,10 @@ pub struct Monde {
     pub(crate) sortie: RefCell<Box<dyn Write>>,
     pub(crate) entree: RefCell<Option<Clavier>>,
     pub(crate) tours: Cell<u64>,
+    /// Remplace `tours` si la mémoire est limitée : `tours` reste alors à zéro,
+    /// ce qui fait consulter le monde à chaque tour au lieu d'un sur 1024.
+    pub(crate) reserve: Cell<u64>,
+    pub(crate) memoire: Option<Borne>,
     pub racine: Option<PathBuf>,
     pub pont: Option<Rc<dyn Pont>>,
     pub(crate) arguments: Vec<String>,
@@ -217,6 +234,8 @@ pub struct Monde {
     pub(crate) principal: RefCell<Weak<Module>>,
     /// Présent avec `feron profiler`.
     pub(crate) profil: Option<RefCell<Profil>>,
+    /// Présent si `feron deboguer` a lancé ce programme.
+    pub(crate) debogueur: Option<Rc<Debogueur>>,
     /// État du tirage au hasard, choisi au premier tirage.
     pub(crate) hasard: Cell<Option<u64>>,
     /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
@@ -226,6 +245,8 @@ pub struct Monde {
     /// Vrai si un programme emploie `pourquoi`.
     pub(crate) observer: Cell<bool>,
     pub(crate) histoires: RefCell<Histoires>,
+    /// Valeurs par où un cercle peut passer.
+    pub(crate) suspects: RefCell<Suspects>,
     pub(crate) modules: RefCell<HashMap<String, Rc<Module>>>,
     /// Fichier du programme : il ne s'importe pas lui-même.
     pub(crate) programme: OnceCell<PathBuf>,
@@ -273,10 +294,16 @@ impl Monde {
             }
             fournies.push((nom.into(), Valeur::Classe(classe)));
         }
+        let debogueur = Debogueur::ouvrir();
         Rc::new(Self {
             sortie: RefCell::new(contexte.sortie),
             entree: RefCell::new(contexte.entree),
-            tours: Cell::new(contexte.tours_max),
+            tours: Cell::new(match contexte.memoire {
+                Some(_) => 0,
+                None => contexte.tours_max,
+            }),
+            reserve: Cell::new(contexte.tours_max),
+            memoire: contexte.memoire,
             racine: contexte.racine,
             pont: contexte.pont,
             horloge: contexte.horloge,
@@ -293,8 +320,11 @@ impl Monde {
             hasard: Cell::new(contexte.graine),
             sauvegardes: RefCell::default(),
             niveau: Cell::new(0),
-            observer: Cell::new(false),
+            // Le pas à pas emploie les crochets de `pourquoi`.
+            observer: Cell::new(debogueur.is_some()),
+            debogueur,
             histoires: RefCell::default(),
+            suspects: RefCell::default(),
             modules: RefCell::default(),
             programme: OnceCell::new(),
             fournies,
@@ -323,6 +353,17 @@ impl Monde {
             attributs: RefCell::new(Table(vec![("args".into(), Valeur::tuple(vec![message]))])),
             ailleurs: OnceCell::new(),
         }))
+    }
+
+    /// Crée un objet, que le ramasseur de cycles suivra.
+    pub(crate) fn objet(&self, classe: &Rc<Classe>, attributs: Table) -> Valeur {
+        let objet = Rc::new(Objet {
+            classe: classe.clone(),
+            attributs: RefCell::new(attributs),
+            ailleurs: OnceCell::new(),
+        });
+        self.suspects.borrow_mut().objet(&objet);
+        Valeur::Objet(objet)
     }
 
     pub fn module(self: &Rc<Self>, nom: &str) -> Rc<Module> {

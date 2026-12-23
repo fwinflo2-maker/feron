@@ -1,5 +1,6 @@
 // Extension Feron pour VS Code. Toute la connaissance du langage est dans
-// « feron serveur » ; ce fichier ne fait que relier ses réponses à l'éditeur.
+// « feron serveur » et « feron deboguer » ; ce fichier ne fait que relier leurs
+// réponses à l'éditeur.
 "use strict";
 const vscode = require("vscode");
 const path = require("node:path");
@@ -124,6 +125,27 @@ async function tester() {
   await dansLeTerminal({ uri: vscode.Uri.joinPath(racine.uri, "tests") }, "tester");
 }
 
+/** Ce que lance F5 sans fichier launch.json. */
+const pasAPas = (program) => ({ type: "feron", request: "launch", name: "Déboguer ce programme", program });
+
+const debogueur = {
+  resolveDebugConfiguration(_dossier, demande) {
+    if (demande.program) return demande;
+    const document = vscode.window.activeTextEditor?.document;
+    if (document && concerne(document)) return { ...pasAPas(document.uri.fsPath), noDebug: demande.noDebug };
+    vscode.window.showWarningMessage("Feron : ouvrez d'abord le programme à déboguer.");
+    return undefined;
+  },
+  createDebugAdapterDescriptor: () => new vscode.DebugAdapterExecutable(reglage("commande"), ["deboguer"]),
+};
+
+async function deboguer() {
+  const document = vscode.window.activeTextEditor?.document;
+  if (!document || !concerne(document) || !vscode.workspace.isTrusted) return;
+  await document.save();
+  await vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(document.uri), pasAPas(document.uri.fsPath));
+}
+
 async function activate(contexte) {
   erreurs = vscode.languages.createDiagnosticCollection("feron");
   const { languages: l, workspace: w, commands: c } = vscode;
@@ -152,6 +174,9 @@ async function activate(contexte) {
     }),
     w.onDidGrantWorkspaceTrust(demarrer),
     c.registerCommand("feron.executer", executer),
+    c.registerCommand("feron.deboguer", deboguer),
+    vscode.debug.registerDebugConfigurationProvider("feron", debogueur),
+    vscode.debug.registerDebugAdapterDescriptorFactory("feron", debogueur),
     c.registerCommand("feron.tester", tester),
     c.registerCommand("feron.relancer", () => arreter().then(demarrer)),
     l.registerCompletionItemProvider(

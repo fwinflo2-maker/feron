@@ -7,9 +7,12 @@
 //! Python n'est connu qu'à travers l'interface [`monde::Pont`].
 #![forbid(unsafe_code)]
 
+pub mod adaptateur;
 mod annotations;
 pub mod ast;
 pub mod commande;
+mod debogueur;
+mod dialogue;
 mod dico;
 pub mod erreurs;
 pub mod essais;
@@ -30,6 +33,7 @@ pub mod parser;
 pub mod portee;
 mod profil;
 mod raisons;
+mod ramasseur;
 pub mod rechargement;
 pub mod rejeu;
 pub mod repl;
@@ -37,6 +41,7 @@ mod retour;
 pub mod serveur;
 pub mod symboles;
 mod types;
+mod unicode;
 pub mod valeurs;
 pub mod verification;
 pub mod vocabulaire;

@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
-//! `maths`, `attentes`, `programme`, `motifs` et
-//! `écran`. Aucun de ces modules n'a besoin de Python.
+//! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
+//! `métier` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -17,6 +17,7 @@ use crate::monde::Nommee;
 use crate::motifs::Motif;
 use crate::operations::faute_exacte;
 use crate::operations::{cle, trop_d_elements, trop_grand};
+use crate::unicode;
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufRead, Read, Seek, Write};
@@ -24,8 +25,11 @@ use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 10] = [
-    ("fichiers", include_str!("fournis/vide.fe")),
+const MODULES: [(&str, &str); 13] = [
+    ("fichiers", include_str!("fournis/fichiers.fe")),
+    ("chemins", include_str!("fournis/chemins.fe")),
+    ("textes", include_str!("fournis/textes.fe")),
+    ("ensembles", include_str!("fournis/ensembles.fe")),
     ("données", include_str!("fournis/vide.fe")),
     ("dates", include_str!("fournis/dates.fe")),
     ("hasard", include_str!("fournis/hasard.fe")),
@@ -269,6 +273,11 @@ impl Evaluateur {
             if f == Interne::LireLot {
                 return lire_lot(f, arguments, e);
             }
+            if f == Interne::DossierCourant {
+                let ici = std::env::current_dir()
+                    .map_err(|cause| refus("de trouver", "le dossier courant", &cause, e))?;
+                return Ok(Valeur::texte(ici.to_string_lossy()));
+            }
             return self.native_fichier(f, chaine(f, premier, e)?, second, e);
         }
         match f {
@@ -362,6 +371,14 @@ impl Evaluateur {
                 }
                 Ok(Rien)
             }
+            Interne::Systeme => Ok(Valeur::texte(match std::env::consts::OS {
+                "" | "unknown" => "navigateur",
+                nom => nom,
+            })),
+            Interne::Normaliser => texte_produit(unicode::composer(chaine(f, premier, e)?), e),
+            Interne::Decomposer => texte_produit(unicode::decomposer(chaine(f, premier, e)?), e),
+            Interne::SansAccents => texte_produit(unicode::sans_accents(chaine(f, premier, e)?), e),
+            Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));
@@ -569,6 +586,17 @@ impl Evaluateur {
                 )
             }
             Interne::Existe => Ok(Booleen(chemin.exists())),
+            Interne::EstRaccourci => Ok(Booleen(chemin.is_symlink())),
+            // Secondes depuis 1970, en temps universel.
+            Interne::Modifie => {
+                let date = std::fs::metadata(chemin)
+                    .and_then(|m| m.modified())
+                    .map_err(|cause| refus("de dater", nom, &cause, e))?;
+                Ok(Decimal(match date.duration_since(std::time::UNIX_EPOCH) {
+                    Ok(apres) => apres.as_secs_f64(),
+                    Err(avant) => -avant.duration().as_secs_f64(),
+                }))
+            }
             Interne::EstDossier => Ok(Booleen(chemin.is_dir())),
             Interne::Taille => match std::fs::metadata(chemin) {
                 Ok(m) => Ok(Entier(i64::try_from(m.len()).unwrap_or(i64::MAX))),

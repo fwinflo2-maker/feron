@@ -7,7 +7,7 @@ use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
 use crate::modele::Modele;
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
-use crate::valeurs::{Classe, Objet, Resultat, Table, Valeur};
+use crate::valeurs::{Classe, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -450,11 +450,7 @@ impl Evaluateur {
         if classe.genre.is_some() {
             attributs.ranger(&"args".into(), Valeur::tuple(d.positions.clone()));
         }
-        let objet = Valeur::Objet(Rc::new(Objet {
-            classe: classe.clone(),
-            attributs: RefCell::new(attributs),
-            ailleurs: OnceCell::new(),
-        }));
+        let objet = self.monde.objet(classe, attributs);
         if let Some(m) = &classe.modele {
             self.poser_les_attributs(m, &objet, e)?;
         }
@@ -482,11 +478,10 @@ impl Evaluateur {
             return self.methode_de(v, "copy", Donnees::default(), e);
         }
         Ok(match v {
-            Valeur::Objet(o) => Valeur::Objet(Rc::new(Objet {
-                classe: o.classe.clone(),
-                attributs: RefCell::new(o.attributs.borrow().clone()),
-                ailleurs: OnceCell::new(),
-            })),
+            Valeur::Objet(o) => {
+                let attributs = o.attributs.borrow().clone();
+                self.monde.objet(&o.classe, attributs)
+            }
             Valeur::Liste(l) => Valeur::liste(l.0.borrow().clone()),
             Valeur::Dictionnaire(d) => Valeur::dictionnaire(d.0.borrow().copier()),
             // Ce qui ne change jamais n'a pas besoin de copie.

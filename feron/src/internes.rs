@@ -101,6 +101,14 @@ noms! {
         Arguments = "programme.arguments",
         Variable = "programme.variable",
         Signaler = "programme.signaler",
+        Liberer = "programme.libérer",
+        Systeme = "programme.système",
+        EstRaccourci = "fichiers.est_raccourci",
+        Modifie = "fichiers.modifié",
+        DossierCourant = "fichiers.dossier_courant",
+        Normaliser = "textes.normaliser",
+        Decomposer = "textes.décomposer",
+        SansAccents = "textes.sans_accents",
         Reperer = "motifs.repérer",
         Moteur = "écran.moteur",
         LireLot = "fichiers.lire_lot",
@@ -157,7 +165,13 @@ impl Interne {
             | Self::Renommer
             | Self::Nombre
             | Self::Pgcd => (2, 2),
-            Self::Horloge | Self::Secondes | Self::Fraction | Self::Arguments => (0, 0),
+            Self::Horloge
+            | Self::Secondes
+            | Self::Fraction
+            | Self::Arguments
+            | Self::Liberer
+            | Self::Systeme
+            | Self::DossierCourant => (0, 0),
             Self::Variable => (1, 2),
             Self::Reperer => (5, 5),
             Self::Logarithme => (1, 2),
@@ -1070,7 +1084,12 @@ impl Evaluateur {
             {
                 self.chercher(objet, m, arguments, e).map(Some)
             }
-            Valeur::Liste(l) => methode_liste(l, m, arguments, e),
+            Valeur::Liste(l) => {
+                if matches!(m, Methode::Ajouter | Methode::Inserer) {
+                    self.relier(objet, arguments);
+                }
+                methode_liste(l, m, arguments, e)
+            }
             Valeur::Dictionnaire(d) => methode_dictionnaire(d, m, arguments, e),
             Texte(t) if m == Methode::Joindre => {
                 verifier_nombre(m.nom(), m.arite(), arguments.len(), e)?;

@@ -3,7 +3,7 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## 0.5.0 (23 décembre 2026)
+## 0.5.0 (à paraître)
 
 ### Extension `.fe`
 
@@ -48,6 +48,8 @@ L'historique jusqu'à la 0.4.0 est sur le
 - `feron suivre` : le code change sans perdre l'état d'une application Feron UI.
 - `feron profiler` : le temps de chaque fonction.
 - `feron tester` et le module `attentes`.
+- `feron deboguer` (expérimental) : points d'arrêt, pas à pas et variables, dans VS Code
+  avec F5 ou dans un éditeur qui parle le Debug Adapter Protocol. Voir [Outils](docs/OUTILS.md).
 - `feron diagnostic` examine l'installation sans rien changer.
 - `feron serveur` renseigne un éditeur ; une extension VS Code s'en sert.
 - `feron paquet` écrit `paquets.verrou` : les dépendances d'un paquet gardent leur
@@ -59,6 +61,13 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 - `motifs` : expressions régulières, sans Python. Chaque recherche prend un temps
   proportionnel au texte, même avec un motif piégé.
+- `dates` : `Moment` et `Durée`, `maintenant()`, `maintenant_universel()`, `lire_moment(…)`.
+  Un moment ne connaît pas son fuseau horaire.
+- `chemins` : `joindre`, `nom`, `parent_de`, `extension`, `absolu`, `relatif`, avec `/` partout.
+- `ensembles` : `en_ensemble([1, 2])`, `union`, `commun`, `sans`, `est_inclus`.
+- `textes` : `normaliser`, `sans_accents`, `se_ressemblent`, et `clé_de_tri` pour ranger
+  « école » avant « facile ».
+- `fichiers.parcourir(dossier)`, `fichiers.modifié(chemin)`.
 - `programme.arguments()` : ce qui suit le nom du programme.
 - `programme.variable(nom, défaut)` lit une variable d'environnement ;
   `programme.signaler(texte)` écrit sur la sortie d'erreur.
@@ -70,13 +79,15 @@ L'historique jusqu'à la 0.4.0 est sur le
 Peut changer ou disparaître sans délai.
 
 - `exige` et `garantit`, et la classe `ErreurContrat`.
-- `feron --isolé`, `--tours N`, `--enregistrer JOURNAL`, `--rejouer JOURNAL`.
+- `feron --isolé`, `--tours N`, `--mémoire N` (en Mio), `--enregistrer JOURNAL`, `--rejouer JOURNAL`.
 - `feron verifier --types`, et `feron --types` pour vérifier pendant l'exécution.
 - Huit bibliothèques officielles, à installer : `validation`, `journal`, `commandes`,
   `base`, `client_http`, `web`, `canaux` (WebSocket) et `fenetres`. Voir [Bibliothèques](docs/BIBLIOTHEQUES.md).
 
 ### Moteur
 
+- Les objets qui se désignent entre eux sont libérés pendant l'exécution. Avant, ils
+  attendaient la fin du programme. `programme.libérer()` le fait tout de suite.
 - Dictionnaires plus compacts, lecture directe des noms et des constantes, textes
   assemblés sans copie. Mesures dans [Performances](docs/PERFORMANCES.md).
 
@@ -90,7 +101,7 @@ Peut changer ou disparaître sans délai.
 
 Aucun programme juste de la 0.4.0 ne doit changer de résultat. À savoir :
 
-- `attentes`, `programme` et `motifs` sont des modules fournis. Un fichier de votre
+- `attentes`, `programme`, `motifs`, `chemins`, `ensembles` et `textes` sont des modules fournis. Un fichier de votre
   projet qui porte ce nom garde la priorité ; un paquet ne peut plus
   prendre ces noms.
 - `ErreurContrat` est un nom fourni de plus. Si vous le définissez, le vôtre gagne.

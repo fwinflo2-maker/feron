@@ -21,6 +21,10 @@
 | `fiches.rs` | prototype : réécrit une `fiche` en classe |
 | `exact.rs` | arithmétique décimale exacte |
 | `rechargement.rs`, `profil.rs` | `feron suivre` et `feron profiler` |
+| `adaptateur.rs`, `debogueur.rs` | `feron deboguer` : le premier parle à l'éditeur, le second arrête le programme |
+| `dialogue.rs` | messages JSON, communs au serveur et au débogueur |
+| `ramasseur.rs`, `memoire.rs` | valeurs qui se désignent entre elles ; compte des octets pour `--mémoire` |
+| `unicode.rs` | accents composés et décomposés ; tables écrites par `outils/tables_unicode.py` |
 | `bureau.rs`, `ecran/` | Feron UI, expérimental : moteur graphique séparé, compilé avec l'option `bureau` |
 | `python/` | pont vers Python (PyO3), un fichier séparé |
 | `wasm/` | le même interpréteur pour le navigateur |
@@ -31,16 +35,31 @@ remplacent une partie du monde sans toucher à l'évaluateur.
 
 ## Mémoire
 
-Les valeurs sont partagées par comptage de références, sans ramasse-miettes. Un
-cycle (deux objets qui se désignent) n'est libéré qu'à la fin du programme. Pour
-un script, c'est sans conséquence ; pour un serveur qui crée des cycles à chaque
-requête, la mémoire grandit. C'est la limite la plus sérieuse du moteur actuel.
+Les valeurs sont partagées par comptage de références : elles sont libérées dès que
+plus rien ne les désigne. Un cercle, comme un parent et son enfant, échappe à ce compte.
+`ramasseur.rs` le retrouve : il suit les objets, les listes et les dictionnaires par où un
+cercle peut passer, compare pour chacun les références qui existent à celles qui viennent
+des valeurs examinées, et vide ce que rien d'autre ne retient. Une référence oubliée par
+ce calcul garde une valeur en trop ; elle ne peut pas en libérer une de trop.
+
+La recherche commence après 2 000 valeurs suivies, puis attend que leur nombre ait assez
+grandi : son coût reste proportionnel au travail du programme. Un cercle qui passe par un
+objet Python n'est pas libéré avant la fin.
+
+`--mémoire N` compte les octets réservés. Le programme s'arrête avec un message situé
+après l'instruction qui dépasse ; au-delà de 256 Mio de plus, la réservation est refusée
+et la commande s'arrête net.
+
+## Débogueur
+
+`feron deboguer` lance le programme dans un second processus, relié par une adresse locale
+et un jeton à usage unique. Le programme s'arrête aux mêmes endroits que ceux où
+`pourquoi` observe une instruction : sans débogueur, rien ne s'ajoute à l'exécution.
 
 ## Architecture visée
 
 1. Garder le parcours d'arbre tant que les mesures n'imposent pas autre chose.
-2. Un ramasseur de cycles, avant tout travail sur la vitesse.
-3. Ensuite seulement une forme intermédiaire compacte : l'étude est dans
+2. Ensuite seulement une forme intermédiaire compacte : l'étude est dans
    [Performances](PERFORMANCES.md).
 
 ## Règles

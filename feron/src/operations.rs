@@ -8,6 +8,7 @@ use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur};
 use crate::exact::{Exact, Faute};
+use crate::ramasseur::relie;
 use crate::valeurs::{
     ecrire, egal, ordre, Cle, Forme, Intervalle, Resultat, Secours, Valeur, ELEMENTS_MAX, TEXTE_MAX,
 };
@@ -354,10 +355,14 @@ impl Evaluateur {
                 self.tour(e)?;
                 nouvelles.push(v);
             }
+            self.relier(objet, &nouvelles);
             let (a, b) = simple(bornes, l.0.borrow().len(), e)?;
             let anciennes: Vec<Valeur> = l.0.borrow_mut().splice(a..b, nouvelles).collect();
             drop(anciennes);
             return Ok(());
+        }
+        if relie(&valeur) || relie(r) {
+            self.monde.suspects.borrow_mut().collection(objet);
         }
         let ancienne = match objet {
             Valeur::Liste(l) => {
@@ -530,6 +535,13 @@ impl Evaluateur {
         Ok(collections(op, a, b, e)?)
     }
 
+    /// Prévient le ramasseur si `collection` reçoit de quoi fermer un cercle.
+    pub(crate) fn relier(&self, collection: &Valeur, ajoutees: &[Valeur]) {
+        if ajoutees.iter().any(relie) {
+            self.monde.suspects.borrow_mut().collection(collection);
+        }
+    }
+
     /// `a += b` : une liste est complétée sur place, comme en Python.
     pub(crate) fn binaire_en_place(
         &mut self,
@@ -548,6 +560,7 @@ impl Evaluateur {
             if l.0.borrow().len() + ajout.len() > ELEMENTS_MAX {
                 return Err(trop_d_elements(e).into());
             }
+            self.relier(&a, &ajout);
             l.0.borrow_mut().extend(ajout);
             return Ok(a);
         }

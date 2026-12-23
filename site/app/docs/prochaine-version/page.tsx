@@ -102,7 +102,8 @@ afficher(livre.titre, livre.durée(), livre est un Empruntable)`}</Code>
         </li>
       </ul>
       <p>
-        Tout marche sans Python. Deux objets qui se désignent l'un l'autre restent en mémoire jusqu'à la fin du programme.
+        Tout marche sans Python. Deux objets qui se désignent l'un l'autre, comme un parent et son enfant, sont libérés dès que
+        plus personne ne s'en sert. Dans la version {VERSION}, ils attendent la fin du programme.
       </p>
       <h3>Une fiche, pour décrire des données</h3>
       <p>
@@ -134,6 +135,29 @@ afficher(Montant("19.99", "EUR") * 3)`}</Code>
         Le module <code>métier</code> lit aussi des enregistrements de largeur fixe, traite de grands fichiers par lots et
         reprend après un arrêt. Il ne lit pas encore les formats binaires de COBOL, et Feron n'est pas certifié pour la
         banque.
+      </p>
+
+      <h2>L'heure, les chemins, les accents</h2>
+      <p>Quatre besoins courants ne demandent plus Python.</p>
+      <Code>{`importer chemins, dates, ensembles, textes
+
+départ = dates.lire_moment("2026-12-23 22:30")
+afficher(départ.plus(heures=3).en_lettres())
+afficher(chemins.joindre("photos", "2026", "mer.jpg"))
+afficher(trier(["zèbre", "école", "facile"], clé=textes.clé_de_tri))
+a = ensembles.en_ensemble([1, 2, 3])
+afficher(2 dans a, longueur(a.union([3, 4])))`}</Code>
+      <p>Un moment ne connaît pas son fuseau horaire : il manque encore de quoi convertir l'heure d'un pays à l'autre.</p>
+
+      <h2>Un débogueur</h2>
+      <p>
+        Dans VS Code, F5 lance le programme ouvert et l'arrête où vous voulez. On avance ligne par ligne, on lit les variables
+        de chaque fonction, on calcule une expression. Pendant l'arrêt, <code>pourquoi x</code> raconte d'où vient la valeur de{" "}
+        <code>x</code>.
+      </p>
+      <p>
+        Il suit aussi les programmes en plusieurs fichiers. Il ne change pas les variables, et il n'a été essayé
+        qu'avec un éditeur simulé : l'essai dans un vrai VS Code reste à faire.
       </p>
 
       <h2>Feron UI, un premier moteur d'interfaces</h2>
