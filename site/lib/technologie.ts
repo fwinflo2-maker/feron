@@ -6,7 +6,7 @@ export type Etat = "operationnel" | "developpement" | "etude" | "non-planifie";
 
 export const ETATS: Record<Etat, { nom: string; sens: string }> = {
   operationnel: { nom: "Opérationnel", sens: "Publié et testé. Vous pouvez vous en servir aujourd'hui." },
-  developpement: { nom: "En développement", sens: "Une partie fonctionne. Le travail continue." },
+  developpement: { nom: "En développement", sens: "Une partie fonctionne, parfois pas encore dans la version à télécharger." },
   etude: { nom: "À l'étude", sens: "Une direction. Rien n'est utilisable." },
   "non-planifie": { nom: "Non planifié", sens: "Écarté pour l'instant, et dit clairement." },
 };
@@ -64,8 +64,11 @@ export const AXES: Axe[] = [
     nom: "Typage",
     etat: "operationnel",
     present:
-      "Les types sont vérifiés pendant l'exécution, sans conversion cachée : un texte et un nombre ne s'additionnent pas, un booléen n'est pas un nombre. Un type écrit dans le programme informe le lecteur ; Feron ne le contrôle pas encore.",
-    suite: [{ etat: "etude", texte: "Contrôler les types écrits avant l'exécution, sans obliger à tout annoter." }],
+      "Les types sont vérifiés pendant l'exécution, sans conversion cachée : un texte et un nombre ne s'additionnent pas, un booléen n'est pas un nombre. Un type écrit dans le programme informe le lecteur ; la version publiée ne le contrôle pas.",
+    suite: [
+      { etat: "developpement", texte: "Contrôler les types écrits avant l'exécution, sans obliger à tout annoter. Un essai marche pour les types simples ; il n'est pas encore publié." },
+      { etat: "etude", texte: "Contrôler aussi le contenu des listes et des dictionnaires." },
+    ],
     lien: { href: "/docs/expressions", titre: "Les valeurs et leurs types" },
   },
   {
@@ -85,7 +88,8 @@ export const AXES: Axe[] = [
       "Le compilateur Rust refuse tout code « unsafe » dans le noyau. Une boucle d'appels sans fin ou une valeur démesurée donne une erreur, pas un plantage : 90 000 programmes tirés au hasard le vérifient à chaque série de tests. Ajouter un paquet n'exécute rien de ce qu'il contient.",
     suite: [
       { etat: "etude", texte: "Signer l'installateur Windows, qui affiche encore un avertissement." },
-      { etat: "non-planifie", texte: "Isoler un programme : lancé sur votre ordinateur, il a les mêmes droits que vous." },
+      { etat: "developpement", texte: "Limiter le nombre de tours d'un programme et lui refuser fichiers et Python. Écrit, pas encore publié, et insuffisant contre un programme malveillant." },
+      { etat: "non-planifie", texte: "Isoler vraiment un programme : lancé sur votre ordinateur, il a les mêmes droits que vous." },
     ],
   },
   {
@@ -94,7 +98,10 @@ export const AXES: Axe[] = [
     etat: "operationnel",
     present:
       "Cinq modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, hasard et maths. Aucun ne démarre Python.",
-    suite: [{ etat: "etude", texte: "Un module pour le réseau. D'ici là, il faut une bibliothèque Python." }],
+    suite: [
+      { etat: "developpement", texte: "Six bibliothèques écrites en Feron, dont un client et un service web. Ces deux-là emploient encore Python ; aucune n'est publiée." },
+      { etat: "etude", texte: "Un module réseau qui ne démarre pas Python." },
+    ],
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
   },
   {
@@ -102,8 +109,11 @@ export const AXES: Axe[] = [
     nom: "Écosystème de développement",
     etat: "developpement",
     present:
-      "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. Il n'y a encore ni extension d'éditeur, ni débogueur.",
-    suite: [{ etat: "etude", texte: "Coloration dans VS Code, serveur de langage, mise en forme, débogueur, dans cet ordre." }],
+      "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. La version publiée n'a encore ni extension d'éditeur, ni débogueur.",
+    suite: [
+      { etat: "developpement", texte: "Serveur de langage, extension VS Code, mise en forme et lancement des tests : écrits, pas encore publiés." },
+      { etat: "etude", texte: "Un débogueur." },
+    ],
     lien: { href: "/construire#outils", titre: "La feuille de route des outils" },
   },
 ];
@@ -115,21 +125,23 @@ export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
   { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier ou un dépôt Git ; aucun catalogue" },
-  { nom: "Bibliothèques natives", etat: "developpement", present: "Cinq modules ; le réseau manque" },
-  { nom: "Coloration du code", etat: "developpement", present: "Sur ce site seulement ; aucun éditeur ne connaît encore Feron" },
-  { nom: "Extension VS Code", etat: "etude", present: "Aucune" },
-  { nom: "Serveur de langage (LSP)", etat: "etude", present: "Aucun, mais `feron verifier` contient déjà l'analyse dont il aura besoin" },
-  { nom: "Autocomplétion", etat: "etude", present: "Aucune" },
-  { nom: "Mise en forme automatique", etat: "etude", present: "Aucune" },
+  { nom: "Bibliothèques natives", etat: "developpement", present: "Cinq modules publiés ; le réseau natif manque" },
+  { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
+  { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
+  { nom: "Serveur de langage (LSP)", etat: "developpement", present: "`feron serveur`, écrit et testé ; pas encore publié" },
+  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; pas encore publiée" },
+  { nom: "Mise en forme automatique", etat: "developpement", present: "`feron formater`, écrit et testé ; pas encore publié" },
+  { nom: "Lancement des tests", etat: "developpement", present: "`feron tester`, écrit et testé ; pas encore publié" },
   { nom: "Débogueur", etat: "etude", present: "Pas de pas à pas ; `pourquoi` explique déjà d'où vient une valeur" },
 ];
 
-type Etape = { nom: string; raison: string; contenu: string; critere: string };
+type Etape = { nom: string; etat: Etat; raison: string; contenu: string; critere: string };
 
 /** Dans l'ordre : chaque étape sert dès qu'elle est finie, et prépare la suivante. */
 export const ETAPES: Etape[] = [
   {
     nom: "Voir",
+    etat: "developpement",
     raison: "On lit son code toute la journée. C'est aussi l'étape la plus courte.",
     contenu:
       "Une extension VS Code : couleurs, retrait automatique, commentaires, extraits de code et un bouton pour exécuter le fichier.",
@@ -137,6 +149,7 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Être prévenu",
+    etat: "developpement",
     raison: "Une faute vue pendant l'écriture ne coûte presque rien.",
     contenu:
       "Un serveur de langage, lancé par la commande `feron`, qui souligne les erreurs de syntaxe et celles de `feron verifier`. Le protocole LSP le rend utilisable dans d'autres éditeurs.",
@@ -144,6 +157,7 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Être aidé",
+    etat: "developpement",
     raison: "Compléter « énumérer » évite aussi de chercher ses accents sur le clavier.",
     contenu:
       "Autocomplétion des mots, des fonctions, des modules et des noms du projet ; aide au survol ; aller à la définition.",
@@ -151,18 +165,21 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Mettre en forme",
+    etat: "developpement",
     raison: "Une présentation unique met fin aux discussions sur les espaces.",
-    contenu: "Une commande qui range les espaces et les lignes. L'arbre actuel oublie les commentaires : il faut d'abord les conserver.",
+    contenu: "Une commande qui range les espaces et les lignes, sans toucher aux commentaires.",
     critere: "Appliquée deux fois, elle ne change plus rien, et le programme garde le même arbre.",
   },
   {
     nom: "Partager",
+    etat: "developpement",
     raison: "Les paquets existent ; encore faut-il les trouver et retrouver la même version partout.",
     contenu: "Un catalogue public de paquets, des versions compatibles et un module natif pour le réseau.",
     critere: "Un projet s'installe à l'identique sur deux ordinateurs.",
   },
   {
     nom: "Déboguer",
+    etat: "etude",
     raison: "Le chantier le plus long. En attendant, `pourquoi` répond à une partie du besoin.",
     contenu: "Points d'arrêt, pas à pas et valeurs des variables dans l'éditeur, avec le protocole DAP.",
     critere: "Suivre un programme en plusieurs fichiers sans y ajouter un seul `afficher`.",

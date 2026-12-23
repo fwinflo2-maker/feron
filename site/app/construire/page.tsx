@@ -79,7 +79,7 @@ export default function Construire() {
 
         <section className="suite-univers" id="outils">
           <h2>L'état des outils.</h2>
-          <p>Programmer tous les jours demande plus qu'un langage. Voici ce qui existe et ce qui n'existe pas.</p>
+          <p>Programmer tous les jours demande plus qu'un langage. Voici ce qui est publié, ce qui s'écrit et ce qui manque.</p>
           <div className="tableau outils">
             <table>
               <thead>
@@ -107,13 +107,16 @@ export default function Construire() {
         <section className="suite-univers">
           <h2>Ce qui vient, dans l'ordre.</h2>
           <p>
-            D'abord ce qui sert chaque jour, puis ce qui demande le plus de travail. Ces six étapes sont à l'étude : aucune
-            n'a commencé et aucune date n'est fixée.
+            D'abord ce qui sert chaque jour, puis ce qui demande le plus de travail. Les cinq
+            premières sont écrites au moins en partie, mais pas encore dans la version à télécharger. Aucune date n'est fixée.
           </p>
           <ol className="etapes-outils">
             {ETAPES.map((e) => (
               <li key={e.nom}>
-                <h3>{e.nom}</h3>
+                <div>
+                  <h3>{e.nom}</h3>
+                  <Etat de={e.etat} />
+                </div>
                 <div>
                   <p>{cellule(e.contenu)}</p>
                   <p className="etape-raison">{cellule(e.raison)}</p>

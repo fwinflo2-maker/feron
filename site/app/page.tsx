@@ -22,7 +22,9 @@ import { DESSINS, source } from "@/lib/dessins";
 import { EXEMPLES, NOMBRE_EXEMPLES, PUBLICS } from "@/lib/exemples";
 import { executerIci } from "@/lib/feron-construction";
 import { construirePlan } from "@/lib/plan";
-import { DEPOT, DOCS, GENERATIONS, TELECHARGEMENT, VERSION } from "@/lib/site";
+import { cellule } from "./docs/_tableau";
+import { GENERATIONS, STATUTS } from "@/lib/generations";
+import { DEPOT, DOCS, TELECHARGEMENT, VERSION } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
 import "./accueil.css";
 
@@ -466,19 +468,26 @@ export default async function Accueil() {
           <div className="avenir-tete">
             <h2>Ce n'est que le commencement.</h2>
             <p>
-              Ne pas suivre les limites de la programmation. Imaginer ce qui vient après. Voici la direction, étape par
-              étape. Seule la première est en cours.
+              Ne pas suivre les limites de la programmation. Imaginer ce qui vient après. Voici la direction, en cinq
+              générations. Plusieurs avancent en même temps ; aucune n'est terminée.
             </p>
           </div>
           <ol className="generations">
             {GENERATIONS.map((g) => (
-              <li key={g.nom} data-encours={g.encours || undefined}>
+              <li key={g.id} data-statut={g.statut}>
                 <h3>{g.nom}</h3>
                 <div>
                   <p>
-                    <strong>{g.titre}</strong> {g.texte}
+                    <strong>{cellule(g.titre)}</strong> {cellule(g.texte)}
                   </p>
-                  <p className="critere">{g.encours ? "En cours" : "Envisagé"}</p>
+                  <p className="critere">
+                    <span className="statut" data-statut={g.statut}>
+                      {STATUTS[g.statut].nom}
+                    </span>
+                    <Link href={`/docs/feuille-de-route#${g.id}`}>
+                      Objectifs et critères<span className="invisible"> : {g.nom}</span>
+                    </Link>
+                  </p>
                 </div>
               </li>
             ))}

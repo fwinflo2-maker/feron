@@ -67,8 +67,8 @@ export default function Vision() {
       <h2>Les axes de travail</h2>
       <p>
         Moteur, performance, compilation, mémoire, types, tâches simultanées, sécurité, bibliothèques et outils : la page{" "}
-        <Link href="/technologie">Technologie</Link> donne l'état réel de chacun, et sépare ce qui fonctionne de ce qui est
-        seulement à l'étude.
+        <Link href="/technologie">Technologie</Link> donne l'état réel de chacun. Les cinq générations, avec leurs objectifs et
+        leurs critères, sont dans la <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
 
       <h2>Ce qui compterait comme un progrès</h2>
@@ -80,7 +80,7 @@ export default function Vision() {
 
       <h2>Participer</h2>
       <p>
-        L'ordre des étapes est dans la <Link href="/docs/feuille-de-route">feuille de route</Link>. Un programme qui
+        Un programme qui
         surprend, une erreur mal expliquée ou une idée argumentée font avancer le langage :{" "}
         <a href={`${DEPOT}/issues`}>ouvrez un ticket</a>.
       </p>

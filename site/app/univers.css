@@ -53,6 +53,7 @@
 .etapes-outils li { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.7fr) minmax(0, 1.2fr); gap: 10px clamp(20px, 3vw, 44px); padding-block: 26px; border-top: 1px solid var(--ligne); counter-increment: etape; }
 .etapes-outils h3::before { content: counter(etape) ". "; }
 .etapes-outils p { color: var(--texte); font-size: 16px; }
+.etapes-outils .etat { margin-top: 8px; }
 .etape-raison { margin-top: 8px; }
 .etape-critere strong { display: block; color: var(--bleu); font: 650 15px/1.6 var(--titres); }
 

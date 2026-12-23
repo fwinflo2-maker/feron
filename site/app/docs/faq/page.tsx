@@ -76,8 +76,8 @@ export default function Questions() {
       </p>
       <h3>Y a-t-il une extension pour mon éditeur ?</h3>
       <p>
-        Non, pas encore : c'est la première étape de la{" "}
-        <Link href="/construire#outils">feuille de route des outils</Link>. Tout éditeur de texte convient ; réglez-le pour
+        Pas encore à télécharger. Une extension pour VS Code est écrite, mais elle n'est pas publiée : son état est dans{" "}
+        <Link href="/construire#outils">Construire</Link>. Tout éditeur de texte convient ; réglez-le pour
         indenter avec quatre espaces. La <Link href="/console">console</Link> du site, elle, colore le code.
       </p>
       <h3>Une intelligence artificielle ou un forum pourra-t-il m'aider ?</h3>

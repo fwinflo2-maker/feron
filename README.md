@@ -207,7 +207,9 @@ Python n'est lancé que si un programme en a besoin. Le noyau n'a aucune dépend
 
 ## Feuille de route
 
-Chaque phase a un critère à remplir avant de passer à la suivante.
+Feron avance en cinq générations : consolidation, autonomie, innovation, écosystème, compétition internationale. Aucune n'est terminée ; [leur état, leurs critères et leurs preuves](docs/FEUILLE_DE_ROUTE.md) sont publics.
+
+La première mène à la version 1. Chaque phase a un critère à remplir avant de passer à la suivante.
 
 | Phase | Contenu | Critère |
 | --- | --- | --- |

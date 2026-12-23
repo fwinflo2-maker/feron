@@ -10,7 +10,7 @@ retour d'enseignant comptent autant qu'une fonction.
 
 ## Préparer sa machine
 
-Il faut Rust stable. Python 3.10 ou plus sert au pont, Node 24 au site et à
+Il faut Rust stable. Python 3.9 ou plus sert au pont (3.10 et 3.13 sont essayés), Node 24 au site et à
 l'extension.
 
     git clone https://github.com/fwinflo2-maker/feron

@@ -474,3 +474,36 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 }
 .domaines-section { margin-top: clamp(56px, 7vw, 88px); }
 .sortie.erreur-reelle { color: #ffc3a1; }
+
+/* L'état d'une génération : le mot est écrit, la pastille l'appuie. */
+.statut { display: inline-flex; align-items: center; gap: 8px; font: 650 14px/1.5 var(--titres); color: var(--marine); }
+.statut::before { content: ""; flex: none; width: 11px; height: 11px; border: 2px solid var(--marque, #5b7299); border-radius: 50%; background: var(--plein, transparent); }
+.statut[data-statut="encours"] { --marque: var(--braise); --plein: var(--marque); }
+.statut[data-statut="partiel"] { --marque: var(--bleu); --plein: linear-gradient(90deg, var(--marque) 50%, transparent 50%); }
+.statut[data-statut="recherche"]::before { border-style: dashed; }
+.statut[data-statut="termine"] { --marque: var(--bleu); --plein: var(--marque); }
+.statut[data-statut="bloque"]::before { border-radius: 2px; }
+
+/* La feuille de route détaillée. */
+.route-tete { margin-top: 28px; padding: 0; list-style: none; }
+.route-tete li { padding-block: 18px; border-top: 1px solid var(--ligne); }
+.route-tete li > div { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
+.route-tete a { font: 700 1.15rem/1.4 var(--titres); }
+.doc .route-tete p { margin-top: 6px; color: var(--texte); }
+.route-sens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 28px; margin-top: 16px; padding: 20px 22px; border-radius: 14px; background: var(--voile); }
+.route-sens dd { margin: 2px 0 0; font-size: 15px; line-height: 1.5; color: var(--texte); }
+.route-generation { scroll-margin-top: 90px; }
+.route-generation > .statut { margin-top: 10px; }
+.route-generation > p, .route-generation > ul { margin-top: 12px; }
+.route-generation > .route-vision { margin-top: 18px; }
+.route-generation .route-vision { font: 600 1.15rem/1.5 var(--titres); color: var(--marine); }
+.route-generation li .version { color: var(--texte); font-size: 14.5px; white-space: nowrap; }
+.route-criteres { margin-top: 16px; padding: 0; list-style: none; }
+.route-criteres li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: 2px 18px; padding-block: 12px; border-top: 1px solid var(--ligne); font-size: 16px; line-height: 1.5; }
+.route-criteres strong { font: 650 14px/1.7 var(--titres); color: var(--texte); }
+.route-criteres [data-etat="rempli"] strong { color: var(--bleu); }
+.route-criteres [data-etat="partie"] strong { color: var(--braise); }
+.route-criteres small { display: block; font-size: 15px; color: var(--texte); }
+@media (max-width: 600px) {
+  .route-sens, .route-criteres li { grid-template-columns: minmax(0, 1fr); }
+}
