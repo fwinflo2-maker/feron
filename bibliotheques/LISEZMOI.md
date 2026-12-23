@@ -26,6 +26,8 @@ nom : ne peut pas être vide
 
 `valider` renvoie la valeur, ou signale une `ErreurValidation` dont `fautes` donne le
 détail. `.règle(condition, message)` ajoute une vérification, entre champs par exemple.
+`un_texte(motif=r"[A-Z]{2}-\d{3}", nom_attendu="un code comme AB-123")` suit une
+[expression régulière](../feron/docs/GRAMMAIRE.md#motifs).
 
 ## journal
 
@@ -135,6 +137,51 @@ afficher(app.essayer_demande("POST", "/notes", json={"titre": "Lait"}).corps)
 
 `app.servir()` ouvre le service sur `http://127.0.0.1:8000`. Ce serveur sert à travailler.
 En production, donnez `app` à un serveur WSGI, derrière un serveur frontal en HTTPS.
+
+## canaux
+
+Des messages dans les deux sens, sans que le client ait à redemander. Le serveur :
+
+```
+importer canaux
+
+fonction répondre(canal, demande):
+    message = canal.recevoir()
+    tant que message != rien:
+        canal.envoyer(f"reçu : {message}")
+        message = canal.recevoir()
+
+canaux.Serveur(répondre, port=8001).servir()
+```
+
+Et le client, ou une page web avec `new WebSocket("ws://127.0.0.1:8001")` :
+
+```
+importer canaux
+
+avec canaux.ouvrir_canal("ws://127.0.0.1:8001") comme c:
+    c.envoyer("bonjour")
+    afficher(c.recevoir(délai=5))
+```
+
+`recevoir` donne `rien` quand l'autre côté a fermé. Une page d'un autre site est refusée,
+sauf si `origines` la nomme. Le serveur est à part de `web`, sur son propre port.
+
+## fenetres
+
+```
+importer fenetres
+
+f = fenetres.Fenêtre("Bonjour")
+nom = f.champ("Votre nom")
+réponse = f.étiquette()
+f.bouton("Saluer", fonction(): réponse.changer(f"Bonjour, {nom.valeur} !"), principal=vrai)
+f.ouvrir_fenêtre()
+```
+
+`champ`, `choix`, `case`, `liste_de` et `étiquette` se placent de haut en bas. Une
+`ErreurValeur` ou une `ErreurFichier` dans une action s'affiche dans une boîte ; toute
+autre erreur ferme la fenêtre et garde sa trace.
 
 ## Tests
 

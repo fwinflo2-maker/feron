@@ -1,0 +1,3 @@
+nom = canaux
+version = 0.1.0
+description = Messages en direct par WebSocket, côté client et côté serveur.

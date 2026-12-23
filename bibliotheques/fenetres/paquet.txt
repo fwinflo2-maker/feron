@@ -1,0 +1,3 @@
+nom = fenetres
+version = 0.1.0
+description = Petites fenêtres de bureau : champs, choix, listes, boutons.

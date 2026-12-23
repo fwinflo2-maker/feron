@@ -35,18 +35,18 @@ def exemples():
     trouves = re.findall(r"```\n(importer.*?)```(?:(?:(?!```).)*?```text\n(.*?)```)?", texte, re.S)
     essayes = 0
     for code, attendu in trouves:
-        if "exemple.org" in code:
-            continue  # Une adresse qui n'existe pas.
         fichier = BIBLIOTHEQUES / "_exemple.feron"
         try:
             fichier.write_text(code, encoding="utf-8")
-            obtenu = lancer(BIBLIOTHEQUES, fichier.name)
+            # Sans résultat annoncé, l'exemple a besoin d'un réseau ou d'un écran.
+            lancer(BIBLIOTHEQUES, "verifier", fichier.name)
+            obtenu = lancer(BIBLIOTHEQUES, fichier.name) if attendu else attendu
         finally:
             fichier.unlink()
         if obtenu != attendu:
             raise RuntimeError(f"exemple différent :\n{code}\nobtenu :\n{obtenu}\nattendu :\n{attendu}")
         essayes += 1
-    if essayes < 5:
+    if essayes < 8:
         raise RuntimeError(f"{essayes} exemples trouvés seulement")
     return f"{essayes} conformes"
 
