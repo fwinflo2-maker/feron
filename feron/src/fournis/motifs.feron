@@ -1,0 +1,68 @@
+# Recherche dans un texte par motif : r"\d+" pour des chiffres, par exemple.
+# Le moteur, `repérer`, est écrit en Rust ; son temps reste proportionnel au texte.
+
+
+# Un passage du texte. `début` et `fin` se comptent en caractères ; `groupes`
+# donne le contenu des parenthèses, `rien` pour celles qui n'ont pas servi, et
+# `noms` celui des groupes nommés (?<nom>...). `avant` est le texte qui sépare ce
+# passage du précédent.
+classe Passage:
+    fonction __créer__(soi, début, fin, groupes, noms, avant):
+        soi.début = début
+        soi.fin = fin
+        soi.texte = groupes[0]
+        soi.groupes = groupes[1:]
+        soi.noms = noms
+        soi.avant = avant
+
+    fonction __texte__(soi):
+        retourner soi.texte
+
+
+# Le premier passage, ou `rien`.
+fonction chercher(motif, écrit, départ=0):
+    trouvés = repérer(motif, écrit, départ, 1, faux)
+    retourner Passage(*trouvés[0]) si trouvés sinon rien
+
+
+# Tous les passages, de gauche à droite.
+fonction tous(motif, écrit):
+    retourner [Passage(*t) pour t dans repérer(motif, écrit, 0, rien, faux)]
+
+
+# Le passage si tout le texte convient au motif, ou `rien`.
+fonction correspondre(motif, écrit):
+    trouvés = repérer(motif, écrit, 0, 1, vrai)
+    retourner Passage(*trouvés[0]) si trouvés sinon rien
+
+
+# `par` : un texte, mis tel quel, ou une fonction qui reçoit le passage.
+fonction remplacer(motif, écrit, par):
+    morceaux = []
+    position = 0
+    pour t dans tous(motif, écrit):
+        morceaux.ajouter(t.avant)
+        morceaux.ajouter(par si type(par) == "texte" sinon par(t))
+        position = t.fin
+    morceaux.ajouter(écrit[position:])
+    retourner "".joindre(morceaux)
+
+
+# Coupe le texte à chaque passage.
+fonction séparer(motif, écrit):
+    morceaux = []
+    en_cours = ""
+    position = 0
+    pour t dans tous(motif, écrit):
+        en_cours += t.avant
+        si t.fin > t.début:
+            morceaux.ajouter(en_cours)
+            en_cours = ""
+            position = t.fin
+    morceaux.ajouter(écrit[position:])
+    retourner morceaux
+
+
+# Le motif qui cherche exactement ce texte.
+fonction échapper(écrit):
+    retourner "".joindre(["\\" + c si c dans "\\.^$|?*+()[]{}-" sinon c pour c dans écrit])

@@ -4,6 +4,7 @@
 # trouve. Rien n'est corrigé en silence.
 
 importer dates
+importer motifs
 
 
 # Une faute : l'endroit, comme « adresse.ville » ou « notes[2] », et le message.
@@ -64,12 +65,17 @@ classe Modèle:
 
 
 classe ModèleTexte(Modèle):
-    fonction __créer__(soi, minimum, maximum, format):
+    fonction __créer__(soi, minimum, maximum, format, motif, nom_attendu):
         parent().__créer__()
         si format != rien et non (format dans FORMATS):
             échouer(ErreurValeur(f"format inconnu : {format} ; choix : {', '.joindre(liste(FORMATS))}"))
         soi.bornes = (minimum, maximum)
         soi.format = format
+        soi.motif = motif
+        soi.nom_attendu = nom_attendu
+        si motif != rien:
+            # Un motif mal écrit se voit ici, pas à la première donnée.
+            motifs.correspondre(motif, "")
 
     fonction lire(soi, valeur, endroit, fautes):
         si type(valeur) != "texte":
@@ -85,6 +91,8 @@ classe ModèleTexte(Modèle):
             fautes.ajouter(Faute(endroit, f"{maximum} caractères au plus, {taille} reçus"))
         sinon si soi.format != rien et non FORMATS[soi.format](valeur):
             fautes.ajouter(Faute(endroit, f"n'est pas {NOMS_DES_FORMATS[soi.format]}"))
+        sinon si soi.motif != rien et motifs.correspondre(soi.motif, valeur) == rien:
+            fautes.ajouter(Faute(endroit, f"n'est pas {soi.nom_attendu}"))
         retourner valeur
 
 
@@ -206,8 +214,10 @@ classe ModèleObjet(Modèle):
 
 
 # `format` : "courriel", "adresse_web", "date", "heure" ou "identifiant".
-fonction un_texte(minimum=rien, maximum=rien, format=rien):
-    retourner ModèleTexte(minimum, maximum, format)
+# `motif` : une expression régulière que tout le texte doit suivre ; `nom_attendu` la
+# décrit dans le message, par exemple "une plaque comme AB-123-CD".
+fonction un_texte(minimum=rien, maximum=rien, format=rien, motif=rien, nom_attendu="dans la forme attendue"):
+    retourner ModèleTexte(minimum, maximum, format, motif, nom_attendu)
 
 
 # Avec `convertir`, « 12 » est accepté : pour un formulaire ou une commande.

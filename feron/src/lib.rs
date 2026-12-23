@@ -19,6 +19,7 @@ pub mod fournis;
 pub mod internes;
 pub mod lexer;
 pub mod monde;
+mod motifs;
 mod objets;
 mod operations;
 pub mod parser;

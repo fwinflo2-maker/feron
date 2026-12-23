@@ -498,3 +498,17 @@ fn diagnostic() {
         "rien ne doit être créé"
     );
 }
+
+/// Trouvé par `robustesse.rs` : le commentaire partait à la marge.
+#[test]
+fn commentaire_plus_a_droite_que_son_bloc() {
+    devient(
+        "fonction f():\n    # note\n  x = 1\n  retourner x\n",
+        "fonction f():\n    # note\n    x = 1\n    retourner x\n",
+    );
+    // Après le bloc, il y reste.
+    devient(
+        "si vrai:\n  x = 1\n    # fin\ny = 2\n",
+        "si vrai:\n    x = 1\n    # fin\ny = 2\n",
+    );
+}

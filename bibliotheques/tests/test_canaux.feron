@@ -1,0 +1,107 @@
+importer attentes
+importer canaux
+importer socket
+importer threading
+
+
+fonction écho(canal, demande):
+    si demande.chemin == "/bavard":
+        canal.envoyer(demande.paramètres["nom"])
+    tant que vrai:
+        message = canal.recevoir()
+        si message == rien:
+            retourner rien
+        canal.envoyer(message)
+
+
+# Donne à `essai` l'adresse d'un serveur ouvert.
+fonction avec_serveur(essai, **réglages):
+    serveur = canaux.Serveur(écho, port=0, **réglages)
+    fil = threading.Thread(target=serveur.servir)
+    fil.start()
+    essayer:
+        essai(f"ws://127.0.0.1:{serveur.port}")
+    finalement:
+        serveur.arrêter_tout()
+        fil.join()
+
+
+fonction test_aller_et_retour():
+    fonction essai(adresse):
+        avec canaux.ouvrir_canal(adresse + "/bavard?nom=Zoé", délai=5) comme c:
+            attentes.égal(c.recevoir(5), "Zoé")
+            # Les trois façons d'écrire une taille.
+            pour message dans ["", "été 😀", "x" * 125, "x" * 126, "é" * 40000]:
+                c.envoyer(message)
+                attentes.égal(c.recevoir(5), message)
+            octets = "é".encode("latin-1")
+            c.envoyer(octets)
+            attentes.égal(c.recevoir(5), octets)
+            attentes.échoue(fonction(): c.recevoir(0.2), canaux.ErreurDélai)
+            c.envoyer("toujours là")
+            attentes.égal(c.recevoir(5), "toujours là")
+        attentes.échoue(fonction(): c.envoyer("a"), canaux.ErreurCanal, "fermé")
+    avec_serveur(essai)
+
+
+fonction test_limites():
+    fonction essai(adresse):
+        avec canaux.ouvrir_canal(adresse) comme c:
+            c.envoyer("x" * 101)
+            attentes.égal(c.recevoir(5), rien)
+        premier = canaux.ouvrir_canal(adresse)
+        attentes.échoue(fonction(): canaux.ouvrir_canal(adresse), canaux.ErreurCanal, "503")
+        premier.fermer()
+    avec_serveur(essai, maximum=100, canaux=1)
+
+
+fonction test_qui_peut_entrer():
+    fonction essai(adresse):
+        jeton = {"Authorization": "Bearer abc"}
+        attentes.échoue(fonction(): canaux.ouvrir_canal(adresse), canaux.ErreurCanal, "401")
+        canaux.ouvrir_canal(adresse, jeton).fermer()
+        attentes.échoue(fonction(): canaux.ouvrir_canal(adresse, {"Origin": "https://ailleurs.org", "Authorization": "Bearer abc"}), canaux.ErreurCanal, "403")
+        canaux.ouvrir_canal(adresse, {"Origin": "https://ami.org", "Authorization": "Bearer abc"}).fermer()
+        canaux.ouvrir_canal(adresse, {"Origin": "http" + adresse[2:], "Authorization": "Bearer abc"}).fermer()
+    avec_serveur(essai, origines=["https://ami.org"], accepter=fonction(d): d.entêtes.obtenir("authorization") == "Bearer abc")
+
+
+fonction test_adresses():
+    pour adresse dans ["http://a", "ws://", "ws://moi:secret@a", "ws://a:99999"]:
+        attentes.échoue(fonction(): canaux.ouvrir_canal(adresse), ErreurValeur)
+    attentes.échoue(fonction(): canaux.ouvrir_canal("ws://a", {"X": "a\r\nY: b"}), ErreurValeur)
+
+
+# Un canal relié à une prise ordinaire, pour lui envoyer des octets fautifs.
+fonction recevoir_octets(nombres, client=faux):
+    ici, ailleurs = socket.socketpair()
+    c = canaux.Canal(ici, client, "".encode("ascii"), 1000, 1)
+    ailleurs.sendall(canaux.builtins.bytes(nombres))
+    essayer:
+        retourner c.recevoir(1)
+    finalement:
+        c.fermer()
+        ailleurs.close()
+
+
+fonction test_trames():
+    # Exemples de la norme : « Hello » masqué, puis en deux morceaux avec une sonde au milieu.
+    attentes.égal(recevoir_octets([129, 133, 55, 250, 33, 61, 127, 159, 77, 81, 88]), "Hello")
+    attentes.égal(recevoir_octets([1, 3, 72, 101, 108, 137, 0, 128, 2, 108, 111], client=vrai), "Hello")
+    pour nombres, message dans [
+        ([129, 1, 65], "masquage"),
+        ([193, 129, 0, 0, 0, 0, 65], "inconnue"),
+        ([131, 128, 0, 0, 0, 0], "inconnue"),
+        ([128, 129, 0, 0, 0, 0, 65], "désordre"),
+        ([9, 128, 0, 0, 0, 0], "contrôle"),
+        ([129, 129, 0, 0, 0, 0, 255], "UTF-8"),
+        ([129, 255, 255, 255, 255, 255, 255, 255, 255, 255], "dépasse"),
+    ]:
+        attentes.échoue(fonction(): recevoir_octets(nombres), canaux.ErreurCanal, message)
+
+
+fonction test_autre_côté_muet():
+    ici, ailleurs = socket.socketpair()
+    c = canaux.Canal(ici, faux, "".encode("ascii"), 1000, 0.1)
+    attentes.échoue(fonction(): c.recevoir(), canaux.ErreurCanal, "ne répond plus")
+    ailleurs.close()

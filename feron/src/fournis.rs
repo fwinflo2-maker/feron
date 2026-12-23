@@ -1,5 +1,5 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
-//! `maths`, `attentes` et `programme`. Aucun de ces modules n'a besoin de Python.
+//! `maths`, `attentes`, `programme` et `motifs`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -11,6 +11,7 @@ use crate::internes::{
     attendu, erreur_de_valeur, extrait, option, texte_produit, tronquer, Interne,
 };
 use crate::monde::Nommee;
+use crate::motifs::Motif;
 use crate::operations::{cle, trop_d_elements, trop_grand};
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
 use std::hash::{BuildHasher, Hasher};
@@ -19,7 +20,7 @@ use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 7] = [
+const MODULES: [(&str, &str); 8] = [
     ("fichiers", include_str!("fournis/vide.feron")),
     ("données", include_str!("fournis/vide.feron")),
     ("dates", include_str!("fournis/dates.feron")),
@@ -27,6 +28,7 @@ const MODULES: [(&str, &str); 7] = [
     ("maths", include_str!("fournis/maths.feron")),
     ("attentes", include_str!("fournis/attentes.feron")),
     ("programme", include_str!("fournis/vide.feron")),
+    ("motifs", include_str!("fournis/motifs.feron")),
 ];
 
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
@@ -321,6 +323,7 @@ impl Evaluateur {
                     Entier(tronquer(d, e)?)
                 }
             }),
+            Interne::Reperer => self.reperer(f, arguments, e),
             Interne::Pgcd => {
                 let mut a = entier(f, premier, e)?.unsigned_abs();
                 let mut b = entier(f, second, e)?.unsigned_abs();
@@ -331,6 +334,76 @@ impl Evaluateur {
             }
             _ => Ok(Rien),
         }
+    }
+
+    /// `repérer(motif, texte, départ, combien, entier)` : pour chaque passage, son
+    /// début et sa fin en caractères, le texte de ses groupes, ceux qui ont un nom, et
+    /// le texte qui le sépare du passage précédent.
+    fn reperer(&mut self, f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
+        let ecrit = chaine(f, &arguments[0], e)?;
+        let texte = chaine(f, &arguments[1], e)?;
+        let depart = usize::try_from(entier(f, &arguments[2], e)?).unwrap_or(0);
+        let combien = match &arguments[3] {
+            Rien => usize::MAX,
+            v => usize::try_from(entier(f, v, e)?).unwrap_or(0),
+        };
+        let motif = Motif::nouveau(ecrit, matches!(arguments[4], Booleen(true)))
+            .map_err(|m| erreur_de_valeur(format!("motif « {} » : {m}", extrait(ecrit)), e))?;
+        let Some(mut octet) = texte
+            .char_indices()
+            .map(|(o, _)| o)
+            .chain([texte.len()])
+            .nth(depart)
+        else {
+            return Ok(Valeur::liste(Vec::new()));
+        };
+        // Position déjà convertie en caractères : le texte n'est compté qu'une fois.
+        let (mut compte, mut caracteres) = (octet, depart);
+        let mut rang = |o: usize| {
+            caracteres += texte[compte..o].chars().count();
+            compte = o;
+            Entier(caracteres as i64)
+        };
+        let mut trouves = Vec::new();
+        let mut precedent = octet;
+        while trouves.len() < combien {
+            self.tour(e)?;
+            let Some(passage) = motif.chercher(texte, octet) else {
+                break;
+            };
+            let Some((debut, fin)) = passage[0] else {
+                break;
+            };
+            let groupes: Vec<Valeur> = passage
+                .iter()
+                .map(|p| p.map_or(Rien, |(a, b)| Valeur::texte(texte[a..b].to_string())))
+                .collect();
+            let mut noms = Dico::default();
+            for (nom, valeur) in motif.groupes.iter().zip(&groupes[1..]) {
+                if let Some(nom) = nom {
+                    let nom = Valeur::texte(nom.clone());
+                    noms.inserer(cle(&nom, e)?, nom, valeur.clone());
+                }
+            }
+            trouves.push(Valeur::tuple(vec![
+                rang(debut),
+                rang(fin),
+                Valeur::tuple(groupes),
+                Valeur::dictionnaire(noms),
+                Valeur::texte(texte[precedent..debut].to_string()),
+            ]));
+            precedent = fin;
+            if trouves.len() > ELEMENTS_MAX {
+                return Err(trop_d_elements(e).into());
+            }
+            // Un passage vide ne se trouve pas deux fois au même endroit.
+            octet = match texte[fin..].chars().next() {
+                _ if fin > debut => fin,
+                Some(c) => fin + c.len_utf8(),
+                None => break,
+            };
+        }
+        Ok(Valeur::liste(trouves))
     }
 
     fn native_fichier(

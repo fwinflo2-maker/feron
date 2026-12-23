@@ -240,8 +240,27 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur). Dans le
+`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur), `motifs` (expressions régulières). Dans le
 navigateur, `fichiers` signale une erreur.
+
+### Motifs
+
+`motifs.chercher(motif, texte)` donne le premier passage ou `rien`, `tous` les donne tous, `correspondre`
+veut le texte entier ; `remplacer`, `séparer` et `échapper` complètent. Un passage a `texte`, `début`,
+`fin`, `groupes` et `noms`. Écrivez le motif dans un texte brut : `r"\d+"`.
+
+| Écriture | Sens |
+| --- | --- |
+| `.` `[a-z]` `[^a-z]` | un caractère, sauf la fin de ligne ; un de la liste ; un autre |
+| `\d` `\w` `\s` | chiffre de 0 à 9 ; lettre, accents compris, chiffre ou `_` ; blanc. En majuscule : le contraire |
+| `*` `+` `?` `{2,5}` | répétition, la plus longue ; suivie de `?`, la plus courte |
+| `^` `$` `\b` `\B` | début, fin, bord de mot, ailleurs qu'à un bord |
+| `a\|b` `(…)` `(?:…)` `(?<nom>…)` | choix, groupe, groupe non retenu, groupe nommé |
+| `(?i)` `(?m)` `(?s)` au début | sans la casse ; `^` et `$` à chaque ligne ; `.` accepte la fin de ligne |
+
+Une recherche prend un temps proportionnel au texte : pas de motif piège, mais pas non plus de renvoi (`\1`)
+ni de regard alentour. `$` ne vaut qu'à la toute fin, sans tolérer un retour à la ligne comme Python. Quand un
+morceau répété peut être vide, `(a*)*`, le découpage peut différer d'autres langages.
 
 Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`
 autant de fois qu'il faut) et des fichiers `.feron`. `feron paquet ajouter` le copie sans rien exécuter.
