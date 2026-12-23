@@ -55,9 +55,11 @@ export const GENERATIONS: Generation[] = [
       { texte: "Neuf programmes mesurés, avec le script et les résultats bruts", version: "0.4.0", lien: "/docs/mesures" },
     ],
     developpement: [
+      { texte: "Un vocabulaire revu mot par mot : `renvoyer`, `rattraper`, `x est un Livre`. Les anciens mots marchent toujours", lien: "/docs/prochaine-version" },
+      { texte: "Un modèle objet complet : attributs déclarés, visibilité vérifiée, interfaces", lien: "/docs/prochaine-version" },
       { texte: "Un moteur plus rapide que la 0.4.0 sur huit des neuf programmes mesurés" },
       { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur" },
-      { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée" },
+      { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée" },
       { texte: "Des sommes de contrôle et la liste des composants, à côté de chaque téléchargement" },
     ],
     avenir: [
@@ -97,7 +99,9 @@ export const GENERATIONS: Generation[] = [
     ],
     developpement: [
       { texte: "Un client web, un service web et une base SQLite écrits en Feron. Tous trois emploient encore la bibliothèque standard de Python" },
-      { texte: "Validation, journal et lignes de commande : trois bibliothèques expérimentales" },
+      { texte: "Feron UI, un moteur d'interfaces sans dépendance. Prototype essayé sous Windows seulement, pas encore avec des personnes aveugles", lien: "/docs/prochaine-version" },
+      { texte: "Des nombres décimaux exacts et un module pour l'argent et les traitements par lots", lien: "/docs/prochaine-version" },
+      { texte: "Validation, journal et lignes de commande : trois bibliothèques expérimentales" },
       { texte: "Les arguments et les variables d'environnement, lus sans Python" },
       { texte: "Un fichier de verrou, pour retrouver partout les mêmes paquets" },
     ],
@@ -129,7 +133,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "`tout ou rien` rétablit la mémoire du programme si le bloc échoue", version: "0.4.0", lien: "/docs/pourquoi" },
     ],
     developpement: [
-      { texte: "Des contrats : `exige` avant un calcul, `garantit` après" },
+      { texte: "Des contrats : `exige` avant un calcul, `garantit` après" },
       { texte: "Le contrôle des types écrits, avant l'exécution et pour les seuls cas certains" },
       { texte: "L'enregistrement d'une exécution, pour la rejouer à l'identique" },
       { texte: "Une exécution limitée en nombre de tours. Ce n'est pas une protection contre un programme malveillant" },
@@ -157,19 +161,19 @@ export const GENERATIONS: Generation[] = [
     raison: "Les outils pour éditeurs sont écrits et testés, mais pas publiés. Personne d'autre que son créateur n'a encore contribué au dépôt.",
     vision: "Un langage dure quand d'autres que son auteur peuvent l'employer, le corriger et l'étendre.",
     disponible: [
-      { texte: "La commande `feron` : créer, exécuter, vérifier, installer", version: "0.4.0", lien: "/docs/commandes" },
+      { texte: "La commande `feron` : créer, exécuter, vérifier, installer", version: "0.4.0", lien: "/docs/commandes" },
       { texte: "Le partage de paquets, sans catalogue", version: "0.4.0", lien: "/docs/paquets" },
       { texte: "Le code du langage, de ses tests et du site", lien: DEPOT },
     ],
     developpement: [
-      { texte: "Un serveur de langage : erreurs, complétion, définitions, renommage" },
+      { texte: "Un serveur de langage : erreurs, complétion, définitions, renommage" },
       { texte: "Une extension VS Code qui s'en sert. Il reste à l'essayer dans un vrai VS Code" },
       { texte: "La mise en forme et le lancement des tests, avec `feron formater` et `feron tester`" },
       { texte: "Le guide de contribution, le code de conduite et le modèle pour proposer une évolution" },
-      { texte: "Deux applications complètes, qui servent d'exemples et d'essais" },
+      { texte: "Sept applications, dont une de gestion avec des fenêtres, qui servent d'exemples et d'essais" },
     ],
     avenir: [
-      { texte: "Un débogueur : points d'arrêt et exécution pas à pas" },
+      { texte: "Un débogueur : points d'arrêt et exécution pas à pas" },
       { texte: "Un catalogue de paquets, quand il y aura assez de paquets" },
       { texte: "Un outil qui montre où un programme passe son temps" },
     ],
@@ -200,7 +204,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Le même relevé sous Linux et macOS, puis sur d'autres ordinateurs" },
       { texte: "Un vrai travail d'automatisation, le domaine visé en premier" },
       { texte: "L'aide apportée par les messages d'erreur, mesurée avec des débutants" },
-      { texte: "Java, Go, C++ et Rust, comparés à part : ils compilent, Feron non" },
+      { texte: "Java, Go, C++ et Rust, comparés à part : ils compilent, Feron non" },
     ],
     difficultes: "Python passe devant sur les appels de fonction, les textes, les grandes quantités d'objets et le rapport de ventes ; Node.js, sur huit programmes sur neuf. La vitesse de calcul n'est pas un domaine où Feron peut prétendre gagner aujourd'hui.",
     criteres: [
