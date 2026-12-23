@@ -94,6 +94,8 @@ noms! {
         Plafond = "maths.plafond",
         Pgcd = "maths.pgcd",
         Arguments = "programme.arguments",
+        Variable = "programme.variable",
+        Signaler = "programme.signaler",
     }
 }
 
@@ -145,6 +147,7 @@ impl Interne {
             | Self::Nombre
             | Self::Pgcd => (2, 2),
             Self::Horloge | Self::Secondes | Self::Fraction | Self::Arguments => (0, 0),
+            Self::Variable => (1, 2),
             Self::Logarithme => (1, 2),
             Self::Intervalle => (1, 3),
             Self::Arrondir => (1, 2),

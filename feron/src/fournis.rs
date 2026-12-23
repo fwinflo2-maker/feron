@@ -231,6 +231,37 @@ impl Evaluateur {
                     arguments.map(|a| Valeur::texte(a.clone())).collect(),
                 ))
             }
+            Interne::Variable => {
+                let nom = chaine(f, premier, e)?;
+                if self.monde.isole {
+                    return Err(refus_isole(&format!("{}()", f.nom()), e));
+                }
+                // Ces noms feraient paniquer la bibliothèque de Rust.
+                let lue = match nom.is_empty() || nom.contains(['=', '\0']) {
+                    true => None,
+                    false => std::env::var_os(nom),
+                };
+                match lue.map(std::ffi::OsString::into_string) {
+                    None => Ok(second.clone()),
+                    Some(Ok(valeur)) => texte_produit(valeur, e),
+                    Some(Err(_)) => {
+                        let message = format!("la variable « {nom} » n'est pas un texte en UTF-8");
+                        Err(erreur_de_valeur(message, e).into())
+                    }
+                }
+            }
+            Interne::Signaler => {
+                let message = format!("{}\n", chaine(f, premier, e)?);
+                let mut sortie = self.monde.sortie.borrow_mut();
+                // Le navigateur n'a qu'un écran.
+                if cfg!(target_family = "wasm") {
+                    let _ = sortie.write_all(message.as_bytes());
+                } else {
+                    let _ = sortie.flush();
+                    let _ = io::stderr().write_all(message.as_bytes());
+                }
+                Ok(Rien)
+            }
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));

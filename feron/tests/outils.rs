@@ -356,6 +356,78 @@ fn types_ecrits() {
     assert!(!erreur.contains("annonc"), "{erreur}");
 }
 
+/// Plusieurs paquets dans un même dépôt, dont l'un a besoin de l'autre.
+#[test]
+fn paquets_d_un_meme_depot() {
+    let ici = dossier(
+        "depot",
+        &[
+            (
+                "outils/lib/web/paquet.txt",
+                "nom = web\nversion = 1\ndépend = journal ../journal\n",
+            ),
+            (
+                "outils/lib/web/__init__.feron",
+                "importer journal\nNOM = journal.NOM\n",
+            ),
+            (
+                "outils/lib/journal/paquet.txt",
+                "nom = journal\nversion = 1\n",
+            ),
+            ("outils/lib/journal/__init__.feron", "NOM = \"journal\"\n"),
+            (
+                "outils/fuite/paquet.txt",
+                "nom = fuite\nversion = 1\ndépend = projet ../../projet\n",
+            ),
+            ("projet/essai.feron", "importer web\nafficher(web.NOM)\n"),
+        ],
+    );
+    for arguments in [
+        vec!["init", "--quiet"],
+        vec!["add", "."],
+        vec!["commit", "--quiet", "-m", "essai"],
+    ] {
+        let fait = Command::new("git")
+            .arg("-C")
+            .arg(ici.join("outils"))
+            .args(["-c", "user.name=t", "-c", "user.email=t@exemple.invalid"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .status();
+        assert!(fait.unwrap().success());
+    }
+    let chemin = ici.join("outils").display().to_string().replace('\\', "/");
+    let depot = format!("file:///{}", chemin.trim_start_matches('/'));
+    let projet = ici.join("projet");
+    let ajouter = |dossier: &str| {
+        let adresse = format!("{depot}#{dossier}");
+        feron(&projet, &["paquet", "ajouter", &adresse])
+    };
+    let (code, _, erreur) = ajouter("lib/web");
+    assert_eq!(code, 0, "{erreur}");
+    assert_eq!(feron(&projet, &["essai.feron"]).1, "journal\n");
+    assert!(ajouter("lib/absent").2.contains("n'a pas de dossier"));
+    assert!(ajouter("../projet").2.contains("n'a pas de dossier"));
+    assert!(ajouter("fuite").2.contains("hors de son dépôt"));
+}
+
+/// Les réglages d'un programme viennent aussi de son environnement ; ses
+/// messages ne se mêlent pas à ce qu'il produit.
+#[test]
+fn environnement_et_messages() {
+    let source = "importer programme\n\
+                  afficher(programme.variable(\"FERON_ESSAI_ABSENTE\"), programme.variable(\"\", 3))\n\
+                  afficher(programme.variable(\"PATH\") != rien)\n\
+                  programme.signaler(\"attention\")\n";
+    let ici = dossier("environnement", &[("p.feron", source)]);
+    let (code, sortie, erreur) = feron(&ici, &["p.feron"]);
+    assert_eq!((code, sortie.as_str()), (0, "rien 3\nvrai\n"));
+    assert_eq!(erreur, "attention\n");
+    let (code, _, erreur) = feron(&ici, &["--isolé", "p.feron"]);
+    assert_eq!(code, 1);
+    assert!(erreur.contains("mode isolé"), "{erreur}");
+}
+
 /// Une dépendance de dépendance garde sa version d'une machine à l'autre.
 #[test]
 fn verrou_des_paquets() {

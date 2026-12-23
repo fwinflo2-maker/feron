@@ -36,7 +36,8 @@ Paquets écrits en Feron :
   feron paquet               montre ceux du projet
   feron paquet nouveau geo   crée un paquet à partager
   feron paquet ajouter ../geo
-                             ajoute un paquet : un dossier ou une adresse Git
+                             ajoute un paquet : un dossier ou une adresse Git,
+                             suivie de #dossier s'il n'est pas à la racine
   feron paquet retirer geo   le retire du projet
 
 À placer avant le nom du programme (expérimental, sans Python) :

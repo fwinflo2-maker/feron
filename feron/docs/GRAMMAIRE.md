@@ -239,7 +239,8 @@ Ordre de recherche : le dossier du programme, `paquets/` à côté du `paquets.t
 modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe avant le module fourni
 `dates`.
 
-Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`. Dans le
+Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
+`attentes` (tests), `programme` (arguments, environnement, sortie d'erreur). Dans le
 navigateur, `fichiers` signale une erreur.
 
 Un paquet est un dossier avec `paquet.txt` (`nom`, `version`, `description`, et `dépend = nom adresse`

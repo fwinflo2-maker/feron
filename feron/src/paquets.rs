@@ -31,39 +31,73 @@ const EN_COURS: &str = ".en-cours";
 const FICHIERS_MAX: usize = 2000;
 const OCTETS_MAX: u64 = 50 * 1024 * 1024;
 
-/// D'où vient un paquet : un dossier ou une adresse Git, et une version.
+/// D'où vient un paquet : un dossier, ou une adresse Git avec au besoin un
+/// dossier du dépôt et une version.
 #[derive(Clone, PartialEq, Debug)]
 struct Source {
     lieu: String,
+    dossier: Option<String>,
     version: Option<String>,
 }
 
 impl Source {
-    /// Lit « ../geo » ou « https://... @v1 ».
+    /// Lit « ../geo », « https://... @v1 » ou « https://...#dossier @v1 ».
     fn lire(texte: &str) -> Self {
-        match texte.rsplit_once(" @") {
-            Some((lieu, version)) => Self {
-                lieu: lieu.trim().into(),
-                version: Some(version.trim().into()),
-            },
-            None => Self {
-                lieu: texte.trim().into(),
-                version: None,
-            },
+        let (lieu, version) = match texte.rsplit_once(" @") {
+            Some((lieu, version)) => (lieu.trim(), Some(version.trim().to_string())),
+            None => (texte.trim(), None),
+        };
+        // « # » peut faire partie du nom d'un dossier de l'ordinateur.
+        let (lieu, dossier) = match lieu.rsplit_once('#') {
+            Some((depot, dossier)) if adresse_git(depot) => (depot, Some(dossier.to_string())),
+            _ => (lieu, None),
+        };
+        Self {
+            lieu: lieu.into(),
+            dossier,
+            version,
         }
     }
 
     fn est_git(&self) -> bool {
-        let debuts = ["https://", "ssh://", "file://", "git@"];
-        debuts.iter().any(|d| self.lieu.starts_with(d))
+        adresse_git(&self.lieu)
     }
+
+    /// Paquet désigné par un chemin depuis celui-ci, dans le même dépôt.
+    fn voisin(&self, chemin: &str) -> Option<Self> {
+        let mut morceaux: Vec<&str> = self.dossier.iter().flat_map(|d| d.split('/')).collect();
+        if chemin.starts_with(['/', '\\']) || chemin.contains(':') {
+            return None;
+        }
+        for morceau in chemin.split(['/', '\\']) {
+            match morceau {
+                "" | "." => {}
+                ".." => drop(morceaux.pop()?),
+                nom => morceaux.push(nom),
+            }
+        }
+        Some(Self {
+            lieu: self.lieu.clone(),
+            dossier: (!morceaux.is_empty()).then(|| morceaux.join("/")),
+            version: self.version.clone(),
+        })
+    }
+}
+
+fn adresse_git(lieu: &str) -> bool {
+    let debuts = ["https://", "ssh://", "file://", "git@"];
+    debuts.iter().any(|d| lieu.starts_with(d))
 }
 
 impl std::fmt::Display for Source {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.lieu)?;
+        if let Some(dossier) = &self.dossier {
+            write!(f, "#{dossier}")?;
+        }
         match &self.version {
-            Some(version) => write!(f, "{} @{version}", self.lieu),
-            None => f.write_str(&self.lieu),
+            Some(version) => write!(f, " @{version}"),
+            None => Ok(()),
         }
     }
 }
@@ -251,10 +285,10 @@ fn nouveau(chemin: &str) -> Result<(), String> {
 }
 
 fn ajouter(racine: &Path, lieu: &str, version: Option<&str>) -> Result<(), String> {
-    let mut source = Source {
-        lieu: lieu.into(),
-        version: version.map(Into::into),
-    };
+    let mut source = Source::lire(lieu);
+    if let Some(version) = version {
+        source.version = Some(version.into());
+    }
     if !source.est_git() {
         if version.is_some() {
             return Err("Erreur de paquet : seule une adresse Git a des versions".into());
@@ -342,7 +376,7 @@ struct Chantier {
     travail: PathBuf,
     prets: BTreeMap<String, Source>,
     verrou: BTreeMap<String, Source>,
-    clones: usize,
+    clones: Vec<(Source, PathBuf, String)>,
 }
 
 impl Drop for Chantier {
@@ -388,7 +422,7 @@ impl Chantier {
             travail,
             prets: BTreeMap::new(),
             verrou: lire_liste(&racine.join(VERROU))?,
-            clones: 0,
+            clones: Vec::new(),
         })
     }
 
@@ -403,7 +437,9 @@ impl Chantier {
         // Sans version demandée, celle de la dernière installation reste.
         if source.version.is_none() {
             let connue = attendu.and_then(|nom| self.verrou.get(nom));
-            if let Some(connue) = connue.filter(|c| c.lieu == source.lieu) {
+            if let Some(connue) =
+                connue.filter(|c| c.lieu == source.lieu && c.dossier == source.dossier)
+            {
                 source.version.clone_from(&connue.version);
             }
         }
@@ -421,6 +457,7 @@ impl Chantier {
             let lieu = dossier.display().to_string();
             let exacte = Source {
                 lieu,
+                dossier: None,
                 version: None,
             };
             (dossier, exacte)
@@ -449,8 +486,14 @@ impl Chantier {
         }
         copier(&dossier, &self.travail.join("prets").join(&nom))?;
         // Noté avant ses besoins : deux paquets peuvent se demander l'un l'autre.
-        self.prets.insert(nom.clone(), exacte);
-        for (besoin, source) in description.besoins {
+        self.prets.insert(nom.clone(), exacte.clone());
+        for (besoin, mut source) in description.besoins {
+            // Un paquet venu d'un dépôt ne désigne pas un dossier de l'ordinateur.
+            if exacte.est_git() && !source.est_git() {
+                source = exacte.voisin(&source.lieu).ok_or_else(|| {
+                    format!("Erreur de paquet : « {nom} » demande « {source} », hors de son dépôt")
+                })?;
+            }
             self.preparer(Some(&besoin), source, &dossier)
                 .map_err(|e| format!("{e}\n   = demandé par : {nom}"))?;
         }
@@ -458,8 +501,45 @@ impl Chantier {
     }
 
     fn cloner(&mut self, source: &Source) -> Result<(PathBuf, Source), String> {
-        self.clones += 1;
-        let clone = self.travail.join(format!("clone{}", self.clones));
+        let depot = Source {
+            dossier: None,
+            ..source.clone()
+        };
+        let connu = self.clones.iter().find(|(d, _, tete)| {
+            *d == depot || d.lieu == depot.lieu && depot.version.as_ref() == Some(tete)
+        });
+        let (clone, tete) = match connu {
+            Some((_, clone, tete)) => (clone.clone(), tete.clone()),
+            None => {
+                let (clone, tete) = self.telecharger(&depot)?;
+                self.clones.push((depot, clone.clone(), tete.clone()));
+                (clone, tete)
+            }
+        };
+        let exacte = Source {
+            version: Some(tete),
+            ..source.clone()
+        };
+        let Some(dossier) = &source.dossier else {
+            return Ok((clone, exacte));
+        };
+        // Ni « .. » ni raccourci ne font sortir du dépôt.
+        let choisi = clone.canonicalize().and_then(|depot| {
+            let choisi = depot.join(dossier).canonicalize()?;
+            Ok(choisi.starts_with(&depot).then_some(choisi))
+        });
+        match choisi {
+            Ok(Some(choisi)) if choisi.is_dir() => Ok((choisi, exacte)),
+            _ => Err(format!(
+                "Erreur de paquet : « {} » n'a pas de dossier « {dossier} »",
+                source.lieu
+            )),
+        }
+    }
+
+    /// Clone un dépôt et rend son dossier, avec sa version exacte.
+    fn telecharger(&self, source: &Source) -> Result<(PathBuf, String), String> {
+        let clone = self.travail.join(format!("clone{}", self.clones.len() + 1));
         if let Some(version) = source.version.as_ref().filter(|v| v.starts_with('-')) {
             return Err(format!(
                 "Erreur de paquet : « {version} » n'est pas une version"
@@ -516,10 +596,6 @@ impl Chantier {
             .filter(|s| s.status.success())
             .map(|s| String::from_utf8_lossy(&s.stdout).trim().to_string())
             .ok_or("Erreur de paquet : Git ne dit pas quelle version il a trouvée")?;
-        let exacte = Source {
-            lieu: source.lieu.clone(),
-            version: Some(exacte),
-        };
         Ok((clone, exacte))
     }
 
@@ -629,8 +705,19 @@ mod tests {
             "../geo",
             "https://exemple.org/geo.git @v1",
             "git@exemple.org:geo",
+            "https://exemple.org/outils.git#paquets/geo @v1",
+            "../c#/geo",
         ] {
             assert_eq!(Source::lire(texte).to_string(), texte);
+        }
+        let web = Source::lire("https://exemple.org/o.git#paquets/web @v1");
+        let voisin = |chemin| web.voisin(chemin).map(|s| s.to_string());
+        assert_eq!(
+            voisin("../journal").as_deref(),
+            Some("https://exemple.org/o.git#paquets/journal @v1")
+        );
+        for dehors in ["../../../x", "/etc", "C:/x", "\\\\serveur\\x"] {
+            assert_eq!(voisin(dehors), None, "{dehors}");
         }
     }
 }
