@@ -1,0 +1,6 @@
+# Tâches d'une équipe, en ligne de commande et par un service web. Voir LISEZMOI.md.
+
+importer programme
+depuis service importer terminal
+
+quitter(terminal.créer().lancer(programme.arguments()))

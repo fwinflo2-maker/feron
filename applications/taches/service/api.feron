@@ -1,0 +1,68 @@
+# Le service web. Chaque demande ouvre la base et la referme.
+
+importer web
+importer service.modeles comme modeles
+importer service.stockage comme stockage
+
+
+# `jeton` : le secret demandé pour toute adresse sauf /sante.
+fonction créer(chemin_de_la_base, jeton, journal=rien):
+    app = web.Application("taches", journal=journal)
+
+    @app.autour
+    fonction protéger(requête, suite):
+        si requête.chemin != "/sante" et non web.même_secret(requête.jeton, jeton):
+            échouer(web.Refus(401, "jeton absent ou faux", {"WWW-Authenticate": "Bearer"}))
+        retourner suite()
+
+    @app.route("GET", "/sante")
+    fonction santé(requête):
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            b.lire_une("select 1 as un")
+        retourner {"état": "bon"}
+
+    @app.route("GET", "/taches")
+    fonction lister(requête):
+        choix = {"oui": vrai, "non": faux, "": rien}
+        demandé = requête.paramètres.obtenir("faites", "")
+        si non (demandé dans choix):
+            échouer(web.Refus(400, "« faites » attend oui ou non"))
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            retourner {"taches": stockage.lister(b, choix[demandé])}
+
+    @app.route("POST", "/taches")
+    fonction ajouter(requête):
+        n = requête.valider(modeles.NOUVELLE)
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            tâche = stockage.ajouter(b, n["titre"], n["priorité"], n["échéance"])
+        requête.contexte["journal"].info("tâche ajoutée", numéro=tâche["numéro"])
+        retourner web.Réponse(tâche, 201, {"Location": f"/taches/{tâche['numéro']}"})
+
+    @app.route("GET", "/taches/{numéro}")
+    fonction voir(requête):
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            tâche = stockage.trouver(b, lire_numéro(requête))
+        si tâche == rien:
+            échouer(web.Refus(404, "tâche inconnue"))
+        retourner tâche
+
+    @app.route("POST", "/taches/{numéro}/terminer")
+    fonction terminer(requête):
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            si non stockage.terminer(b, lire_numéro(requête)):
+                échouer(web.Refus(404, "tâche inconnue"))
+
+    @app.route("DELETE", "/taches/{numéro}")
+    fonction effacer(requête):
+        avec stockage.ouvrir_taches(chemin_de_la_base) comme b:
+            si non stockage.supprimer_tache(b, lire_numéro(requête)):
+                échouer(web.Refus(404, "tâche inconnue"))
+
+    retourner app
+
+
+fonction lire_numéro(requête):
+    lu = modeles.NUMÉRO_ÉCRIT.examiner(requête.variables["numéro"])
+    si non lu.juste:
+        échouer(web.Refus(404, "tâche inconnue"))
+    retourner lu.valeur

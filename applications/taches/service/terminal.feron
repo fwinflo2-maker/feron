@@ -1,0 +1,80 @@
+# Les commandes.
+
+importer client_http
+importer commandes
+importer journal
+importer programme
+importer secrets
+importer validation
+importer service.api comme api
+importer service.modeles comme modeles
+importer service.stockage comme stockage
+
+
+fonction créer():
+    app = commandes.Application("taches", "Tâches d'une équipe", version="1.0", options=[
+        commandes.option("base", "fichier de la base", défaut="taches.db", variable="TACHES_BASE"),
+    ])
+    app.commande("ajouter", "Ajoute une tâche", ajouter, [
+        commandes.valeur("titre", "ce qu'il faut faire", modeles.TITRE),
+        commandes.option("priorité", "de 1, urgent, à 3", modeles.PRIORITÉ_ÉCRITE, défaut=2, court="p"),
+        commandes.option("échéance", "date comme 2026-03-14", modeles.ÉCHÉANCE, court="e"),
+    ])
+    app.commande("lister", "Montre les tâches à faire", lister, [
+        commandes.drapeau("toutes", "avec celles qui sont faites", court="t"),
+    ])
+    app.commande("terminer", "Marque une tâche comme faite", terminer, [
+        commandes.valeur("numéro", "celui que donne « lister »", modeles.NUMÉRO_ÉCRIT),
+    ])
+    app.commande("servir", "Ouvre le service web, jusqu'à Ctrl+C", servir, [
+        commandes.option("port", "port d'écoute", validation.un_entier(0, 65535, convertir=vrai), défaut=8000, variable="TACHES_PORT"),
+        commandes.option("fichier-journal", "où noter les demandes ; l'écran sinon"),
+    ])
+    app.commande("sonder", "Dit si un service répond", sonder, [
+        commandes.valeur("adresse", "comme http://127.0.0.1:8000", validation.un_texte(format="adresse_web")),
+    ])
+    retourner app
+
+
+fonction ajouter(base, titre, priorité, échéance):
+    avec stockage.ouvrir_taches(base) comme b:
+        tâche = stockage.ajouter(b, titre, priorité, échéance)
+    retourner f"Tâche {tâche['numéro']} ajoutée."
+
+
+fonction lister(base, toutes):
+    avec stockage.ouvrir_taches(base) comme b:
+        tâches = stockage.lister(b, rien si toutes sinon faux)
+    si non tâches:
+        retourner "Aucune tâche."
+    retourner "\n".joindre([en_ligne(t) pour t dans tâches])
+
+
+fonction en_ligne(t):
+    échéance = f"  pour le {t['échéance']}" si t["échéance"] != rien sinon ""
+    retourner f"{t['numéro']:>4} [{'x' si t['faite'] sinon ' '}] ({t['priorité']}) {t['titre']}{échéance}"
+
+
+fonction terminer(base, numéro):
+    avec stockage.ouvrir_taches(base) comme b:
+        si non stockage.terminer(b, numéro):
+            échouer(commandes.ErreurCommande(f"la tâche {numéro} n'existe pas"))
+    retourner f"Tâche {numéro} faite."
+
+
+fonction servir(base, port, fichier_journal):
+    # Le jeton vient de l'environnement : sur la ligne de commande, les autres
+    # utilisateurs de l'ordinateur pourraient le lire.
+    jeton = programme.variable("TACHES_JETON", "")
+    si jeton == "":
+        jeton = secrets.token_urlsafe(24)
+        programme.signaler(f"TACHES_JETON n'est pas donné. Jeton de cette séance : {jeton}")
+    sinon si longueur(jeton) < 16:
+        échouer(commandes.ErreurCommande("TACHES_JETON attend 16 caractères au moins", code=2))
+    sorties = [journal.fichier(fichier_journal)] si fichier_journal != rien sinon rien
+    api.créer(base, jeton, journal.Journal("taches", sorties=sorties)).servir(port)
+
+
+fonction sonder(base, adresse):
+    réponse = client_http.obtenir(adresse + "/sante", délai=5).vérifier()
+    retourner f"{adresse} répond : {réponse.json()['état']}"

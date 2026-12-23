@@ -1,0 +1,17 @@
+# Ce qu'une tâche accepte, le même en ligne de commande et par le web.
+
+importer validation comme v
+
+TITRE = v.un_texte(minimum=1, maximum=200)
+ÉCHÉANCE = v.une_date()
+
+NOUVELLE = v.un_objet({
+    "titre": TITRE,
+    "priorité": v.facultatif(v.un_entier(1, 3), défaut=2),
+    "échéance": v.facultatif(ÉCHÉANCE),
+})
+
+
+# Pour un argument ou un morceau d'adresse, qui arrivent en texte.
+PRIORITÉ_ÉCRITE = v.un_entier(1, 3, convertir=vrai)
+NUMÉRO_ÉCRIT = v.un_entier(1, convertir=vrai)

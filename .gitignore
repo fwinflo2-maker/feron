@@ -10,3 +10,7 @@ next-env.d.ts
 .hostinger/
 .claude/
 *.vsix
+
+# Paquets installés par « feron installer », et données des applications
+/applications/*/paquets/
+*.db

@@ -1,0 +1,6 @@
+# Paquets Feron du projet : nom = dossier ou adresse Git
+base = ../../bibliotheques/base
+client_http = ../../bibliotheques/client_http
+commandes = ../../bibliotheques/commandes
+journal = ../../bibliotheques/journal
+web = ../../bibliotheques/web

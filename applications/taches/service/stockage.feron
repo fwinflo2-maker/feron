@@ -1,0 +1,68 @@
+# Les tâches dans la base. Seul ce fichier connaît les tables.
+
+importer base
+
+# Une étape par version : n'en modifiez jamais une, ajoutez-en.
+ÉTAPES = [
+    ["""create table taches (
+        id integer primary key,
+        titre text not null,
+        priorite integer not null check (priorite between 1 and 3),
+        echeance text,
+        faite integer not null default 0
+    )"""],
+    ["create index taches_a_faire on taches (faite, priorite)"],
+]
+
+
+# Ouvre la base et la met à jour. À employer avec `avec`.
+fonction ouvrir_taches(chemin):
+    b = base.ouvrir_base(chemin)
+    essayer:
+        b.migrer(ÉTAPES)
+    sauf base.ErreurBase:
+        b.fermer()
+        échouer()
+    retourner b
+
+
+fonction ajouter(b, titre, priorité, échéance):
+    numéro = b.insérer(
+        "insert into taches (titre, priorite, echeance) values (?, ?, ?)",
+        [titre, priorité, texte(échéance) si échéance != rien sinon rien],
+    )
+    retourner trouver(b, numéro)
+
+
+# La tâche, ou `rien`.
+fonction trouver(b, numéro):
+    ligne = b.lire_une("select * from taches where id = ?", [numéro])
+    retourner présenter(ligne) si ligne != rien sinon rien
+
+
+# Les plus urgentes d'abord. `faites` : vrai, faux, ou `rien` pour toutes.
+fonction lister(b, faites=rien, limite=100):
+    lignes = b.lire(
+        "select * from taches where :faites is null or faite = :faites order by faite, priorite, id limit :limite",
+        {"faites": rien si faites == rien sinon entier(faites), "limite": limite},
+    )
+    retourner [présenter(l) pour l dans lignes]
+
+
+# Faux si la tâche n'existe pas.
+fonction terminer(b, numéro):
+    retourner b.exécuter("update taches set faite = 1 where id = ?", [numéro]) == 1
+
+
+fonction supprimer_tache(b, numéro):
+    retourner b.exécuter("delete from taches where id = ?", [numéro]) == 1
+
+
+fonction présenter(ligne):
+    retourner {
+        "numéro": ligne["id"],
+        "titre": ligne["titre"],
+        "priorité": ligne["priorite"],
+        "échéance": ligne["echeance"],
+        "faite": ligne["faite"] == 1,
+    }

@@ -1,0 +1,66 @@
+importer attentes
+importer fichiers
+importer journal
+importer service.api comme api
+importer service.terminal comme terminal
+
+BASE = "essai-taches.db"
+JETON = {"Authorization": "Bearer essai"}
+
+
+# Donne à `essai` un service neuf, puis efface sa base.
+fonction avec_service(essai):
+    lignes = []
+    app = api.créer(BASE, "essai", journal.Journal("essai", sorties=[fonction(l): lignes.ajouter(l)]))
+    essayer:
+        essai(fonction(méthode, chemin, json=rien): app.essayer_demande(méthode, chemin, json=json, entêtes=JETON), app, lignes)
+    finalement:
+        effacer_base()
+
+
+fonction effacer_base():
+    si fichiers.existe(BASE):
+        fichiers.effacer(BASE)
+
+
+fonction test_parcours():
+    fonction essai(demander, app, lignes):
+        r = demander("POST", "/taches", {"titre": "Appeler Awa", "échéance": "2026-03-14"})
+        attentes.égal(r.code, 201)
+        attentes.égal(r.json(), {"numéro": 1, "titre": "Appeler Awa", "priorité": 2, "échéance": "2026-03-14", "faite": faux})
+        attentes.égal(r.entêtes["Location"], "/taches/1")
+        demander("POST", "/taches", {"titre": "Urgent", "priorité": 1})
+        attentes.égal([t["titre"] pour t dans demander("GET", "/taches").json()["taches"]], ["Urgent", "Appeler Awa"])
+        attentes.égal(demander("POST", "/taches/2/terminer").code, 204)
+        attentes.égal([t["numéro"] pour t dans demander("GET", "/taches?faites=non").json()["taches"]], [1])
+        attentes.égal(demander("DELETE", "/taches/1").code, 204)
+        attentes.égal(demander("GET", "/taches/1").code, 404)
+    avec_service(essai)
+
+
+fonction test_refus():
+    fonction essai(demander, app, lignes):
+        attentes.égal(app.essayer_demande("GET", "/taches").code, 401)
+        attentes.égal(app.essayer_demande("GET", "/sante").code, 200)
+        r = demander("POST", "/taches", {"titre": "", "priorité": 9, "échéance": "2026-02-30"})
+        attentes.égal(r.code, 422)
+        attentes.égal([f["endroit"] pour f dans r.json()["détails"]], ["titre", "priorité", "échéance"])
+        attentes.égal(demander("GET", "/taches?faites=x").code, 400)
+        pour numéro dans ["0", "abc", "9999999999999999999", "7"]:
+            attentes.égal(demander("GET", f"/taches/{numéro}").code, 404, numéro)
+        attentes.est_faux("Bearer essai" dans texte(lignes))
+    avec_service(essai)
+
+
+fonction test_les_deux_entrées_partagent_la_base():
+    fonction essai(demander, app, lignes):
+        t = terminal.créer()
+        attentes.égal(t.exécuter(["ajouter", "Lait", "--base", BASE, "-p", "3", "-e", "2026-03-14"]), "Tâche 1 ajoutée.")
+        attentes.égal(demander("GET", "/taches/1").json()["titre"], "Lait")
+        attentes.égal(t.exécuter(["lister", "--base", BASE]), "   1 [ ] (3) Lait  pour le 2026-03-14")
+        attentes.égal(t.lancer(["terminer", "9", "--base", BASE]), 1)
+        attentes.égal(t.lancer(["terminer", "un", "--base", BASE]), 2)
+        t.exécuter(["terminer", "1", "--base", BASE])
+        attentes.égal(t.exécuter(["lister", "--base", BASE]), "Aucune tâche.")
+        attentes.contient(t.exécuter(["lister", "-t", "--base", BASE]), "[x]")
+    avec_service(essai)
