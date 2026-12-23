@@ -18,6 +18,8 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ### Bibliothèque
 
+- `motifs` : expressions régulières, sans Python. Chaque recherche prend un temps
+  proportionnel au texte, même avec un motif piégé.
 - `programme.arguments()` : ce qui suit le nom du programme.
 - `programme.variable(nom, défaut)` lit une variable d'environnement ;
   `programme.signaler(texte)` écrit sur la sortie d'erreur.
@@ -31,8 +33,8 @@ Peut changer ou disparaître sans délai.
 - `exige` et `garantit`, et la classe `ErreurContrat`.
 - `feron --isolé`, `--tours N`, `--enregistrer JOURNAL`, `--rejouer JOURNAL`.
 - `feron verifier --types`.
-- Six bibliothèques officielles, à installer : `validation`, `journal`, `commandes`,
-  `base`, `client_http` et `web`. Voir [Bibliothèques](docs/BIBLIOTHEQUES.md).
+- Huit bibliothèques officielles, à installer : `validation`, `journal`, `commandes`,
+  `base`, `client_http`, `web`, `canaux` (WebSocket) et `fenetres`. Voir [Bibliothèques](docs/BIBLIOTHEQUES.md).
 
 ### Moteur
 
@@ -49,8 +51,8 @@ Peut changer ou disparaître sans délai.
 
 Aucun programme juste de la 0.4.0 ne doit changer de résultat. À savoir :
 
-- `attentes` et `programme` sont des modules fournis. Un fichier `attentes.feron`
-  ou `programme.feron` de votre projet garde la priorité ; un paquet ne peut plus
+- `attentes`, `programme` et `motifs` sont des modules fournis. Un fichier de votre
+  projet qui porte ce nom garde la priorité ; un paquet ne peut plus
   prendre ces noms.
 - `ErreurContrat` est un nom fourni de plus. Si vous le définissez, le vôtre gagne.
 - `exige x` et `garantit x`, en début d'instruction, étaient des erreurs de

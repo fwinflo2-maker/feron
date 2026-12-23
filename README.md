@@ -223,7 +223,7 @@ Chaque phase a un critère à remplir avant de passer à la suivante.
 | [`feron/`](feron) | L'interpréteur : `src`, `tests`, `exemples`, pont Python et module WebAssembly |
 | [`feron/docs/`](feron/docs) | La [grammaire EBNF](feron/docs/grammaire.ebnf) et les [choix de conception](feron/docs/GRAMMAIRE.md) |
 | [`docs/`](docs/README.md) | Le projet : architecture, garanties, performances, état, feuille de route |
-| [`bibliotheques/`](bibliotheques/LISEZMOI.md) | Six bibliothèques officielles écrites en Feron, expérimentales |
+| [`bibliotheques/`](bibliotheques/LISEZMOI.md) | Huit bibliothèques officielles écrites en Feron, expérimentales |
 | `applications/` | Deux applications complètes : [dépenses](applications/depenses/LISEZMOI.md), avec Feron seul, et [tâches](applications/taches/LISEZMOI.md), avec un service web |
 | [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, en développement |
 | [`site/`](site) | Le site et la documentation, en Next.js |

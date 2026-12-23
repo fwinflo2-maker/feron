@@ -7,7 +7,7 @@ Un ordre, pas des dates.
 1. Compléter les archives macOS de la 0.4.0.
 2. Publier les outils : `formater`, `tester`, `diagnostic`, `serveur`.
 3. Sommes de contrôle et inventaire des composants à côté des archives.
-4. Les trois capacités et les six bibliothèques expérimentales, annoncées comme telles.
+4. Les trois capacités et les huit bibliothèques expérimentales, annoncées comme telles.
 
 ## Ensuite
 
@@ -23,7 +23,7 @@ Un ordre, pas des dates.
 
 12. Forme intermédiaire compacte à la place du parcours d'arbre.
 13. Registre de paquets : seulement quand il y aura assez de paquets.
-14. PostgreSQL, WebSocket, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
+14. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
 
 ## Pas prévu
 

@@ -39,7 +39,7 @@ chose d'extérieur), **non implémenté**.
 | Commandes et automatisation (**prioritaire**) | opérationnel | Feron seul |
 | Données : CSV, JSON (complément) | opérationnel | Feron seul ; NumPy et pandas pour les gros volumes |
 | Serveur web (complément) | partiel | `web`, expérimental ; Flask, par le pont Python |
-| Application de bureau | partiel | bibliothèques Python, sans composant Feron |
+| Application de bureau | partiel | `fenetres`, expérimental, pour un petit outil ; sinon une bibliothèque Python |
 | Pages web interactives | non implémenté | l'interpréteur tourne dans le navigateur, sans accès à la page |
 | Système, embarqué | non implémenté | hors du domaine visé |
 
