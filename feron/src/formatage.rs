@@ -151,8 +151,9 @@ impl<'a> Page<'a> {
                 while niveaux.last().is_some_and(|n| *n > repere) {
                     niveaux.pop();
                 }
-                if repere == code && niveaux.last().is_none_or(|n| *n < repere) {
-                    niveaux.push(repere);
+                // Le code qui vient ouvre un bloc : le commentaire en fait partie.
+                if niveaux.last().is_none_or(|n| *n < code) {
+                    niveaux.push(code);
                 }
                 let marge = PAS * niveaux.len().saturating_sub(1);
                 decalage = marge as isize - largeur as isize;
