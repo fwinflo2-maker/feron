@@ -1,0 +1,83 @@
+importer attentes
+importer base
+importer fichiers
+
+
+fonction créer():
+    b = base.ouvrir_base(":memory:")
+    b.migrer([["create table notes (id integer primary key, titre text not null unique, points real)"]])
+    retourner b
+
+
+fonction test_lire_et_écrire():
+    b = créer()
+    attentes.égal(b.insérer("insert into notes (titre, points) values (?, ?)", ["été", 1.5]), 1)
+    attentes.égal(b.insérer("insert into notes (titre) values (:t)", {"t": "hiver"}), 2)
+    attentes.égal(b.lire("select titre, points from notes order by id"), [{"titre": "été", "points": 1.5}, {"titre": "hiver", "points": rien}])
+    attentes.égal(b.lire_une("select * from notes where id = ?", [9]), rien)
+    attentes.égal(b.exécuter("update notes set points = 0"), 2)
+
+
+fonction test_une_valeur_n_est_jamais_une_requête():
+    b = créer()
+    méchant = "x'); drop table notes; --"
+    b.insérer("insert into notes (titre) values (?)", [méchant])
+    attentes.égal(b.lire_une("select titre from notes")["titre"], méchant)
+    attentes.échoue(fonction(): b.lire("select * from notes where titre = ?", "abc"), ErreurValeur, "dans une liste")
+
+
+fonction test_erreurs():
+    b = créer()
+    b.insérer("insert into notes (titre) values ('a')")
+    attentes.échoue(fonction(): b.insérer("insert into notes (titre) values ('a')"), base.ErreurContrainte, "UNIQUE")
+    attentes.échoue(fonction(): b.lire("selct"), base.ErreurBase, "syntax")
+    attentes.échoue(fonction(): b.lire("delete from notes"), base.ErreurBase, "exécuter")
+    attentes.échoue(fonction(): base.ouvrir_base("absent/absent/a.db"), ErreurFichier, "impossible d'ouvrir")
+
+
+fonction remplir(b, titres, panne):
+    avec b.transaction():
+        pour titre dans titres:
+            b.insérer("insert into notes (titre) values (?)", [titre])
+        si panne:
+            échouer(ErreurValeur("panne"))
+
+
+fonction compter(b):
+    retourner b.lire_une("select count(*) as n from notes")["n"]
+
+
+fonction test_transactions():
+    b = créer()
+    attentes.échoue(fonction(): remplir(b, ["a", "b"], vrai), ErreurValeur, "panne")
+    attentes.égal(compter(b), 0)
+    remplir(b, ["a", "b"], faux)
+    attentes.égal(compter(b), 2)
+    avec b.transaction():
+        remplir(b, ["c"], faux)
+        attentes.échoue(fonction(): remplir(b, ["d"], vrai), ErreurValeur)
+    attentes.égal(compter(b), 3)
+
+
+fonction test_migrations():
+    b = base.ouvrir_base(":memory:")
+    première = [["create table a (x)"]]
+    attentes.égal(b.migrer(première), 1)
+    attentes.égal(b.migrer(première), 0)
+    # Une étape fautive ne laisse rien derrière elle.
+    attentes.échoue(fonction(): b.migrer(première + [["create table b (x)", "fautif"]]), base.ErreurBase)
+    attentes.égal(b.lire("select name from sqlite_master"), [{"name": "a"}])
+    attentes.égal(b.migrer(première + [["create table b (x)"]]), 1)
+    attentes.échoue(fonction(): b.migrer(première), base.ErreurBase, "plus récente")
+
+
+fonction test_fichier_fermé_et_relu():
+    chemin = "essai-base.db"
+    essayer:
+        avec base.ouvrir_base(chemin) comme b:
+            b.exécuter("create table a (x)")
+            b.insérer("insert into a values (?)", [7])
+        avec base.ouvrir_base(chemin) comme b:
+            attentes.égal(b.lire("select x from a"), [{"x": 7}])
+    finalement:
+        fichiers.effacer(chemin)

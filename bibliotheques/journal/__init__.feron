@@ -1,0 +1,154 @@
+# Note ce que fait un programme : niveaux, détails nommés, contexte, plusieurs
+# sorties. Les détails dont le nom évoque un secret sont masqués.
+
+importer dates
+importer données
+importer fichiers
+importer programme
+
+NIVEAUX = {"détail": 10, "info": 20, "attention": 30, "erreur": 40}
+
+# Un détail dont le nom contient l'un de ces mots n'est jamais écrit.
+SECRETS = [
+    "passe", "password", "secret", "jeton", "token", "authorization", "autorisation", "cookie", "clé_", "cle_", "api_key", "apikey",
+]
+MASQUE = "***"
+
+
+classe Journal:
+    # `sorties` : liste de fonctions qui reçoivent une ligne ; la sortie d'erreur
+    # par défaut. `forme` : "texte", ou "json" avec un objet par ligne.
+    fonction __créer__(soi, nom, niveau="info", sorties=rien, forme="texte", contexte=rien):
+        si non (niveau dans NIVEAUX):
+            échouer(ErreurValeur(f"niveau inconnu : {niveau} ; choix : {', '.joindre(liste(NIVEAUX))}"))
+        si non (forme dans ["texte", "json"]):
+            échouer(ErreurValeur(f"forme inconnue : {forme} ; choix : texte, json"))
+        soi.nom = nom
+        soi.niveau = niveau
+        soi.sorties = [console] si sorties == rien sinon sorties
+        soi.forme = forme
+        soi.contexte = {} si contexte == rien sinon contexte
+
+    # Un journal qui ajoute ces détails à chaque ligne, par exemple le numéro
+    # d'une requête pour retrouver tout ce qui la concerne.
+    fonction avec_contexte(soi, **détails):
+        contexte = soi.contexte.copier()
+        pour nom, valeur dans détails.éléments():
+            contexte[nom] = valeur
+        retourner Journal(soi.nom, soi.niveau, soi.sorties, soi.forme, contexte)
+
+    fonction détail(soi, message, **détails):
+        soi.noter("détail", message, détails)
+
+    fonction info(soi, message, **détails):
+        soi.noter("info", message, détails)
+
+    fonction attention(soi, message, **détails):
+        soi.noter("attention", message, détails)
+
+    fonction erreur(soi, message, **détails):
+        soi.noter("erreur", message, détails)
+
+    fonction noter(soi, niveau, message, détails):
+        # Un niveau trop bas ne coûte que cette comparaison.
+        si NIVEAUX[niveau] < NIVEAUX[soi.niveau]:
+            retourner rien
+        tous = soi.contexte.copier()
+        pour nom, valeur dans détails.éléments():
+            tous[nom] = valeur
+        ligne = soi.écrire(niveau, texte(message), masquer(tous))
+        pour sortie dans soi.sorties:
+            sortie(ligne)
+
+    fonction écrire(soi, niveau, message, détails):
+        si soi.forme == "json":
+            objet = {"heure": heure_utc(), "niveau": niveau, "journal": soi.nom, "message": message}
+            si détails:
+                objet["détails"] = simple(détails)
+            retourner données.écrire_json(objet)
+        suite = "".joindre([f" {nom}={montrer(v)}" pour nom, v dans détails.éléments()])
+        retourner f"{heure_utc()} {niveau:<9} {soi.nom} : {une_ligne(message)}{suite}"
+
+
+# --- Sorties ---
+
+
+# La sortie d'erreur : ce que le programme produit reste propre.
+fonction console(ligne):
+    programme.signaler(ligne)
+
+
+# Ajoute au fichier. Au-delà de `maximum` octets, il devient « nom.1 », l'ancien
+# « nom.1 » devient « nom.2 », et ainsi de suite ; `gardés` anciens restent.
+fonction fichier(chemin, maximum=1000000, gardés=3):
+    fonction ajouter(ligne):
+        essayer:
+            si fichiers.existe(chemin) et fichiers.taille(chemin) >= maximum:
+                tourner(chemin, gardés)
+            fichiers.ajouter(chemin, ligne + "\n")
+        sauf ErreurFichier comme e:
+            # Un disque plein n'arrête pas le programme, mais il se voit.
+            programme.signaler(f"journal impossible à écrire : {e}\n{ligne}")
+    retourner ajouter
+
+
+fonction tourner(chemin, gardés):
+    dernier = f"{chemin}.{gardés}" si gardés > 0 sinon chemin
+    si fichiers.existe(dernier):
+        fichiers.effacer(dernier)
+    pour rang dans intervalle(gardés - 1, 0, -1):
+        si fichiers.existe(f"{chemin}.{rang}"):
+            fichiers.renommer(f"{chemin}.{rang}", f"{chemin}.{rang + 1}")
+    si gardés > 0:
+        fichiers.renommer(chemin, f"{chemin}.1")
+
+
+# --- Détails ---
+
+
+# Temps universel, le même sur toutes les machines : « 2026-03-14T09:05:00Z ».
+fonction heure_utc():
+    secondes = entier(dates.secondes())
+    jour = dates.depuis_rang(dates.vers_rang(1970, 1, 1) + secondes // 86400)
+    reste = secondes % 86400
+    retourner f"{jour}T{reste // 3600:02}:{reste // 60 % 60:02}:{reste % 60:02}Z"
+
+
+fonction est_secret(nom):
+    nom = texte(nom).minuscules().remplacer("-", "_")
+    pour mot dans SECRETS:
+        si mot dans nom:
+            retourner vrai
+    retourner faux
+
+
+# Copie sans les secrets, à toute profondeur.
+fonction masquer(valeur):
+    si type(valeur) == "dictionnaire":
+        retourner {nom: MASQUE si est_secret(nom) sinon masquer(v) pour nom, v dans valeur.éléments()}
+    si type(valeur) dans ["liste", "tuple"]:
+        retourner [masquer(v) pour v dans valeur]
+    retourner valeur
+
+
+# Ce que le JSON accepte ; le reste devient un texte.
+fonction simple(valeur):
+    si type(valeur) == "dictionnaire":
+        retourner {texte(nom): simple(v) pour nom, v dans valeur.éléments()}
+    si type(valeur) == "liste":
+        retourner [simple(v) pour v dans valeur]
+    si type(valeur) dans ["entier", "décimal", "booléen", "rien", "texte"]:
+        retourner valeur
+    retourner texte(valeur)
+
+
+fonction montrer(valeur):
+    écrit = une_ligne(texte(valeur))
+    si type(valeur) == "texte" et (" " dans écrit ou "=" dans écrit ou écrit == ""):
+        retourner "\"" + écrit.remplacer("\"", "\\\"") + "\""
+    retourner écrit
+
+
+# Un message reçu de l'extérieur ne peut pas fabriquer une fausse ligne.
+fonction une_ligne(écrit):
+    retourner écrit.remplacer("\\", "\\\\").remplacer("\n", "\\n").remplacer("\r", "\\r").remplacer("\u{1b}", "\\e")

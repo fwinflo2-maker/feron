@@ -1,0 +1,126 @@
+importer attentes
+importer client_http
+importer journal
+importer threading
+importer validation
+importer web
+
+
+fonction créer():
+    lignes = []
+    app = web.Application("essai", journal=journal.Journal("essai", sorties=[fonction(l): lignes.ajouter(l)]), maximum=200)
+
+    @app.autour
+    fonction minuter(requête, suite):
+        réponse = suite()
+        réponse.entêtes["X-Passage"] = "oui"
+        retourner réponse
+
+    @app.autour
+    fonction protéger(requête, suite):
+        si requête.chemin.commence_par("/prive") et non web.même_secret(requête.jeton, "abc"):
+            échouer(web.Refus(401, "jeton demandé", {"WWW-Authenticate": "Bearer"}))
+        retourner suite()
+
+    @app.route("GET", "/salut/{nom}")
+    fonction saluer(requête):
+        retourner {"nom": requête.variables["nom"], "ton": requête.paramètres.obtenir("ton", "neutre")}
+
+    @app.route("POST", "/notes")
+    fonction noter(requête):
+        note = requête.valider(validation.un_objet({"titre": validation.un_texte(1, 20)}))
+        retourner web.Réponse(note, code=201)
+
+    @app.route("DELETE", "/notes")
+    fonction vider(requête):
+        retourner rien
+
+    @app.route("GET", "/prive")
+    fonction privé(requête):
+        retourner "secret"
+
+    @app.route("GET", "/panne")
+    fonction panne(requête):
+        retourner {}["mot de passe"]
+
+    retourner app, lignes
+
+
+fonction test_routes_et_variables():
+    app, lignes = créer()
+    r = app.essayer_demande("GET", "/salut/Awa%20Kon%C3%A9?ton=doux")
+    attentes.égal((r.code, r.json()), (200, {"nom": "Awa Koné", "ton": "doux"}))
+    attentes.égal(r.entêtes["X-Passage"], "oui")
+    attentes.contient(lignes[0], "méthode=GET chemin=\"/salut/Awa Koné\" code=200")
+    attentes.égal(app.essayer_demande("GET", "/salut/").code, 404)
+    attentes.égal(app.essayer_demande("GET", "/salut/%FF").code, 400)
+    attentes.égal(app.essayer_demande("DELETE", "/notes").code, 204)
+    attentes.égal(app.essayer_demande("HEAD", "/salut/a").corps, "")
+
+
+fonction test_méthode_refusée():
+    r = créer()[0].essayer_demande("PUT", "/notes")
+    attentes.égal((r.code, r.entêtes["Allow"]), (405, "POST, DELETE"))
+
+
+fonction test_données_vérifiées():
+    app, lignes = créer()
+    attentes.égal(app.essayer_demande("POST", "/notes", json={"titre": "été"}).code, 201)
+    r = app.essayer_demande("POST", "/notes", json={"titre": ""})
+    attentes.égal((r.code, r.json()["détails"]), (422, [{"endroit": "titre", "message": "ne peut pas être vide"}]))
+    attentes.égal(app.essayer_demande("POST", "/notes", corps="{", entêtes={"Content-Type": "application/json"}).code, 400)
+    attentes.égal(app.essayer_demande("POST", "/notes", corps="titre=x").code, 415)
+    attentes.égal(app.essayer_demande("POST", "/notes", json={"titre": "x" * 500}).code, 413)
+    pour taille dans ["-1", "x", "50"]:
+        attentes.égal(app.essayer_demande("POST", "/notes", json={}, entêtes={"Content-Length": taille}).code, 400, taille)
+
+
+fonction test_autorisation():
+    app, lignes = créer()
+    attentes.égal(app.essayer_demande("GET", "/prive").code, 401)
+    attentes.égal(app.essayer_demande("GET", "/prive", entêtes={"Authorization": "Bearer abd"}).code, 401)
+    attentes.égal(app.essayer_demande("GET", "/prive", entêtes={"Authorization": "Bearer abc"}).corps, "secret")
+
+
+fonction test_une_panne_ne_dit_rien_au_dehors():
+    app, lignes = créer()
+    r = app.essayer_demande("GET", "/panne")
+    attentes.égal((r.code, r.json()), (500, {"erreur": "erreur interne"}))
+    attentes.contient(lignes[0], "échec")
+    attentes.contient(lignes[0], "mot de passe")
+
+
+fonction test_entête_sur_une_ligne():
+    attentes.échoue(fonction(): web.Réponse("a", entêtes={"X": "a\r\nSet-Cookie: b"}), ErreurValeur)
+
+
+fonction test_vrai_réseau():
+    app, lignes = créer()
+
+    @app.route("GET", "/ailleurs")
+    fonction ailleurs(requête):
+        retourner web.Réponse(rien, 302, {"Location": "/salut/suite"})
+
+    @app.route("GET", "/boucle")
+    fonction boucle(requête):
+        retourner web.Réponse(rien, 302, {"Location": "/boucle"})
+
+    serveur = app.créer_serveur(port=0)
+    fil = threading.Thread(target=serveur.serve_forever)
+    fil.start()
+    essayer:
+        adresse = f"http://127.0.0.1:{serveur.server_port}"
+        avec client_http.Client(adresse, délai=5, entêtes={"Authorization": "Bearer abc"}) comme c:
+            attentes.égal(c.obtenir("/salut/Zoé", {"ton": "é&="}).json(), {"nom": "Zoé", "ton": "é&="})
+            attentes.égal(c.envoyer("/notes", {"titre": "a"}).code, 201)
+            attentes.égal(c.obtenir("/ailleurs").json()["nom"], "suite")
+            attentes.égal(c.obtenir("/prive").texte(), "secret")
+            attentes.échoue(fonction(): c.obtenir("/boucle"), client_http.ErreurRéseau, "redirections")
+            attentes.échoue(fonction(): c.obtenir("/x").vérifier(), client_http.ErreurRéponse, "a répondu 404")
+            attentes.échoue(fonction(): c.obtenir("/prive").json(), ErreurValeur, "pas du JSON")
+        avec client_http.Client(adresse, maximum=5) comme c:
+            attentes.échoue(fonction(): c.obtenir("/salut/a"), client_http.ErreurRéseau, "dépasse 5 octets")
+    finalement:
+        serveur.shutdown()
+        serveur.server_close()
+        fil.join()

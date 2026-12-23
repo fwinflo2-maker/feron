@@ -1,0 +1,3 @@
+nom = journal
+version = 0.1.0
+description = Note ce que fait un programme, par niveaux, sans laisser passer les secrets.

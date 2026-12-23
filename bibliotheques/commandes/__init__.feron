@@ -1,0 +1,285 @@
+# Construit un programme en ligne de commande. L'aide, les vérifications et les
+# codes de sortie viennent de la description des commandes.
+#
+# Codes : 0 réussi, 1 l'opération a échoué, 2 la commande est mal écrite.
+
+importer programme
+importer validation
+
+
+# Commande mal écrite.
+classe ErreurUsage(ErreurValeur):
+    fonction __créer__(soi, message, commande=""):
+        soi.commande = commande
+        parent().__créer__(message)
+
+
+# Échec avec un code de sortie choisi.
+classe ErreurCommande(Erreur):
+    fonction __créer__(soi, message, code=1):
+        soi.code = code
+        parent().__créer__(message)
+
+
+classe Paramètre:
+    fonction __créer__(soi, genre, nom, aide, modèle, défaut, obligatoire, court="", variable="", plusieurs=faux):
+        soi.genre = genre
+        soi.nom = nom
+        soi.aide = aide
+        soi.modèle = modèle
+        soi.défaut = défaut
+        soi.obligatoire = obligatoire
+        soi.court = court
+        soi.variable = variable
+        soi.plusieurs = plusieurs
+
+    # Nom du paramètre de la fonction : « sans-couleur » devient `sans_couleur`.
+    @propriété
+    fonction clé(soi):
+        retourner soi.nom.remplacer("-", "_")
+
+    @propriété
+    fonction écrit(soi):
+        si soi.genre == "valeur":
+            écrit = soi.nom.majuscules() + (" ..." si soi.plusieurs sinon "")
+            retourner écrit si soi.obligatoire sinon f"[{écrit}]"
+        début = f"-{soi.court}, " si soi.court sinon ""
+        retourner f"{début}--{soi.nom}" + (f" {soi.nom.majuscules()}" si soi.genre == "option" sinon "")
+
+    fonction lire(soi, reçu):
+        si soi.modèle == rien:
+            retourner reçu
+        examen = soi.modèle.examiner(reçu)
+        si non examen.juste:
+            nom = soi.nom.majuscules() si soi.genre == "valeur" sinon "--" + soi.nom
+            échouer(ErreurUsage(f"{nom} : {examen.fautes[0].message}"))
+        retourner examen.valeur
+
+
+# Une valeur donnée à sa place. Avec `plusieurs`, elle prend tout ce qui reste.
+# `modèle` vient de `validation`, avec `convertir=vrai` pour un nombre.
+fonction valeur(nom, aide, modèle=rien, facultatif=faux, défaut=rien, plusieurs=faux):
+    si plusieurs et défaut == rien:
+        défaut = []
+    retourner Paramètre("valeur", nom, aide, modèle, défaut, non facultatif, plusieurs=plusieurs)
+
+
+# « --nom valeur » ou « --nom=valeur ». À défaut : la variable d'environnement
+# `variable`, puis `défaut`.
+fonction option(nom, aide, modèle=rien, défaut=rien, court="", variable="", obligatoire=faux):
+    retourner Paramètre("option", nom, aide, modèle, défaut, obligatoire, court, variable)
+
+
+# « --nom » : vrai si l'option est écrite.
+fonction drapeau(nom, aide, court=""):
+    retourner Paramètre("drapeau", nom, aide, rien, faux, faux, court)
+
+
+classe Commande:
+    fonction __créer__(soi, nom, aide, action, paramètres):
+        soi.nom = nom
+        soi.aide = aide
+        soi.action = action
+        soi.valeurs = [p pour p dans paramètres si p.genre == "valeur"]
+        soi.options = [p pour p dans paramètres si p.genre != "valeur"]
+        vus = []
+        pour p dans paramètres:
+            si p.clé dans vus:
+                échouer(ErreurValeur(f"commande « {nom} » : « {p.nom} » est décrit deux fois"))
+            vus.ajouter(p.clé)
+        pour rang, p dans énumérer(soi.valeurs):
+            si p.plusieurs et rang < longueur(soi.valeurs) - 1:
+                échouer(ErreurValeur(f"commande « {nom} » : « {p.nom} » doit venir en dernier"))
+            si rang > 0 et p.obligatoire et non soi.valeurs[rang - 1].obligatoire:
+                échouer(ErreurValeur(f"commande « {nom} » : « {p.nom} » suit une valeur facultative"))
+
+
+classe Application:
+    # `options` : options communes à toutes les commandes ; chaque action les reçoit.
+    fonction __créer__(soi, nom, aide, version="", options=rien):
+        soi.nom = nom
+        soi.aide = aide
+        soi.version = version
+        soi.communes = [] si options == rien sinon options
+        soi.commandes = {}
+        soi.seule = rien
+
+    # `action` reçoit chaque paramètre par son nom. Le texte qu'elle renvoie est affiché.
+    fonction commande(soi, nom, aide, action, paramètres=rien):
+        si nom dans soi.commandes ou nom == "aide":
+            échouer(ErreurValeur(f"la commande « {nom} » existe déjà"))
+        soi.commandes[nom] = Commande(nom, aide, action, soi.tous(paramètres))
+
+    # Pour un programme sans sous-commande.
+    fonction action(soi, action, paramètres=rien):
+        soi.seule = Commande("", soi.aide, action, soi.tous(paramètres))
+
+    fonction tous(soi, paramètres):
+        retourner soi.communes + ([] si paramètres == rien sinon paramètres)
+
+    # Exécute la commande écrite et renvoie le code de sortie, pour `quitter`.
+    fonction lancer(soi, arguments):
+        essayer:
+            produit = soi.exécuter(arguments)
+            si produit != rien:
+                afficher(produit)
+            retourner 0
+        sauf ErreurUsage comme e:
+            suite = f"{soi.nom} aide {e.commande}".nettoyer() si e.commande sinon f"{soi.nom} --aide"
+            programme.signaler(f"Erreur : {e}\nPour l'aide : {suite}")
+            retourner 2
+        sauf ErreurCommande comme e:
+            programme.signaler(f"Erreur : {e}")
+            retourner e.code
+        # Les autres classes signalent un défaut du programme : elles gardent leur trace.
+        sauf (ErreurValeur, ErreurFichier, ErreurContrat) comme e:
+            programme.signaler(f"Erreur : {e}")
+            retourner 1
+
+    # Comme `lancer`, mais renvoie le résultat et laisse passer les erreurs : pour les tests.
+    fonction exécuter(soi, arguments):
+        premier = arguments[0] si arguments sinon ""
+        si premier == "--version" et soi.version:
+            retourner f"{soi.nom} {soi.version}"
+        si premier dans ["--aide", "-h", "--help"]:
+            retourner soi.écrire_aide()
+        si soi.seule != rien:
+            retourner appeler(soi.seule, arguments)
+        si premier == "aide" ou premier == "":
+            retourner soi.aide_de(arguments[1]) si longueur(arguments) > 1 sinon soi.écrire_aide()
+        si non (premier dans soi.commandes):
+            échouer(ErreurUsage(f"« {premier} » n'est pas une commande"))
+        si "--aide" dans arguments[1:]:
+            retourner soi.aide_de(premier)
+        retourner appeler(soi.commandes[premier], arguments[1:])
+
+    fonction écrire_aide(soi):
+        si soi.seule != rien:
+            retourner aide_complète(soi.nom, soi.seule)
+        lignes = [soi.aide, "", f"Utilisation : {soi.nom} COMMANDE ...", ""]
+        lignes += colonnes([(c.nom, c.aide) pour c dans soi.commandes.valeurs()])
+        retourner "\n".joindre(lignes + ["", f"Détail d'une commande : {soi.nom} aide COMMANDE"])
+
+    fonction aide_de(soi, nom):
+        si non (nom dans soi.commandes):
+            échouer(ErreurUsage(f"« {nom} » n'est pas une commande"))
+        retourner aide_complète(f"{soi.nom} {nom}", soi.commandes[nom])
+
+
+# --- Détails ---
+
+
+fonction appeler(commande, arguments):
+    essayer:
+        lus = lire(commande, arguments)
+    sauf ErreurUsage comme e:
+        échouer(ErreurUsage(texte(e), commande.nom))
+    action = commande.action
+    retourner action(**lus)
+
+
+# Associe les arguments aux paramètres.
+fonction lire(commande, arguments):
+    noms = {}
+    pour p dans commande.options:
+        noms["--" + p.nom] = p
+        si p.court:
+            noms["-" + p.court] = p
+    lus = {}
+    positions = []
+    rang = 0
+    tant que rang < longueur(arguments):
+        a = arguments[rang]
+        rang += 1
+        si a == "--":
+            # Tout ce qui suit est une valeur, même « -5 ».
+            positions += arguments[rang:]
+            arrêter
+        si non a.commence_par("-") ou a == "-" ou est_nombre(a):
+            positions.ajouter(a)
+            continuer
+        parties = a.séparer("=") si a.commence_par("--") sinon [a]
+        si longueur(parties) > 1:
+            # La valeur peut contenir « = ».
+            parties = [parties[0], "=".joindre(parties[1:])]
+        si non (parties[0] dans noms):
+            échouer(ErreurUsage(f"option inconnue : {parties[0]}"))
+        p = noms[parties[0]]
+        si p.clé dans lus:
+            échouer(ErreurUsage(f"--{p.nom} est écrit deux fois"))
+        si p.genre == "drapeau":
+            si longueur(parties) == 2:
+                échouer(ErreurUsage(f"--{p.nom} n'attend pas de valeur"))
+            lus[p.clé] = vrai
+        sinon si longueur(parties) == 2:
+            lus[p.clé] = p.lire(parties[1])
+        sinon:
+            si rang >= longueur(arguments):
+                échouer(ErreurUsage(f"--{p.nom} attend une valeur"))
+            lus[p.clé] = p.lire(arguments[rang])
+            rang += 1
+    pour p dans commande.options:
+        si non (p.clé dans lus):
+            lus[p.clé] = à_défaut(p)
+    pour p dans commande.valeurs:
+        si p.plusieurs:
+            si p.obligatoire et non positions:
+                échouer(ErreurUsage(f"il manque {p.nom.majuscules()}"))
+            lus[p.clé] = [p.lire(v) pour v dans positions] si positions sinon p.défaut
+            positions = []
+        sinon si positions:
+            lus[p.clé] = p.lire(positions[0])
+            positions = positions[1:]
+        sinon si p.obligatoire:
+            échouer(ErreurUsage(f"il manque {p.nom.majuscules()}"))
+        sinon:
+            lus[p.clé] = p.défaut
+    si positions:
+        échouer(ErreurUsage(f"« {positions[0]} » est en trop"))
+    retourner lus
+
+
+fonction à_défaut(p):
+    lue = programme.variable(p.variable) si p.variable sinon rien
+    si lue != rien:
+        essayer:
+            retourner p.lire(lue)
+        sauf ErreurUsage comme e:
+            échouer(ErreurUsage(f"variable {p.variable}, {e}"))
+    si p.obligatoire:
+        échouer(ErreurUsage(f"il manque --{p.nom}"))
+    retourner p.défaut
+
+
+fonction est_nombre(écrit):
+    pour lettre dans écrit[1:]:
+        si non (lettre dans "0123456789."):
+            retourner faux
+    retourner longueur(écrit) > 1
+
+
+fonction aide_complète(début, commande):
+    écrites = "".joindre([" " + p.écrit pour p dans commande.valeurs])
+    options = " [OPTIONS]" si commande.options sinon ""
+    lignes = [commande.aide, "", f"Utilisation : {début}{écrites}{options}"]
+    si commande.valeurs:
+        lignes += [""] + colonnes([(p.nom.majuscules(), p.aide) pour p dans commande.valeurs])
+    si commande.options:
+        lignes += [""] + colonnes([(p.écrit, p.aide + précision(p)) pour p dans commande.options])
+    retourner "\n".joindre(lignes)
+
+
+fonction précision(p):
+    suite = []
+    si p.obligatoire:
+        suite.ajouter("obligatoire")
+    si p.genre == "option" et p.défaut != rien:
+        suite.ajouter(f"par défaut : {p.défaut}")
+    si p.variable:
+        suite.ajouter(f"variable {p.variable}")
+    retourner f" ({', '.joindre(suite)})" si suite sinon ""
+
+
+fonction colonnes(paires):
+    largeur = maximum([longueur(gauche) pour gauche, droite dans paires] + [0])
+    retourner [f"  {gauche}{' ' * (largeur - longueur(gauche))}  {droite}" pour gauche, droite dans paires]

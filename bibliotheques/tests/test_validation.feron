@@ -1,0 +1,76 @@
+importer attentes
+importer validation comme v
+
+INSCRIPTION = v.un_objet({
+    "nom": v.un_texte(minimum=1, maximum=5),
+    "âge": v.un_entier(minimum=0, maximum=150),
+    "courriel": v.facultatif(v.un_texte(format="courriel")),
+    "notes": v.facultatif(v.une_liste(v.un_nombre(), maximum=3), défaut=[]),
+})
+
+
+fonction messages(modèle, valeur):
+    retourner [texte(f) pour f dans modèle.examiner(valeur).fautes]
+
+
+fonction test_données_justes():
+    lue = INSCRIPTION.valider({"nom": "Awa", "âge": 30, "notes": [12, 15.5]})
+    attentes.égal(lue, {"nom": "Awa", "âge": 30, "courriel": rien, "notes": [12, 15.5]})
+
+
+fonction test_toutes_les_fautes_sont_dites():
+    reçues = {"nom": "", "âge": "30", "courriel": "awa@", "notes": [1, "x"], "admin": vrai}
+    attentes.égal(messages(INSCRIPTION, reçues), [
+        "nom : ne peut pas être vide",
+        "âge : un entier est attendu",
+        "courriel : n'est pas une adresse de courriel",
+        "notes[1] : un nombre est attendu",
+        "admin : n'est pas un champ connu",
+    ])
+    attentes.égal(messages(INSCRIPTION, {"nom": "Awa"}), ["âge : manque"])
+    attentes.égal(messages(INSCRIPTION, [1]), ["un groupe de champs est attendu, reçu : liste"])
+
+
+fonction test_erreur_et_détail():
+    essayer:
+        INSCRIPTION.valider({"nom": "Aminata", "âge": -1})
+        échouer("rien n'a été refusé")
+    sauf v.ErreurValidation comme e:
+        attentes.égal([f.endroit pour f dans e.fautes], ["nom", "âge"])
+    attentes.échoue(fonction(): INSCRIPTION.valider({}), ErreurValeur, "nom : manque")
+
+
+fonction test_un_booléen_n_est_pas_un_entier():
+    attentes.égal(longueur(messages(v.un_entier(), vrai)), 1)
+    attentes.égal(longueur(messages(v.un_entier(), 1.5)), 1)
+    attentes.égal(messages(v.un_booléen(), faux), [])
+
+
+fonction test_conversion_demandée():
+    m = v.un_entier(minimum=1, convertir=vrai)
+    attentes.égal(m.valider("12"), 12)
+    pour écrit dans ["", "-", "1.5", "1e3", " 1", "١", "0", "99999999999999999999999"]:
+        attentes.égal(longueur(messages(m, écrit)), 1, écrit)
+    attentes.égal(v.un_nombre(convertir=vrai).valider("-2.50"), -2.5)
+    attentes.égal(v.un_booléen(convertir=vrai).valider("Oui"), vrai)
+
+
+fonction test_formats():
+    justes = {"courriel": "a.b@ex.org", "adresse_web": "https://ex.org/a?b", "date": "2024-02-29", "heure": "23:59", "identifiant": "a-1_b"}
+    faux_ = {"courriel": "a b@ex.org", "adresse_web": "javascript:x", "date": "2023-02-29", "heure": "24:00", "identifiant": "É"}
+    pour format dans justes:
+        attentes.égal(messages(v.un_texte(format=format), justes[format]), [], format)
+        attentes.égal(longueur(messages(v.un_texte(format=format), faux_[format])), 1, format)
+    attentes.échoue(fonction(): v.un_texte(format="x"), ErreurValeur, "format inconnu")
+
+
+fonction test_relation_entre_champs():
+    séjour = v.un_objet({"arrivée": v.une_date(), "départ": v.une_date()}).règle(
+        fonction(s): s["arrivée"] < s["départ"], "le départ suit l'arrivée")
+    attentes.égal(messages(séjour, {"arrivée": "2026-03-14", "départ": "2026-03-10"}), ["le départ suit l'arrivée"])
+    # Une date illisible est la seule faute : la règle n'est pas essayée.
+    attentes.égal(longueur(messages(séjour, {"arrivée": "hier", "départ": "2026-03-10"})), 1)
+
+
+fonction test_liste_trop_longue():
+    attentes.égal(messages(v.une_liste(v.un_entier(), maximum=2), ["a"] * 1000), ["2 élément(s) au plus, 1000 reçu(s)"])

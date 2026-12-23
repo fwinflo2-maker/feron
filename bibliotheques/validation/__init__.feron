@@ -1,0 +1,336 @@
+# Vérifie des données venues de l'extérieur : formulaire, JSON, ligne de commande.
+#
+# Un modèle examine une valeur et note chaque faute, avec l'endroit où elle se
+# trouve. Rien n'est corrigé en silence.
+
+importer dates
+
+
+# Une faute : l'endroit, comme « adresse.ville » ou « notes[2] », et le message.
+classe Faute:
+    fonction __créer__(soi, endroit, message):
+        soi.endroit = endroit
+        soi.message = message
+
+    fonction __texte__(soi):
+        retourner f"{soi.endroit} : {soi.message}" si soi.endroit sinon soi.message
+
+
+# Signalée par `valider` ; `fautes` donne le détail.
+classe ErreurValidation(ErreurValeur):
+    fonction __créer__(soi, fautes):
+        soi.fautes = fautes
+        parent().__créer__("\n".joindre([texte(f) pour f dans fautes]))
+
+
+# Réponse de `examiner` : `valeur` n'a de sens que si `juste` est vrai.
+classe Résultat:
+    fonction __créer__(soi, valeur, fautes):
+        soi.valeur = valeur
+        soi.fautes = fautes
+        soi.juste = longueur(fautes) == 0
+
+
+# Base de tous les modèles. `lire` renvoie la valeur vérifiée et ajoute à `fautes`.
+classe Modèle:
+    fonction __créer__(soi):
+        soi.règles = []
+
+    # Ajoute une règle : `condition` reçoit la valeur, déjà du bon type.
+    fonction règle(soi, condition, message):
+        soi.règles.ajouter((condition, message))
+        retourner soi
+
+    fonction examiner(soi, valeur):
+        fautes = []
+        lue = soi.vérifier(valeur, "", fautes)
+        retourner Résultat(lue, fautes)
+
+    fonction valider(soi, valeur):
+        résultat = soi.examiner(valeur)
+        si non résultat.juste:
+            échouer(ErreurValidation(résultat.fautes))
+        retourner résultat.valeur
+
+    fonction vérifier(soi, valeur, endroit, fautes):
+        avant = longueur(fautes)
+        lue = soi.lire(valeur, endroit, fautes)
+        # Une règle suppose une valeur saine : elle attend que le reste soit juste.
+        si longueur(fautes) == avant:
+            pour condition, message dans soi.règles:
+                si non condition(lue):
+                    fautes.ajouter(Faute(endroit, message))
+        retourner lue
+
+
+classe ModèleTexte(Modèle):
+    fonction __créer__(soi, minimum, maximum, format):
+        parent().__créer__()
+        si format != rien et non (format dans FORMATS):
+            échouer(ErreurValeur(f"format inconnu : {format} ; choix : {', '.joindre(liste(FORMATS))}"))
+        soi.bornes = (minimum, maximum)
+        soi.format = format
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si type(valeur) != "texte":
+            fautes.ajouter(Faute(endroit, attendu("un texte", valeur)))
+            retourner rien
+        minimum, maximum = soi.bornes
+        taille = longueur(valeur)
+        si minimum == 1 et taille == 0:
+            fautes.ajouter(Faute(endroit, "ne peut pas être vide"))
+        sinon si minimum != rien et taille < minimum:
+            fautes.ajouter(Faute(endroit, f"{minimum} caractères au moins, {taille} reçus"))
+        sinon si maximum != rien et taille > maximum:
+            fautes.ajouter(Faute(endroit, f"{maximum} caractères au plus, {taille} reçus"))
+        sinon si soi.format != rien et non FORMATS[soi.format](valeur):
+            fautes.ajouter(Faute(endroit, f"n'est pas {NOMS_DES_FORMATS[soi.format]}"))
+        retourner valeur
+
+
+classe ModèleNombre(Modèle):
+    fonction __créer__(soi, minimum, maximum, décimal, convertir):
+        parent().__créer__()
+        soi.bornes = (minimum, maximum)
+        soi.décimal = décimal
+        soi.convertir = convertir
+        soi.nom = "un nombre" si décimal sinon "un entier"
+
+    fonction lire(soi, valeur, endroit, fautes):
+        lue = valeur
+        si soi.convertir et type(valeur) == "texte":
+            lue = nombre_écrit(valeur, soi.décimal)
+        si non (type(lue) == "entier" ou soi.décimal et type(lue) == "décimal"):
+            fautes.ajouter(Faute(endroit, attendu(soi.nom, valeur)))
+            retourner rien
+        minimum, maximum = soi.bornes
+        si minimum != rien et lue < minimum:
+            fautes.ajouter(Faute(endroit, f"{minimum} au moins, {lue} reçu"))
+        sinon si maximum != rien et lue > maximum:
+            fautes.ajouter(Faute(endroit, f"{maximum} au plus, {lue} reçu"))
+        retourner lue
+
+
+classe ModèleBooléen(Modèle):
+    fonction __créer__(soi, convertir):
+        parent().__créer__()
+        soi.convertir = convertir
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si type(valeur) == "booléen":
+            retourner valeur
+        si soi.convertir et type(valeur) == "texte" et valeur.minuscules() dans BOOLÉENS:
+            retourner BOOLÉENS[valeur.minuscules()]
+        fautes.ajouter(Faute(endroit, attendu("vrai ou faux", valeur)))
+        retourner rien
+
+
+classe ModèleDate(Modèle):
+    fonction lire(soi, valeur, endroit, fautes):
+        si est_date(valeur):
+            retourner dates.lire(valeur)
+        fautes.ajouter(Faute(endroit, attendu("une date comme 2026-03-14", valeur)))
+        retourner rien
+
+
+classe ModèleChoix(Modèle):
+    fonction __créer__(soi, choix):
+        parent().__créer__()
+        soi.choix = choix
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si non (valeur dans soi.choix):
+            fautes.ajouter(Faute(endroit, f"choix possibles : {', '.joindre([texte(c) pour c dans soi.choix])}"))
+        retourner valeur
+
+
+classe ModèleListe(Modèle):
+    fonction __créer__(soi, modèle, minimum, maximum):
+        parent().__créer__()
+        soi.modèle = modèle
+        soi.bornes = (minimum, maximum)
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si non (type(valeur) dans ["liste", "tuple"]):
+            fautes.ajouter(Faute(endroit, attendu("une liste", valeur)))
+            retourner rien
+        minimum, maximum = soi.bornes
+        si minimum != rien et longueur(valeur) < minimum:
+            fautes.ajouter(Faute(endroit, f"{minimum} élément(s) au moins, {longueur(valeur)} reçu(s)"))
+        # Une liste trop longue n'est pas parcourue.
+        si maximum != rien et longueur(valeur) > maximum:
+            fautes.ajouter(Faute(endroit, f"{maximum} élément(s) au plus, {longueur(valeur)} reçu(s)"))
+            retourner rien
+        retourner [soi.modèle.vérifier(v, f"{endroit}[{rang}]", fautes) pour rang, v dans énumérer(valeur)]
+
+
+classe ModèleFacultatif(Modèle):
+    fonction __créer__(soi, modèle, défaut):
+        parent().__créer__()
+        soi.modèle = modèle
+        soi.défaut = défaut
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si valeur == rien:
+            retourner soi.défaut
+        retourner soi.modèle.vérifier(valeur, endroit, fautes)
+
+
+classe ModèleObjet(Modèle):
+    fonction __créer__(soi, champs, inconnus):
+        parent().__créer__()
+        soi.champs = champs
+        soi.inconnus = inconnus
+
+    fonction lire(soi, valeur, endroit, fautes):
+        si type(valeur) != "dictionnaire":
+            fautes.ajouter(Faute(endroit, attendu("un groupe de champs", valeur)))
+            retourner rien
+        début = endroit + "." si endroit sinon ""
+        lus = {}
+        pour nom, modèle dans soi.champs.éléments():
+            si nom dans valeur:
+                lus[nom] = modèle.vérifier(valeur[nom], début + nom, fautes)
+            sinon si est_un(modèle, ModèleFacultatif):
+                lus[nom] = modèle.défaut
+            sinon:
+                fautes.ajouter(Faute(début + nom, "manque"))
+        si non soi.inconnus:
+            pour nom dans valeur:
+                si non (nom dans soi.champs):
+                    fautes.ajouter(Faute(début + texte(nom), "n'est pas un champ connu"))
+        retourner lus
+
+
+# --- Modèles à employer ---
+
+
+# `format` : "courriel", "adresse_web", "date", "heure" ou "identifiant".
+fonction un_texte(minimum=rien, maximum=rien, format=rien):
+    retourner ModèleTexte(minimum, maximum, format)
+
+
+# Avec `convertir`, « 12 » est accepté : pour un formulaire ou une commande.
+fonction un_entier(minimum=rien, maximum=rien, convertir=faux):
+    retourner ModèleNombre(minimum, maximum, faux, convertir)
+
+
+fonction un_nombre(minimum=rien, maximum=rien, convertir=faux):
+    retourner ModèleNombre(minimum, maximum, vrai, convertir)
+
+
+fonction un_booléen(convertir=faux):
+    retourner ModèleBooléen(convertir)
+
+
+# Lit « 2026-03-14 » et renvoie une date du module `dates`.
+fonction une_date():
+    retourner ModèleDate()
+
+
+fonction un_choix(choix):
+    retourner ModèleChoix(choix)
+
+
+fonction une_liste(modèle, minimum=rien, maximum=rien):
+    retourner ModèleListe(modèle, minimum, maximum)
+
+
+# Un champ absent, ou qui vaut `rien`, prend la valeur `défaut`.
+fonction facultatif(modèle, défaut=rien):
+    retourner ModèleFacultatif(modèle, défaut)
+
+
+# Un champ qui n'est pas dans `champs` est une faute, sauf avec `inconnus=vrai`,
+# où il est laissé de côté.
+fonction un_objet(champs, inconnus=faux):
+    retourner ModèleObjet(champs, inconnus)
+
+
+# --- Détails ---
+
+
+fonction attendu(quoi, valeur):
+    retourner f"{quoi} est attendu, reçu : {type(valeur)}" si type(valeur) != "texte" sinon f"{quoi} est attendu"
+
+
+fonction que_des(valeur, permis):
+    pour lettre dans valeur:
+        si non (lettre dans permis):
+            retourner faux
+    retourner longueur(valeur) > 0
+
+
+fonction nombre_écrit(écrit, décimal):
+    chiffres = écrit[1:] si écrit.commence_par("-") sinon écrit
+    parties = chiffres.séparer(".")
+    si longueur(écrit) > 18 ou longueur(parties) > (2 si décimal sinon 1):
+        retourner rien
+    pour partie dans parties:
+        si non que_des(partie, CHIFFRES):
+            retourner rien
+    retourner convertir_nombre(écrit, longueur(parties) == 2)
+
+
+fonction convertir_nombre(écrit, avec_point):
+    retourner décimal(écrit) si avec_point sinon entier(écrit)
+
+
+fonction est_courriel(écrit):
+    parties = écrit.séparer("@")
+    si longueur(parties) != 2 ou longueur(écrit) > 254:
+        retourner faux
+    pour lettre dans écrit:
+        si lettre <= " " ou lettre dans "<>()[],;:\\\"":
+            retourner faux
+    étiquettes = parties[1].séparer(".")
+    retourner parties[0] != "" et longueur(étiquettes) >= 2 et non ("" dans étiquettes)
+
+
+fonction est_adresse_web(écrit):
+    si non (écrit.commence_par("https://") ou écrit.commence_par("http://")):
+        retourner faux
+    pour lettre dans écrit:
+        si lettre <= " " ou lettre dans "<>\"\\":
+            retourner faux
+    retourner longueur(écrit.séparer("/")[2]) > 0
+
+
+fonction est_date(écrit):
+    si type(écrit) != "texte" ou longueur(écrit) != 10 ou écrit[4] != "-" ou écrit[7] != "-":
+        retourner faux
+    si non que_des(écrit[0:4] + écrit[5:7] + écrit[8:], CHIFFRES):
+        retourner faux
+    essayer:
+        dates.lire(écrit)
+    sauf ErreurValeur:
+        retourner faux
+    retourner vrai
+
+
+fonction est_heure(écrit):
+    si longueur(écrit) != 5 ou écrit[2] != ":" ou non que_des(écrit[0:2] + écrit[3:], CHIFFRES):
+        retourner faux
+    retourner entier(écrit[0:2]) < 24 et entier(écrit[3:]) < 60
+
+
+fonction est_identifiant(écrit):
+    retourner que_des(écrit, "abcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+CHIFFRES = "0123456789"
+BOOLÉENS = {"oui": vrai, "non": faux, "vrai": vrai, "faux": faux, "1": vrai, "0": faux}
+FORMATS = {
+    "courriel": est_courriel,
+    "adresse_web": est_adresse_web,
+    "date": est_date,
+    "heure": est_heure,
+    "identifiant": est_identifiant,
+}
+NOMS_DES_FORMATS = {
+    "courriel": "une adresse de courriel",
+    "adresse_web": "une adresse web",
+    "date": "une date comme 2026-03-14",
+    "heure": "une heure comme 14:05",
+    "identifiant": "un identifiant : lettres minuscules sans accent, chiffres, - et _",
+}

@@ -1,0 +1,83 @@
+importer attentes
+importer commandes
+importer validation
+
+
+fonction créer(reçus):
+    fonction noter(**tout):
+        reçus.ajouter(tout)
+        retourner "fait"
+    app = commandes.Application("outil", "Un outil", version="1.2", options=[
+        commandes.option("base", "fichier", défaut="a.db", variable="FERON_ESSAI_BASE"),
+    ])
+    app.commande("ajouter", "Ajoute", noter, [
+        commandes.valeur("titre", "le titre"),
+        commandes.valeur("mots", "le reste", facultatif=vrai, plusieurs=vrai),
+        commandes.option("priorité", "de 1 à 3", validation.un_entier(1, 3, convertir=vrai), défaut=2, court="p"),
+        commandes.drapeau("sans-date", "pas de date"),
+    ])
+    retourner app
+
+
+fonction test_paramètres():
+    reçus = []
+    app = créer(reçus)
+    attentes.égal(app.exécuter(["ajouter", "lait"]), "fait")
+    attentes.égal(reçus[0], {"base": "a.db", "priorité": 2, "sans_date": faux, "titre": "lait", "mots": []})
+    app.exécuter(["ajouter", "-p", "3", "a", "--sans-date", "-5", "--base=b=c", "--", "--x"])
+    attentes.égal(reçus[1], {"base": "b=c", "priorité": 3, "sans_date": vrai, "titre": "a", "mots": ["-5", "--x"]})
+
+
+fonction test_commandes_mal_écrites():
+    app = créer([])
+    pour arguments, message dans [
+        (["ajoute"], "n'est pas une commande"),
+        (["ajouter"], "il manque TITRE"),
+        (["ajouter", "a", "--x"], "option inconnue : --x"),
+        (["ajouter", "a", "-p"], "--priorité attend une valeur"),
+        (["ajouter", "a", "-p", "9"], "--priorité : 3 au plus, 9 reçu"),
+        (["ajouter", "a", "-p", "1", "--priorité=2"], "deux fois"),
+        (["ajouter", "a", "--sans-date=oui"], "n'attend pas de valeur"),
+    ]:
+        attentes.échoue(fonction(): app.exécuter(arguments), commandes.ErreurUsage, message)
+
+
+fonction test_aide_et_version():
+    app = créer([])
+    attentes.égal(app.exécuter(["--version"]), "outil 1.2")
+    attentes.contient(app.exécuter([]), "  ajouter  Ajoute")
+    aide = app.exécuter(["ajouter", "--aide"])
+    attentes.égal(aide, app.exécuter(["aide", "ajouter"]))
+    attentes.contient(aide, "Utilisation : outil ajouter TITRE [MOTS ...] [OPTIONS]")
+    attentes.contient(aide, "-p, --priorité PRIORITÉ  de 1 à 3 (par défaut : 2)")
+
+
+fonction test_codes_de_sortie():
+    fonction agir(cas):
+        si cas == "rien":
+            retourner rien
+        échouer(ErreurValeur("refusé") si cas == "valeur" sinon commandes.ErreurCommande("occupé", code=75))
+    app = commandes.Application("outil", "Un outil")
+    app.action(agir, [commandes.valeur("cas", "")])
+    attentes.égal([app.lancer([c]) pour c dans ["rien", "valeur", "code"]], [0, 1, 75])
+    attentes.égal(app.lancer([]), 2)
+
+
+fonction test_un_défaut_du_programme_garde_sa_trace():
+    app = commandes.Application("outil", "Un outil")
+    app.action(fonction(): 1 + "a")
+    attentes.échoue(fonction(): app.lancer([]), ErreurType)
+
+
+fonction test_description_impossible():
+    app = commandes.Application("outil", "Un outil")
+    pour paramètres dans [
+        [commandes.valeur("a", ""), commandes.option("a", "")],
+        [commandes.valeur("a", "", plusieurs=vrai), commandes.valeur("b", "")],
+        [commandes.valeur("a", "", facultatif=vrai), commandes.valeur("b", "")],
+    ]:
+        attentes.échoue(fonction(): app.action(agir_peu, paramètres), ErreurValeur)
+
+
+fonction agir_peu(**tout):
+    retourner rien
