@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AVANCEES, EXIGENCES, GENERATIONS, PASSAGES, STATUTS, VERSIONS, type Generation, type Statut } from "@/lib/generations";
+import { COMPATIBILITE, AVANCEES, EXIGENCES, GENERATIONS, PASSAGES, STATUTS, VERSIONS, type Generation, type Statut } from "@/lib/generations";
 import { DEPOT, PHASES, VERSION } from "@/lib/site";
 import { cellule, Tableau } from "../_tableau";
 
@@ -148,6 +148,28 @@ export default function FeuilleDeRoute() {
           </li>
         ))}
       </ol>
+
+      <h3 id="compatibilite">Avant la version 1 : stabiliser, puis geler</h3>
+      <ul>
+        {COMPATIBILITE.avant.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <h3>Après la version 1 : la promesse</h3>
+      <p>
+        <strong>{COMPATIBILITE.promesse}</strong>
+      </p>
+      <ul>
+        {COMPATIBILITE.apres.map((t) => (
+          <li key={t}>{t}</li>
+        ))}
+      </ul>
+      <p>
+        Les fonctions expérimentales ne sont pas couvertes, et sont signalées comme telles. La réparation d'un défaut peut
+        changer un résultat faux.
+      </p>
+
+      <h3>Hors de la version 1</h3>
       <p>
         La version 1 ne contiendra ni compilation native, ni débogueur graphique, ni catalogue de paquets en ligne, ni
         parallélisme, ni application mobile. Les outils pour éditeurs avancent à part, sans la retenir : leur ordre est dans{" "}

@@ -47,8 +47,8 @@ export const GENERATIONS: Generation[] = [
     titre: "Un langage sur lequel compter.",
     texte: "Stabiliser les fondations, garantir la compatibilité et préparer la version 1 avec des tests et des mesures que chacun peut refaire.",
     statut: "encours",
-    raison: "Le langage est complet et testé, mais sa syntaxe peut encore changer. La version 1 demande dix critères, pas seulement un numéro.",
-    vision: "Un programme écrit pour la version 1 doit fonctionner encore dans les suivantes. Tout le reste s'appuie sur cette promesse.",
+    raison: "Le langage est complet et testé, mais sa syntaxe peut encore changer. La version 1 demande douze critères, pas seulement un numéro.",
+    vision: "Un programme écrit pour la version 1 doit fonctionner dans toutes les versions 1.x. Tout le reste s'appuie sur cette promesse.",
     disponible: [
       { texte: "Variables, fonctions, classes, modules et erreurs", version: "0.3.0", lien: "/docs/grammaire" },
       { texte: "`feron verifier` trouve des erreurs sans exécuter le programme", version: "0.4.0", lien: "/docs/commandes" },
@@ -57,21 +57,24 @@ export const GENERATIONS: Generation[] = [
     developpement: [
       { texte: "Un moteur plus rapide que la 0.4.0 sur huit des neuf programmes mesurés" },
       { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur" },
-      { texte: "Une règle écrite pour retirer une fonction : prévenir, laisser deux versions, puis retirer" },
+      { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée" },
       { texte: "Des sommes de contrôle et la liste des composants, à côté de chaque téléchargement" },
     ],
     avenir: [
+      { texte: "La liste des derniers changements incompatibles, puis le gel de la syntaxe" },
       { texte: "Une collection de programmes anciens, relancée à chaque version" },
       { texte: "Une description du langage où chaque règle renvoie à son test" },
       { texte: "La libération des objets qui se désignent entre eux, pour les programmes qui durent" },
     ],
     difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants. Les archives Mac de la 0.4.0 manquent encore.",
     criteres: [
-      { texte: "La syntaxe est documentée et ne change plus pendant deux versions", etat: "partie", constat: "La grammaire est publiée ; la syntaxe n'est pas figée." },
-      { texte: "Chaque comportement du langage est spécifié", etat: "partie", constat: "Les choix sont décrits, sans lien systématique avec un test." },
+      { texte: "La grammaire fondamentale est stable et ses règles sont documentées", etat: "partie", constat: "La grammaire est publiée ; elle peut encore changer." },
+      { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "Leur liste n'est pas arrêtée." },
+      { texte: "La syntaxe est gelée pendant la préparation finale de la version 1", etat: "manque", constat: "Le gel commence quand la liste précédente est vide." },
+      { texte: "Chaque règle du langage a son test de conformité", etat: "partie", constat: "Les choix sont décrits, sans lien systématique avec un test." },
       { texte: "Les fonctions de base donnent le bon résultat sur Windows, Linux et macOS", etat: "rempli", constat: "Vérifié sur les trois systèmes, NumPy compris." },
-      { texte: "Un programme qui marchait marche encore", etat: "partie", constat: "Les tests sont nombreux ; la collection de programmes anciens manque." },
-      { texte: "La règle de compatibilité est publiée", etat: "partie", constat: "Écrite dans le dépôt, pas encore publiée." },
+      { texte: "Des tests de non-régression comparent chaque version à la précédente", etat: "partie", constat: "Les tests sont nombreux ; la collection de programmes anciens manque." },
+      { texte: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage", etat: "partie", constat: "La politique est écrite. Les programmes anciens qui la vérifieront manquent." },
       { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
       { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows et Linux sont prêts ; archives Mac et signatures manquent." },
       { texte: "Chacun peut vérifier une version publiée", etat: "partie", constat: "La fabrication est automatique ; les sommes de contrôle arrivent." },
@@ -138,7 +141,7 @@ export const GENERATIONS: Generation[] = [
     difficultes: "Le moteur parcourt un arbre et partage ses valeurs sur un seul fil. Un code intermédiaire oblige à reprendre l'évaluateur et `pourquoi` ; plusieurs cœurs obligent à revoir la mémoire.",
     criteres: [
       { texte: "`pourquoi`, `toujours` et `tout ou rien` sont publiés, testés, avec leurs limites écrites", etat: "rempli", constat: "Depuis la 0.4.0." },
-      { texte: "Leur écriture ne change pas pendant deux versions", etat: "manque", constat: "La 0.4.0 est la première à les contenir." },
+      { texte: "Leur écriture fait partie de la syntaxe gelée pour la version 1", etat: "manque", constat: "Le gel n'a pas commencé." },
       { texte: "Un type écrit et faux est signalé avant l'exécution, éléments de liste compris", etat: "partie", constat: "À l'essai pour les types simples, pas encore publié." },
       { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Aucun prototype." },
       { texte: "Deux calculs avancent sur deux cœurs sans abîmer leurs données", etat: "manque", constat: "Le moteur exécute une instruction à la fois." },
@@ -213,12 +216,29 @@ export const GENERATIONS: Generation[] = [
 
 /** Ce qu'il faut avant de déclarer une génération terminée. */
 export const PASSAGES = [
-  ["Consolidation", "Rien", "Ses dix critères ouvrent la version 1."],
-  ["Autonomie", "La règle de compatibilité", "Un module fourni ne doit plus changer une fois adopté."],
+  ["Consolidation", "Rien", "Ses douze critères ouvrent la version 1."],
+  ["Autonomie", "La politique de compatibilité", "Un module fourni ne doit plus changer une fois adopté."],
   ["Innovation", "La collection de programmes anciens et la libération des objets liés entre eux", "Sans elles, remplacer le moteur risque de casser des programmes sans qu'on le voie."],
   ["Écosystème", "La version 1", "On ne demande pas à d'autres de bâtir sur un langage qui change."],
   ["Compétition internationale", "La version 1 et des mesures sur trois systèmes", "Comparer un langage encore mouvant ne prouve rien de durable."],
 ];
+
+/** Politique de compatibilité, résumée ; le texte complet est dans docs/PUBLICATION.md. */
+export const COMPATIBILITE = {
+  avant: [
+    "La grammaire fondamentale est stabilisée, et chaque règle est documentée.",
+    "Les changements incompatibles prévus sont terminés.",
+    "La syntaxe est gelée pendant la préparation finale. On ne corrige plus que des défauts.",
+    "Des tests de conformité et de non-régression valident chaque fonction.",
+  ],
+  promesse: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage.",
+  apres: [
+    "Une version 1.x peut ajouter, jamais casser.",
+    "Un changement incompatible attend une version majeure : 2.0, par exemple.",
+    "Une fonction dépréciée est annoncée, avec son remplacement et la façon de migrer.",
+    "Le numéro dit ce qui change : majeur pour une rupture, mineur pour un ajout, correctif pour une réparation.",
+  ],
+};
 
 /** Trois exigences qui valent pour chaque génération, plutôt qu'une sixième. */
 export const EXIGENCES = [

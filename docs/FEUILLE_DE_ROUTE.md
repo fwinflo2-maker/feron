@@ -33,10 +33,10 @@ absent de la 0.4.0.
 | Erreurs situées | terminé | `src/erreurs.rs`, `tests/langage.rs` | 0.1.0 | mesurer l'aide apportée | |
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
 | Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer avec la branche | |
-| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | deux versions sans changement | |
+| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | lister et finir les changements incompatibles, puis geler | |
 | Comportements spécifiés | partiel | `feron/docs/GRAMMAIRE.md` | 0.4.0 | relier chaque règle à un test | syntaxe stable |
 | Non-régression entre versions | partiel | `exemples/*.attendu` | 0.4.0 | collection de programmes anciens | |
-| Règle de compatibilité | partiel | `docs/PUBLICATION.md` | branche | publier, puis tenir | |
+| Politique de compatibilité | partiel | `docs/PUBLICATION.md` | branche | la vérifier par des programmes anciens | non-régression |
 | Mémoire des programmes longs | à venir | `docs/ARCHITECTURE.md` | | ramasseur de cycles | |
 | Archives macOS | partiel | fabrications `macos-*` annulées | 0.3.0 | compléter la 0.4.0 | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
@@ -50,7 +50,7 @@ absent de la 0.4.0.
 | Réseau natif | en recherche | aucun code | | décider du chiffrement | règle « noyau sans dépendance » |
 | Date avec heure, chemins, ensembles, statistiques | à venir | `docs/BIBLIOTHEQUES.md` | | écrire | |
 | **3. Innovation** | | | | | |
-| `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | deux versions sans changement | |
+| `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | branche | conditions qui modifient, retours extérieurs | |
 | Types écrits | en cours, expérimental | `src/types.rs` | branche | types d'éléments, unions, attributs | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | branche | fichiers lus, Python | |

@@ -13,7 +13,7 @@ Aucune génération n'est terminée.
 
 | Génération | Avant | Maintenant | Justification |
 | --- | --- | --- | --- |
-| Consolidation | En cours | En cours | 2 critères remplis sur 10, 8 en partie |
+| Consolidation | En cours | En cours | 2 critères remplis sur 12, 8 en partie, 2 pas encore |
 | Autonomie | Envisagé | Partiellement réalisé | cinq modules natifs publiés ; aucun réseau natif |
 | Innovation | Envisagé | Partiellement réalisé | trois capacités publiées ; aucun code de compilation ni de parallélisme |
 | Écosystème | Envisagé | En cours | outils écrits et testés dans la branche ; un seul auteur |
@@ -40,10 +40,10 @@ mais ne rendent pas Feron autonome.
 
 ## Ce qui manque pour la version 1
 
-1. Une syntaxe inchangée pendant deux versions.
+1. La liste des changements incompatibles, terminée, puis une syntaxe gelée.
 2. Une collection de programmes anciens, relancée à chaque version.
 3. Chaque règle du langage reliée à un test.
-4. La règle de compatibilité publiée.
+4. La politique de compatibilité vérifiée par ces programmes anciens.
 5. Les archives macOS de la version courante, et une réponse au problème des signatures.
 6. Des sommes de contrôle réellement publiées.
 7. Le relevé de vitesse sur trois systèmes.
@@ -103,7 +103,11 @@ fabrication des archives, `cargo audit`.
 
 Les critères de sortie sont nouveaux. Ils reprennent ceux du dépôt quand ils
 existaient (gains du code intermédiaire, bibliothèques, contrats) ; les autres sont des
-propositions, à commencer par « deux versions sans changer la syntaxe ».
+propositions.
+
+Une décision est prise : la version 1 n'exige pas deux versions sans changement de
+syntaxe. Elle suit la [politique de compatibilité](PUBLICATION.md#politique-de-compatibilité) :
+stabiliser, finir les ruptures prévues, geler, valider.
 
 La qualité, la sûreté et la portabilité restent des exigences communes, pas une
 sixième génération : chacune a déjà des critères dans les cinq.

@@ -43,7 +43,7 @@ fonction racine(n):
 - Risque : une condition qui modifie quelque chose change le programme quand on
   désactive. À détecter par `verifier` avant toute stabilisation.
 - Critères pour devenir stable : employés dans trois programmes réels d'auteurs
-  différents ; coût mesuré ; syntaxe inchangée pendant deux versions.
+  différents ; coût mesuré ; syntaxe arrêtée avant le gel de la 1.0.
 
 ## Fiche 2 : exécution à budget
 

@@ -56,7 +56,8 @@ export default function Questions() {
       <p>
         Il convient pour apprendre, enseigner et écrire des outils personnels. Avant la version 1, le langage peut encore
         changer : n'en faites pas dépendre une activité critique. La{" "}
-        <Link href="/docs/feuille-de-route">feuille de route</Link> dit ce qui reste à faire.
+        <Link href="/docs/feuille-de-route">feuille de route</Link> dit ce qui reste à faire, et ce que la version 1{" "}
+        <Link href="/docs/feuille-de-route#compatibilite">garantira</Link>.
       </p>
       <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
