@@ -96,6 +96,7 @@ noms! {
         Arguments = "programme.arguments",
         Variable = "programme.variable",
         Signaler = "programme.signaler",
+        Reperer = "motifs.repérer",
     }
 }
 
@@ -148,6 +149,7 @@ impl Interne {
             | Self::Pgcd => (2, 2),
             Self::Horloge | Self::Secondes | Self::Fraction | Self::Arguments => (0, 0),
             Self::Variable => (1, 2),
+            Self::Reperer => (5, 5),
             Self::Logarithme => (1, 2),
             Self::Intervalle => (1, 3),
             Self::Arrondir => (1, 2),

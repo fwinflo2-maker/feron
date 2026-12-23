@@ -415,3 +415,26 @@ fn un_paquet_dans_un_depot_git() {
         "pas de version « v9 »",
     );
 }
+
+#[test]
+fn les_motifs() {
+    donne(
+        r#"
+importer motifs
+t = motifs.chercher(r"(?<jour>\d+)/(\d+)", "été : 12/03")
+afficher(t, t.début, t.fin, t.groupes, t.noms, t.avant)
+afficher(motifs.chercher("x", "abc"), motifs.chercher("a", "aba", 1).début, motifs.chercher("a", "a", 9))
+afficher([t.début pour t dans motifs.tous("", "é😀")])
+afficher(motifs.remplacer("é+", "caféé, thé", "e"), motifs.remplacer(r"\d", "a1", fonction(t): f"<{t}>"))
+afficher(motifs.séparer(r"[,;]\s*", "a, b;c"), motifs.séparer("x*", "abxxc"), motifs.séparer(",", ""))
+afficher(motifs.correspondre("a|ab", "ab"), motifs.correspondre("a", "ab"))
+afficher(motifs.chercher(motifs.échapper("[1+1]"), "x[1+1]").début)
+"#,
+        "12/03 6 11 (\"12\", \"03\") {\"jour\": \"12\"} été : \nrien 2 rien\n[0, 1, 2]\ncafe, the a<1>\n[\"a\", \"b\", \"c\"] [\"ab\", \"c\"] [\"\"]\nab rien\n1\n",
+    );
+    refuse(
+        "importer motifs\nmotifs.tous(\"(a\", \"a\")",
+        "au caractère 1",
+    );
+    refuse("importer motifs\nmotifs.tous(\"a\", 3)", "un texte");
+}
