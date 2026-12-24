@@ -84,7 +84,11 @@ pour élève dans classe_de_sixième:
         </li>
         <li>
           Des applications graphiques avec <Link href="/docs/feron-ui">Feron UI</Link>, à partir de la version 0.5.0, sous
-          Windows.
+          Windows. On peut aussi les <Link href="/docs/concepteur">dessiner sans coder</Link>.
+        </li>
+        <li>
+          Des calculs d'argent exacts et des traitements par lots, à la manière de COBOL, avec{" "}
+          <Link href="/docs/metier">Feron Métier</Link>.
         </li>
         <li>
           Les <Link href="/docs/python">bibliothèques Python</Link>, comme NumPy, pandas ou Flask, importées telles

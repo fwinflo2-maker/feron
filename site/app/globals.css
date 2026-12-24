@@ -301,7 +301,32 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 
 /* Documentation */
 .docs { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); padding-block: 48px 96px; }
-.sommaire { position: sticky; top: 106px; align-self: start; max-height: calc(100vh - 126px); overflow-y: auto; }
+.docs-cote { position: sticky; top: 98px; align-self: start; display: flex; flex-direction: column; gap: 14px; max-height: calc(100vh - 118px); }
+.sommaire { min-height: 0; overflow-y: auto; }
+.chercher { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 12px 0 14px; border: 1px solid #8a99b3; border-radius: 10px; background: #fff; font: 500 15px var(--titres); color: var(--texte); }
+.chercher:hover { border-color: var(--bleu); color: var(--marine); }
+.chercher svg, .recherche-champ svg { flex: none; }
+.chercher kbd { margin-left: auto; padding: 2px 7px; border: 1px solid var(--ligne); border-radius: 6px; font-size: 12px; white-space: nowrap; }
+.recherche { width: min(680px, 100% - 32px); max-width: none; max-height: none; margin: min(12vh, 110px) auto auto; padding: 0; border: 0; border-radius: 14px; background: #fff; color: var(--marine); box-shadow: 0 24px 60px rgb(10 23 48 / .3); }
+.recherche::backdrop { background: rgb(10 23 48 / .55); }
+.recherche-in { display: flex; flex-direction: column; max-height: min(70vh, 640px); }
+.recherche-champ { display: flex; align-items: center; gap: 12px; padding: 0 10px 0 18px; border-bottom: 1px solid var(--ligne); }
+.recherche-champ input { flex: 1; min-width: 0; min-height: 60px; border: 0; outline: 0; background: none; font: 500 17px var(--corps); color: var(--marine); }
+.recherche-champ input::placeholder { color: #5f6d86; }
+.recherche-champ:focus-within { box-shadow: inset 0 -2px var(--bleu); }
+.recherche-champ button { min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: 600 14px var(--titres); color: var(--bleu); }
+.recherche-champ button:hover { background: var(--voile); }
+.recherche-etat { padding: 20px 18px; color: var(--texte); }
+.recherche-idees { display: flex; flex-wrap: wrap; gap: 8px; padding: 18px; }
+.recherche-idees button { min-height: 44px; padding: 0 16px; border: 1px solid var(--ligne); border-radius: 10px; background: #fff; font: 500 15px var(--corps); }
+.recherche-idees button:hover { border-color: var(--bleu); background: var(--voile); }
+.recherche ul { padding: 8px; list-style: none; overflow-y: auto; }
+.recherche li { padding: 11px 12px; border-radius: 10px; cursor: pointer; }
+.recherche li[aria-selected="true"] { background: var(--voile); box-shadow: inset 3px 0 var(--bleu); }
+.recherche li strong { font: 650 15.5px/1.4 var(--titres); }
+.recherche li small { margin-left: 10px; font-size: 13.5px; color: var(--bleu); }
+.recherche li span { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.5; color: var(--texte); overflow-wrap: anywhere; }
+.recherche mark { background: none; color: var(--marine); font-weight: 700; }
 .sommaire ul, .sommaire-mobile ul { padding: 0; list-style: none; }
 .sommaire a, .sommaire-mobile a { display: block; padding: 9px 14px; border-radius: 10px; font: 500 15px/1.45 var(--titres); color: var(--texte); text-decoration: none; }
 .sommaire a:hover, .sommaire-mobile a:hover { background: var(--voile); color: var(--marine); }
@@ -433,6 +458,8 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .createur, .docs { grid-template-columns: minmax(0, 1fr); }
   .portrait { max-width: 360px; margin-left: 18px; }
   .docs { padding-block: 20px 72px; gap: 28px; }
+  .docs-cote { position: static; max-height: none; }
+  .chercher kbd { display: none; }
   .sommaire { display: none; }
   .sommaire-mobile { display: block; border: 1px solid var(--ligne); border-radius: 12px; }
   .sommaire-mobile summary { padding: 13px 16px; font: 600 15px var(--titres); cursor: pointer; }

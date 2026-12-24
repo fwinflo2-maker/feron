@@ -6,7 +6,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Feron UI, applications graphiques",
-  description: "Écrire une application à fenêtres en Feron avec le module écran : premier programme, éléments, tests et limites.",
+  description: "Écrire une application à fenêtres en Feron avec le module écran : premier programme, éléments, tests et limites.",
 };
 
 export default function FeronUI() {
@@ -18,6 +18,11 @@ export default function FeronUI() {
         <strong>Prototype expérimental, sous Windows.</strong> Feron UI est arrivé dans la{" "}
         <a href={`${DEPOT}/releases/tag/v0.5.0`}>version 0.5.0</a> et tout peut encore changer. Essayé sous Windows 11, sur un
         seul ordinateur. La console de ce site ne l'exécute pas.
+      </p>
+
+      <p>
+        Vous préférez dessiner ? Le <Link href="/docs/concepteur">concepteur visuel</Link> place les éléments à la souris et
+        écrit le code pour vous.
       </p>
 
       <h2>Un premier programme</h2>
@@ -43,7 +48,7 @@ fonction vue():
 lancer(vue, "Accueil", 480, 320)`}</Code>
       <p>
         Une <strong>vue</strong> est une fonction qui décrit ce qu'il faut montrer. Après chaque action, elle est décrite à
-        nouveau ; le moteur compare et ne repeint que ce qui a changé.
+        nouveau ; le moteur compare et ne repeint que ce qui a changé.
       </p>
       <p>
         Pour un morceau qui garde son état, héritez de <code>Composant</code> et écrivez <code>rendu(soi)</code>. Dans une liste
@@ -51,7 +56,7 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
       </p>
       <figure className="capture">
         <img src="/ecran/gestion-clair.webp" width={1120} height={740} loading="lazy" alt="Application de gestion : trois indicateurs, les ventes de chaque mois en barres et les dernières commandes." />
-        <figcaption>Une application de gestion écrite en Feron. Image produite par le moteur ; les données sont inventées.</figcaption>
+        <figcaption>Une application de gestion écrite en Feron. Image produite par le moteur ; les données sont inventées.</figcaption>
       </figure>
 
       <h2>Les éléments</h2>
@@ -82,7 +87,7 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
       />
       <p>
         Une option inconnue est une erreur qui la nomme. Les couleurs d'un thème ont un nom (<code>"surface"</code>,{" "}
-        <code>"accent"</code>, <code>"discret"</code>, <code>"danger"</code>…). Quatre thèmes : <code>clair</code>,{" "}
+        <code>"accent"</code>, <code>"discret"</code>, <code>"danger"</code>…). Quatre thèmes : <code>clair</code>,{" "}
         <code>sombre</code>, <code>papier</code>, <code>contraste</code>.
       </p>
 
@@ -90,7 +95,7 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
       <p>
         <code>lancer(vue, titre, largeur, hauteur)</code> ouvre une fenêtre. Elle accepte aussi <code>thème</code>,{" "}
         <code>raccourcis</code> (par exemple <code>{`{"ctrl+n": nouveau}`}</code>), <code>rythme</code> et{" "}
-        <code>au_rythme</code>. Pour plusieurs fenêtres : <code>Fenêtre(…)</code> pour chacune, puis{" "}
+        <code>au_rythme</code>. Pour plusieurs fenêtres : <code>Fenêtre(…)</code> pour chacune, puis{" "}
         <code>suivre_fenêtres()</code>.
       </p>
 
@@ -127,7 +132,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
 
       <h2>Longues listes</h2>
       <p>
-        <code>ListeLongue(nombre, ligne, hauteur=40)</code> ne décrit que les lignes visibles : <code>ligne(rang)</code> en
+        <code>ListeLongue(nombre, ligne, hauteur=40)</code> ne décrit que les lignes visibles : <code>ligne(rang)</code> en
         décrit une. Toutes les lignes ont la même hauteur. Au-delà d'environ mille éléments visibles à la fois, une action peut
         saccader.
       </p>
@@ -135,7 +140,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
       <h2>Glisser-déposer</h2>
       <p>
         <code>déplaçable</code> donne le texte remis à qui reçoit l'élément, <code>au_dépôt</code> la fonction appelée, et{" "}
-        <code>dépôt</code> l'endroit où l'on peut lâcher : <code>"dans"</code>, <code>"autour"</code> ou <code>"partout"</code>.
+        <code>dépôt</code> l'endroit où l'on peut lâcher : <code>"dans"</code>, <code>"autour"</code> ou <code>"partout"</code>.
         Prévoyez toujours un autre moyen que la souris.
       </p>
 
@@ -151,7 +156,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
           <code>feron profiler app.fe</code> donne, à la fermeture, le temps de chaque fonction.
         </li>
         <li>
-          <code>feron concevoir vue.fe</code> ouvre un concepteur visuel : on pose les éléments à la souris et il écrit un
+          <code>feron concevoir vue.fe</code> ouvre le <Link href="/docs/concepteur">concepteur visuel</Link> : on pose les éléments à la souris et il écrit un
           programme Feron lisible. Il ne gère pas encore les listes, les conditions ni les couleurs.
         </li>
       </ul>
@@ -163,7 +168,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
       <h2>Accessibilité</h2>
       <p>
         Tout s'emploie au clavier, le focus est visible, et le moteur décrit chaque élément à Windows (rôle, nom, valeur).
-        Aucun lecteur d'écran réel n'a encore été essayé, ni par une personne aveugle : ne présentez pas une application comme
+        Aucun lecteur d'écran réel n'a encore été essayé, ni par une personne aveugle : ne présentez pas une application comme
         accessible.
       </p>
 
@@ -172,7 +177,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
         <li>Pas de fenêtre sous Linux ni macOS, ni dans un navigateur ou sur téléphone.</li>
         <li>Pas d'écriture de droite à gauche, de ligatures, ni de saisie composée (chinois, japonais).</li>
         <li>Pas de toucher, de menus, de plein écran, ni d'images dans la vue.</li>
-        <li>Un long calcul fige la fenêtre : les actions s'exécutent l'une après l'autre.</li>
+        <li>Un long calcul fige la fenêtre : les actions s'exécutent l'une après l'autre.</li>
       </ul>
       <p>
         L'architecture, les mesures et les choix techniques sont dans{" "}

@@ -33,6 +33,8 @@ export const DOCS = [
   { groupe: "Modules et applications", href: "/docs/bibliotheque", titre: "Modules fournis avec Feron" },
   { groupe: "Modules et applications", href: "/docs/fichiers", titre: "Lire et écrire des fichiers" },
   { groupe: "Modules et applications", href: "/docs/feron-ui", titre: "Feron UI, applications graphiques" },
+  { groupe: "Modules et applications", href: "/docs/concepteur", titre: "Dessiner une interface sans coder" },
+  { groupe: "Modules et applications", href: "/docs/metier", titre: "Feron Métier, gestion et COBOL" },
   { groupe: "Bibliothèques Python", href: "/docs/python", titre: "Utiliser une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-exemples", titre: "Choisir une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-echanges", titre: "Échanges et limites" },
