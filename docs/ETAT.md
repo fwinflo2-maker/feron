@@ -22,7 +22,8 @@ chose d'extérieur), **non implémenté**.
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
 | Mémoire, ramasseur de cycles | opérationnel | 0.5.0 | un cercle qui passe par Python attend la fin du programme |
 | Limites de ressources (`--tours`, `--mémoire`) | expérimental | 0.5.0 | ce ne sont pas des barrières du système |
-| Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | fuseaux horaires |
+| Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | |
+| Fuseaux horaires, module `dates` | en développement | | essayer sous Linux et macOS ; navigateur |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | en développement | | HTTPS à essayer sous Linux et macOS ; plusieurs clients à la fois |
 | Tâches sur plusieurs cœurs, module `parallèle` | en développement | | tâches longues qui dialoguent, bibliothèques Python |

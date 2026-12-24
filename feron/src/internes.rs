@@ -86,6 +86,7 @@ noms! {
         EcrireCsv = "données.écrire_csv",
         Horloge = "dates.horloge",
         Secondes = "dates.secondes",
+        EcartFuseau = "dates.écart_du_fuseau",
         Nombre = "hasard.nombre",
         Fraction = "hasard.fraction",
         Graine = "hasard.graine",
@@ -173,6 +174,7 @@ impl Interne {
             | Self::AjouterFichier
             | Self::RemplacerFichier
             | Self::EcrireOctets
+            | Self::EcartFuseau
             | Self::AjouterOctets
             | Self::CopierFichier
             | Self::Renommer

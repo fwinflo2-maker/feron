@@ -15,6 +15,8 @@ L'historique jusqu'à la 0.4.0 est sur le
   [Performances](docs/PERFORMANCES.md).
 - `fichiers.lire_octets`, `écrire_octets` et `ajouter_octets` : le contenu brut d'un
   fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
+- `dates` connaît les fuseaux horaires : `vers_fuseau`, `depuis_fuseau`, `décalage` et
+  `maintenant_dans`. Les règles viennent du système de l'ordinateur.
 
 ## 0.5.0, 24 décembre 2026
 

@@ -30,6 +30,7 @@
 | `bureau.rs`, `ecran/` | Feron UI, expérimental : moteur graphique séparé, compilé avec l'option `bureau` |
 | `reseau.rs` | module `réseau` : HTTP, client et serveur, tout ce qui arrive étant borné |
 | `https.rs`, `https/` | HTTPS, expérimental : paquet séparé, compilé avec l'option `https` |
+| `zoneinfo.rs`, `fuseau.rs` | fuseaux horaires : lecture des fichiers de Linux et macOS ; appel au système, ICU sous Windows |
 | `python/` | pont vers Python (PyO3), un fichier séparé |
 | `wasm/` | le même interpréteur pour le navigateur |
 

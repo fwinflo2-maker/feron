@@ -50,6 +50,7 @@ mod unicode;
 pub mod valeurs;
 pub mod verification;
 pub mod vocabulaire;
+pub mod zoneinfo;
 
 /// Pile à réserver au fil qui appelle l'interpréteur, en octets.
 ///

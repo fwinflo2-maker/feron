@@ -4,6 +4,7 @@
 
 #[cfg(feature = "bureau")]
 mod bureau;
+mod fuseau;
 mod heure;
 #[cfg(feature = "https")]
 mod https;
@@ -106,6 +107,7 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
         entree: Some(Box::new(|| lire_ligne(&mut io::stdin().lock()))),
         racine: racine.map(Path::to_path_buf),
         horloge: horloge(heure::decalage),
+        fuseaux: fuseau::decalage,
         arguments: arguments.iter().map(|a| a.to_string()).collect(),
         bureau: bureau_du_systeme(),
         #[cfg(feature = "https")]

@@ -521,6 +521,84 @@ afficher(motifs.chercher(motifs.échapper("[1+1]"), "x[1+1]").début)
     refuse("importer motifs\nmotifs.tous(\"a\", 3)", "un texte");
 }
 
+/// Les règles viennent du système : les mêmes réponses sont attendues partout.
+/// Seule la commande y a accès, pas `feron::executer`.
+#[test]
+fn les_fuseaux() {
+    let ici = dossier("fuseaux");
+    let donne = |source: &str, attendu: &str| {
+        std::fs::write(ici.join("p.fe"), source).unwrap();
+        assert_eq!(reussit(&ici, &["p.fe"]).trim_end(), attendu);
+    };
+    donne(
+        r#"
+importer dates
+depuis dates importer Moment, décalage, depuis_fuseau, vers_fuseau
+hiver, été = Moment(2026, 1, 15, 12), Moment(2026, 7, 15, 12)
+pour nom dans ["UTC", "Africa/Douala", "Europe/Paris", "Europe/Dublin", "America/New_York", "America/St_Johns", "Asia/Kolkata", "Asia/Kathmandu", "Pacific/Auckland"]:
+    afficher(nom, décalage(nom, hiver), décalage(nom, été))
+# Bien après le dernier changement écrit dans les fichiers du système.
+afficher(décalage("Europe/Paris", Moment(2060, 1, 15)), décalage("Europe/Paris", Moment(2060, 7, 15)))
+# La seconde exacte du changement, à Paris et à New York.
+afficher(vers_fuseau(Moment(2026, 3, 29, 0, 59, 59), "Europe/Paris"), vers_fuseau(Moment(2026, 3, 29, 1), "Europe/Paris"))
+afficher(vers_fuseau(Moment(2026, 11, 1, 5, 59, 59), "America/New_York"), vers_fuseau(Moment(2026, 11, 1, 6), "America/New_York"))
+# Une réunion à Douala, lue à Tokyo.
+réunion = depuis_fuseau(Moment(2026, 12, 24, 15), "Africa/Douala")
+afficher(réunion, vers_fuseau(réunion, "Asia/Tokyo"))
+# Une heure qui passe deux fois, une autre qui n'existe pas.
+double = Moment(2026, 10, 25, 2, 30)
+afficher(depuis_fuseau(double, "Europe/Paris"), depuis_fuseau(double, "Europe/Paris", seconde_fois=vrai))
+essayer:
+    depuis_fuseau(Moment(2026, 3, 29, 2, 30), "Europe/Paris")
+sauf ErreurValeur comme e:
+    afficher(e)
+# Aller et retour, heure par heure, autour des deux changements.
+pour départ dans [Moment(2026, 3, 27), Moment(2026, 10, 23)]:
+    pour n dans intervalle(120):
+        u = départ.plus(heures=n)
+        local = vers_fuseau(u, "Europe/Paris")
+        si u pas dans [depuis_fuseau(local, "Europe/Paris"), depuis_fuseau(local, "Europe/Paris", seconde_fois=vrai)]:
+            afficher("perdu", u)
+écart = dates.maintenant_dans("Africa/Douala") - dates.maintenant_universel()
+afficher(absolu(écart.secondes - 3600) <= 1)
+"#,
+        "\
+UTC 00:00:00 00:00:00
+Africa/Douala 01:00:00 01:00:00
+Europe/Paris 01:00:00 02:00:00
+Europe/Dublin 00:00:00 01:00:00
+America/New_York -05:00:00 -04:00:00
+America/St_Johns -03:30:00 -02:30:00
+Asia/Kolkata 05:30:00 05:30:00
+Asia/Kathmandu 05:45:00 05:45:00
+Pacific/Auckland 13:00:00 12:00:00
+01:00:00 02:00:00
+2026-03-29 01:59:59 2026-03-29 03:00:00
+2026-11-01 01:59:59 2026-11-01 01:00:00
+2026-12-24 14:00:00 2026-12-24 23:00:00
+2026-10-25 00:30:00 2026-10-25 01:30:00
+« 2026-03-29 02:30:00 » n'existe pas dans le fuseau Europe/Paris : l'heure y change
+vrai",
+    );
+    for nom in [
+        "Douala",
+        "Europe/Pari",
+        "../../etc/passwd",
+        "",
+        "GMT+5",
+        "Europe",
+    ] {
+        let programme = format!("importer dates\ndates.maintenant_dans(\"{nom}\")");
+        std::fs::write(ici.join("p.fe"), programme).unwrap();
+        echoue(&ici, &["p.fe"], "est inconnu de cet ordinateur");
+    }
+    // Une tâche sur un autre cœur les connaît aussi.
+    donne(
+        "importer dates, parallèle\nm = dates.Moment(2026, 7, 1)\nafficher(parallèle.appliquer(fonction(n): texte(dates.décalage(n, m)), [\"Europe/Paris\", \"Asia/Tokyo\"], cœurs=2))",
+        "[\"02:00:00\", \"09:00:00\"]",
+    );
+}
+
 #[test]
 fn moments_et_durees() {
     donne(

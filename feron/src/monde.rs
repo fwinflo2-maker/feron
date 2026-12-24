@@ -28,6 +28,10 @@ pub type Clavier = Box<dyn FnMut() -> io::Result<Vec<u8>>>;
 /// Millisecondes depuis 1970, et minutes à ajouter pour obtenir l'heure locale.
 pub type Horloge = Box<dyn Fn() -> (i64, i64)>;
 
+/// Secondes entre l'heure d'un fuseau et l'heure universelle, à un instant
+/// compté depuis 1970. `None` si le système ne connaît pas ce fuseau.
+pub type Fuseaux = fn(&str, i64) -> Option<i64>;
+
 /// Horloge de l'ordinateur ; `decalage` donne les minutes de l'heure locale.
 pub fn horloge(decalage: impl Fn() -> i64 + 'static) -> Horloge {
     Box::new(move || {
@@ -66,6 +70,7 @@ pub struct Contexte {
     /// Accès aux bibliothèques Python.
     pub pont: Option<Rc<dyn Pont>>,
     pub horloge: Horloge,
+    pub fuseaux: Fuseaux,
     /// Refuse les fichiers et Python. Le langage s'y tient ; ce n'est pas une
     /// protection du système d'exploitation.
     pub isole: bool,
@@ -93,6 +98,7 @@ impl Contexte {
             racine: None,
             pont: None,
             horloge: horloge(|| 0),
+            fuseaux: |_, _| None,
             isole: false,
             graine: None,
             arguments: Vec::new(),
@@ -234,6 +240,7 @@ pub struct Monde {
     pub(crate) arguments: Vec<String>,
     pub(crate) bureau: Option<Rc<dyn Bureau>>,
     pub(crate) horloge: Horloge,
+    pub(crate) fuseaux: Fuseaux,
     pub(crate) isole: bool,
     pub(crate) seul: bool,
     pub(crate) protection: Option<&'static dyn Protection>,
@@ -352,6 +359,7 @@ impl Monde {
             isole: contexte.isole,
             seul: contexte.seul,
             protection: contexte.protection,
+            fuseaux: contexte.fuseaux,
             connexions: RefCell::default(),
             ecoutes: RefCell::default(),
             tache,

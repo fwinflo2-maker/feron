@@ -16,6 +16,8 @@ mod pont;
 #[cfg(feature = "bureau")]
 #[path = "../../src/bureau.rs"]
 mod bureau;
+#[path = "../../src/fuseau.rs"]
+mod fuseau;
 #[cfg(feature = "https")]
 #[path = "../../src/https.rs"]
 mod https;
@@ -91,6 +93,7 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
                 lire().unwrap_or(0) / 60
             })
         }),
+        fuseaux: fuseau::decalage,
         arguments: arguments.get(1..).unwrap_or_default().to_vec(),
         #[cfg(feature = "bureau")]
         bureau: Some(Rc::new(bureau::Ecran::default())),

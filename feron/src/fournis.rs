@@ -19,6 +19,7 @@ use crate::operations::faute_exacte;
 use crate::operations::{cle, trop_d_elements, trop_grand};
 use crate::unicode;
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
+use crate::zoneinfo;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufRead, Read, Seek, Write};
 use std::path::{Path, PathBuf};
@@ -400,6 +401,24 @@ impl Evaluateur {
             Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
             Interne::AppliquerATous => self.appliquer_a_tous(premier, second, &mut nommes, e),
             Interne::Coeurs => Ok(Entier(crate::parallele::coeurs() as i64)),
+            Interne::EcartFuseau => {
+                let (nom, instant) = (chaine(f, premier, e)?, entier(f, second, e)?);
+                if cfg!(target_family = "wasm") {
+                    let message = "les fuseaux horaires ne sont pas disponibles dans le navigateur";
+                    return Err(erreur_de_valeur(message, e)
+                        .avec_aide("exécutez ce programme avec Feron installé sur votre ordinateur")
+                        .into());
+                }
+                let ecart = zoneinfo::nom_valide(nom)
+                    .then(|| (self.monde.fuseaux)(nom, instant))
+                    .flatten();
+                ecart.map(Entier).ok_or_else(|| {
+                    let message = format!("le fuseau « {nom} » est inconnu de cet ordinateur");
+                    erreur_de_valeur(message, e)
+                        .avec_aide("écrivez son nom international : « Africa/Douala », « Europe/Paris », « UTC »")
+                        .into()
+                })
+            }
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));

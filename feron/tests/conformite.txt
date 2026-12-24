@@ -652,6 +652,10 @@ afficher(f"{0.256:.1%}", f"{255:x} {255:X} {5:b} {8:o} {3:d} {1500.0:.1e} {'a':s
 >> import_circulaire
 § Ordre de recherche : le dossier du programme
 >> un_module_du_projet_passe_avant les_paquets
+§ Quand on recule les montres, la même heure passe deux fois
+>> les_fuseaux
+§ Les règles viennent du système
+>> les_fuseaux
 § Une tâche travaille sur des copies.
 >> une_tache_ne_modifie_que_sa_copie
 § Le résultat ne dépend pas du nombre de cœurs.

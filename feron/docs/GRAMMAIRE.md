@@ -260,6 +260,26 @@ morceau. `fichiers.écrire_octets` remplace le contenu, `fichiers.ajouter_octets
 élément ne convient pas, le fichier reste intact. Un octet occupe 16 octets en mémoire : lisez un gros
 fichier par morceaux.
 
+### Fuseaux horaires
+
+```feron
+importer dates
+
+réunion = dates.depuis_fuseau(dates.Moment(2026, 12, 24, 15), "Africa/Douala")
+pour chaque ville dans ["Africa/Douala", "Europe/Paris", "Asia/Tokyo"]:
+    afficher(ville, dates.vers_fuseau(réunion, ville))
+```
+
+Un `Moment` ne porte pas de fuseau : gardez vos moments à l'heure universelle, et traduisez-les pour les
+montrer. `depuis_fuseau(local, fuseau)` donne le moment universel d'une heure locale, `vers_fuseau(universel,
+fuseau)` fait l'inverse, `décalage(fuseau, universel)` donne l'écart et `maintenant_dans(fuseau)` l'heure
+qu'il est. Un fuseau s'écrit avec son nom international.
+
+- Quand on recule les montres, la même heure passe deux fois : `depuis_fuseau` choisit la première, ou la
+  seconde avec `seconde_fois=vrai`. Quand on les avance, une heure n'existe pas : `ErreurValeur`.
+- Les règles viennent du système : Windows 10 ou 11, Linux ou macOS à jour. Un fuseau que l'ordinateur ne
+  connaît pas donne `ErreurValeur`. Dans le navigateur, les fuseaux ne sont pas disponibles.
+
 ### Plusieurs calculs à la fois
 
 ```feron
