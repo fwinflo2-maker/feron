@@ -60,6 +60,7 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/modele.rs` | membres déclarés, visibilité, interfaces |
 | `src/bureau.rs`, `ecran/` | Feron UI, expérimental : `cargo build --features bureau` |
 | `src/eval.rs` | exécution des instructions et des expressions |
+| `src/code.rs`, `src/machine.rs` | expérimental : fonctions et boucles traduites en opérations, puis exécutées |
 | `src/erreurs.rs` | ligne, colonne, extrait et aide |
 | `src/repl.rs` | console interactive |
 | `src/objets.rs` | classes, attributs, modules et importations |

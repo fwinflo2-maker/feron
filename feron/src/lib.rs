@@ -10,6 +10,7 @@
 pub mod adaptateur;
 mod annotations;
 pub mod ast;
+pub mod code;
 pub mod commande;
 mod copie;
 mod debogueur;
@@ -25,6 +26,7 @@ pub mod formatage;
 pub mod fournis;
 pub mod internes;
 pub mod lexer;
+mod machine;
 mod modele;
 pub mod monde;
 mod motifs;
