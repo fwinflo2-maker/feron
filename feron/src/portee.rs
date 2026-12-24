@@ -51,6 +51,10 @@ impl Globales {
         self.valeurs[*self.rangs.get(nom)?].as_ref()
     }
 
+    pub fn adresse(&self, nom: &str) -> Option<Adresse> {
+        self.rangs.get(nom).map(|rang| Adresse::Globale(*rang))
+    }
+
     /// Range une valeur et renvoie celle qu'elle remplace.
     pub fn ranger(&mut self, nom: &Rc<str>, valeur: Option<Valeur>) -> Option<Valeur> {
         let rang = self.rang(nom);

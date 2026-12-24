@@ -837,7 +837,12 @@ impl Evaluateur {
     /// Comme [`Evaluateur::ranger`], sauf qu'une variable `toujours` refuse
     /// une autre valeur.
     #[inline]
-    fn donner(&mut self, variable: &Variable, valeur: Valeur, e: Etendue) -> Resultat<()> {
+    pub(crate) fn donner(
+        &mut self,
+        variable: &Variable,
+        valeur: Valeur,
+        e: Etendue,
+    ) -> Resultat<()> {
         let ancienne = self.remplacer(variable, Some(valeur));
         if let Some(Valeur::Formule(_)) = &ancienne {
             self.remplacer(variable, ancienne);

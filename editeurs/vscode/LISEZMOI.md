@@ -34,7 +34,7 @@ Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 
 ## Limites
 
-- Le débogueur calcule des expressions ; il ne change pas les variables.
+- Pendant un arrêt, une variable se change depuis la liste des variables, pas en écrivant `n = 3` dans la console.
 - Le renommage refuse les membres de classe, les noms de modules et tout emploi
   qu'il ne peut pas suivre. Il ne lit pas les fichiers Python.
 - Les fichiers jamais enregistrés ont les couleurs, mais pas les erreurs.

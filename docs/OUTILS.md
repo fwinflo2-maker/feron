@@ -72,11 +72,13 @@ L'extension VS Code s'en sert : F5 sur un programme ouvert suffit.
 
 - Points d'arrêt, avec ou sans condition ; pas à pas, entrer, sortir, pause.
 - Variables de chaque appel, contenu des listes et des objets, expressions surveillées.
+- Changer une variable, un élément ou un attribut depuis la liste des variables. Ce que le programme
+  refuserait est refusé aussi, une variable `toujours` par exemple. `pourquoi` le dit ensuite.
 - Arrêt sur toute erreur, ou seulement sur celles que rien ne rattrape.
 - `pourquoi x`, dans la console de débogage, raconte d'où vient la valeur.
 - Quand le programme tourne, ce qu'on tape dans cette console répond à `demander`.
 
-Limites : le débogueur ne modifie pas les variables ; il suit un seul fil ; dans un appel
+Limites : le débogueur suit un seul fil ; dans un appel
 qui traverse Python, les variables des fonctions qui l'entourent ne se lisent pas.
 
 ## Feron Studio : décision

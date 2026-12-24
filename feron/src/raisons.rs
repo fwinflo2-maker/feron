@@ -99,6 +99,12 @@ pub(crate) struct Histoire {
     omis: usize,
 }
 
+/// Ce que l'éditeur change dans une collection ou un objet.
+pub(crate) enum Membre<'a> {
+    Element(&'a Valeur),
+    Attribut(&'a str),
+}
+
 type Suivie = (Weak<RefCell<Option<Valeur>>>, Rc<Raison>);
 
 /// Raisons des variables et des collections que plusieurs fonctions voient.
@@ -867,6 +873,30 @@ impl Evaluateur {
             }
             s.imposee = Some(Rc::new(raison));
         }
+    }
+
+    /// Une valeur va être changée depuis l'éditeur, comme `ecrit` le montre :
+    /// aucune ligne du programme n'en est la cause.
+    pub(crate) fn imposer_le_debogueur(&mut self, ecrit: String) {
+        if let Some(s) = &mut self.suivi {
+            let ici = Etendue::nouvelle(1, 1, ecrit.chars().count());
+            let mut raison = s.raison(Cause::Calcul, ici, Vec::new());
+            raison.condition = None;
+            raison.source = Rc::new(Source {
+                nom: "débogueur".into(),
+                texte: ecrit,
+            });
+            s.imposee = Some(Rc::new(raison));
+        }
+    }
+
+    /// `objet[rang]`, ou `objet.nom`, vient d'être changé depuis l'éditeur.
+    pub(crate) fn noter_membre_change(&mut self, objet: &Valeur, rang: Membre, ecrit: String) {
+        let cle = match rang {
+            Membre::Element(rang) => element(objet, rang),
+            Membre::Attribut(nom) => Some(format!(".{nom}")),
+        };
+        self.noter_changement(objet, Some((ecrit, cle)), false);
     }
 
     #[inline]

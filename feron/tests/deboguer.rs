@@ -248,7 +248,7 @@ fn points_d_arret_et_pas_a_pas() {
     assert_eq!(e.calculer("total + i", 1), "4");
     assert_eq!(e.calculer("[résultat + k pour k dans [1, 2]]", 0), "[5, 6]");
     assert!(e.calculer("résulta", 0).contains("résulta"));
-    assert!(e.calculer("n = 3", 0).contains("ne change pas"));
+    assert!(e.calculer("n = 3", 0).contains("passez par la liste"));
     // Un calcul ne s'arrête pas aux points qu'il rencontre.
     assert_eq!(e.calculer("double(2)", 0), "4");
     e.points("essai.fe", "");
@@ -331,6 +331,96 @@ c.vider()
     let moi = ouvrir(&mut e, &moi, "soi", "");
     assert!(moi.contains(r#""name":"nom","value":"\"Léa\"""#), "{moi}");
     e.finir();
+}
+
+/// Un changement fait depuis la liste des variables suit les règles du langage.
+#[test]
+fn changer_une_variable() {
+    let programme = "\
+classe Compte:
+    fonction __créer__(soi):
+        soi.solde = 5
+
+fonction total(prix, nombre):
+    remise = 1
+    fonction net():
+        retourner prix * nombre - remise
+    résultat = net()
+    retourner résultat
+
+c = Compte()
+notes = {\"maths\": [12, 15]}
+fixe = (1, 2)
+base = 2
+toujours double = base * 2
+afficher(total(10, base))
+afficher(base, double, notes, c.solde)
+";
+    let mut e = Editeur::ouvrir("changer", &[("essai.fe", programme)]);
+    e.lancer(r#"{"line":9},{"line":18}"#, "", "");
+    e.attendre("stopped");
+    let numero = |dans: &str, nom: &str| {
+        let (_, suite) = dans.split_once(&format!(r#""name":"{nom}""#)).unwrap();
+        let (_, suite) = suite.split_once(r#""variablesReference":"#).unwrap();
+        suite.split([',', '}']).next().unwrap().to_string()
+    };
+    let changer = |e: &mut Editeur, ou: &str, nom: &str, valeur: &str| {
+        let arguments =
+            format!(r#"{{"variablesReference":{ou},"name":"{nom}","value":{valeur:?}}}"#);
+        e.demander("setVariable", &arguments)
+    };
+    // Les numéros de portées sont donnés dans l'ordre : locales, puis programme.
+    let portees = |e: &mut Editeur| {
+        let cadre = e.pile().len();
+        let recu = e.demander("scopes", &format!(r#"{{"frameId":{cadre}}}"#));
+        let numeros = recu.split(r#""variablesReference":"#).skip(1);
+        numeros
+            .map(|s| s.split(',').next().unwrap().to_string())
+            .collect::<Vec<_>>()
+    };
+    let dans = portees(&mut e);
+    // `nombre` est partagée avec la fonction intérieure ; le calcul voit l'appel.
+    let recu = changer(&mut e, &dans[0], "nombre", "nombre + 1");
+    assert!(recu.contains(r#""value":"3""#), "{recu}");
+    let recu = changer(&mut e, &dans[0], "remise", "inconnue");
+    assert!(recu.contains(r#""success":false"#), "{recu}");
+    let recu = changer(&mut e, &dans[0], "résultat", "3");
+    assert!(recu.contains("n'a pas de valeur ici"), "{recu}");
+    assert!(e.calculer("pourquoi nombre", 0).contains("débogueur"));
+    assert_eq!(e.pas("next"), 10);
+    assert_eq!(e.calculer("résultat", 0), "29");
+    // Une variable qui n'appartient qu'à cet appel.
+    let dans = portees(&mut e);
+    let recu = changer(&mut e, &dans[0], "résultat", "résultat * 2");
+    assert!(recu.contains(r#""value":"58""#), "{recu}");
+    assert_eq!(e.pas("continue"), 18);
+    let dans = portees(&mut e);
+    let variables = e.portee(0);
+    let recu = changer(&mut e, &dans[0], "base", "7");
+    assert!(recu.contains(r#""value":"7""#), "{recu}");
+    let recu = changer(&mut e, &dans[0], "double", "1");
+    assert!(recu.contains(r#""success":false"#), "{recu}");
+    let recu = changer(&mut e, &dans[0], "total", "1");
+    assert!(recu.contains("n'a pas de valeur ici"), "{recu}");
+    let objet = numero(&variables, "c");
+    let recu = changer(&mut e, &objet, "solde", "base * 100");
+    assert!(recu.contains(r#""value":"700""#), "{recu}");
+    let notes = numero(&variables, "notes");
+    let contenu = e.demander("variables", &format!(r#"{{"variablesReference":{notes}}}"#));
+    let maths = numero(&contenu, r#"[\"maths\"]"#);
+    let recu = changer(&mut e, &maths, "[1]", "20");
+    assert!(recu.contains(r#""value":"20""#), "{recu}");
+    let recu = changer(&mut e, &maths, "[9]", "20");
+    assert!(recu.contains(r#""success":false"#), "{recu}");
+    let recu = changer(&mut e, &notes, r#"[\"dessin\"]"#, "20");
+    assert!(recu.contains("n'est plus dans"), "{recu}");
+    let fixe = numero(&variables, "fixe");
+    let recu = changer(&mut e, &fixe, "[0]", "9");
+    assert!(recu.contains("ne se modifie pas"), "{recu}");
+    assert!(e.calculer("pourquoi base", 0).contains("débogueur"));
+    assert!(e.finir().contains(r#""exitCode":0"#));
+    assert!(e.affiche.starts_with("58\n7 14 "), "{}", e.affiche);
+    assert!(e.affiche.contains("[12, 20]") && e.affiche.contains("700"));
 }
 
 #[test]
