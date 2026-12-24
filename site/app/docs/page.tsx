@@ -83,6 +83,10 @@ pour élève dans classe_de_sixième:
           Des <Link href="/docs/modules">modules</Link>, pour répartir un programme dans plusieurs fichiers.
         </li>
         <li>
+          Des applications graphiques avec <Link href="/docs/feron-ui">Feron UI</Link>, à partir de la version 0.5.0, sous
+          Windows.
+        </li>
+        <li>
           Les <Link href="/docs/python">bibliothèques Python</Link>, comme NumPy, pandas ou Flask, importées telles
           quelles.
         </li>

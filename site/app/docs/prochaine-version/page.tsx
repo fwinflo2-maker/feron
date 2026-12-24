@@ -5,8 +5,8 @@ import { DEPOT, VERSION } from "@/lib/site";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
-  title: "La version 0.5, en préparation",
-  description: "Un vocabulaire plus français, un modèle objet complet, des nombres exacts et un premier moteur d'interfaces : ce que prépare Feron 0.5.",
+  title: "La version 0.5",
+  description: "Un vocabulaire plus français, un modèle objet complet, des nombres exacts et un premier moteur d'interfaces : ce qu'apporte Feron 0.5.",
 };
 
 const MOTS = [
@@ -30,12 +30,12 @@ function Capture({ nom, largeur, hauteur, alt, legende }: { nom: string; largeur
 export default function ProchaineVersion() {
   return (
     <>
-      <h1>La version 0.5, en préparation</h1>
+      <h1>La version 0.5</h1>
       <p className="chapo">Des mots plus français, de vrais objets, des nombres exacts, et des fenêtres dessinées par Feron lui-même.</p>
       <p className="note">
-        <strong>Cette version ne se télécharge pas encore.</strong> Elle est écrite et testée sur l'ordinateur de son
-        créateur. La version à télécharger, la console et l'atelier de ce site restent en {VERSION} : le code de cette page
-        n'y marche pas. Tout ce qui suit est expérimental et peut changer.
+        <strong>La version 0.5.0 se télécharge sur GitHub, pour Windows et Linux.</strong> Il n'y a pas encore d'archive
+        macOS. La console et l'atelier de ce site restent en {VERSION} : le code de cette page n'y marche pas. Tout ce qui
+        suit est expérimental et peut changer. <a href={`${DEPOT}/releases/tag/v0.5.0`}>Télécharger la 0.5.0</a>.
       </p>
       <p>
         Les fichiers se termineront par <code>.fe</code>. Avec la version à télécharger aujourd'hui, gardez{" "}
@@ -162,6 +162,9 @@ afficher(2 dans a, longueur(a.union([3, 4])))`}</Code>
 
       <h2>Feron UI, un premier moteur d'interfaces</h2>
       <p>
+        <Link href="/docs/feron-ui">Toute la page Feron UI</Link>.
+      </p>
+      <p>
         Un module, <code>écran</code>, dessine des applications complètes. Le moteur est écrit pour Feron, sans Qt, sans
         navigateur et sans bibliothèque extérieure.
       </p>
@@ -236,8 +239,7 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
 
       <h2>Et ensuite</h2>
       <p>
-        La version 0.5 sortira sur <Link href={`${DEPOT}/releases`}>la page des versions</Link>. Sa place dans le projet est
-        dans la <Link href="/docs/feuille-de-route">feuille de route</Link>.
+        La place de cette version dans le projet est dans la <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
     </>
   );

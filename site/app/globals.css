@@ -301,13 +301,14 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 
 /* Documentation */
 .docs { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); padding-block: 48px 96px; }
-.sommaire { position: sticky; top: 106px; align-self: start; }
+.sommaire { position: sticky; top: 106px; align-self: start; max-height: calc(100vh - 126px); overflow-y: auto; }
 .sommaire ul, .sommaire-mobile ul { padding: 0; list-style: none; }
 .sommaire a, .sommaire-mobile a { display: block; padding: 9px 14px; border-radius: 10px; font: 500 15px/1.45 var(--titres); color: var(--texte); text-decoration: none; }
 .sommaire a:hover, .sommaire-mobile a:hover { background: var(--voile); color: var(--marine); }
 .sommaire a[aria-current], .sommaire-mobile a[aria-current] { background: var(--voile); color: var(--bleu); font-weight: 650; }
-.sommaire strong, .sommaire-mobile strong { display: block; padding: 6px 14px; font: 650 14px/1.5 var(--titres); color: var(--marine); }
-.sommaire > ul > li + li, .sommaire-mobile nav > ul > li + li { margin-top: 18px; }
+.sommaire summary, .sommaire-mobile nav summary { padding: 9px 14px; border-radius: 10px; font: 650 14px/1.5 var(--titres); color: var(--marine); cursor: pointer; }
+.sommaire summary:hover, .sommaire-mobile nav summary:hover { background: var(--voile); }
+.sommaire > ul > li + li, .sommaire-mobile nav > ul > li + li { margin-top: 4px; }
 .sommaire-mobile { display: none; }
 .doc { max-width: 780px; }
 .doc > .chapo { margin-top: 16px; font-size: 1.15rem; color: var(--texte); }
