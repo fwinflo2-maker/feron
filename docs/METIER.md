@@ -137,12 +137,49 @@ l'euro) pour un ordinateur IBM français, `cp037`, `cp500`, `cp1140`, `cp1148` a
 une conversion de texte détruit les nombres COMP-3.
 
 - Lu : `PIC` avec `X`, `A`, `9`, `S` et `V` ; `DISPLAY`, `COMP-3`, `COMP`, `COMP-4`, `BINARY` ;
-  `SIGN ... SEPARATE`, `OCCURS` fixe, `FILLER`, groupes. Les niveaux 88 et `VALUE` sont ignorés.
-- Refusé dès la description, avec le mot en cause : `REDEFINES`, `OCCURS ... DEPENDING`, `COMP-1`,
+  `SIGN ... SEPARATE`, `OCCURS` fixe, `REDEFINES`, `FILLER`, groupes. Les niveaux 88 et `VALUE` sont ignorés.
+- Refusé dès la description, avec le mot en cause : `OCCURS ... DEPENDING`, `COMP-1`,
   `COMP-2`, `COMP-5`, `SYNC`, `JUSTIFIED`, niveaux 66 et 77, `PIC` d'édition comme `ZZ9.99`.
+- `REDEFINES` : une même place se lit de plusieurs façons, et la description ne dit pas laquelle est
+  la bonne. Feron la demande avec `vues` ; voir plus bas.
 - Un chiffre abîmé est une erreur qui nomme l'enregistrement, la rubrique et ses octets. Feron ne
   devine pas : une zone numérique remplie d'espaces est refusée aussi.
 - Un nombre binaire (`COMP`) peut dépasser son `PIC`, comme avec l'option `TRUNC(BIN)` : il est lu tel quel.
+
+### Une place lue de plusieurs façons
+
+`vues` nomme la rubrique à lire. Quand la réponse change d'un enregistrement à l'autre, donnez une
+fonction : elle reçoit les rubriques qui ne sont pas partagées et renvoie un nom, ou une liste.
+
+```feron
+importer cobol
+
+fonction selon(opération):
+    renvoyer "CHEQUE" si opération["GENRE"] == "C" sinon "MONTANT"
+
+forme = cobol.Enregistrement("""
+       01  OPERATION.
+           05  GENRE       PIC X.
+           05  CHEQUE      PIC 9(6).
+           05  FILLER REDEFINES CHEQUE.
+               10  MONTANT PIC S9(5)V99 COMP-3.
+""", "latin-1", vues=selon)
+
+afficher(forme.lire([67, 48, 48, 48, 49, 50, 51]))
+afficher(forme.lire([86, 1, 35, 69, 12, 32, 32]))
+```
+
+```text
+{"GENRE": "C", "CHEQUE": 123}
+{"GENRE": "V", "MONTANT": 1234.50}
+```
+
+- Une redéfinition sans nom (`FILLER`) se désigne par une de ses rubriques.
+- Sans `vues`, la description est refusée, avec la liste des choix.
+- Une vue plus courte que la place laisse des octets : ils sont ignorés à la lecture et deviennent
+  des espaces à l'écriture.
+- Dans un groupe répété, le choix vaut pour tous les exemplaires.
+- Refusé : une redéfinition plus longue que la place, ou d'une rubrique `OCCURS`.
 
 ## Garanties, et leurs bornes
 
@@ -187,7 +224,7 @@ de 72 octets et treize zones, soit au moins 14 000 par seconde.
 
 ## Suite
 
-1. Essayer `cobol` sur de vrais fichiers d'ordinateurs IBM ; puis `REDEFINES`, tableaux de taille
+1. Essayer `cobol` sur de vrais fichiers d'ordinateurs IBM ; puis tableaux de taille
    variable et enregistrements de longueur variable, selon ce qu'ils contiennent.
 2. États paginés et piste d'audit, sur une application qui en a besoin.
 3. Des colonnes exactes dans `base`.

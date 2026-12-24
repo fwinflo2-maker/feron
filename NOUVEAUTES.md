@@ -22,7 +22,7 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Éditeur : un renommage change tous les fichiers du dossier, imports compris. Dans le
   doute, rien n'est changé et la raison est donnée.
 - Module `cobol` : lit et écrit les fichiers d'un programme COBOL à partir de sa description
-  (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes. Pas encore essayé sur un
+  (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes, `REDEFINES`. Pas encore essayé sur un
   fichier venu d'un vrai ordinateur IBM. Voir [Feron Métier](docs/METIER.md#module-cobol).
 
 ## 0.5.0, 24 décembre 2026

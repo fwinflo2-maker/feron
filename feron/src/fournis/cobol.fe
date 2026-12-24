@@ -22,6 +22,9 @@ classe Rubrique:
         soi.fois = rien
         soi.enfants = []
         soi.largeur = 0
+        # Avec REDEFINES : le nom de la place reprise, et les autres façons de la lire.
+        soi.redéfinit = rien
+        soi.autres = []
 
     # Sans les répétitions : largeur d'un seul exemplaire.
     fonction mesurer(soi):
@@ -31,7 +34,54 @@ classe Rubrique:
             si non soi.enfants:
                 échouer(ErreurValeur(f"« {soi.nom} » n'a ni PIC ni rubrique à l'intérieur"))
             soi.largeur = somme([enfant.mesurer() pour enfant dans soi.enfants])
+        pour autre dans soi.autres:
+            occupée = autre.mesurer()
+            si occupée > soi.largeur:
+                échouer(ErreurValeur(f"« {autre.appel()} » occupe {occupée} octets et redéfinit « {soi.nom} », qui en a {soi.largeur}"))
         renvoyer soi.largeur * (soi.fois ou 1)
+
+    # Les noms qui désignent cette façon de lire une place : le sien, ou ceux de
+    # ses rubriques si elle s'appelle FILLER.
+    fonction désignations(soi):
+        renvoyer [soi.nom] si soi.nom != "FILLER" sinon soi.noms()
+
+    fonction appel(soi):
+        renvoyer (soi.désignations() ou ["FILLER"])[0]
+
+    # Tous les noms que `vues` peut citer.
+    fonction choix(soi):
+        trouvés = []
+        pour enfant dans soi.enfants:
+            pour façon dans [enfant] + enfant.autres:
+                si enfant.autres:
+                    trouvés += façon.désignations()
+                trouvés += façon.choix()
+        renvoyer trouvés
+
+    # Une copie où chaque place ne se lit que d'une façon, celle que `vues` cite.
+    # Sans `vues`, les places à plusieurs façons sont passées comme un FILLER.
+    fonction choisir(soi, vues, page):
+        copie = Rubrique(soi.niveau, soi.nom)
+        copie.zone, copie.fois, copie.largeur = soi.zone, soi.fois, soi.largeur
+        pour enfant dans soi.enfants:
+            si non enfant.autres:
+                copie.enfants.ajouter(enfant.choisir(vues, page))
+                continuer
+            reste = enfant.largeur
+            si vues n'est pas rien:
+                façons = [enfant] + enfant.autres
+                prises = [f pour f dans façons si [n pour n dans f.désignations() si n dans vues]]
+                si longueur(prises) != 1:
+                    noms = [f.appel() pour f dans façons]
+                    échouer(ErreurValeur(f"une même place se lit de plusieurs façons (REDEFINES) : {', '.joindre(noms)}. Citez-en une seule dans « vues »"))
+                copie.enfants.ajouter(prises[0].choisir(vues, page))
+                reste -= prises[0].largeur * (prises[0].fois ou 1)
+            si reste > 0:
+                vide = Rubrique(enfant.niveau, "FILLER")
+                vide.zone = ("FILLER", "texte", faux, reste, 0, page)
+                vide.largeur = largeur_de_zone(vide.zone)
+                copie.enfants.ajouter(vide)
+        renvoyer copie
 
     # Les noms que l'enregistrement donne à ce niveau. Un groupe FILLER n'a pas de
     # nom : ses rubriques appartiennent au groupe qui le contient.
@@ -197,6 +247,9 @@ fonction rubrique(mots, page):
         nom = mots[i].majuscules()
         i += 1
     r = Rubrique(niveau, nom)
+    si i + 1 < longueur(mots) et mots[i].majuscules() == "REDEFINES":
+        r.redéfinit = mots[i + 1].majuscules()
+        i += 2
     écrite, sorte, séparé = rien, "étendu", rien
 
     fonction mot(rang):
@@ -281,18 +334,26 @@ fonction comprendre(description, page):
             échouer(ErreurValeur(f"« {mère.nom} » a un PIC et ne peut pas contenir « {r.nom} »"))
         si mère.enfants et mère.enfants[0].niveau != niveau:
             échouer(ErreurValeur(f"« {r.nom} » : le niveau {niveau} ne correspond à aucun groupe"))
-        mère.enfants.ajouter(r)
+        si r.redéfinit est rien:
+            mère.enfants.ajouter(r)
+        sinon:
+            # La norme demande que la redéfinition suive la place qu'elle reprend.
+            place = mère.enfants[-1] si mère.enfants sinon rien
+            si place est rien ou r.redéfinit == "FILLER" ou r.redéfinit pas dans [place.nom] + [a.nom pour a dans place.autres]:
+                échouer(ErreurValeur(f"« {r.nom} » REDEFINES {r.redéfinit} : cette rubrique doit être juste avant, au même niveau"))
+            si place.fois n'est pas rien:
+                échouer(ErreurValeur(f"« {r.nom} » REDEFINES {r.redéfinit} : une rubrique OCCURS ne peut pas être redéfinie"))
+            place.autres.ajouter(r)
         chemin.ajouter(r)
     si non racine.enfants:
         échouer(ErreurValeur("la description est vide"))
     # Un seul niveau 01 : c'est l'enregistrement lui-même.
     seule = racine.enfants[0]
-    si longueur(racine.enfants) == 1 et seule.zone est rien et seule.fois est rien:
+    si longueur(racine.enfants) == 1 et seule.zone est rien et seule.fois est rien et non seule.autres:
         racine = seule
     sinon si seule.niveau == 1:
         échouer(ErreurValeur("décrivez un seul enregistrement de niveau 01, avec ses rubriques"))
     racine.mesurer()
-    racine.contrôler()
     renvoyer racine
 
 
@@ -304,15 +365,67 @@ classe Enregistrement:
     `page` est la page de codes du fichier : « cp1147 » ou « cp297 » pour un
     ordinateur IBM français, « cp037 », « cp500 », « cp1140 », « cp1148 »,
     « latin-1 » ou « cp1252 » ailleurs. Demandez-la à qui donne le fichier.
+
+    `vues` sert quand la description contient REDEFINES : la liste des rubriques à
+    lire, une par place partagée. Si le choix change d'un enregistrement à l'autre,
+    donnez une fonction : elle reçoit les autres rubriques et renvoie cette liste.
     """
 
-    constructeur(soi, description: texte, page: texte):
-        soi.racine = comprendre(description, page)
+    constructeur(soi, description: texte, page: texte, vues=rien):
+        soi.entière = comprendre(description, page)
+        soi.largeur = soi.entière.largeur
+        soi.page = page
+        soi.connues = {}
+        si vues est rien ou vues est un texte ou vues est une liste:
+            soi.selon = rien
+            soi.racine = soi.vue(vues ou [])
+        sinon:
+            soi.selon = vues
+            soi.racine = soi.entière.choisir(rien, page)
+            soi.racine.contrôler()
         soi.forme = soi.racine.forme()
-        soi.largeur = soi.racine.largeur
+
+    # La description réduite aux vues citées. Chacune n'est préparée qu'une fois.
+    fonction vue(soi, citées):
+        si citées est un texte:
+            citées = [citées]
+        si non (citées est une liste):
+            échouer(ErreurType(f"« vues » attend un nom ou une liste de noms, pas {type(citées)}"))
+        clé = " ".joindre([nom.majuscules() pour nom dans citées])
+        si clé pas dans soi.connues:
+            noms = [nom.majuscules() pour nom dans citées]
+            possibles = soi.entière.choix()
+            pour nom dans noms:
+                si nom pas dans possibles:
+                    échouer(ErreurValeur(f"« {nom} » ne désigne aucune place partagée par REDEFINES"))
+            racine = soi.entière.choisir(noms, soi.page)
+            racine.contrôler()
+            soi.connues[clé] = racine
+        renvoyer soi.connues[clé]
+
+    # Les enregistrements de ces octets ; `premier` numérote les erreurs.
+    fonction lire_lot(soi, octets, premier):
+        lus = lire_enregistrements(octets, soi.forme, premier)
+        si soi.selon est rien:
+            renvoyer lus
+        racines = [soi.vue(soi.selon(communes)) pour communes dans lus]
+        tous = []
+        début = 0
+        # Les voisins qui se lisent de la même façon sont lus ensemble.
+        tant que début < longueur(racines):
+            fin = début + 1
+            tant que fin < longueur(racines) et racines[fin] est racines[début]:
+                fin += 1
+            numéro = premier + début si premier n'est pas rien sinon rien
+            tous += lire_enregistrements(octets[début * soi.largeur:fin * soi.largeur], racines[début].forme(), numéro)
+            début = fin
+        renvoyer tous
 
     fonction places(soi):
-        "Début et fin de chaque rubrique, en octets comptés à partir de 0."
+        """Début et fin de chaque rubrique, en octets comptés à partir de 0.
+
+        Quand `vues` est une fonction, seulement les rubriques toujours lues.
+        """
         places = {}
         soi.racine.placer(places, "", 0)
         renvoyer places
@@ -321,11 +434,13 @@ classe Enregistrement:
         "Un dictionnaire : des textes, des nombres exacts, des groupes et des listes."
         si longueur(octets) != soi.largeur:
             échouer(ErreurValeur(f"{longueur(octets)} octets au lieu de {soi.largeur}"))
-        renvoyer lire_enregistrements(octets, soi.forme, rien)[0]
+        renvoyer soi.lire_lot(octets, rien)[0]
 
     fonction écrire(soi, valeurs):
         "Les octets de ces valeurs. Une rubrique FILLER reçoit des espaces ou des zéros."
-        renvoyer soi.racine.écrire_une(valeurs)
+        si soi.selon est rien:
+            renvoyer soi.racine.écrire_une(valeurs)
+        renvoyer soi.vue(soi.selon(valeurs)).écrire_une(valeurs)
 
     fonction traiter(soi, chemin: texte, action, taille: entier = 500):
         """Donne le fichier à `action` par listes d'enregistrements ; renvoie leur nombre.
@@ -340,7 +455,7 @@ classe Enregistrement:
                 échouer(ErreurValeur(f"« {chemin} » finit au milieu d'un enregistrement de {soi.largeur} octets : la description est-elle la bonne, et le fichier a-t-il été transféré en binaire ?"))
             si nombre == 0:
                 renvoyer lus
-            action(lire_enregistrements(octets, soi.forme, lus + 1), lus + 1)
+            action(soi.lire_lot(octets, lus + 1), lus + 1)
             lus += nombre
 
     fonction lire_fichier(soi, chemin: texte):
