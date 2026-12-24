@@ -1,11 +1,12 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier`, `parallèle`, `réseau` et `écran`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `cobol`, `parallèle`, `réseau` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
 //! celui du module, comme « fichiers.lire ».
 
+use crate::cobol::{Page, Sorte, Zone};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, Evaluateur, Resultat};
 use crate::exact::{Arrondi, Exact};
@@ -23,10 +24,11 @@ use crate::zoneinfo;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufRead, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 15] = [
+const MODULES: [(&str, &str); 16] = [
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -39,6 +41,7 @@ const MODULES: [(&str, &str); 15] = [
     ("programme", include_str!("fournis/vide.fe")),
     ("motifs", include_str!("fournis/motifs.fe")),
     ("métier", include_str!("fournis/métier.fe")),
+    ("cobol", include_str!("fournis/cobol.fe")),
     ("parallèle", include_str!("fournis/parallèle.fe")),
     ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
@@ -159,6 +162,63 @@ fn lire_exact(f: Interne, v: &Valeur, e: Etendue) -> Result<Exact, Erreur> {
         Valeur::Exact(x) => Ok(**x),
         _ => Err(attendu(f.nom(), "un entier ou un exact", v, e)),
     }
+}
+
+/// Une zone de `cobol.fe` : (nom, sorte, signée, taille, décimales, page).
+fn zone_cobol(f: Interne, v: &Valeur, e: Etendue) -> Result<(Rc<String>, Zone), Erreur> {
+    let refus = || attendu(f.nom(), "une zone possible", v, e);
+    let Valeur::Tuple(parties) = v else {
+        return Err(refus());
+    };
+    let [Texte(nom), Texte(sorte), Booleen(signe), Entier(taille), Entier(decimales), Texte(page)] =
+        &parties.0[..]
+    else {
+        return Err(refus());
+    };
+    let Some(page) = Page::lire(page) else {
+        let connues = Page::NOMS.map(|(nom, _)| nom).join(", ");
+        let message = format!("la page de codes « {page} » est inconnue");
+        return Err(erreur_de_valeur(message, e).avec_aide(format!("choisissez parmi {connues}")));
+    };
+    let zone = Zone {
+        sorte: Zone::SORTES
+            .iter()
+            .find(|(nom, _)| **nom == **sorte)
+            .map(|(_, s)| *s)
+            .ok_or_else(refus)?,
+        signe: *signe,
+        taille: usize::try_from(*taille).map_err(|_| refus())?,
+        decimales: u8::try_from(*decimales).map_err(|_| refus())?,
+        page,
+    };
+    if !zone.possible() {
+        let message = format!("« {nom} » a une taille que Feron ne sait pas lire : {taille}");
+        return Err(erreur_de_valeur(message, e));
+    }
+    Ok((nom.clone(), zone))
+}
+
+/// Les octets d'une zone, à partir de `debut`, pris dans une grande liste.
+fn octets_de_zone(
+    f: Interne,
+    v: &Valeur,
+    debut: i64,
+    zone: &Zone,
+    e: Etendue,
+) -> Result<Vec<u8>, Erreur> {
+    let Valeur::Liste(liste) = v else {
+        return Err(attendu(f.nom(), "une liste d'octets", v, e));
+    };
+    let liste = liste.0.borrow();
+    let debut = usize::try_from(debut).unwrap_or(usize::MAX);
+    let morceau = liste
+        .get(debut..debut.saturating_add(zone.largeur()))
+        .ok_or_else(|| erreur_de_valeur("l'enregistrement est trop court", e))?;
+    let octet = |v: &Valeur| match v {
+        Entier(n @ 0..=255) => Ok(*n as u8),
+        _ => Err(attendu(f.nom(), "des entiers de 0 à 255", v, e)),
+    };
+    morceau.iter().map(octet).collect()
 }
 
 /// `lire_lot(chemin, position, combien)` : au plus `combien` lignes à partir
@@ -498,6 +558,37 @@ impl Evaluateur {
                 let x = lire_exact(f, premier, e)?;
                 let mesures = [x.chiffres() as i64, i64::from(x.decimales())];
                 Ok(Valeur::tuple(mesures.map(Entier).to_vec()))
+            }
+            Interne::VerifierZone => {
+                let (_, zone) = zone_cobol(f, premier, e)?;
+                Ok(Entier(zone.largeur() as i64))
+            }
+            Interne::LireZone => {
+                let (nom, zone) = zone_cobol(f, &arguments[2], e)?;
+                let octets = octets_de_zone(f, premier, entier(f, second, e)?, &zone, e)?;
+                let lu = match zone.sorte {
+                    Sorte::Texte => zone.lire_texte(&octets).map(Valeur::texte),
+                    _ => zone.lire_nombre(&octets).map(Valeur::exact),
+                };
+                lu.map_err(|cause| erreur_de_valeur(format!("« {nom} » : {cause}"), e).into())
+            }
+            Interne::EcrireZone => {
+                let (nom, zone) = zone_cobol(f, second, e)?;
+                let octets = match (zone.sorte, premier) {
+                    (Sorte::Texte, Texte(t)) => zone.ecrire_texte(t),
+                    (Sorte::Texte, v) => Err(format!("un texte est attendu, pas {}", v.nom_type())),
+                    (_, Entier(n)) => zone.ecrire_nombre(Exact::from(*n)),
+                    (_, Valeur::Exact(x)) => zone.ecrire_nombre(**x),
+                    (_, v) => Err(format!(
+                        "un entier ou un exact est attendu, pas {}",
+                        v.nom_type()
+                    )),
+                };
+                let octets =
+                    octets.map_err(|cause| erreur_de_valeur(format!("« {nom} » : {cause}"), e))?;
+                Ok(Valeur::liste(
+                    octets.into_iter().map(|o| Entier(o.into())).collect(),
+                ))
             }
             Interne::Pgcd => {
                 let mut a = entier(f, premier, e)?.unsigned_abs();

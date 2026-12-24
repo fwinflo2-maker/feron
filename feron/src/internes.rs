@@ -118,6 +118,9 @@ noms! {
         AjouterOctets = "fichiers.ajouter_octets",
         DiviserExact = "métier.diviser",
         Mesurer = "métier.mesurer",
+        VerifierZone = "cobol.largeur_de_zone",
+        LireZone = "cobol.lire_zone",
+        EcrireZone = "cobol.écrire_zone",
         AppliquerATous = "parallèle.appliquer",
         Coeurs = "parallèle.nombre_de_cœurs",
         Echanger = "réseau.échanger",
@@ -175,6 +178,7 @@ impl Interne {
             | Self::RemplacerFichier
             | Self::EcrireOctets
             | Self::EcartFuseau
+            | Self::EcrireZone
             | Self::AjouterOctets
             | Self::CopierFichier
             | Self::Renommer
@@ -195,7 +199,7 @@ impl Interne {
             Self::Intervalle | Self::LireOctets => (1, 3),
             Self::Arrondir => (1, 3),
             Self::DiviserExact => (3, 4),
-            Self::LireLot => (3, 3),
+            Self::LireLot | Self::LireZone => (3, 3),
             Self::Recevoir => (3, 3),
             Self::Repondre => (4, 4),
             Self::OuvrirPort => (2, 2),

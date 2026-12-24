@@ -1,0 +1,386 @@
+# Fichiers écrits par des programmes COBOL. La description d'un enregistrement est
+# celle du programme COBOL (« copybook »), copiée telle quelle. `largeur_de_zone`,
+# `lire_zone` et `écrire_zone` sont écrites en Rust.
+#
+# Ce que ce module ne sait pas lire est refusé quand la description est lue, avec
+# le mot en cause : une place mal comptée fausserait tout ce qui suit.
+importer fichiers
+
+
+CONDENSÉ = ("COMP-3", "COMPUTATIONAL-3", "PACKED-DECIMAL")
+BINAIRE = ("COMP", "COMPUTATIONAL", "COMP-4", "COMPUTATIONAL-4", "BINARY")
+DÉBUTS = ("PIC", "PICTURE", "USAGE", "DISPLAY", "OCCURS", "INDEXED", "ASCENDING", "DESCENDING", "VALUE", "VALUES", "SIGN", "REDEFINES") + CONDENSÉ + BINAIRE
+
+
+classe Rubrique:
+    "Une ligne de la description : une zone, ou un groupe de rubriques."
+
+    constructeur(soi, niveau, nom):
+        soi.niveau = niveau
+        soi.nom = nom
+        soi.zone = rien
+        soi.fois = rien
+        soi.enfants = []
+        soi.largeur = 0
+
+    # Sans les répétitions : largeur d'un seul exemplaire.
+    fonction mesurer(soi):
+        si soi.zone n'est pas rien:
+            soi.largeur = largeur_de_zone(soi.zone)
+        sinon:
+            si non soi.enfants:
+                échouer(ErreurValeur(f"« {soi.nom} » n'a ni PIC ni rubrique à l'intérieur"))
+            soi.largeur = somme([enfant.mesurer() pour enfant dans soi.enfants])
+        renvoyer soi.largeur * (soi.fois ou 1)
+
+    # Les noms que l'enregistrement donne à ce niveau. Un groupe FILLER n'a pas de
+    # nom : ses rubriques appartiennent au groupe qui le contient.
+    fonction noms(soi):
+        trouvés = []
+        pour enfant dans soi.enfants:
+            si enfant.nom != "FILLER":
+                trouvés.ajouter(enfant.nom)
+            sinon si enfant.zone est rien:
+                trouvés += enfant.noms()
+        renvoyer trouvés
+
+    fonction contrôler(soi):
+        noms = soi.noms()
+        pour nom dans noms:
+            si noms.compter(nom) > 1:
+                échouer(ErreurValeur(f"deux rubriques de « {soi.nom} » s'appellent « {nom} »"))
+        pour enfant dans soi.enfants:
+            si enfant.nom == "FILLER" et enfant.fois n'est pas rien et enfant.noms():
+                échouer(ErreurValeur("un groupe répété sans nom contient des rubriques nommées : donnez-lui un nom"))
+            si enfant.zone est rien:
+                enfant.contrôler()
+
+    # Une seule valeur, prise à cette place.
+    fonction lire_une(soi, octets, place):
+        si soi.zone n'est pas rien:
+            renvoyer lire_zone(octets, place, soi.zone)
+        valeurs = {}
+        soi.lire_dans(valeurs, octets, place)
+        renvoyer valeurs
+
+    fonction lire_dans(soi, valeurs, octets, place):
+        pour enfant dans soi.enfants:
+            si enfant.nom == "FILLER":
+                si enfant.zone est rien et enfant.fois est rien:
+                    enfant.lire_dans(valeurs, octets, place)
+                place += enfant.largeur * (enfant.fois ou 1)
+            sinon si enfant.fois est rien:
+                valeurs[enfant.nom] = enfant.lire_une(octets, place)
+                place += enfant.largeur
+            sinon:
+                lues = []
+                pour _ dans intervalle(enfant.fois):
+                    lues.ajouter(enfant.lire_une(octets, place))
+                    place += enfant.largeur
+                valeurs[enfant.nom] = lues
+
+    fonction écrire_une(soi, valeur):
+        si soi.zone n'est pas rien:
+            renvoyer écrire_zone(valeur, soi.zone)
+        si non (valeur est un dictionnaire):
+            échouer(ErreurType(f"« {soi.nom} » attend un dictionnaire, pas {type(valeur)}"))
+        noms = soi.noms()
+        pour nom dans valeur:
+            si nom pas dans noms:
+                échouer(ErreurValeur(f"« {soi.nom} » n'a pas de rubrique « {nom} »"))
+        pour nom dans noms:
+            si nom pas dans valeur:
+                échouer(ErreurValeur(f"il manque la rubrique « {nom} »"))
+        renvoyer soi.écrire_enfants(valeur)
+
+    # `valeurs` est vide pour ce qui n'a pas de nom : des espaces et des zéros.
+    fonction écrire_enfants(soi, valeurs):
+        octets = []
+        pour enfant dans soi.enfants:
+            si enfant.nom == "FILLER":
+                pour _ dans intervalle(enfant.fois ou 1):
+                    si enfant.zone est rien:
+                        octets += enfant.écrire_enfants(valeurs)
+                    sinon:
+                        octets += écrire_zone("" si enfant.zone[1] == "texte" sinon 0, enfant.zone)
+            sinon si enfant.fois est rien:
+                octets += enfant.écrire_une(valeurs[enfant.nom])
+            sinon:
+                si longueur(valeurs[enfant.nom]) != enfant.fois:
+                    échouer(ErreurValeur(f"« {enfant.nom} » se répète {enfant.fois} fois, pas {longueur(valeurs[enfant.nom])}"))
+                pour valeur dans valeurs[enfant.nom]:
+                    octets += enfant.écrire_une(valeur)
+        renvoyer octets
+
+    fonction placer(soi, places, avant, début):
+        pour enfant dans soi.enfants:
+            si enfant.nom != "FILLER":
+                nom = avant + enfant.nom
+                places[nom] = (début, début + enfant.largeur * (enfant.fois ou 1))
+                enfant.placer(places, nom + ".", début)
+            sinon:
+                enfant.placer(places, avant, début)
+            début += enfant.largeur * (enfant.fois ou 1)
+
+
+# --- Lire la description ---------------------------------------------------
+
+# Les phrases d'un copybook, chacune en liste de mots. Une phrase finit par un
+# point suivi d'un blanc ; un texte entre guillemets est un seul mot.
+fonction phrases(description):
+    écrit = ""
+    pour ligne dans description.remplacer("\t", " ").séparer("\n"):
+        # Colonnes d'une carte perforée : six pour un numéro, une pour un signe,
+        # et rien après la soixante-douzième.
+        numéro, signe = ligne[:6], ligne[6:7]
+        si longueur(numéro) == 6 et (numéro.nettoyer() == "" ou est_nombre(numéro)):
+            si signe dans ("*", "/"):
+                continuer
+            si signe == "-":
+                échouer(ErreurValeur(f"une ligne qui continue la précédente n'est pas lue : « {ligne.nettoyer()} »"))
+            si signe == " " ou est_nombre(numéro):
+                ligne = ligne[7:72]
+        si non ligne.nettoyer().commence_par("*"):
+            écrit += ligne.séparer("*>")[0] + " \n"
+    trouvées, mots, mot, ouvert = [], [], "", ""
+    pour i, c dans énumérer(écrit):
+        si ouvert:
+            mot += c
+            si c == ouvert:
+                ouvert = ""
+        sinon si c dans ("'", '"'):
+            mot += c
+            ouvert = c
+        sinon si c dans (" ", "\n") ou c dans (",", ";", ".") et écrit[i + 1] dans (" ", "\n"):
+            si mot:
+                mots.ajouter(mot)
+                mot = ""
+            si c == "." et mots:
+                trouvées.ajouter(mots)
+                mots = []
+        sinon:
+            mot += c
+    si ouvert:
+        échouer(ErreurValeur("un guillemet n'est pas fermé dans la description"))
+    si mots:
+        échouer(ErreurValeur(f"il manque un point après « {' '.joindre(mots)} »"))
+    renvoyer trouvées
+
+
+fonction est_nombre(écrit):
+    renvoyer écrit != "" et non [c pour c dans écrit si c pas dans "0123456789"]
+
+
+# « S9(7)V99 » devient (« nombre », signé, 9 chiffres, 2 décimales).
+fonction image(nom, écrite):
+    refus = ErreurValeur(f"« {nom} » : PIC {écrite} n'est pas lu ; seuls X, A, 9, S et V le sont")
+    signes = ""
+    reste = écrite.majuscules()
+    tant que reste:
+        c, reste = reste[0], reste[1:]
+        fois = 1
+        si reste.commence_par("("):
+            si ")" pas dans reste:
+                échouer(refus)
+            fin = reste.position(")")
+            si non est_nombre(reste[1:fin]) ou fin > 8:
+                échouer(refus)
+            fois, reste = entier(reste[1:fin]), reste[fin + 1:]
+        si c pas dans "XA9SV" ou fois == 0 ou c dans "SV" et (fois > 1 ou c dans signes):
+            échouer(refus)
+        si c == "S" et signes:
+            échouer(refus)
+        # Compter les places suffit : écrire un million de fois « X » serait inutile.
+        signes += c * minimum(fois, 1000)
+        si fois > 1000:
+            si signes != c * 1000 ou reste ou c == "9":
+                échouer(refus)
+            renvoyer ("texte", faux, fois, 0)
+    si "X" dans signes ou "A" dans signes:
+        si "S" dans signes ou "V" dans signes:
+            échouer(refus)
+        renvoyer ("texte", faux, longueur(signes), 0)
+    signé = signes.commence_par("S")
+    morceaux = (signes[1:] si signé sinon signes).séparer("V")
+    chiffres = longueur("".joindre(morceaux))
+    si chiffres == 0:
+        échouer(refus)
+    renvoyer ("nombre", signé, chiffres, longueur(morceaux[1]) si longueur(morceaux) == 2 sinon 0)
+
+
+fonction rubrique(mots, page):
+    niveau = entier(mots[0])
+    i = 1
+    nom = "FILLER"
+    si i < longueur(mots) et mots[i].majuscules() pas dans DÉBUTS:
+        nom = mots[i].majuscules()
+        i += 1
+    r = Rubrique(niveau, nom)
+    écrite, sorte, séparé = rien, "étendu", rien
+
+    fonction mot(rang):
+        renvoyer mots[rang].majuscules() si rang < longueur(mots) sinon ""
+
+    tant que i < longueur(mots):
+        m = mot(i)
+        i += 1
+        si m dans ("PIC", "PICTURE"):
+            si mot(i) == "IS":
+                i += 1
+            écrite = mot(i)
+            i += 1
+        sinon si m dans ("USAGE", "IS", "DISPLAY"):
+            continuer
+        sinon si m dans CONDENSÉ:
+            sorte = "condensé"
+        sinon si m dans BINAIRE:
+            sorte = "binaire"
+        sinon si m == "OCCURS":
+            si non est_nombre(mot(i)) ou mot(i + 1) == "TO" ou entier(mot(i)) == 0:
+                échouer(ErreurValeur(f"« {nom} » : seul OCCURS suivi d'un nombre fixe est lu"))
+            r.fois = entier(mot(i))
+            i += 1
+            si mot(i) == "TIMES":
+                i += 1
+        sinon si m dans ("INDEXED", "ASCENDING", "DESCENDING"):
+            tant que i < longueur(mots) et mot(i) pas dans DÉBUTS:
+                i += 1
+        sinon si m dans ("VALUE", "VALUES"):
+            tant que mot(i) dans ("IS", "ALL"):
+                i += 1
+            i += 1
+        sinon si m == "SIGN":
+            si mot(i) == "IS":
+                i += 1
+            sens = mot(i)
+            i += 1
+            si mot(i) == "SEPARATE":
+                séparé = {"LEADING": "signe avant", "TRAILING": "signe après"}.obtenir(sens)
+                i += 1
+                si mot(i) == "CHARACTER":
+                    i += 1
+            si séparé est rien et sens != "TRAILING":
+                échouer(ErreurValeur(f"« {nom} » : SIGN {sens} n'est lu qu'avec SEPARATE"))
+        sinon:
+            échouer(ErreurValeur(f"« {nom} » : {m} n'est pas pris en charge"))
+    si écrite est rien:
+        si sorte != "étendu" ou séparé n'est pas rien:
+            échouer(ErreurValeur(f"« {nom} » : écrivez USAGE et SIGN sur chaque rubrique, pas sur le groupe"))
+        renvoyer r
+    genre, signé, taille, décimales = image(nom, écrite)
+    si genre == "texte":
+        si sorte != "étendu" ou séparé n'est pas rien:
+            échouer(ErreurValeur(f"« {nom} » est un texte et ne peut pas être un nombre {séparé ou sorte}"))
+        sorte = "texte"
+    si séparé n'est pas rien:
+        si sorte != "étendu" ou non signé:
+            échouer(ErreurValeur(f"« {nom} » : SIGN demande un nombre DISPLAY dont le PIC commence par S"))
+        sorte = séparé
+    r.zone = (nom, sorte, signé, taille, décimales, page)
+    renvoyer r
+
+
+fonction comprendre(description, page):
+    racine = Rubrique(0, "l'enregistrement")
+    chemin = [racine]
+    pour mots dans phrases(description):
+        si non est_nombre(mots[0]):
+            échouer(ErreurValeur(f"un niveau est attendu devant « {' '.joindre(mots)} »"))
+        niveau = entier(mots[0])
+        # Un niveau 88 nomme une valeur possible : il n'occupe pas de place.
+        si niveau == 88:
+            continuer
+        si niveau == 0 ou niveau > 49:
+            échouer(ErreurValeur(f"le niveau {niveau} n'est pas pris en charge"))
+        r = rubrique(mots, page)
+        tant que chemin[-1].niveau >= niveau:
+            chemin.retirer()
+        mère = chemin[-1]
+        si mère.zone n'est pas rien:
+            échouer(ErreurValeur(f"« {mère.nom} » a un PIC et ne peut pas contenir « {r.nom} »"))
+        si mère.enfants et mère.enfants[0].niveau != niveau:
+            échouer(ErreurValeur(f"« {r.nom} » : le niveau {niveau} ne correspond à aucun groupe"))
+        mère.enfants.ajouter(r)
+        chemin.ajouter(r)
+    si non racine.enfants:
+        échouer(ErreurValeur("la description est vide"))
+    # Un seul niveau 01 : c'est l'enregistrement lui-même.
+    seule = racine.enfants[0]
+    si longueur(racine.enfants) == 1 et seule.zone est rien et seule.fois est rien:
+        racine = seule
+    sinon si seule.niveau == 1:
+        échouer(ErreurValeur("décrivez un seul enregistrement de niveau 01, avec ses rubriques"))
+    racine.mesurer()
+    racine.contrôler()
+    renvoyer racine
+
+
+# --- Enregistrements -------------------------------------------------------
+
+classe Enregistrement:
+    """La forme d'un enregistrement, tirée d'une description COBOL.
+
+    `page` est la page de codes du fichier : « cp1147 » ou « cp297 » pour un
+    ordinateur IBM français, « cp037 », « cp500 », « cp1140 », « cp1148 »,
+    « latin-1 » ou « cp1252 » ailleurs. Demandez-la à qui donne le fichier.
+    """
+
+    constructeur(soi, description: texte, page: texte):
+        soi.racine = comprendre(description, page)
+        soi.largeur = soi.racine.largeur
+
+    fonction places(soi):
+        "Début et fin de chaque rubrique, en octets comptés à partir de 0."
+        places = {}
+        soi.racine.placer(places, "", 0)
+        renvoyer places
+
+    fonction lire(soi, octets):
+        "Un dictionnaire : des textes, des nombres exacts, des groupes et des listes."
+        si longueur(octets) != soi.largeur:
+            échouer(ErreurValeur(f"{longueur(octets)} octets au lieu de {soi.largeur}"))
+        renvoyer soi.racine.lire_une(octets, 0)
+
+    fonction écrire(soi, valeurs):
+        "Les octets de ces valeurs. Une rubrique FILLER reçoit des espaces ou des zéros."
+        renvoyer soi.racine.écrire_une(valeurs)
+
+    fonction traiter(soi, chemin: texte, action, taille: entier = 500):
+        """Donne le fichier à `action` par listes d'enregistrements ; renvoie leur nombre.
+
+        `action(enregistrements, premier)` reçoit aussi le numéro du premier.
+        """
+        lus = 0
+        tant que vrai:
+            octets = fichiers.lire_octets(chemin, lus * soi.largeur, taille * soi.largeur)
+            nombre = longueur(octets) // soi.largeur
+            si longueur(octets) % soi.largeur != 0:
+                échouer(ErreurValeur(f"« {chemin} » finit au milieu d'un enregistrement de {soi.largeur} octets : la description est-elle la bonne, et le fichier a-t-il été transféré en binaire ?"))
+            si nombre == 0:
+                renvoyer lus
+            lot = []
+            pour rang dans intervalle(nombre):
+                essayer:
+                    lot.ajouter(soi.racine.lire_une(octets, rang * soi.largeur))
+                rattraper ErreurValeur comme e:
+                    échouer(ErreurValeur(f"enregistrement {lus + rang + 1} : {e}"))
+            action(lot, lus + 1)
+            lus += nombre
+
+    fonction lire_fichier(soi, chemin: texte):
+        "Tous les enregistrements. Pour un gros fichier, employez `traiter`."
+        tous = []
+
+        fonction garder(lot, premier):
+            pour valeurs dans lot:
+                tous.ajouter(valeurs)
+
+        soi.traiter(chemin, garder)
+        renvoyer tous
+
+    fonction écrire_fichier(soi, chemin: texte, enregistrements):
+        "Remplace le fichier. Rien n'est écrit si un enregistrement ne convient pas."
+        octets = []
+        pour valeurs dans enregistrements:
+            octets += soi.écrire(valeurs)
+        fichiers.écrire_octets(chemin, octets)

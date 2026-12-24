@@ -53,7 +53,8 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
 | Fuseaux horaires | en développement | `tests/fournis.rs`, `src/zoneinfo.rs` | branche | navigateur | |
-| Fichiers en octets | en développement | `tests/fournis.rs` | branche | l'employer sur de vrais formats | |
+| Fichiers en octets | en développement | `tests/fournis.rs` | branche | | |
+| Fichiers COBOL | en développement | `src/cobol.rs`, `tests/cobol.rs` | branche | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
