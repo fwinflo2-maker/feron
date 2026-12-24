@@ -105,9 +105,10 @@ export const GENERATIONS: Generation[] = [
     developpement: [
       { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS n'est essayé que sous Windows" },
       { texte: "La lecture et l'écriture de fichiers en octets, par morceaux si besoin" },
+      { texte: "Les fuseaux horaires, avec les règles du système de l'ordinateur" },
     ],
     avenir: [
-      { texte: "Les fuseaux horaires" },
+      { texte: "Des essais du réseau et des fuseaux sur de vrais Mac" },
     ],
     difficultes: "Une adresse en https demande du chiffrement, et le noyau de Feron n'a aucune dépendance. HTTPS vit donc dans un paquet séparé, qui emploie le chiffrement du système.",
     criteres: [
@@ -137,9 +138,9 @@ export const GENERATIONS: Generation[] = [
     ],
     developpement: [
       { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python" },
+      { texte: "Un code intermédiaire, plus compact que l'arbre parcouru aujourd'hui, pour les fonctions et les boucles" },
     ],
     avenir: [
-      { texte: "Un code intermédiaire, plus compact que l'arbre parcouru aujourd'hui. Un prototype est mesuré ; il reste à décider de le garder" },
       { texte: "Des tâches qui dialoguent entre elles. Aujourd'hui, Python orchestre les fonctions asynchrones" },
     ],
     difficultes: "Le moteur partage ses valeurs sur un seul fil : une tâche reçoit donc une copie, ce qui a un prix pour les grandes listes. Un code intermédiaire doit donner exactement les mêmes résultats que l'arbre, erreurs comprises.",
@@ -172,6 +173,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Sept applications, dont une de gestion avec des fenêtres, qui servent d'exemples et d'essais", version: "0.5.0" },
     ],
     developpement: [
+      { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments" },
       { texte: "Une extension VS Code qui s'en sert. Il reste à l'essayer dans un vrai VS Code" },
     ],
     avenir: [
