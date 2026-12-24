@@ -128,7 +128,6 @@ fn fini(f: Interne, d: f64, e: Etendue) -> Resultat<Valeur> {
     Err(Erreur::nouvelle(Genre::Calcul, message, e).into())
 }
 
-/// Lit un fichier de texte, sans la marque que Windows place parfois au début.
 /// Écrit tout le texte à côté, puis prend la place du fichier : une coupure
 /// laisse l'ancien contenu ou le nouveau, jamais un mélange.
 pub(crate) fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
@@ -213,6 +212,7 @@ fn lire_lot(f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
     Ok(Valeur::tuple(vec![Valeur::liste(lignes), suite]))
 }
 
+/// Lit un fichier de texte, sans la marque que Windows place parfois au début.
 fn lire_texte(chemin: &str, e: Etendue) -> Resultat<String> {
     let illisible = |cause: &io::Error| refus("de lire", chemin, cause, e);
     if Path::new(chemin).is_dir() {
@@ -274,6 +274,9 @@ impl Evaluateur {
             }
             if f == Interne::LireLot {
                 return lire_lot(f, arguments, e);
+            }
+            if f == Interne::LireOctets {
+                return self.lire_octets(f, arguments, e);
             }
             if f == Interne::DossierCourant {
                 let ici = std::env::current_dir()
@@ -603,6 +606,18 @@ impl Evaluateur {
                     ouvert.and_then(|mut x| x.write_all(contenu.as_bytes())),
                 )
             }
+            Interne::EcrireOctets | Interne::AjouterOctets => {
+                // Tout est vérifié avant d'ouvrir : une faute ne vide pas le fichier.
+                let octets = self.octets(f, second, e)?;
+                let ajouter = f == Interne::AjouterOctets;
+                let ouvert = std::fs::OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .append(ajouter)
+                    .truncate(!ajouter)
+                    .open(chemin);
+                fait("d'écrire", ouvert.and_then(|mut x| x.write_all(&octets)))
+            }
             Interne::Existe => Ok(Booleen(chemin.exists())),
             Interne::EstRaccourci => Ok(Booleen(chemin.is_symlink())),
             // Secondes depuis 1970, en temps universel.
@@ -656,6 +671,72 @@ impl Evaluateur {
             }
             _ => Ok(Rien),
         }
+    }
+
+    /// `lire_octets(chemin, position, combien)` : une liste d'entiers de 0 à 255.
+    /// Une position après la fin donne une liste vide, comme à la fin d'une lecture
+    /// par morceaux.
+    fn lire_octets(&mut self, f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
+        let chemin = chaine(f, &arguments[0], e)?;
+        let position = arguments.get(1).map_or(Ok(0), |v| entier(f, v, e))?;
+        let combien = match arguments.get(2) {
+            None | Some(Rien) => None,
+            Some(v) => Some(entier(f, v, e)?),
+        };
+        let (Ok(position), Ok(combien)) = (
+            u64::try_from(position),
+            combien.map(usize::try_from).transpose(),
+        ) else {
+            let message = "lire_octets() attend une position et un nombre d'octets positifs";
+            return Err(erreur_de_valeur(message, e).into());
+        };
+        if Path::new(chemin).is_dir() {
+            return Err(erreur_de_fichier(format!("« {chemin} » est un dossier"), e).into());
+        }
+        let limite = combien.unwrap_or(usize::MAX).min(ELEMENTS_MAX + 1) as u64;
+        let mut octets = Vec::new();
+        std::fs::File::open(chemin)
+            .and_then(|mut x| {
+                x.seek(io::SeekFrom::Start(position))?;
+                x.take(limite).read_to_end(&mut octets)
+            })
+            .map_err(|cause| refus("de lire", chemin, &cause, e))?;
+        if octets.len() > ELEMENTS_MAX {
+            return Err(trop_d_elements(e)
+                .avec_aide("lisez par morceaux : fichiers.lire_octets(chemin, position, combien)")
+                .into());
+        }
+        let mut valeurs = Vec::with_capacity(octets.len());
+        for octet in octets {
+            // Une liste tient seize fois plus de place que le fichier : `--mémoire`
+            // et `--tours` s'appliquent pendant qu'elle se remplit.
+            self.tour(e)?;
+            valeurs.push(Entier(octet.into()));
+        }
+        Ok(Valeur::liste(valeurs))
+    }
+
+    /// Les octets d'une suite d'entiers de 0 à 255.
+    fn octets(&mut self, f: Interne, v: &Valeur, e: Etendue) -> Resultat<Vec<u8>> {
+        if matches!(v, Texte(_)) {
+            let aide = "pour un texte, employez fichiers.écrire(...) ou fichiers.ajouter(...)";
+            return Err(attendu(f.nom(), "une liste d'octets", v, e)
+                .avec_aide(aide)
+                .into());
+        }
+        let elements = self.elements(v, f.nom(), e)?;
+        let mut octets = Vec::with_capacity(elements.len());
+        for (rang, x) in elements.iter().enumerate() {
+            let Entier(n @ 0..=255) = x else {
+                let message = format!(
+                    "{}() attend des entiers de 0 à 255 ; l'élément {rang} ne convient pas",
+                    f.nom()
+                );
+                return Err(erreur_de_valeur(message, e).into());
+            };
+            octets.push(*n as u8);
+        }
+        Ok(octets)
     }
 
     /// Nombre suivant de la suite SplitMix64.

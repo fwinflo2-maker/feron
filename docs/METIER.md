@@ -16,7 +16,7 @@ Tout ce qui suit marche avec Feron seul, sans Python ni compilateur COBOL.
 | Lecture par lots, reprise après arrêt | expérimental | reprise au lot interrompu |
 | Tri de fichiers plus grands que la mémoire, ruptures | expérimental | ordre, stabilité, fichiers provisoires effacés |
 | Données avec règles | prototype | `fiche`, voir [Langue](LANGUE.md) |
-| Fichiers indexés ou relatifs, COMP-3, EBCDIC, *copybooks* | non implémenté | Feron n'a pas encore de type « octets » |
+| Fichiers indexés ou relatifs, COMP-3, EBCDIC, *copybooks* | non implémenté | `fichiers.lire_octets` donne le contenu brut, en développement ; le décodage reste à écrire |
 | États imprimables, totaux de pages | non implémenté | |
 | Piste d'audit, règles versionnées | non implémenté | |
 | SQLite, PostgreSQL, MariaDB natifs | non implémenté | SQLite passe par `base` et Python |
@@ -137,6 +137,6 @@ programme Python découpe le texte sans rien vérifier. À améliorer en premier
 
 ## Suite
 
-1. Un type « octets », puis COMP-3, EBCDIC et les *copybooks*, chacun avec des fichiers réels.
+1. COMP-3, EBCDIC et les *copybooks*, à partir de `fichiers.lire_octets`, chacun avec des fichiers réels.
 2. États paginés et piste d'audit, sur une application qui en a besoin.
 3. Des colonnes exactes dans `base`.

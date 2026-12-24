@@ -3,6 +3,16 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## En développement, pas encore publié
+
+- Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
+  tâche travaille sur une copie de ses données et n'emploie pas Python.
+- Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
+  serveur, sans Python. HTTPS n'est essayé que sous Windows. Voir la
+  [proposition](docs/propositions/FER-0002-reseau.md).
+- `fichiers.lire_octets`, `écrire_octets` et `ajouter_octets` : le contenu brut d'un
+  fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
+
 ## 0.5.0, 24 décembre 2026
 
 ### Extension `.fe`

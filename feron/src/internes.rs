@@ -112,6 +112,9 @@ noms! {
         Reperer = "motifs.repérer",
         Moteur = "écran.moteur",
         LireLot = "fichiers.lire_lot",
+        LireOctets = "fichiers.lire_octets",
+        EcrireOctets = "fichiers.écrire_octets",
+        AjouterOctets = "fichiers.ajouter_octets",
         DiviserExact = "métier.diviser",
         Mesurer = "métier.mesurer",
         AppliquerATous = "parallèle.appliquer",
@@ -169,6 +172,8 @@ impl Interne {
             | Self::EcrireFichier
             | Self::AjouterFichier
             | Self::RemplacerFichier
+            | Self::EcrireOctets
+            | Self::AjouterOctets
             | Self::CopierFichier
             | Self::Renommer
             | Self::Nombre
@@ -185,7 +190,7 @@ impl Interne {
             Self::Variable => (1, 2),
             Self::Reperer => (5, 5),
             Self::Logarithme => (1, 2),
-            Self::Intervalle => (1, 3),
+            Self::Intervalle | Self::LireOctets => (1, 3),
             Self::Arrondir => (1, 3),
             Self::DiviserExact => (3, 4),
             Self::LireLot => (3, 3),

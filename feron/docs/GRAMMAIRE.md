@@ -254,6 +254,12 @@ Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `h
 `chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` et `réseau` signalent une erreur.
 
+`fichiers.lire` attend un texte en UTF-8. Pour tout autre fichier, `fichiers.lire_octets(chemin)` donne
+une liste d'entiers de 0 à 255 ; une position et un nombre d'octets, facultatifs, en choisissent un
+morceau. `fichiers.écrire_octets` remplace le contenu, `fichiers.ajouter_octets` écrit à la suite ; si un
+élément ne convient pas, le fichier reste intact. Un octet occupe 16 octets en mémoire : lisez un gros
+fichier par morceaux.
+
 ### Plusieurs calculs à la fois
 
 ```feron

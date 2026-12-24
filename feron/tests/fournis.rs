@@ -271,6 +271,92 @@ fichiers.lire("a.txt")
     assert!(erreur.contains("essai.fe, ligne 22"), "{erreur}");
 }
 
+/// Tous les octets possibles, dont ceux qui ne forment pas un texte.
+#[test]
+fn les_octets() {
+    let ici = dossier("octets");
+    let programme = r#"
+importer fichiers
+fonction essai(action):
+    essayer:
+        action()
+    sauf Erreur comme e:
+        afficher(e)
+tous = liste(intervalle(256))
+fichiers.écrire_octets("a", tous)
+fichiers.ajouter_octets("a", (13, 10, 0))
+afficher(fichiers.taille("a"), fichiers.lire_octets("a") == tous + [13, 10, 0])
+afficher(fichiers.lire_octets("a", 254), fichiers.lire_octets("a", 1, 2), fichiers.lire_octets("a", 5, 0))
+afficher(fichiers.lire_octets("a", 259), fichiers.lire_octets("a", 9999999, 4))
+# Par morceaux, rien ne se perd ni ne se répète.
+position, morceaux = 0, []
+tant que vrai:
+    morceau = fichiers.lire_octets("a", position, 100)
+    si non morceau:
+        arrêter
+    position += longueur(morceau)
+    morceaux.ajouter(longueur(morceau))
+afficher(morceaux)
+essai(fonction(): fichiers.écrire_octets("a", [1, 256]))
+essai(fonction(): fichiers.écrire_octets("a", [-1]))
+essai(fonction(): fichiers.ajouter_octets("a", [1, 2.0]))
+essai(fonction(): fichiers.ajouter_octets("a", [vrai]))
+essai(fonction(): fichiers.écrire_octets("a", "abc"))
+essai(fonction(): fichiers.écrire_octets("a", 3))
+afficher(fichiers.taille("a"))
+essai(fonction(): fichiers.lire_octets("a", -1))
+essai(fonction(): fichiers.lire_octets("a", 0, -1))
+essai(fonction(): fichiers.lire_octets("absent"))
+essai(fonction(): fichiers.lire_octets("."))
+fichiers.écrire_octets("a", [])
+afficher(fichiers.taille("a"), fichiers.lire_octets("a"))
+fichiers.écrire("t", "é")
+afficher(fichiers.lire_octets("t"))
+"#;
+    fs::write(ici.join("essai.fe"), programme).unwrap();
+    let sortie = feron(&ici, &["essai.fe"]);
+    assert_eq!(lue(&sortie.stderr), "");
+    let refus = "() attend des entiers de 0 à 255 ; l'élément";
+    let (ecrire, ajouter) = ("fichiers.écrire_octets", "fichiers.ajouter_octets");
+    let attendu = [
+        "259 vrai".to_string(),
+        "[254, 255, 13, 10, 0] [1, 2] []".into(),
+        "[] []".into(),
+        "[100, 100, 59]".into(),
+        format!("{ecrire}{refus} 1 ne convient pas"),
+        format!("{ecrire}{refus} 0 ne convient pas"),
+        format!("{ajouter}{refus} 1 ne convient pas"),
+        format!("{ajouter}{refus} 0 ne convient pas"),
+    ];
+    let lignes = lue(&sortie.stdout);
+    let lignes: Vec<&str> = lignes.lines().collect();
+    assert_eq!(lignes[..8], attendu);
+    assert!(lignes[8].contains("une liste d'octets"), "{}", lignes[8]);
+    // Aucune de ces fautes n'a touché le fichier.
+    assert_eq!(lignes[10], "259");
+    assert!(lignes[13].contains("il n'existe pas"), "{}", lignes[13]);
+    assert!(lignes[14].contains("dossier"), "{}", lignes[14]);
+    assert_eq!(lignes[15..], ["0 []", "[195, 169]"]);
+    // Un programme isolé ne lit ni n'écrit d'octets.
+    fs::write(
+        ici.join("isole.fe"),
+        "importer fichiers\nfichiers.lire_octets(\"a\")\n",
+    )
+    .unwrap();
+    let sortie = feron(&ici, &["--isolé", "isole.fe"]);
+    let erreur = lue(&sortie.stderr);
+    assert!(erreur.contains("fichiers.lire_octets()"), "{erreur}");
+    // Une liste d'octets prend plus de place que le fichier : la borne compte.
+    fs::write(ici.join("gros"), vec![0; 2_000_000]).unwrap();
+    let programme = "importer fichiers\nl = fichiers.lire_octets(\"gros\")\n";
+    fs::write(ici.join("borne.fe"), programme).unwrap();
+    assert!(feron(&ici, &["--mémoire", "64", "borne.fe"])
+        .status
+        .success());
+    let erreur = lue(&feron(&ici, &["--mémoire", "16", "borne.fe"]).stderr);
+    assert!(erreur.contains("plus de 16 Mio"), "{erreur}");
+}
+
 #[test]
 fn un_module_du_projet_passe_avant() {
     let ici = dossier("priorite");
