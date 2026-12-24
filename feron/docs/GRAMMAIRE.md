@@ -251,7 +251,7 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `cobol` ([fichiers COBOL](../../docs/METIER.md#module-cobol), en développement), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` et `réseau` signalent une erreur.
 
 `fichiers.lire` attend un texte en UTF-8. Pour tout autre fichier, `fichiers.lire_octets(chemin)` donne
