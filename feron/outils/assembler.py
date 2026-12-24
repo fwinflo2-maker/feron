@@ -13,6 +13,7 @@ import glob
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -43,9 +44,17 @@ def compiler(cible, rapide):
         commande.append("--release")
     if cible:
         commande += ["--target", cible]
+    options = ["https"]
+    if (cible or machine()).endswith("windows-gnu") and not (shutil.which("as") and shutil.which("dlltool")):
+        # Les fabrications publiées emploient les outils de Microsoft, qui n'en
+        # ont pas besoin.
+        print("HTTPS laissé de côté : `as` et `dlltool`, de MinGW, sont introuvables", file=sys.stderr)
+        options.remove("https")
     if "windows" in (cible or cible_locale()):
         # Feron UI, expérimental, n'ouvre de fenêtre que sous Windows.
-        commande += ["--features", "feron/bureau,feron-python/bureau"]
+        options.append("bureau")
+    if options:
+        commande += ["--features", ",".join(f"{p}/{o}" for p in ("feron", "feron-python") for o in options)]
     environnement = {**os.environ, "PYO3_BUILD_EXTENSION_MODULE": "1"}
     if cible and "msvc" in cible:
         # Rien d'autre à installer sur l'ordinateur qui recevra la commande.
@@ -64,6 +73,31 @@ def compiler(cible, rapide):
     return trouves["commande"], trouves["pont"]
 
 
+def licences(cible):
+    """Textes des licences des paquets compris dans les deux fichiers."""
+    commande = ["cargo", "metadata", "--locked", "--format-version", "1", "--features", "feron/https,feron-python/https"]
+    commande += ["--filter-platform", cible or machine()]
+    sortie = subprocess.run(commande, cwd=RACINE, stdout=subprocess.PIPE, check=True).stdout
+    donnees = json.loads(sortie)
+    liens = {n["id"]: n["deps"] for n in donnees["resolve"]["nodes"]}
+    paquets = {p["id"]: p for p in donnees["packages"]}
+    a_voir = [i for i, p in paquets.items() if p["name"] in ("feron", "feron-python") and not p["source"]]
+    compris = set()
+    while a_voir:
+        paquet = a_voir.pop()
+        if paquet not in compris:
+            compris.add(paquet)
+            # Ce qui sert seulement à construire ou à essayer n'est pas livré.
+            a_voir += [d["pkg"] for d in liens[paquet] if any(k["kind"] is None for k in d["dep_kinds"])]
+    parties = ["Feron comprend ces paquets, écrits par d'autres. Merci à leurs auteurs.\n"]
+    for paquet in sorted((paquets[i] for i in compris if paquets[i]["source"]), key=lambda p: p["name"]):
+        dossier = Path(paquet["manifest_path"]).parent
+        textes = sorted(f for f in dossier.iterdir() if re.match("(licen[cs]e|copying|notice)", f.name, re.I) and f.is_file())
+        parties.append(f"\n==== {paquet['name']} {paquet['version']} ({paquet['license']}) ====\n")
+        parties += [f.read_text(encoding="utf-8", errors="replace").strip() + "\n" for f in textes]
+    return "\n".join(parties)
+
+
 def reunir(commande, pont, dossier):
     dossier.mkdir(parents=True, exist_ok=True)
     nom = "_feron.pyd" if pont.suffix == ".dll" else "_feron.abi3.so"
@@ -71,10 +105,13 @@ def reunir(commande, pont, dossier):
     shutil.copy2(pont, dossier / nom)
 
 
-def cible_locale():
+def machine():
     sortie = subprocess.run(["rustc", "-vV"], stdout=subprocess.PIPE, text=True, check=True).stdout
-    cible = next(l.split()[1] for l in sortie.splitlines() if l.startswith("host:"))
-    return cible.replace("windows-gnu", "windows-msvc")
+    return next(l.split()[1] for l in sortie.splitlines() if l.startswith("host:"))
+
+
+def cible_locale():
+    return machine().replace("windows-gnu", "windows-msvc")
 
 
 def telecharger_python(cible):
@@ -129,6 +166,7 @@ def main():
     commande, pont = compiler(choix.cible, choix.rapide)
     dossier = RACINE / "target" / "feron"
     reunir(commande, pont, dossier)
+    (dossier / "LICENCES.txt").write_text(licences(choix.cible), encoding="utf-8", newline="\n")
     if choix.avec_python:
         fournir_python(choix.cible or cible_locale(), dossier, choix.visual_cpp)
     print(dossier)

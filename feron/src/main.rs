@@ -5,6 +5,8 @@
 #[cfg(feature = "bureau")]
 mod bureau;
 mod heure;
+#[cfg(feature = "https")]
+mod https;
 mod memoire;
 mod paquets;
 mod projet;
@@ -106,6 +108,8 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
         horloge: horloge(heure::decalage),
         arguments: arguments.iter().map(|a| a.to_string()).collect(),
         bureau: bureau_du_systeme(),
+        #[cfg(feature = "https")]
+        protection: Some(&https::Https),
         ..Contexte::nouveau(sortie)
     }
 }

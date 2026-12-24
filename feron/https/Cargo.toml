@@ -1,0 +1,23 @@
+[package]
+name = "feron-https"
+version = "0.1.0"
+edition = "2021"
+description = "HTTPS pour le module `réseau` de Feron, expérimental."
+authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
+license = "MIT"
+publish = false
+
+[lib]
+name = "https"
+path = "src/lib.rs"
+
+# Le chiffrement ne s'écrit pas soi-même. Sous Windows, c'est celui du système :
+# ses mises à jour profitent à Feron.
+[target.'cfg(windows)'.dependencies]
+schannel = "0.1.31"
+
+# Ailleurs, une bibliothèque relue par des spécialistes, avec les certificats
+# auxquels le système fait confiance.
+[target.'cfg(unix)'.dependencies]
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = "0.8"

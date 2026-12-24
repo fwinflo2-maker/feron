@@ -49,7 +49,7 @@ impl Flux for TcpStream {
 /// Protège une connexion pour HTTPS, et vérifie que le certificat est valable
 /// pour cet hôte.
 pub trait Protection: Sync {
-    fn proteger(&self, hote: &str, flux: TcpStream) -> Result<Box<dyn Flux>, String>;
+    fn proteger(&self, hote: &str, flux: TcpStream) -> io::Result<Box<dyn Flux>>;
 }
 
 /// Pourquoi un échange n'a pas eu lieu.
@@ -500,7 +500,7 @@ enum Longueur {
 fn longueur(entetes: &Entetes) -> io::Result<Option<Longueur>> {
     let illisible = || io::Error::other("la longueur du message est illisible");
     if let Some(codage) = entete(entetes, "transfer-encoding") {
-        return match codage.to_ascii_lowercase() == "chunked" {
+        return match codage.eq_ignore_ascii_case("chunked") {
             true => Ok(Some(Longueur::Morceaux)),
             false => Err(io::Error::other(format!("codage inconnu : {codage}"))),
         };
@@ -745,9 +745,9 @@ impl Client<'_> {
                     let regle = flux.set_nodelay(true).and_then(|()| flux.patienter(delai));
                     regle.map_err(|cause| echec(adresse, delai, &cause))?;
                     let flux: Box<dyn Flux> = match (adresse.protegee, self.protection) {
-                        (true, Some(protection)) => {
-                            protection.proteger(hote, flux).map_err(Panne::Reseau)?
-                        }
+                        (true, Some(protection)) => protection
+                            .proteger(hote, flux)
+                            .map_err(|cause| echec(adresse, delai, &cause))?,
                         _ => Box::new(flux),
                     };
                     return Ok(BufReader::new(flux));

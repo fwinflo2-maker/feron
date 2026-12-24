@@ -27,6 +27,8 @@
 | `ramasseur.rs`, `memoire.rs` | valeurs qui se désignent entre elles ; compte des octets pour `--mémoire` |
 | `unicode.rs` | accents composés et décomposés ; tables écrites par `outils/tables_unicode.py` |
 | `bureau.rs`, `ecran/` | Feron UI, expérimental : moteur graphique séparé, compilé avec l'option `bureau` |
+| `reseau.rs` | module `réseau` : HTTP, client et serveur, tout ce qui arrive étant borné |
+| `https.rs`, `https/` | HTTPS, expérimental : paquet séparé, compilé avec l'option `https` |
 | `python/` | pont vers Python (PyO3), un fichier séparé |
 | `wasm/` | le même interpréteur pour le navigateur |
 
@@ -81,5 +83,5 @@ et un jeton à usage unique. Le programme s'arrête aux mêmes endroits que ceux
   commentaire `SAFETY` avec sa raison.
 - Une erreur de l'utilisateur est une `Erreur` située, jamais une panique.
 - Une fonction du monde extérieur passe par `monde.rs`.
-- Le noyau ne dépend pas de `ecran/` : la commande le branche par `monde.rs`.
+- Le noyau ne dépend ni de `ecran/` ni de `https/` : la commande les branche par `monde.rs`.
 - Pas de nouvelle dépendance dans le noyau sans proposition acceptée.

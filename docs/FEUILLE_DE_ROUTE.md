@@ -8,7 +8,7 @@ Cette page garde les preuves et l'ordre du travail.
 | Génération | État | Pourquoi |
 | --- | --- | --- |
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
-| 2. Autonomie | partiellement réalisé | modules courants sans Python ; pas de réseau natif |
+| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau pas encore publié |
 | 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs en développement, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
@@ -50,7 +50,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | branche, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | en recherche | aucun code | | décider du chiffrement | règle « noyau sans dépendance » |
+| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
 | Date avec heure, chemins, ensembles, accents, statistiques | en cours | `tests/fournis.rs` | 0.5.0 | fuseaux horaires | |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
@@ -120,7 +120,7 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 1. Liste des derniers changements incompatibles, puis gel de la syntaxe.
 2. Essai de l'extension et du débogueur dans un vrai VS Code ; renommage dans plusieurs fichiers.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Décision sur le chiffrement, puis réseau sans Python.
+4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 

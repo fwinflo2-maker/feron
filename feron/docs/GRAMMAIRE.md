@@ -251,8 +251,8 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `parallèle` (plusieurs cœurs, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
-navigateur, `fichiers` signale une erreur.
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+navigateur, `fichiers` et `réseau` signalent une erreur.
 
 ### Plusieurs calculs à la fois
 
@@ -281,6 +281,36 @@ nombre de calculs menés de front ; `nombre_de_cœurs()` dit combien l'ordinateu
 - Copier a un prix. Le gain vient quand chaque tâche calcule longtemps, pas quand il y en a beaucoup.
 
 Avec `--enregistrer`, `--rejouer` et dans le navigateur, les tâches passent l'une après l'autre.
+
+### Réseau
+
+```
+importer réseau
+
+villes = réseau.obtenir("https://api.exemple.org/villes", {"pays": "TG"}).vérifier().json()
+réseau.envoyer("https://api.exemple.org/villes", {"nom": "Lomé"}).vérifier()
+réseau.télécharger("https://exemple.org/carte.png", "carte.png")
+```
+
+`demander(méthode, adresse, …)` donne tous les réglages : `paramètres`, `json` ou `corps`, `entêtes`,
+`délai`, `maximum`, `redirections`. Une réponse a `code`, `réussie`, `adresse`, `entêtes` (noms en
+minuscules), `texte()`, `json()` et `vérifier()`, qui signale une erreur si le code est un refus.
+
+- Une machine absente, un délai dépassé ou un certificat refusé donne `ErreurRéseau`, qui est aussi une
+  `ErreurFichier`. Un refus du serveur donne `ErreurRéponse`, après `vérifier()` seulement.
+- `délai` borne chaque étape, pas l'échange entier : un gros fichier a le temps d'arriver s'il avance.
+- Une réponse en mémoire a 16 millions d'octets au plus. `télécharger` garde tout genre de fichier, et ne
+  remplace l'ancien qu'une fois tout reçu.
+- Une redirection de `https` vers `http` est refusée. Un mot de passe ou un cookie placé dans les entêtes
+  ne suit pas une redirection vers un autre serveur.
+- Une demande `POST` n'est jamais envoyée deux fois.
+
+`servir(fonction, port=8000)` répond aux demandes de cet ordinateur, l'une après l'autre. La fonction reçoit
+une demande (`méthode`, `chemin`, `paramètres`, `entêtes`, `contenu`, `json()`) et renvoie un texte, une
+valeur écrite en JSON, une `page(html)` ou un `Envoi(contenu, code, genre, entêtes)`. Il convient à un outil
+ou à un essai, pas à un site public : ni HTTPS, ni plusieurs clients à la fois.
+
+`--isolé` refuse le réseau. `--enregistrer` ne garde pas les réponses : un programme rejoué redemande.
 
 ### Motifs
 
