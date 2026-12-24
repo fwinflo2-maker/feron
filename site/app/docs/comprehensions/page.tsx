@@ -95,7 +95,7 @@ afficher({mot: longueur(mot) pour mot dans ["fer", "feu", "forge"]})`}</Essai>
           Au-delà d'une boucle et d'un filtre, une vraie <Link href="/docs/instructions">boucle pour</Link> se lit
           mieux.
         </li>
-        <li>Il n'y a pas de compréhension d'ensemble : Feron n'a pas ce type.</li>
+        <li>Il n'y a pas de compréhension d'ensemble : donnez une liste à <code>ensembles.en_ensemble</code>.</li>
       </ul>
 
       <h2>Un exemple réaliste : nettoyer une saisie</h2>
@@ -125,7 +125,7 @@ afficher("Les plus chers :", trier(prix, clé=fonction(nom): prix[nom])[-2:])`}<
             code: `notes = [12, 9]
 afficher([n pour n dans notes si n >= 10 sinon 0])`,
             message: `Erreur de syntaxe : « sinon » inattendu après une expression
-  --> programme.feron, ligne 2, colonne 42
+  --> programme.fe, ligne 2, colonne 42
   |
 2 | afficher([n pour n dans notes si n >= 10 sinon 0])
   |                                          ^^^^^
@@ -137,7 +137,7 @@ afficher([n pour n dans notes si n >= 10 sinon 0])`,
             code: `carrés = [n * n pour n dans [1, 2, 3]]
 afficher(n)`,
             message: `Erreur de nom : le nom « n » n'est pas défini
-  --> programme.feron, ligne 2, colonne 10
+  --> programme.fe, ligne 2, colonne 10
   |
 2 | afficher(n)
   |          ^
@@ -148,7 +148,7 @@ afficher(n)`,
             titre: "Donner un pas nul",
             code: `afficher([1, 2, 3][::0])`,
             message: `Erreur de valeur : le pas d'une tranche ne peut pas être 0
-  --> programme.feron, ligne 1, colonne 19
+  --> programme.fe, ligne 1, colonne 19
   |
 1 | afficher([1, 2, 3][::0])
   |                   ^`,

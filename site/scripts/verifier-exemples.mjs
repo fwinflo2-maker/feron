@@ -141,7 +141,7 @@ for (const [i, { nom, code }] of essais.entries()) {
 if (ecrire) writeFileSync(ATTENDUS, JSON.stringify(obtenus, null, 2) + "\n");
 
 // Le nom du fichier change d'un endroit à l'autre ; le reste doit être identique.
-const sansNom = (t) => t.replace(/(--> |dans )[^\s,]+\.feron/g, "$1programme.feron").trimEnd();
+const sansNom = (t) => t.replace(/(--> |dans )[^\s,]+\.fe(ron)?(?![a-z])/g, "$1programme.fe").trimEnd();
 for (const [i, { nom, message }] of fautes.entries()) {
   const { sortie, erreur } = reponses[essais.length + i];
   if (!erreur) signaler(nom, "la page annonce une erreur, le programme n'en donne pas");

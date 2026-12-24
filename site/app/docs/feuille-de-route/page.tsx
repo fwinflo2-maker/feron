@@ -16,6 +16,7 @@ const Marque = ({ de }: { de: Statut }) => (
 );
 
 function Points({ titre, points }: { titre: string; points: Generation["disponible"] }) {
+  if (!points.length) return null;
   return (
     <>
       <h3>{titre}</h3>

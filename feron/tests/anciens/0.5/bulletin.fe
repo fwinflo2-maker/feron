@@ -1,0 +1,35 @@
+# Un bulletin de notes : moyennes, mentions et classement.
+
+fonction moyenne(notes):
+    retourner somme(notes) / longueur(notes)
+
+fonction mention(note):
+    si note >= 16:
+        retourner "très bien"
+    sinon si note >= 14:
+        retourner "bien"
+    sinon si note >= 10:
+        retourner "passable"
+    sinon:
+        retourner "insuffisant"
+
+classe = {
+    "Awa": [15, 18, 17],
+    "Boris": [9, 12, 8.5],
+    "Chantal": [14, 13, 16],
+}
+
+classement = []
+pour nom, notes dans classe.éléments():
+    classement.ajouter((moyenne(notes), nom))
+
+classement.trier()
+classement.inverser()
+
+rang = 1
+pour note, nom dans classement:
+    afficher(rang, nom, arrondir(note, 2), mention(note))
+    rang = rang + 1
+
+meilleure, nom = classement[0]
+afficher("Félicitations", nom, "!")

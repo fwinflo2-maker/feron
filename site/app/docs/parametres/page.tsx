@@ -154,7 +154,7 @@ tableau("Villes", ("Douala", "Littoral", 237), trait="=", largeur=9)`}</Essai>
 
 aire(largeur=3, 4)`,
             message: `Erreur de syntaxe : une valeur sans nom ne peut pas suivre une valeur nommée
-  --> programme.feron, ligne 4, colonne 17
+  --> programme.fe, ligne 4, colonne 17
   |
 4 | aire(largeur=3, 4)
   |                 ^
@@ -166,7 +166,7 @@ aire(largeur=3, 4)`,
             code: `fonction prix(remise=0, montant):
     retourner montant - remise`,
             message: `Erreur de syntaxe : « montant » a besoin d'une valeur par défaut
-  --> programme.feron, ligne 1, colonne 25
+  --> programme.fe, ligne 1, colonne 25
   |
 1 | fonction prix(remise=0, montant):
   |                         ^^^^^^^
@@ -180,7 +180,7 @@ aire(largeur=3, 4)`,
 
 aire(3, largeur=4)`,
             message: `Erreur de type : aire() reçoit deux fois « largeur »
-  --> programme.feron, ligne 4, colonne 1
+  --> programme.fe, ligne 4, colonne 1
   |
 4 | aire(3, largeur=4)
   | ^^^^`,

@@ -133,7 +133,7 @@ afficher(stock)`}</Essai>
 avec nombres comme n:
     afficher(n)`,
             message: `Erreur de type : « avec » ne s'emploie pas avec une liste
-  --> programme.feron, ligne 2, colonne 6
+  --> programme.fe, ligne 2, colonne 6
   |
 2 | avec nombres comme n:
   |      ^^^^^^^

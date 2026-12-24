@@ -159,7 +159,7 @@ pour rang, (ville, montants) dans énumérer(classement, 1):
             code: `fruits = ["mangue", "papaye"]
 afficher(fruits[2])`,
             message: `Erreur d'accès : aucun élément au rang 2
-  --> programme.feron, ligne 2, colonne 16
+  --> programme.fe, ligne 2, colonne 16
   |
 2 | afficher(fruits[2])
   |                ^
@@ -172,7 +172,7 @@ afficher(fruits[2])`,
 notes = notes.trier()
 afficher(notes[0])`,
             message: `Erreur de type : rien n'a pas d'éléments
-  --> programme.feron, ligne 3, colonne 15
+  --> programme.fe, ligne 3, colonne 15
   |
 3 | afficher(notes[0])
   |               ^`,
@@ -183,7 +183,7 @@ afficher(notes[0])`,
             code: `distances = {}
 distances[["Douala", "Yaoundé"]] = 240`,
             message: `Erreur de type : une liste ne peut pas servir de clé
-  --> programme.feron, ligne 2, colonne 11
+  --> programme.fe, ligne 2, colonne 11
   |
 2 | distances[["Douala", "Yaoundé"]] = 240
   |           ^
@@ -194,7 +194,7 @@ distances[["Douala", "Yaoundé"]] = 240`,
             titre: "Répartir le mauvais nombre de valeurs",
             code: `nom, note = ("Awa", 16, "bien")`,
             message: `Erreur de valeur : davantage de valeurs pour 2 variables
-  --> programme.feron, ligne 1, colonne 1
+  --> programme.fe, ligne 1, colonne 1
   |
 1 | nom, note = ("Awa", 16, "bien")
   | ^^^

@@ -79,7 +79,7 @@ python outils/assembler.py`}</Code>
 
       <h2>Exécuter un fichier</h2>
       <p>
-        Un programme Feron est un fichier texte en UTF-8, avec l'extension <code>.feron</code>. N'importe quel éditeur
+        Un programme Feron est un fichier texte en UTF-8, avec l'extension <code>.fe</code> ou <code>.feron</code>. N'importe quel éditeur
         de texte convient, à condition d'indenter avec des espaces.
       </p>
       <Code titre="bonjour.feron">{`# Mon premier programme

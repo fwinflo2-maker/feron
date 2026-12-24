@@ -291,7 +291,7 @@ afficher(compte)`}</Essai>
 
 Chat().miauler()`,
             message: `Erreur de type : miauler() n'attend aucune valeur, 1 reçue
-  --> programme.feron, ligne 5, colonne 8
+  --> programme.fe, ligne 5, colonne 8
   |
 5 | Chat().miauler()
   |        ^^^^^^^`,
@@ -308,7 +308,7 @@ Chat().miauler()`,
 
 Compte(100).lire()`,
             message: `Erreur de nom : le nom « solde » n'est pas défini
-  --> programme.feron, ligne 6, colonne 19
+  --> programme.fe, ligne 6, colonne 19
   |
 6 |         retourner solde
   |                   ^^^^^
@@ -324,7 +324,7 @@ Compte(100).lire()`,
 
 afficher(Compte(100).sold)`,
             message: `Erreur d'attribut : un objet Compte n'a pas d'attribut « sold »
-  --> programme.feron, ligne 5, colonne 22
+  --> programme.fe, ligne 5, colonne 22
   |
 5 | afficher(Compte(100).sold)
   |                      ^^^^

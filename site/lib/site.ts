@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 /**
  * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
@@ -11,30 +11,31 @@ export const VERSION = "0.4.0";
 export const TELECHARGEMENT: string | undefined = `${DEPOT}/releases/latest`;
 
 export const DOCS = [
-  { groupe: "Apprendre", href: "/docs", titre: "Présentation" },
-  { groupe: "Apprendre", href: "/docs/demarrer", titre: "Installer et démarrer" },
-  { groupe: "Apprendre", href: "/docs/premier-projet", titre: "Un premier vrai projet" },
-  { groupe: "Apprendre", href: "/docs/depuis-python", titre: "Venir de Python" },
-  { groupe: "Apprendre", href: "/docs/faq", titre: "Questions fréquentes" },
-  { groupe: "Langage", href: "/docs/expressions", titre: "Valeurs et opérateurs" },
-  { groupe: "Langage", href: "/docs/textes", titre: "Textes et formats" },
-  { groupe: "Langage", href: "/docs/instructions", titre: "Variables, choix et boucles" },
-  { groupe: "Langage", href: "/docs/collections", titre: "Listes et dictionnaires" },
-  { groupe: "Langage", href: "/docs/comprehensions", titre: "Tranches et compréhensions" },
-  { groupe: "Langage", href: "/docs/fonctions", titre: "Fonctions" },
-  { groupe: "Langage", href: "/docs/parametres", titre: "Paramètres et arguments" },
-  { groupe: "Langage", href: "/docs/classes", titre: "Classes et objets" },
-  { groupe: "Langage", href: "/docs/decorateurs", titre: "Décorateurs" },
-  { groupe: "Langage", href: "/docs/exceptions", titre: "Gérer les erreurs" },
-  { groupe: "Langage", href: "/docs/avec", titre: "Le bloc avec" },
-  { groupe: "Langage", href: "/docs/modules", titre: "Modules et paquets" },
-  { groupe: "Langage", href: "/docs/bibliotheque", titre: "Modules fournis avec Feron" },
-  { groupe: "Langage", href: "/docs/pourquoi", titre: "Expliquer, suivre, annuler" },
+  { groupe: "Démarrer", href: "/docs", titre: "Présentation" },
+  { groupe: "Démarrer", href: "/docs/demarrer", titre: "Installer et démarrer" },
+  { groupe: "Démarrer", href: "/docs/premier-projet", titre: "Un premier vrai projet" },
+  { groupe: "Démarrer", href: "/docs/depuis-python", titre: "Venir de Python" },
+  { groupe: "Démarrer", href: "/docs/faq", titre: "Questions fréquentes" },
+  { groupe: "Les bases du langage", href: "/docs/expressions", titre: "Valeurs et opérateurs" },
+  { groupe: "Les bases du langage", href: "/docs/textes", titre: "Textes et formats" },
+  { groupe: "Les bases du langage", href: "/docs/instructions", titre: "Variables, choix et boucles" },
+  { groupe: "Les bases du langage", href: "/docs/collections", titre: "Listes et dictionnaires" },
+  { groupe: "Les bases du langage", href: "/docs/comprehensions", titre: "Tranches et compréhensions" },
+  { groupe: "Les bases du langage", href: "/docs/fonctions", titre: "Fonctions" },
+  { groupe: "Les bases du langage", href: "/docs/parametres", titre: "Paramètres et arguments" },
+  { groupe: "Langage avancé", href: "/docs/classes", titre: "Classes et objets" },
+  { groupe: "Langage avancé", href: "/docs/decorateurs", titre: "Décorateurs" },
+  { groupe: "Langage avancé", href: "/docs/exceptions", titre: "Gérer les erreurs" },
+  { groupe: "Langage avancé", href: "/docs/avec", titre: "Le bloc avec" },
+  { groupe: "Langage avancé", href: "/docs/modules", titre: "Modules et paquets" },
+  { groupe: "Langage avancé", href: "/docs/pourquoi", titre: "Expliquer, suivre, annuler" },
+  { groupe: "Langage avancé", href: "/docs/asynchrone", titre: "Programmes asynchrones" },
+  { groupe: "Modules et applications", href: "/docs/bibliotheque", titre: "Modules fournis avec Feron" },
+  { groupe: "Modules et applications", href: "/docs/fichiers", titre: "Lire et écrire des fichiers" },
+  { groupe: "Modules et applications", href: "/docs/feron-ui", titre: "Feron UI, applications graphiques" },
   { groupe: "Bibliothèques Python", href: "/docs/python", titre: "Utiliser une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-exemples", titre: "Choisir une bibliothèque" },
   { groupe: "Bibliothèques Python", href: "/docs/python-echanges", titre: "Échanges et limites" },
-  { groupe: "Bibliothèques Python", href: "/docs/fichiers", titre: "Lire et écrire des fichiers" },
-  { groupe: "Bibliothèques Python", href: "/docs/asynchrone", titre: "Programmes asynchrones" },
   { groupe: "Projets et outils", href: "/docs/projets", titre: "Créer un projet" },
   { groupe: "Projets et outils", href: "/docs/paquets", titre: "Partager un paquet Feron" },
   { groupe: "Projets et outils", href: "/docs/commandes", titre: "La commande feron" },
@@ -55,7 +56,7 @@ export const DOCS = [
   { groupe: "Le projet Feron", href: "/docs/vision", titre: "Vision" },
   { groupe: "Le projet Feron", href: "/docs/mesures", titre: "Mesures" },
   { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
-  { groupe: "Le projet Feron", href: "/docs/prochaine-version", titre: "La version 0.5, en préparation" },
+  { groupe: "Le projet Feron", href: "/docs/version-0-5", titre: "La version 0.5 en détail" },
   { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
 
@@ -65,12 +66,12 @@ const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
 
 /** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 19 },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 26 },
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 20 },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 27 },
   { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, poids: 24, version: VERSION_MAC },
   { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${MAC}`, nom: `feron-${VERSION_MAC}-macos-x64.tar.gz`, poids: 23, version: VERSION_MAC },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 32 },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 28 },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 33 },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 29 },
 ].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}` }));
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */

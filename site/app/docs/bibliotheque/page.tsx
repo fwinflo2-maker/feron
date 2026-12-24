@@ -6,7 +6,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Modules fournis avec Feron",
-  description: "Fichiers, JSON, CSV, dates, hasard et maths : les modules de Feron, qui fonctionnent sans Python.",
+  description: "Fichiers, JSON, CSV, dates, ensembles, hasard et maths : les modules de Feron, qui fonctionnent sans Python.",
 };
 
 const TITRES = ["Écriture", "Effet"];
@@ -28,6 +28,7 @@ const DATES = [
   ["`date.plus_mois(1)`", "Le 31 janvier donne le dernier jour de février"],
   ["`date.en_lettres()`, `date.en_chiffres()`", "« mardi 22 décembre 2026 », « 22/12/2026 »"],
   ["`date.année`, `date.mois`, `date.jour`, `date.jour_semaine`", "Donne une partie de la date"],
+  ["`maintenant()`, `lire_moment(\"2026-12-23 22:30\")`", "Donne une date avec son heure, sans fuseau horaire"],
   ["`secondes()`", "Sert à mesurer une durée"],
 ];
 
@@ -52,7 +53,7 @@ export default function Bibliotheque() {
   return (
     <>
       <h1>Modules fournis avec Feron</h1>
-      <p className="chapo">Cinq modules en français, compris dans Feron. Ils fonctionnent sans Python.</p>
+      <p className="chapo">Des modules en français, compris dans Feron. Ils fonctionnent sans Python.</p>
 
       <h2>dates</h2>
       <Essai>{`importer dates
@@ -119,6 +120,34 @@ pour article dans fichiers.lignes("courses.txt"):
         Les textes sont en UTF-8. Pour une image ou un très grand fichier, employez{" "}
         <Link href="/docs/fichiers">ouvrir</Link>, qui passe par Python.
       </p>
+
+      <h2>chemins, ensembles et textes</h2>
+      <Essai>{`importer chemins, ensembles, textes
+
+afficher(chemins.joindre("photos", "2026", "mer.jpg"))
+afficher(chemins.extension("photos/mer.jpg"))
+afficher(trier(["zèbre", "école", "facile"], clé=textes.clé_de_tri))
+
+lundi = ensembles.en_ensemble(["Awa", "Boris"])
+mardi = ensembles.en_ensemble(["Boris", "Chloé"])
+afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
+
+      <h2>Les autres modules</h2>
+      <ul>
+        <li>
+          <code>motifs</code> cherche dans un texte avec une expression régulière.
+        </li>
+        <li>
+          <code>programme</code> donne les arguments et les variables d'environnement.
+        </li>
+        <li>
+          <code>attentes</code> sert à écrire des tests, lancés par <code>feron tester</code>.
+        </li>
+        <li>
+          <code>métier</code> et <code>écran</code> sont expérimentaux : voir{" "}
+          <Link href="/docs/version-0-5">la version 0.5 en détail</Link>.
+        </li>
+      </ul>
 
       <h2>Un fichier du même nom</h2>
       <p>

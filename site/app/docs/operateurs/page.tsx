@@ -91,24 +91,12 @@ export default function Operateurs() {
       <Fautes
         liste={[
           {
-            titre: "Écrire « pas dans »",
-            code: `si 4 pas dans [1, 2, 3]:
-    afficher("absent")`,
-            message: `Erreur de syntaxe : « pas » inattendu après une expression
-  --> programme.feron, ligne 1, colonne 6
-  |
-1 | si 4 pas dans [1, 2, 3]:
-  |      ^^^
-  = aide : il manque peut-être un opérateur ou une virgule`,
-            texte: "La négation se place devant : `si non 4 dans [1, 2, 3]:`.",
-          },
-          {
             titre: "Comparer des types différents",
             code: `âge = "18"
 si âge >= 18:
     afficher("majeur")`,
             message: `Erreur de type : « >= » ne compare pas un texte et un entier
-  --> programme.feron, ligne 2, colonne 8
+  --> programme.fe, ligne 2, colonne 8
   |
 2 | si âge >= 18:
   |        ^^`,
@@ -119,7 +107,7 @@ si âge >= 18:
             code: `notes = [12, 9]
 notes = notes + 15`,
             message: `Erreur de type : « + » ne s'applique pas entre une liste et un entier
-  --> programme.feron, ligne 2, colonne 15
+  --> programme.fe, ligne 2, colonne 15
   |
 2 | notes = notes + 15
   |               ^
