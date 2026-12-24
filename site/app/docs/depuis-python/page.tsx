@@ -47,7 +47,7 @@ const DIFFERENCES = [
 const ABSENTS = [
   ["`yield` et les générateurs", "Retournez une liste"],
   ["`global` et `nonlocal`", "Retournez la valeur, ou rangez-la dans un objet"],
-  ["Les ensembles `{1, 2}`", "Un dictionnaire ou une liste ; avec Python, `depuis builtins importer set`"],
+  ["Les ensembles `{1, 2}`", "Le module `ensembles` : `en_ensemble([1, 2])`"],
   ["`match` / `case`", "`si` / `sinon si`, ou un dictionnaire de fonctions"],
   ["`assert`", "`si` puis `échouer`"],
   ["`try` / `else`", "Placez la suite après le bloc `essayer`"],

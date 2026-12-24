@@ -132,7 +132,7 @@ afficher("Reste :", à_rendre)`}</Essai>
 si prix = 150:
     afficher("trouvé")`,
             message: `Erreur de syntaxe : « = » donne une valeur, il ne compare pas
-  --> programme.feron, ligne 2, colonne 9
+  --> programme.fe, ligne 2, colonne 9
   |
 2 | si prix = 150:
   |         ^
@@ -144,7 +144,7 @@ si prix = 150:
             code: `prix = 2,5
 afficher(prix * 2 + 1)`,
             message: `Erreur de type : « + » ne s'applique pas entre un tuple et un entier
-  --> programme.feron, ligne 2, colonne 19
+  --> programme.fe, ligne 2, colonne 19
   |
 2 | afficher(prix * 2 + 1)
   |                   ^`,
@@ -155,7 +155,7 @@ afficher(prix * 2 + 1)`,
             code: `notes = []
 afficher(somme(notes) / longueur(notes))`,
             message: `Erreur de calcul : division par zéro
-  --> programme.feron, ligne 2, colonne 23
+  --> programme.fe, ligne 2, colonne 23
   |
 2 | afficher(somme(notes) / longueur(notes))
   |                       ^`,

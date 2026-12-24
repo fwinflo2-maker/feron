@@ -13,16 +13,52 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
-      <p className="note">
-        La <Link href="/docs/prochaine-version">version 0.5</Link> est en préparation. Elle ne se télécharge pas encore.
+      <h2>Feron 0.5.0, décembre 2026</h2>
+      <p>
+        Des mots plus français, de vrais objets et des outils de développement. La{" "}
+        <Link href="/docs/version-0-5">version 0.5 en détail</Link> montre chaque nouveauté avec un programme.
       </p>
-
-      <h2>Feron 0.4.0, décembre 2026</h2>
-      <p>Feron explique ses résultats, et apporte ses propres modules et paquets. La syntaxe peut encore changer avant la version 1.</p>
-      {VERSION_MAC !== VERSION && (
+{VERSION_MAC !== VERSION && (
         <p className="note">Pour Mac, la version à télécharger est encore la {VERSION_MAC} ; la {VERSION} suivra.</p>
       )}
       <h3>Langage</h3>
+      <ul>
+        <li>
+          Un vocabulaire revu : <code>renvoyer</code>, <code>rattraper</code>, <code>x est un Livre</code>. Les anciens mots
+          marchent toujours.
+        </li>
+        <li>
+          Attributs déclarés, visibilité vérifiée, interfaces, et <code>fiche</code> pour décrire des données.
+        </li>
+        <li>
+          Des nombres <code>exact</code>, et le module <code>métier</code> pour l'argent et les traitements par lots.
+        </li>
+        <li>
+          Les modules <code>chemins</code>, <code>ensembles</code>, <code>motifs</code>, <code>programme</code> et{" "}
+          <code>textes</code>, et l'heure dans <code>dates</code>.
+        </li>
+        <li>Les objets qui se désignent entre eux sont libérés pendant l'exécution.</li>
+      </ul>
+      <h3>Outils</h3>
+      <ul>
+        <li>
+          <code>feron formater</code>, <code>feron tester</code>, <code>feron profiler</code> et{" "}
+          <code>feron diagnostic</code>.
+        </li>
+        <li>
+          Un serveur de langage et un débogueur, pour les éditeurs.
+        </li>
+        <li>Feron UI, un prototype de moteur d'interfaces, sous Windows.</li>
+      </ul>
+      <h3>À savoir</h3>
+      <p>
+        Un programme qui crée énormément d'objets peut demander 20 à 30 % de temps en plus : c'est le prix de la mémoire
+        libérée.
+      </p>
+
+      <h2>Feron 0.4.0, décembre 2026</h2>
+      <p>Feron explique ses résultats, et apporte ses propres modules et paquets.</p>
+<h3>Langage</h3>
       <ul>
         <li>
           <Link href="/docs/pourquoi">Trois instructions</Link> : <code>pourquoi</code> explique une valeur,{" "}

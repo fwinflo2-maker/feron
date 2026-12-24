@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
-import { DEPOT, VERSION } from "@/lib/site";
+import { DEPOT } from "@/lib/site";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export default function FeronUI() {
       <p className="note">
         <strong>Prototype expérimental, sous Windows.</strong> Feron UI est arrivé dans la{" "}
         <a href={`${DEPOT}/releases/tag/v0.5.0`}>version 0.5.0</a> et tout peut encore changer. Essayé sous Windows 11, sur un
-        seul ordinateur. La console de ce site, en {VERSION}, ne l'exécute pas.
+        seul ordinateur. La console de ce site ne l'exécute pas.
       </p>
 
       <h2>Un premier programme</h2>
@@ -177,7 +177,7 @@ afficher(essai.contient("reçu"), état["nom"])`}</Code>
       <p>
         L'architecture, les mesures et les choix techniques sont dans{" "}
         <a href={`${DEPOT}/blob/main/docs/ECRAN.md`}>le document du dépôt</a>. Voir aussi{" "}
-        <Link href="/docs/prochaine-version">les nouveautés de la 0.5</Link>.
+        <Link href="/docs/version-0-5">les nouveautés de la 0.5</Link>.
       </p>
     </>
   );

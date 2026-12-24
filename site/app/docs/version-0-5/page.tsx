@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
-import { DEPOT, VERSION } from "@/lib/site";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
-  title: "La version 0.5",
+  title: "La version 0.5 en détail",
   description: "Un vocabulaire plus français, un modèle objet complet, des nombres exacts et un premier moteur d'interfaces : ce qu'apporte Feron 0.5.",
 };
 
@@ -30,24 +29,22 @@ function Capture({ nom, largeur, hauteur, alt, legende }: { nom: string; largeur
 export default function ProchaineVersion() {
   return (
     <>
-      <h1>La version 0.5</h1>
+      <h1>La version 0.5 en détail</h1>
       <p className="chapo">Des mots plus français, de vrais objets, des nombres exacts, et des fenêtres dessinées par Feron lui-même.</p>
       <p className="note">
-        <strong>La version 0.5.0 se télécharge sur GitHub, pour Windows et Linux.</strong> Il n'y a pas encore d'archive
-        macOS. La console et l'atelier de ce site restent en {VERSION} : le code de cette page n'y marche pas. Tout ce qui
-        suit est expérimental et peut changer. <a href={`${DEPOT}/releases/tag/v0.5.0`}>Télécharger la 0.5.0</a>.
+        Le vocabulaire, les objets, les nombres exacts, le débogueur et Feron UI sont expérimentaux : ils peuvent encore
+        changer. Les programmes livrés avec la 0.3.0 et la 0.4.0 marchent sans modification.
       </p>
       <p>
-        Les fichiers se termineront par <code>.fe</code>. Avec la version à télécharger aujourd'hui, gardez{" "}
-        <code>.feron</code> : la 0.5 lira encore cette extension.
+        Un programme se termine maintenant par <code>.fe</code>. Vos fichiers <code>.feron</code> marchent toujours.
       </p>
 
       <h2>Des mots qui se lisent en français</h2>
       <p>
         Chaque mot-clé a été rejugé : dit-il ce qu'il fait à quelqu'un qui n'a jamais programmé ? Six écritures changent. Les
-        anciennes continuent de marcher.
+        anciennes marchent toujours.
       </p>
-      <Tableau titres={["Aujourd'hui", "En 0.5", "Pourquoi"]} lignes={MOTS} />
+      <Tableau titres={["Avant", "Depuis la 0.5", "Pourquoi"]} lignes={MOTS} />
       <Code>{`importer racine depuis maths
 
 fonction côté(aire):
@@ -103,7 +100,7 @@ afficher(livre.titre, livre.durée(), livre est un Empruntable)`}</Code>
       </ul>
       <p>
         Tout marche sans Python. Deux objets qui se désignent l'un l'autre, comme un parent et son enfant, sont libérés dès que
-        plus personne ne s'en sert. Dans la version {VERSION}, ils attendent la fin du programme.
+        plus personne ne s'en sert. Jusqu'à la 0.4.0, ils attendaient la fin du programme.
       </p>
       <h3>Une fiche, pour décrire des données</h3>
       <p>
@@ -151,13 +148,13 @@ afficher(2 dans a, longueur(a.union([3, 4])))`}</Code>
 
       <h2>Un débogueur</h2>
       <p>
-        Dans VS Code, F5 lance le programme ouvert et l'arrête où vous voulez. On avance ligne par ligne, on lit les variables
+        <code>feron deboguer</code> arrête un programme où vous voulez, pour un éditeur qui parle le protocole DAP. On avance ligne par ligne, on lit les variables
         de chaque fonction, on calcule une expression. Pendant l'arrêt, <code>pourquoi x</code> raconte d'où vient la valeur de{" "}
         <code>x</code>.
       </p>
       <p>
-        Il suit aussi les programmes en plusieurs fichiers. Il ne change pas les variables, et il n'a été essayé
-        qu'avec un éditeur simulé : l'essai dans un vrai VS Code reste à faire.
+        Il suit aussi les programmes en plusieurs fichiers. Il ne change pas les variables. Une extension VS Code
+        l'emploie avec F5 ; elle n'a été essayée qu'avec un éditeur simulé et n'est pas encore publiée.
       </p>
 
       <h2>Feron UI, un premier moteur d'interfaces</h2>
@@ -239,7 +236,8 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
 
       <h2>Et ensuite</h2>
       <p>
-        La place de cette version dans le projet est dans la <Link href="/docs/feuille-de-route">feuille de route</Link>.
+        <Link href="/docs/demarrer">Installez Feron</Link> pour l'essayer. Ce qui vient après est dans la{" "}
+        <Link href="/docs/feuille-de-route">feuille de route</Link>.
       </p>
     </>
   );

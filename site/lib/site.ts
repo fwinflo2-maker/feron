@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 
 /**
  * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
@@ -56,7 +56,7 @@ export const DOCS = [
   { groupe: "Le projet Feron", href: "/docs/vision", titre: "Vision" },
   { groupe: "Le projet Feron", href: "/docs/mesures", titre: "Mesures" },
   { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
-  { groupe: "Le projet Feron", href: "/docs/prochaine-version", titre: "La version 0.5" },
+  { groupe: "Le projet Feron", href: "/docs/version-0-5", titre: "La version 0.5 en détail" },
   { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
 
@@ -66,12 +66,12 @@ const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
 
 /** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 19 },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 26 },
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 20 },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 27 },
   { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, poids: 24, version: VERSION_MAC },
   { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${MAC}`, nom: `feron-${VERSION_MAC}-macos-x64.tar.gz`, poids: 23, version: VERSION_MAC },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 32 },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 28 },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 33 },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 29 },
 ].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}` }));
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */

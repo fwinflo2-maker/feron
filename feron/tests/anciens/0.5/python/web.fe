@@ -1,0 +1,38 @@
+# demande : flask, requests
+depuis flask importer Flask, request, jsonify
+importer logging, threading, requests
+logging.getLogger("werkzeug").disabled = vrai
+depuis werkzeug.serving importer make_server
+
+app = Flask(__name__)
+
+@app.route("/")
+fonction accueil():
+    retourner "Bonjour depuis Feron"
+
+@app.route("/salut/<nom>", methods=["GET", "POST"])
+fonction salut(nom):
+    si request.method == "POST":
+        retourner jsonify({"nom": nom, "recu": request.get_json()}), 201
+    retourner {"message": f"Salut {nom}", "liste": [1, 2, 3]}
+
+@app.errorhandler(404)
+fonction absent(e):
+    retourner "rien ici", 404
+
+serveur = make_server("127.0.0.1", 0, app, threaded=vrai)
+fil = threading.Thread(target=serveur.serve_forever)
+fil.start()
+base = f"http://127.0.0.1:{serveur.server_port}"
+afficher(requests.get(base).text)
+r = requests.get(base + "/salut/Awa")
+afficher(r.status_code, r.json())
+r = requests.post(base + "/salut/Paul", json={"age": 30})
+afficher(r.status_code, r.json()["recu"]["age"] + 1)
+afficher(requests.get(base + "/x").text)
+serveur.shutdown()
+fil.join()
+essayer:
+    requests.get("http://127.0.0.1:1", timeout=1)
+sauf requests.ConnectionError:
+    afficher("pas de serveur")

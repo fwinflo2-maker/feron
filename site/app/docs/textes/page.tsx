@@ -147,7 +147,7 @@ afficher("Prix : {prix}")
 afficher("Prix : {prix}" + prix)`,
             message: `Prix : {prix}
 Erreur de type : « + » ne s'applique pas entre un texte et un entier
-  --> programme.feron, ligne 3, colonne 26
+  --> programme.fe, ligne 3, colonne 26
   |
 3 | afficher("Prix : {prix}" + prix)
   |                          ^
@@ -159,7 +159,7 @@ Erreur de type : « + » ne s'applique pas entre un texte et un entier
             code: `mot = "feron"
 mot[0] = "F"`,
             message: `Erreur de type : un texte ne se modifie pas
-  --> programme.feron, ligne 2, colonne 5
+  --> programme.fe, ligne 2, colonne 5
   |
 2 | mot[0] = "F"
   |     ^
@@ -170,7 +170,7 @@ mot[0] = "F"`,
             titre: "Joindre des nombres",
             code: `afficher(", ".joindre([12, 9, 17]))`,
             message: `Erreur de type : joindre() attend des textes, pas un entier
-  --> programme.feron, ligne 1, colonne 15
+  --> programme.fe, ligne 1, colonne 15
   |
 1 | afficher(", ".joindre([12, 9, 17]))
   |               ^^^^^^^
@@ -181,7 +181,7 @@ mot[0] = "F"`,
             titre: "Ne pas refermer un texte",
             code: `afficher("Bonjour)`,
             message: `Erreur de lecture : ce texte n'est pas refermé avant la fin de la ligne
-  --> programme.feron, ligne 1, colonne 10
+  --> programme.fe, ligne 1, colonne 10
   |
 1 | afficher("Bonjour)
   |          ^^^^^^^^^
