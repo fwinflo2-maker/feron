@@ -182,8 +182,8 @@ Le calcul exact et le tri sont du même ordre qu'en Python. Lire et écrire les 
 trois à neuf fois plus lent : `Format` est écrit en Feron et contrôle chaque zone, le
 programme Python découpe le texte sans rien vérifier. À améliorer en premier.
 
-`cobol.traiter`, sur le même ordinateur chargé : 0,27 et 0,35 ms par enregistrement de 72 octets et
-treize zones, soit environ 3 000 par seconde. Un million demande donc cinq minutes : à améliorer aussi.
+`cobol.traiter`, sur le même ordinateur chargé, trois mesures : de 0,04 à 0,07 ms par enregistrement
+de 72 octets et treize zones, soit au moins 14 000 par seconde.
 
 ## Suite
 

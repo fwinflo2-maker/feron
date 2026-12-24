@@ -1,6 +1,6 @@
 # Fichiers écrits par des programmes COBOL. La description d'un enregistrement est
 # celle du programme COBOL (« copybook »), copiée telle quelle. `largeur_de_zone`,
-# `lire_zone` et `écrire_zone` sont écrites en Rust.
+# `lire_enregistrements` et `écrire_zone` sont écrites en Rust.
 #
 # Ce que ce module ne sait pas lire est refusé quand la description est lue, avec
 # le mot en cause : une place mal comptée fausserait tout ce qui suit.
@@ -55,29 +55,10 @@ classe Rubrique:
             si enfant.zone est rien:
                 enfant.contrôler()
 
-    # Une seule valeur, prise à cette place.
-    fonction lire_une(soi, octets, place):
-        si soi.zone n'est pas rien:
-            renvoyer lire_zone(octets, place, soi.zone)
-        valeurs = {}
-        soi.lire_dans(valeurs, octets, place)
-        renvoyer valeurs
-
-    fonction lire_dans(soi, valeurs, octets, place):
-        pour enfant dans soi.enfants:
-            si enfant.nom == "FILLER":
-                si enfant.zone est rien et enfant.fois est rien:
-                    enfant.lire_dans(valeurs, octets, place)
-                place += enfant.largeur * (enfant.fois ou 1)
-            sinon si enfant.fois est rien:
-                valeurs[enfant.nom] = enfant.lire_une(octets, place)
-                place += enfant.largeur
-            sinon:
-                lues = []
-                pour _ dans intervalle(enfant.fois):
-                    lues.ajouter(enfant.lire_une(octets, place))
-                    place += enfant.largeur
-                valeurs[enfant.nom] = lues
+    # Ce que `lire_enregistrements` attend.
+    fonction forme(soi):
+        contenu = [enfant.forme() pour enfant dans soi.enfants] si soi.zone est rien sinon soi.zone
+        renvoyer (soi.nom, soi.fois, contenu)
 
     fonction écrire_une(soi, valeur):
         si soi.zone n'est pas rien:
@@ -327,6 +308,7 @@ classe Enregistrement:
 
     constructeur(soi, description: texte, page: texte):
         soi.racine = comprendre(description, page)
+        soi.forme = soi.racine.forme()
         soi.largeur = soi.racine.largeur
 
     fonction places(soi):
@@ -339,7 +321,7 @@ classe Enregistrement:
         "Un dictionnaire : des textes, des nombres exacts, des groupes et des listes."
         si longueur(octets) != soi.largeur:
             échouer(ErreurValeur(f"{longueur(octets)} octets au lieu de {soi.largeur}"))
-        renvoyer soi.racine.lire_une(octets, 0)
+        renvoyer lire_enregistrements(octets, soi.forme, rien)[0]
 
     fonction écrire(soi, valeurs):
         "Les octets de ces valeurs. Une rubrique FILLER reçoit des espaces ou des zéros."
@@ -358,13 +340,7 @@ classe Enregistrement:
                 échouer(ErreurValeur(f"« {chemin} » finit au milieu d'un enregistrement de {soi.largeur} octets : la description est-elle la bonne, et le fichier a-t-il été transféré en binaire ?"))
             si nombre == 0:
                 renvoyer lus
-            lot = []
-            pour rang dans intervalle(nombre):
-                essayer:
-                    lot.ajouter(soi.racine.lire_une(octets, rang * soi.largeur))
-                rattraper ErreurValeur comme e:
-                    échouer(ErreurValeur(f"enregistrement {lus + rang + 1} : {e}"))
-            action(lot, lus + 1)
+            action(lire_enregistrements(octets, soi.forme, lus + 1), lus + 1)
             lus += nombre
 
     fonction lire_fichier(soi, chemin: texte):
