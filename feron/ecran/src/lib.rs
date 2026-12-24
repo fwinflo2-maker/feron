@@ -17,6 +17,7 @@ pub mod arbre;
 pub mod depot;
 mod disposition;
 pub mod editeur;
+pub mod icones;
 pub mod moteur;
 mod peinture;
 pub mod png;

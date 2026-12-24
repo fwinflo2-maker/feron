@@ -20,6 +20,8 @@ pub struct Theme {
     pub succes: Couleur,
     pub alerte: Couleur,
     pub danger: Couleur,
+    /// Seconde couleur, pour distinguer sans alerter.
+    pub info: Couleur,
     pub rayon: f32,
 }
 
@@ -41,6 +43,7 @@ pub const THEMES: [Theme; 4] = [
         succes: c(0x1c7a4a),
         alerte: c(0x9a5b00),
         danger: c(0xb8321a),
+        info: c(0x6d3fa8),
         rayon: 8.0,
     },
     Theme {
@@ -56,6 +59,7 @@ pub const THEMES: [Theme; 4] = [
         succes: c(0x62d29a),
         alerte: c(0xffd08a),
         danger: c(0xff9382),
+        info: c(0x7cc7f7),
         rayon: 8.0,
     },
     Theme {
@@ -71,6 +75,7 @@ pub const THEMES: [Theme; 4] = [
         succes: c(0x47682a),
         alerte: c(0x85590a),
         danger: c(0xa3231f),
+        info: c(0x2d5a78),
         rayon: 3.0,
     },
     Theme {
@@ -86,6 +91,7 @@ pub const THEMES: [Theme; 4] = [
         succes: c(0x7dff9b),
         alerte: c(0xffe14d),
         danger: c(0xffa3a3),
+        info: c(0x9fdcff),
         rayon: 2.0,
     },
 ];
@@ -109,6 +115,7 @@ impl Theme {
             "succès" => self.succes,
             "alerte" => self.alerte,
             "danger" => self.danger,
+            "info" => self.info,
             "aucun" => Couleur(0, 0, 0, 0),
             autre => return Couleur::lire(autre),
         })
@@ -133,6 +140,7 @@ mod tests {
                 ("succès", t.succes),
                 ("alerte", t.alerte),
                 ("danger", t.danger),
+                ("info", t.info),
             ] {
                 let k = texte.contraste(t.surface);
                 assert!(k >= 4.5, "{} : {nom} sur la surface : {k:.2}", t.nom);

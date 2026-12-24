@@ -614,11 +614,90 @@ fn la_palette_trouve_sans_accent() {
     b.ecrire("theme");
     assert_eq!(b.ide.choix().len(), 1);
     b.touche(Touche::Entree);
-    assert_eq!(b.ide.theme, 1);
+    assert_eq!(b.ide.theme, SOMBRE + 1);
+    // Depuis la recherche de fichiers, « > » mène aux commandes.
+    b.faire(Cmd::OuvrirFichier);
+    b.ecrire(">theme");
+    assert_eq!(b.ide.choix().len(), 1);
+    b.touche(Touche::Echap);
     b.faire(Cmd::OuvrirFichier);
     b.ecrire("a.f");
     b.touche(Touche::Entree);
     assert_eq!(b.ide.onglet().unwrap().nom(), "a.fe");
+}
+
+#[test]
+fn les_panneaux_se_reglent_a_la_souris() {
+    let mut b = Banc::nouveau(&[("a.fe", "a = 1\n")]);
+    b.ouvrir("a.fe");
+    b.faire(Cmd::Bas);
+    let mut tirer = |nom: &str, dx: f32, dy: f32| {
+        let i = b.trouver(|e| e.noeud.nom == nom);
+        let (x, y) = b.centre(i);
+        b.donner(Entree::Bas(x, y));
+        b.donner(Entree::Souris(x + dx, y + dy));
+        b.donner(Entree::Haut(x + dx, y + dy));
+        // Lâché, le trait ne suit plus.
+        b.donner(Entree::Souris(x, y));
+        (b.ide.largeur, b.ide.hauteur)
+    };
+    assert_eq!(tirer("Largeur du panneau", 60.0, 0.0).0, 320.0);
+    assert_eq!(tirer("Largeur du panneau", -900.0, 0.0).0, LARGEUR.0);
+    // Vers le haut, le panneau du bas grandit.
+    assert_eq!(tirer("Hauteur du panneau", 0.0, -40.0).1, Some(280.0));
+    // Un second clic sur une icône referme son panneau.
+    b.appuyer("Fichiers");
+    assert_eq!(b.ide.cote, None);
+    b.appuyer("Débogueur");
+    assert_eq!(b.ide.cote, Some(Cote::Debogueur));
+}
+
+#[test]
+fn chaque_icone_demandee_existe() {
+    let connue = |nom: &str| ecran::icones::ICONES.iter().any(|(n, _)| *n == nom);
+    for m in dessin::MODELES {
+        assert!(connue(m.genre), "{}", m.genre);
+    }
+    let mut b = Banc::nouveau(&[("a.fe", "fonction f():\n    renvoyer 1\n")]);
+    b.ouvrir("a.fe");
+    b.ide.bas = Some(Bas::Sortie);
+    for c in [Cote::Fichiers, Cote::Recherche, Cote::Plan, Cote::Debogueur] {
+        b.ide.cote = Some(c);
+        b.montrer();
+        for e in &b.m.elements {
+            assert!(e.noeud.icone.is_none_or(connue), "{:?}", e.noeud.icone);
+            // Une icône seule ne se comprend pas sans son nom.
+            let seule = e.noeud.genre == Genre::Bouton && e.noeud.texte.is_empty();
+            assert!(!seule || !e.noeud.nom.is_empty(), "{:?}", e.noeud.icone);
+        }
+    }
+}
+
+#[test]
+fn les_onglets_tiennent_sur_une_rangee() {
+    let noms = ["a.fe", "b.fe", "c.fe"];
+    let mut b = Banc::nouveau(&noms.map(|n| (n, "a = 1\n")));
+    for n in noms {
+        b.ouvrir(n);
+    }
+    b.montrer();
+    let i = b.trouver(|e| e.noeud.cle.as_deref() == Some("onglets"));
+    assert_eq!(b.m.elements[i].rect.h, 35.0);
+}
+
+#[test]
+fn la_branche_se_lit_sans_git() {
+    let b = Banc::nouveau(&[]);
+    let git = b.dossier.join(".git");
+    std::fs::create_dir_all(b.dossier.join("sous")).unwrap();
+    std::fs::create_dir_all(&git).unwrap();
+    std::fs::write(git.join("HEAD"), "ref: refs/heads/essai/un\n").unwrap();
+    let lue = |d: &str| fichiers::branche(&b.dossier.join(d));
+    assert_eq!(lue("sous").as_deref(), Some("essai/un"));
+    // Une copie de travail renvoie ailleurs.
+    std::fs::write(b.dossier.join("sous/.git"), "gitdir: ../.git\n").unwrap();
+    std::fs::write(git.join("HEAD"), "0123456789abcdef\n").unwrap();
+    assert_eq!(lue("sous").as_deref(), Some("0123456"));
 }
 
 #[test]
@@ -689,6 +768,11 @@ fn images() {
     b.ide.onglets[1].choisi = vec![1, 1, 0];
     garder(&mut b, "6-dessin");
     b.ide.changer_mode(Mode::Deux);
-    b.ide.theme = 1;
     garder(&mut b, "7-les-deux");
+    b.ouvrir("facture.fe");
+    b.ide.bas = Some(Bas::Problemes);
+    for (i, t) in THEMES.iter().enumerate() {
+        b.ide.theme = i;
+        garder(&mut b, &format!("8-{}", t.nom));
+    }
 }

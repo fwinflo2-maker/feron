@@ -24,7 +24,22 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
 | Dessin | éléments glissés sur la page, réglages, structure, code et dessin côte à côte |
 
-Ctrl+Maj+P montre toutes les commandes, et Maj+F1 leurs raccourcis.
+## La fenêtre
+
+La disposition est celle des éditeurs de code courants, avec le style de Feron.
+
+| Zone | Ce qu'on y trouve |
+| --- | --- |
+| En haut | projet ouvert, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
+| Bord gauche | fichiers, recherche, plan, débogueur ; commandes, raccourcis et thème en bas |
+| Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
+| En bas | sortie du programme, problèmes |
+| Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
+
+Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes les
+commandes, et Maj+F1 leurs raccourcis. Une icône dit son nom quand la souris s'y
+arrête. Les panneaux se règlent en tirant leur bord, et gardent leur taille d'une
+fois à l'autre. Quatre thèmes : sombre au départ, papier, contraste et clair.
 
 ## Dessiner
 
@@ -60,7 +75,8 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
 
-L'éditeur de texte est un élément de Feron UI, dans `ecran/src/editeur.rs`.
+L'éditeur de texte est un élément de Feron UI, dans `ecran/src/editeur.rs`. Les icônes
+sont dessinées pour Feron, dans `ecran/src/icones.rs`.
 
 `feron-ide.exe` est un petit lanceur : il ouvre `feron ide` sans fenêtre de console. Le
 menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient.
@@ -69,7 +85,8 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
-- Pas de Git, ni de terminal.
+- Pas de terminal. De Git, seule la branche est montrée.
+- Pas d'assistant : l'IDE n'écrit pas le code à votre place et n'envoie rien.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
 - Renommer agit dans un seul fichier.

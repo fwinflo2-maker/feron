@@ -442,6 +442,10 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
             let genre = champ.map(|i| f.moteur.elements[i].noeud.genre);
             let forme = match genre {
                 _ if f.moteur.prise.is_some_and(|p| p.tire) => 32646,
+                Some(crate::Genre::Separateur) => match champ.is_some_and(|i| f.moteur.debout(i)) {
+                    true => 32644,
+                    false => 32645,
+                },
                 Some(crate::Genre::Champ | crate::Genre::Editeur) => 32513,
                 Some(crate::Genre::Courbe | crate::Genre::Barres) | None => 32512,
                 Some(_) => 32649,
@@ -487,9 +491,16 @@ unsafe extern "system" fn traiter(h: H, m: u32, w: usize, l: isize) -> isize {
 }
 
 /// Accorde la barre de titre au thème, si cette version de Windows le permet.
-fn assombrir(h: H, sombre: bool) {
+fn assombrir(h: H, theme: &Theme) {
     type Regler = unsafe extern "system" fn(H, u32, *const c_void, u32) -> i32;
-    let sombre = i32::from(sombre);
+    let sombre = i32::from(theme.fond.luminance() < 0.2);
+    // Windows range les couleurs dans l'ordre bleu, vert, rouge.
+    let couleur = |c: crate::Couleur| i32::from_le_bytes([c.0, c.1, c.2, 0]);
+    let reglages = [
+        (20, sombre),
+        (35, couleur(theme.fond)),
+        (36, couleur(theme.texte)),
+    ];
     // SAFETY : la fonction a cette forme depuis Windows Vista ; un réglage
     // inconnu est refusé sans dommage.
     unsafe {
@@ -498,14 +509,17 @@ fn assombrir(h: H, sombre: bool) {
             c"DwmSetWindowAttribute".as_ptr().cast(),
         );
         if !f.is_null() {
-            std::mem::transmute::<*const c_void, Regler>(f)(h, 20, (&raw const sombre).cast(), 4);
+            let regler = std::mem::transmute::<*const c_void, Regler>(f);
+            for (quoi, valeur) in reglages {
+                regler(h, quoi, (&raw const valeur).cast(), 4);
+            }
         }
     }
 }
 
 /// Change le thème d'une fenêtre ouverte.
 pub fn changer_theme(h: isize, theme: Theme) -> Result<(), String> {
-    assombrir(h, theme.fond.luminance() < 0.2);
+    assombrir(h, &theme);
     avec(h, |m| m.changer_theme(theme))
 }
 
@@ -561,7 +575,7 @@ pub fn ouvrir(titre: &str, largeur: f32, hauteur: f32, theme: Theme) -> Result<i
         AdjustWindowRectExForDpi(&mut z, STYLE, 0, 0, dpi);
         SetWindowPos(h, 0, 0, 0, z.droite - z.gauche, z.bas - z.haut, 0x16);
         GetClientRect(h, &mut z);
-        assombrir(h, theme.fond.luminance() < 0.2);
+        assombrir(h, &theme);
         let moteur = Moteur::nouveau(
             z.droite.max(1) as usize,
             z.bas.max(1) as usize,

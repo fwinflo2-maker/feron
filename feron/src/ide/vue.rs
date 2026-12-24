@@ -56,6 +56,11 @@ impl V {
         }
     }
 
+    fn icone(mut self, nom: &'static str) -> Self {
+        self.n.icone = Some(nom);
+        self
+    }
+
     fn grandir(self) -> Self {
         self.s(|s| s.grandir = 1.0)
     }
@@ -103,7 +108,7 @@ fn bouton(t: &str, msg: Msg) -> V {
         enfants: Vec::new(),
     }
     .sur(msg, CLIC)
-    .s(|s| (s.taille, s.hauteur) = (Some(13.0), Taille::Points(30.0)))
+    .s(|s| (s.taille, s.hauteur, s.rayon) = (Some(13.0), Taille::Points(30.0), Some(6.0)))
 }
 
 fn variante(mut v: V, nom: &str) -> V {
@@ -115,31 +120,110 @@ fn discret(t: &str, msg: Msg) -> V {
     variante(bouton(t, msg), "discret")
 }
 
-fn commande(t: &str, c: Cmd) -> V {
+/// Le nom d'une commande et son raccourci.
+fn nom_de_commande(c: Cmd) -> String {
     let (_, nom, raccourci) = COMMANDES
         .iter()
         .find(|(x, ..)| *x == c)
         .copied()
-        .unwrap_or((c, t, ""));
-    let nom = match raccourci {
+        .unwrap_or((c, "", ""));
+    match raccourci {
         "" => nom.to_string(),
         r => format!("{nom} ({})", en_touches(r)),
-    };
-    discret(t, Msg::Faire(c)).nom(nom)
+    }
 }
 
-fn onglets(noms: Vec<(String, Msg, bool)>) -> V {
-    let boutons = noms.into_iter().map(|(nom, msg, choisi)| {
-        discret(&nom, msg)
-            .cle(nom.split(' ').next().unwrap_or_default())
-            .si(choisi, |v| {
-                v.s(|s| (s.fond, s.gras) = (Some("surface".into()), true))
-            })
+/// Une icône seule, de ce côté ; ce qu'elle dit est toujours écrit ailleurs.
+fn icone(nom: &'static str, cote: f32, couleur: &str) -> V {
+    let mut v = texte("").icone(nom).s(|s| {
+        s.taille = Some(cote / 1.24);
+        s.couleur = Some(couleur.into());
     });
-    ligne(boutons.collect()).s(|s| {
-        (s.espace, s.interieur, s.fond, s.rayon) =
-            (2.0, [3.0; 4], Some("relief".into()), Some(8.0));
+    v.n.muet = true;
+    v
+}
+
+/// Un bouton réduit à son icône. Le moteur montre son nom sous la souris.
+fn outil(dessin: &'static str, nom: impl Into<String>, msg: Msg) -> V {
+    discret("", msg).icone(dessin).nom(nom).s(|s| {
+        (s.largeur, s.hauteur) = (Taille::Points(28.0), Taille::Points(26.0));
+        (s.rayon, s.couleur) = (Some(5.0), Some("discret".into()));
     })
+}
+
+fn outil_de(dessin: &'static str, c: Cmd) -> V {
+    outil(dessin, nom_de_commande(c), Msg::Faire(c))
+}
+
+/// Un outil dont l'effet est visible en ce moment.
+fn allume(v: V, oui: bool) -> V {
+    v.si(oui, |v| {
+        v.s(|s| (s.fond, s.couleur) = (Some("relief".into()), Some("texte".into())))
+    })
+}
+
+fn ressort() -> V {
+    colonne(Vec::new()).grandir()
+}
+
+/// Un trait debout, entre deux groupes ou deux zones.
+fn filet(hauteur: Option<f32>) -> V {
+    separateur().s(|s| {
+        s.largeur = Taille::Points(1.0);
+        s.hauteur = hauteur.map_or(Taille::Auto, Taille::Points);
+    })
+}
+
+/// Une touche du clavier, dessinée comme telle.
+fn touche(t: &str) -> V {
+    petit(t).s(|s| {
+        (s.taille, s.bordure, s.rayon) = (Some(11.0), true, Some(4.0));
+        s.interieur = [1.0, 6.0, 1.0, 6.0];
+    })
+}
+
+/// Le titre d'une partie de panneau.
+fn titre_de_partie(t: &str) -> V {
+    court(t).s(|s| {
+        (s.taille, s.gras, s.couleur) = (Some(12.0), true, Some("discret".into()));
+        s.interieur = [10.0, 10.0, 4.0, 10.0];
+    })
+}
+
+/// Un trait de couleur sous ou sur ce qui est choisi ; sinon, sa place vide.
+fn repere(choisi: bool) -> V {
+    colonne(Vec::new()).s(|s| {
+        s.hauteur = Taille::Points(2.0);
+        s.rayon = Some(0.0);
+        s.fond = choisi.then(|| "accent".into());
+    })
+}
+
+/// Un trait que l'on tire pour régler la taille d'un panneau.
+fn poignee(nom: &str, msg: Msg, valeur: f32, bornes: (f32, f32)) -> V {
+    let mut v = separateur().sur(msg, CHANGEMENT).nom(nom).cle(nom);
+    (v.n.valeur, v.n.bornes) = (Valeur::Nombre(valeur), bornes);
+    v
+}
+
+fn signe_de_fichier(nom: &str) -> V {
+    match est_un_programme(Path::new(nom)) {
+        true => icone("feron", 15.0, "texte"),
+        false => icone("document", 15.0, "discret"),
+    }
+}
+
+fn marge(l: f32) -> V {
+    colonne(Vec::new()).s(|s| s.largeur = Taille::Points(l))
+}
+
+/// Le signe d'une ligne qui s'ouvre, ou sa place.
+fn signe_d_ouverture(oui: bool, ouvert: bool) -> V {
+    match (oui, ouvert) {
+        (false, _) => marge(12.0),
+        (_, true) => icone("déplié", 12.0, "discret"),
+        (_, false) => icone("plié", 12.0, "discret"),
+    }
 }
 
 fn champ(nom: &str, valeur: &str, indication: &str, msg: Msg) -> V {
@@ -148,7 +232,7 @@ fn champ(nom: &str, valeur: &str, indication: &str, msg: Msg) -> V {
         .nom(nom);
     v.n.valeur = Valeur::Texte(valeur.into());
     v.n.indication = indication.into();
-    v.s(|s| (s.taille, s.hauteur) = (Some(13.0), Taille::Points(32.0)))
+    v.s(|s| (s.taille, s.hauteur, s.rayon) = (Some(13.0), Taille::Points(30.0), Some(6.0)))
 }
 
 fn separateur() -> V {
@@ -165,7 +249,7 @@ fn rang(enfants: Vec<V>, msg: Msg, nom: &str, choisi: bool) -> V {
     ligne(enfants)
         .sur(msg, CLIC)
         .nom(nom)
-        .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [4.0, 8.0, 4.0, 8.0], Some(6.0)))
+        .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [4.0, 8.0, 4.0, 8.0], Some(4.0)))
         .si(choisi, |v| v.s(|s| s.fond = Some("relief".into())))
 }
 
@@ -425,9 +509,18 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
 
 impl Ide {
     pub fn vue(&mut self) -> Noeud {
-        let mut corps = Vec::new();
+        let mut corps = vec![self.activites(), filet(None)];
         if let Some(c) = self.cote {
-            corps.push(self.panneau(c));
+            let bornes = (
+                LARGEUR.0,
+                (self.fenetre.0 - 420.0).clamp(LARGEUR.0, LARGEUR.1),
+            );
+            let l = self.largeur.clamp(bornes.0, bornes.1);
+            corps.push(self.panneau(c, l));
+            corps.push(
+                poignee("Largeur du panneau", Msg::Largeur, l, bornes)
+                    .s(|s| s.largeur = Taille::Points(1.0)),
+            );
         }
         corps.push(self.centre());
         let corps = V::nouveau(Genre::Ligne, corps).cle("corps").s(|s| {
@@ -452,59 +545,181 @@ impl Ide {
         racine
     }
 
+    /// En haut : le projet, la recherche, puis ce qui lance un programme.
     fn barre(&self) -> V {
-        let mut b = vec![
-            texte("Feron IDE").s(|s| {
-                (s.gras, s.couleur, s.largeur) = (true, Some("accent".into()), Taille::Points(68.0))
-            }),
-            discret(&nom_de(&self.dossier), Msg::Faire(Cmd::OuvrirDossier))
-                .nom("Ouvrir un autre dossier"),
-            commande("Nouveau", Cmd::NouveauFichier),
-            commande("Dessiner", Cmd::NouveauDessin),
-            commande("Enregistrer", Cmd::Enregistrer),
-        ];
-        if let Some(o) = self.onglet().filter(|o| o.feron) {
-            let modes = [
-                ("Code", Mode::Code),
-                ("Dessin", Mode::Dessin),
-                ("Les deux", Mode::Deux),
-            ];
-            b.push(onglets(
-                modes
-                    .map(|(n, x)| (n.into(), Msg::Mode(x), o.mode == x))
-                    .into(),
-            ));
-        }
-        b.push(colonne(Vec::new()).grandir());
-        match &self.seance {
-            Some(s) if s.arrete => b.extend([
-                variante(commande("Continuer", Cmd::Deboguer), "principal"),
-                commande("Pas suivant", Cmd::PasSuivant),
-                commande("Entrer", Cmd::Entrer),
-                commande("Sortir", Cmd::Sortir),
-            ]),
-            Some(s) if s.deboguer => b.push(commande("Pause", Cmd::Pause)),
-            Some(_) => {}
-            None if self.commande.is_some() => {}
-            None => b.extend([
-                variante(commande("Exécuter", Cmd::Executer), "principal"),
-                commande("Déboguer", Cmd::Deboguer),
-                commande("Essais", Cmd::Tester),
-            ]),
-        }
-        if self.seance.is_some() || self.commande.is_some() {
-            b.push(variante(commande("Arrêter", Cmd::Arreter), "danger"));
-        }
-        b.push(commande("Commandes", Cmd::Palette));
-        ligne(b).s(|s| {
-            (s.espace, s.interieur, s.fond) = (6.0, [7.0, 12.0, 7.0, 12.0], Some("surface".into()))
+        let cote = |b: Vec<V>, place| {
+            ligne(b).s(|s| {
+                (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+                (s.espace, s.repartir) = (4.0, place);
+            })
+        };
+        let projet = discret(&nom_de(&self.dossier), Msg::Faire(Cmd::OuvrirDossier))
+            .icone("déplié")
+            .nom("Ouvrir un autre dossier")
+            .s(|s| (s.gras, s.hauteur) = (true, Taille::Points(28.0)));
+        let gauche = vec![icone("feron", 20.0, "texte"), projet];
+        // Un champ en apparence : la vraie saisie s'ouvre par-dessus.
+        let l = (self.fenetre.0 * 0.32).clamp(200.0, 460.0);
+        let chercher = ligne(vec![
+            icone("recherche", 14.0, "discret"),
+            petit("Rechercher un fichier ou une commande")
+                .s(|s| (s.abreger, s.largeur, s.grandir) = (true, Taille::Points(0.0), 1.0)),
+            petit("Ctrl+P"),
+        ])
+        .sur(Msg::Faire(Cmd::OuvrirFichier), CLIC)
+        .nom("Rechercher un fichier ou une commande")
+        .cle("chercher")
+        .s(|s| {
+            (s.largeur, s.hauteur) = (Taille::Points(l), Taille::Points(28.0));
+            (s.espace, s.interieur) = (8.0, [0.0, 10.0, 0.0, 10.0]);
+            (s.fond, s.bordure, s.rayon) = (Some("surface".into()), true, Some(6.0));
+        });
+        let mut droite = self.lancements();
+        droite.push(filet(Some(18.0)));
+        droite.push(allume(
+            outil_de("panneau_gauche", Cmd::Cote),
+            self.cote.is_some(),
+        ));
+        droite.push(allume(
+            outil_de("panneau_bas", Cmd::Bas),
+            self.bas.is_some(),
+        ));
+        ligne(vec![
+            cote(gauche, Repartir::Debut),
+            chercher,
+            cote(droite, Repartir::Fin),
+        ])
+        .cle("barre")
+        .s(|s| {
+            (s.hauteur, s.espace) = (Taille::Points(42.0), 12.0);
+            s.interieur = [0.0, 10.0, 0.0, 14.0];
         })
     }
 
+    fn lancements(&self) -> Vec<V> {
+        let mut b = Vec::new();
+        match &self.seance {
+            Some(s) if s.arrete => {
+                let continuer = outil_de("continuer", Cmd::Deboguer);
+                b.extend([
+                    continuer.s(|s| s.couleur = Some("succès".into())),
+                    outil_de("pas", Cmd::PasSuivant),
+                    outil_de("entrer", Cmd::Entrer),
+                    outil_de("sortir", Cmd::Sortir),
+                ]);
+            }
+            Some(s) if s.deboguer => b.push(outil_de("pause", Cmd::Pause)),
+            Some(_) => {}
+            None if self.commande.is_some() => {}
+            None => b.extend([
+                variante(discret("Exécuter", Msg::Faire(Cmd::Executer)), "principal")
+                    .icone("exécuter")
+                    .nom(nom_de_commande(Cmd::Executer))
+                    .s(|s| (s.gras, s.hauteur) = (true, Taille::Points(28.0))),
+                outil_de("débogueur", Cmd::Deboguer),
+                outil_de("essais", Cmd::Tester),
+            ]),
+        }
+        if self.seance.is_some() || self.commande.is_some() {
+            let arreter = outil_de("arrêter", Cmd::Arreter);
+            b.push(arreter.s(|s| s.couleur = Some("danger".into())));
+        }
+        b
+    }
+
+    /// La colonne d'icônes du bord gauche.
+    fn activites(&self) -> V {
+        let grand = |v: V| {
+            v.s(|s| {
+                (s.largeur, s.hauteur) = (Taille::Points(44.0), Taille::Points(42.0));
+                s.taille = Some(17.0);
+            })
+        };
+        let vers = [
+            (Cote::Fichiers, "fichiers", "Fichiers".to_string()),
+            (
+                Cote::Recherche,
+                "recherche",
+                nom_de_commande(Cmd::ChercherProjet),
+            ),
+            (Cote::Plan, "plan", nom_de_commande(Cmd::Plan)),
+            (Cote::Debogueur, "débogueur", "Débogueur".to_string()),
+        ];
+        let mut b: Vec<V> = vers
+            .into_iter()
+            .map(|(c, dessin, nom)| {
+                let choisi = self.cote == Some(c);
+                let trait_ = colonne(Vec::new()).s(|s| {
+                    (s.largeur, s.hauteur) = (Taille::Points(2.0), Taille::Points(24.0));
+                    s.rayon = Some(1.0);
+                    s.fond = choisi.then(|| "accent".into());
+                });
+                let bouton = grand(outil(dessin, nom, Msg::VoirCote(c)))
+                    .si(choisi, |v| v.s(|s| s.couleur = Some("texte".into())));
+                ligne(vec![trait_, bouton])
+            })
+            .collect();
+        b.push(ressort());
+        for (dessin, c) in [
+            ("commandes", Cmd::Palette),
+            ("clavier", Cmd::Raccourcis),
+            ("thème", Cmd::Theme),
+        ] {
+            b.push(ligne(vec![marge(2.0), grand(outil_de(dessin, c))]));
+        }
+        colonne(b)
+            .cle("activites")
+            .s(|s| (s.largeur, s.interieur) = (Taille::Points(48.0), [6.0, 0.0, 6.0, 0.0]))
+    }
+
     fn etat(&self) -> V {
-        let mut b = vec![court(&self.message)
-            .s(|s| (s.taille, s.grandir, s.largeur) = (Some(12.0), 1.0, Taille::Points(0.0)))];
-        b[0].n.annoncer = true;
+        let bouton = |t: &str, dessin, msg| {
+            discret(t, msg).icone(dessin).s(|s| {
+                (s.taille, s.hauteur, s.rayon) = (Some(12.0), Taille::Points(22.0), Some(4.0));
+                s.couleur = Some("discret".into());
+            })
+        };
+        // Un mot pour ce que fait l'IDE en ce moment.
+        let (dessin, mot) = match (&self.seance, &self.commande) {
+            (Some(s), _) if s.arrete => ("pause", "En pause"),
+            (Some(_), _) | (_, Some(_)) => ("exécuter", "En cours"),
+            _ => ("valide", "Prêt"),
+        };
+        let occupe = self.occupe();
+        let encre = if occupe { "sur_accent" } else { "texte" };
+        let etat = ligne(vec![
+            icone(dessin, 13.0, encre),
+            petit(mot).s(|s| (s.couleur, s.gras) = (Some(encre.into()), true)),
+        ])
+        .s(|s| {
+            (s.espace, s.hauteur) = (6.0, Taille::Points(24.0));
+            (s.interieur, s.rayon) = ([0.0, 12.0, 0.0, 12.0], Some(0.0));
+            s.fond = Some(if occupe { "accent" } else { "relief" }.into());
+        });
+        let mut b = vec![etat];
+        if let Some(nom) = &self.branche {
+            b.push(
+                ligne(vec![
+                    icone("branche", 14.0, "discret"),
+                    petit(nom).s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
+                ])
+                .s(|s| (s.espace, s.interieur) = (4.0, [0.0, 0.0, 0.0, 8.0])),
+            );
+        }
+        let fautes: usize = self.onglets.iter().map(|o| o.fautes.len()).sum();
+        let (mot, dessin) = match fautes {
+            0 => ("Aucune erreur".to_string(), "valide"),
+            1 => ("1 erreur".into(), "erreur"),
+            n => (format!("{n} erreurs"), "erreur"),
+        };
+        b.push(
+            bouton(&mot, dessin, Msg::VoirBas(Bas::Problemes))
+                .si(fautes > 0, |v| v.s(|s| s.couleur = Some("danger".into()))),
+        );
+        let mut message = court(&self.message)
+            .s(|s| (s.taille, s.grandir, s.largeur) = (Some(12.0), 1.0, Taille::Points(0.0)));
+        message.n.annoncer = true;
+        b.push(message);
         if let Some(o) = self.onglet() {
             if self.code_visible() {
                 b.push(petit(format!(
@@ -514,138 +729,165 @@ impl Ide {
                 )));
             }
             b.push(petit(if o.crlf {
-                "Fins de ligne Windows"
+                "UTF-8, lignes Windows"
             } else {
                 "UTF-8"
             }));
-            if o.feron {
-                let t = match o.fautes.len() {
-                    0 => "Aucune erreur".into(),
-                    1 => "1 erreur".into(),
-                    n => format!("{n} erreurs"),
-                };
-                let v = discret(&t, Msg::VoirBas(Bas::Problemes));
-                b.push(v.si(!o.fautes.is_empty(), |v| {
-                    v.s(|s| s.couleur = Some("danger".into()))
-                }));
-            }
+            b.push(petit(if o.feron { "Feron" } else { "Texte" }));
         }
-        b.push(discret(
-            &format!("Thème {}", THEMES[self.theme].nom),
-            Msg::Faire(Cmd::Theme),
-        ));
-        ligne(b).s(|s| {
-            (s.espace, s.interieur, s.fond) = (14.0, [2.0, 12.0, 2.0, 12.0], Some("surface".into()))
-        })
-    }
-
-    fn panneau(&self, c: Cote) -> V {
-        let noms = [
-            ("Fichiers", Cote::Fichiers),
-            ("Chercher", Cote::Recherche),
-            ("Plan", Cote::Plan),
-        ];
-        let mut b = vec![onglets(
-            noms.map(|(n, x)| (n.into(), Msg::VoirCote(x), c == x))
-                .into(),
-        )];
-        match c {
-            Cote::Fichiers => self.fichiers(&mut b),
-            Cote::Recherche => self.recherche_projet(&mut b),
-            Cote::Plan => {
-                let mut lignes: Vec<V> = Vec::new();
-                if let Some(o) = self.onglet() {
-                    lignes.extend(self.plan.iter().map(|(nom, profondeur, l, classe)| {
-                        let marge = colonne(Vec::new())
-                            .s(|s| s.largeur = Taille::Points(*profondeur as f32 * 12.0));
-                        let sorte = petit(if *classe { "classe" } else { "fonction" });
-                        let vers = Msg::Aller(o.chemin.clone(), (*l, 0), 0);
-                        rang(vec![marge, court(nom).grandir(), sorte], vers, nom, false)
-                    }));
-                }
-                if lignes.is_empty() {
-                    lignes.push(vide(
-                        "Les fonctions et les classes du fichier ouvert s'affichent ici.",
-                    ));
-                }
-                b.push(defilant(lignes));
-            }
-        }
-        colonne(b).cle("cote").s(|s| {
-            (s.largeur, s.espace, s.interieur) = (Taille::Points(250.0), 8.0, [8.0; 4]);
-            s.bordure = true;
-            s.rayon = Some(0.0);
-        })
-    }
-
-    fn fichiers(&self, b: &mut Vec<V>) {
+        let theme = THEMES[self.theme].nom;
         b.push(
-            ligne(vec![
-                discret("+ Fichier", Msg::Faire(Cmd::NouveauFichier)),
-                discret("+ Dossier", Msg::Faire(Cmd::NouveauDossier)),
-            ])
-            .s(|s| s.espace = 2.0),
+            bouton(theme, "thème", Msg::Faire(Cmd::Theme)).nom(format!("Changer le thème {theme}")),
         );
+        ligne(b).cle("etat").s(|s| {
+            (s.espace, s.hauteur) = (12.0, Taille::Points(24.0));
+            s.interieur = [0.0, 6.0, 0.0, 0.0];
+        })
+    }
+
+    // -------------------------------------------------------- Panneau de gauche
+
+    fn panneau(&self, c: Cote, l: f32) -> V {
+        let nom = nom_de(&self.dossier);
+        let (titre, outils) = match c {
+            Cote::Fichiers => (nom.as_str(), self.outils_des_fichiers()),
+            Cote::Recherche => ("Recherche", Vec::new()),
+            Cote::Plan => ("Plan", Vec::new()),
+            Cote::Debogueur => ("Débogueur", Vec::new()),
+        };
+        let mut entete = vec![court(titre).s(|s| {
+            (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
+        })];
+        entete.extend(outils);
+        let mut b = vec![ligne(entete).s(|s| {
+            (s.hauteur, s.espace) = (Taille::Points(36.0), 0.0);
+            s.interieur = [0.0, 6.0, 0.0, 12.0];
+        })];
+        match c {
+            Cote::Fichiers => b.push(self.fichiers()),
+            Cote::Recherche => self.recherche_projet(&mut b),
+            Cote::Plan => b.push(self.plan_du_fichier()),
+            Cote::Debogueur => b.push(self.debogueur()),
+        }
+        colonne(b).cle("cote").s(|s| s.largeur = Taille::Points(l))
+    }
+
+    fn plan_du_fichier(&self) -> V {
+        let mut lignes: Vec<V> = Vec::new();
+        if let Some(o) = self.onglet() {
+            lignes.extend(self.plan.iter().map(|(nom, profondeur, l, classe)| {
+                let signe = match classe {
+                    true => icone("classe", 15.0, "alerte"),
+                    false => icone("fonction", 15.0, "info"),
+                };
+                let numero = petit((l + 1).to_string());
+                let vers = Msg::Aller(o.chemin.clone(), (*l, 0), 0);
+                let creux = marge(*profondeur as f32 * 14.0);
+                rang(
+                    vec![creux, signe, court(nom).grandir(), numero],
+                    vers,
+                    nom,
+                    false,
+                )
+            }));
+        }
+        if lignes.is_empty() {
+            lignes.push(vide(
+                "Les fonctions et les classes du fichier ouvert s'affichent ici.",
+            ));
+        }
+        defilant(lignes).s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0])
+    }
+
+    fn outils_des_fichiers(&self) -> Vec<V> {
+        let mut b = Vec::new();
+        let visee = self.visee.as_ref();
+        if visee.is_some_and(|v| v.starts_with(&self.dossier) && *v != self.dossier) {
+            let nom = visee.map(|v| nom_de(v)).unwrap_or_default();
+            b.push(outil(
+                "renommer",
+                format!("Renommer « {nom} »"),
+                Msg::NommerEntree,
+            ));
+            b.push(outil(
+                "corbeille",
+                format!("Mettre « {nom} » à la corbeille"),
+                Msg::SupprimerEntree,
+            ));
+        }
+        b.push(outil_de("fichier_neuf", Cmd::NouveauFichier));
+        b.push(outil_de("dossier_neuf", Cmd::NouveauDossier));
+        b
+    }
+
+    fn fichiers(&self) -> V {
         let mut lignes: Vec<V> = self
             .entrees
             .iter()
             .map(|e| {
-                let marge = colonne(Vec::new())
-                    .s(|s| s.largeur = Taille::Points(e.profondeur as f32 * 12.0));
-                let signe = match (e.dossier, e.ouvert) {
-                    (true, true) => "−",
-                    (true, false) => "+",
-                    _ => "",
-                };
-                let signe = petit(signe).s(|s| s.largeur = Taille::Points(10.0));
                 let choisi = self.visee.as_ref() == Some(&e.chemin);
-                let nom = court(&e.nom)
-                    .grandir()
-                    .si(e.dossier, |v| v.s(|s| s.gras = true));
+                let ouvert = self.onglets.iter().find(|o| o.chemin == e.chemin);
+                let signe = match e.dossier {
+                    true => icone("dossier", 15.0, "info"),
+                    false => signe_de_fichier(&e.nom),
+                };
+                // La couleur dit ce qui reste à enregistrer, ou à corriger.
+                let couleur = match ouvert {
+                    Some(o) if !o.fautes.is_empty() => Some("danger"),
+                    Some(o) if o.modifie() => Some("alerte"),
+                    _ => None,
+                };
+                let mut dedans = vec![
+                    marge(e.profondeur as f32 * 14.0),
+                    signe_d_ouverture(e.dossier, e.ouvert),
+                    signe,
+                    court(&e.nom).s(|s| {
+                        (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+                        s.couleur = couleur.map(Into::into);
+                    }),
+                ];
+                if let Some(o) = ouvert.filter(|o| !o.fautes.is_empty()) {
+                    dedans.push(
+                        petit(o.fautes.len().to_string()).s(|s| s.couleur = Some("danger".into())),
+                    );
+                }
                 rang(
-                    vec![marge, signe, nom],
+                    dedans,
                     Msg::Entree(e.chemin.clone(), e.dossier),
                     &e.nom,
                     choisi,
                 )
                 .cle(e.chemin.to_string_lossy())
+                .s(|s| s.interieur = [4.0, 8.0, 4.0, 6.0])
             })
             .collect();
         if lignes.is_empty() {
             lignes.push(vide("Ce dossier est vide."));
         }
-        b.push(defilant(lignes).cle("arbre"));
-        if self
-            .visee
-            .as_ref()
-            .is_some_and(|v| v.starts_with(&self.dossier) && *v != self.dossier)
-        {
-            let actions = vec![
-                discret("Renommer", Msg::NommerEntree),
-                discret("Supprimer", Msg::SupprimerEntree),
-            ];
-            b.push(ligne(actions).s(|s| s.espace = 2.0));
-        }
+        defilant(lignes)
+            .cle("arbre")
+            .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0])
     }
 
     fn recherche_projet(&self, b: &mut Vec<V>) {
-        b.push(
-            champ(
-                "Chercher dans le projet",
-                &self.projet.mot,
-                "Chercher dans le projet",
-                Msg::MotProjet,
-            )
-            .cle("mot-projet"),
+        let saisie = champ(
+            "Chercher dans le projet",
+            &self.projet.mot,
+            "Chercher dans le projet",
+            Msg::MotProjet,
         );
+        b.push(colonne(vec![saisie.cle("mot-projet")]).s(|s| s.interieur = [2.0, 10.0, 6.0, 10.0]));
         let n = self.projet.trouves.len();
         if self.projet.mot.chars().count() > 1 {
-            b.push(petit(match (n, self.projet.flux.is_some()) {
-                (0, true) => "Recherche en cours".into(),
-                (0, false) => "Aucun résultat".into(),
-                (1, _) => "1 résultat".into(),
-                (n, _) => format!("{n} résultats"),
-            }));
+            b.push(
+                petit(match (n, self.projet.flux.is_some()) {
+                    (0, true) => "Recherche en cours".into(),
+                    (0, false) => "Aucun résultat".into(),
+                    (1, _) => "1 résultat".into(),
+                    (n, _) => format!("{n} résultats"),
+                })
+                .s(|s| s.interieur = [0.0, 10.0, 4.0, 12.0]),
+            );
         }
         let mut lignes = Vec::new();
         let mut dernier = None;
@@ -653,9 +895,13 @@ impl Ide {
             if dernier != Some(&t.chemin) {
                 dernier = Some(&t.chemin);
                 let nom = t.chemin.strip_prefix(&self.dossier).unwrap_or(&t.chemin);
+                let nom = nom.to_string_lossy();
                 lignes.push(
-                    court(nom.to_string_lossy())
-                        .s(|s| (s.gras, s.interieur) = (true, [8.0, 8.0, 2.0, 8.0])),
+                    ligne(vec![
+                        signe_de_fichier(&nom),
+                        court(&nom).grandir().s(|s| s.gras = true),
+                    ])
+                    .s(|s| (s.espace, s.interieur) = (6.0, [8.0, 8.0, 2.0, 6.0])),
                 );
             }
             let numero = petit((t.place.0 + 1).to_string()).s(|s| s.largeur = Taille::Points(28.0));
@@ -666,29 +912,21 @@ impl Ide {
                 false,
             ));
         }
-        b.push(defilant(lignes).cle("trouves"));
+        b.push(
+            defilant(lignes)
+                .cle("trouves")
+                .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0]),
+        );
     }
 
     fn centre(&self) -> V {
         let mut b = Vec::new();
         if !self.onglets.is_empty() {
-            let noms = self.onglets.iter().enumerate().map(|(i, o)| {
-                let choisi = i == self.actif;
-                let nom = format!("{}{}", o.nom(), if o.modifie() { " •" } else { "" });
-                let ouvrir = discret(&nom, Msg::Onglet(i)).si(choisi, |v| v.s(|s| s.gras = true));
-                let fermer = discret("×", Msg::FermerOnglet(i)).nom(format!("Fermer {}", o.nom()));
-                ligne(vec![ouvrir, fermer.s(|s| s.largeur = Taille::Points(28.0))])
-                    .cle(&o.cle)
-                    .s(|s| s.rayon = Some(6.0))
-                    .si(choisi, |v| v.s(|s| s.fond = Some("surface".into())))
-            });
-            b.push(
-                ligne(noms.collect())
-                    .s(|s| (s.espace, s.interieur, s.retour) = (2.0, [4.0, 8.0, 4.0, 8.0], true)),
-            );
+            b.push(self.rangee_d_onglets());
         }
         match self.onglet() {
             Some(o) => {
+                b.push(self.fil_d_ariane(o));
                 if o.conflit {
                     let i = self.actif;
                     b.push(
@@ -721,42 +959,157 @@ impl Ide {
             None => b.push(self.accueil()),
         }
         if let Some(bas) = self.bas {
-            b.push(self.panneau_du_bas(bas));
+            let bornes = (HAUTEUR_MIN, (self.fenetre.1 - 260.0).max(HAUTEUR_MIN));
+            let h = self.hauteur.unwrap_or(self.fenetre.1 * 0.3);
+            let h = h.clamp(bornes.0, bornes.1);
+            b.push(variante(
+                poignee("Hauteur du panneau", Msg::Hauteur, h, bornes),
+                "inverse",
+            ));
+            b.push(self.panneau_du_bas(bas, h));
         }
         colonne(b)
             .cle("centre")
             .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
     }
 
+    fn rangee_d_onglets(&self) -> V {
+        let mut b = Vec::new();
+        for (i, o) in self.onglets.iter().enumerate() {
+            let choisi = i == self.actif;
+            let fermer = if o.modifie() { "point" } else { "fermer" };
+            let fermer =
+                outil(fermer, format!("Fermer {}", o.nom()), Msg::FermerOnglet(i)).s(|s| {
+                    (s.largeur, s.hauteur) = (Taille::Points(22.0), Taille::Points(22.0));
+                    (s.taille, s.rayon) = (Some(11.0), Some(4.0));
+                });
+            let couleur = match (o.fautes.is_empty(), choisi) {
+                (false, _) => "danger",
+                (_, true) => "texte",
+                _ => "discret",
+            };
+            let dedans = ligne(vec![
+                signe_de_fichier(&o.nom()),
+                court(o.nom()).s(|s| s.couleur = Some(couleur.into())),
+                fermer,
+            ])
+            .s(|s| {
+                (s.espace, s.hauteur) = (7.0, Taille::Points(33.0));
+                s.interieur = [0.0, 6.0, 0.0, 12.0];
+            });
+            b.push(
+                colonne(vec![repere(choisi), dedans])
+                    .cle(&o.cle)
+                    .nom(o.nom())
+                    .sur(Msg::Onglet(i), CLIC)
+                    .s(|s| {
+                        (s.rayon, s.largeur_max) = (Some(0.0), Some(240.0));
+                        s.fond = choisi.then(|| "surface".into());
+                    }),
+            );
+            b.push(filet(Some(35.0)));
+        }
+        // Sans largeur imposée : la hauteur se mesure sur la place reçue.
+        let onglets = ligne(b).s(|s| (s.retour, s.grandir) = (true, 1.0));
+        let mut rangee = vec![onglets];
+        if let Some(o) = self.onglet().filter(|o| o.feron) {
+            let modes = [
+                ("code", "Code", Mode::Code),
+                ("dessin", "Dessin", Mode::Dessin),
+                ("deux", "Code et dessin côte à côte", Mode::Deux),
+            ];
+            let modes =
+                modes.map(|(dessin, nom, x)| allume(outil(dessin, nom, Msg::Mode(x)), o.mode == x));
+            rangee.push(ligne(modes.into()).cle("modes").s(|s| {
+                (s.espace, s.hauteur) = (2.0, Taille::Points(35.0));
+                s.interieur = [0.0, 8.0, 0.0, 8.0];
+            }));
+        }
+        ligne(rangee)
+            .cle("onglets")
+            .s(|s| s.aligner = Some(Aligner::Debut))
+    }
+
+    /// Où se trouve le fichier ouvert, depuis le dossier du projet.
+    fn fil_d_ariane(&self, o: &Onglet) -> V {
+        let racine = nom_de(&self.dossier);
+        let mut noms = vec![racine];
+        match o.chemin.strip_prefix(&self.dossier) {
+            Ok(c) => noms.extend(
+                c.components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned()),
+            ),
+            Err(_) => noms = vec![o.chemin.display().to_string()],
+        }
+        let mut b = Vec::new();
+        for nom in noms {
+            if !b.is_empty() {
+                b.push(icone("plié", 10.0, "discret"));
+            }
+            b.push(petit(nom).s(|s| s.abreger = true));
+        }
+        ligne(b).cle("ou").s(|s| {
+            (s.espace, s.hauteur) = (5.0, Taille::Points(24.0));
+            (s.interieur, s.fond) = ([0.0, 14.0, 0.0, 14.0], Some("surface".into()));
+            s.rayon = Some(0.0);
+        })
+    }
+
     fn accueil(&self) -> V {
         let choix = [
-            ("Ouvrir un dossier", Cmd::OuvrirDossier),
-            ("Créer un projet", Cmd::NouveauProjet),
-            ("Écrire un programme", Cmd::NouveauFichier),
-            ("Dessiner une interface", Cmd::NouveauDessin),
+            ("Ouvrir un dossier", "dossier", Cmd::OuvrirDossier),
+            ("Créer un projet", "projet", Cmd::NouveauProjet),
+            ("Écrire un programme", "fichier_neuf", Cmd::NouveauFichier),
+            ("Dessiner une interface", "dessin", Cmd::NouveauDessin),
         ];
-        let boutons = choix.iter().enumerate().map(|(i, (nom, c))| {
-            variante(
-                bouton(nom, Msg::Faire(*c)),
-                if i == 0 { "principal" } else { "" },
-            )
+        let ligne_de = |dessin, nom: &str, c: Cmd| {
+            let r = COMMANDES.iter().find(|(x, ..)| *x == c).map_or("", |x| x.2);
+            let mut b = vec![icone(dessin, 17.0, "accent"), texte(nom).grandir()];
+            if !r.is_empty() {
+                b.push(touche(&en_touches(r)));
+            }
+            rang(b, Msg::Faire(c), nom, false)
+                .s(|s| (s.espace, s.interieur) = (12.0, [7.0, 10.0, 7.0, 10.0]))
+        };
+        let partie = |nom: &str, lignes: Vec<V>| {
+            let mut b = vec![titre_de_partie(nom)];
+            b.extend(lignes);
+            colonne(b).s(|s| (s.largeur, s.espace) = (Taille::Points(330.0), 2.0))
+        };
+        let commencer = choix.map(|(nom, dessin, c)| ligne_de(dessin, nom, c));
+        let aller = [
+            (Cmd::OuvrirFichier, "recherche"),
+            (Cmd::Palette, "commandes"),
+            (Cmd::ChercherProjet, "fichiers"),
+            (Cmd::Raccourcis, "clavier"),
+        ]
+        .map(|(c, dessin)| {
+            let nom = COMMANDES.iter().find(|(x, ..)| *x == c).map_or("", |x| x.1);
+            ligne_de(dessin, nom, c)
         });
-        let mut b = vec![
-            texte("Que voulez-vous faire ?").s(|s| (s.taille, s.gras) = (Some(24.0), true)),
-            ligne(boutons.collect()).s(|s| (s.espace, s.retour) = (10.0, true)),
-            petit("Ou choisissez un fichier à gauche."),
-        ];
-        b.extend(
-            [Cmd::OuvrirFichier, Cmd::Palette, Cmd::Raccourcis]
-                .iter()
-                .filter_map(|c| {
-                    let (_, nom, r) = COMMANDES.iter().find(|(x, ..)| x == c)?;
-                    Some(petit(format!("{nom} : {}", en_touches(r))))
-                }),
-        );
-        colonne(b).cle("accueil").s(|s| {
-            (s.grandir, s.espace, s.interieur) = (1.0, 16.0, [48.0; 4]);
-            s.repartir = Repartir::Centre;
+        let entete = ligne(vec![
+            icone("feron", 64.0, "texte"),
+            colonne(vec![
+                texte("Feron IDE").s(|s| (s.taille, s.gras) = (Some(30.0), true)),
+                texte("Écrire, dessiner, exécuter et déboguer en français.")
+                    .s(|s| s.couleur = Some("discret".into())),
+            ])
+            .s(|s| s.espace = 2.0),
+        ])
+        .s(|s| s.espace = 18.0);
+        let parties = ligne(vec![
+            partie("Commencer", commencer.into()),
+            partie("Retrouver", aller.into()),
+        ])
+        .s(|s| {
+            (s.espace, s.retour, s.aligner) = (28.0, true, Some(Aligner::Debut));
+        });
+        let ensemble = colonne(vec![entete, parties]).s(|s| {
+            (s.espace, s.largeur_max) = (26.0, Some(690.0));
+        });
+        colonne(vec![ensemble]).cle("accueil").s(|s| {
+            (s.grandir, s.interieur, s.fond) = (1.0, [32.0; 4], Some("surface".into()));
+            (s.repartir, s.aligner, s.rayon) = (Repartir::Centre, Some(Aligner::Centre), Some(0.0));
         })
     }
 
@@ -774,18 +1127,19 @@ impl Ide {
                 .cle("mot")
                 .grandir(),
             petit(trouves).s(|s| s.largeur = Taille::Points(70.0)),
-            discret("Précédent", Msg::Faire(Cmd::Precedent)),
-            discret("Suivant", Msg::Faire(Cmd::Suivant)),
+            outil_de("monter", Cmd::Precedent),
+            outil_de("descendre", Cmd::Suivant),
             champ("Remplacer par", &c.neuf, "Remplacer par", Msg::Neuf)
                 .cle("neuf")
                 .grandir(),
-            discret("Remplacer", Msg::Remplacer),
+            outil("remplacer", "Remplacer", Msg::Remplacer),
             discret("Tout", Msg::RemplacerTout).nom("Tout remplacer"),
-            discret("×", Msg::FinirRecherche).nom("Fermer la recherche"),
+            outil("fermer", "Fermer la recherche", Msg::FinirRecherche),
         ])
         .cle("recherche")
         .s(|s| {
-            (s.espace, s.interieur, s.fond) = (6.0, [6.0, 10.0, 6.0, 10.0], Some("surface".into()))
+            (s.espace, s.interieur, s.fond) = (6.0, [6.0, 10.0, 6.0, 10.0], Some("relief".into()));
+            s.rayon = Some(0.0);
         })
     }
 
@@ -810,44 +1164,36 @@ impl Ide {
             arret: self.arret_dans(&o.chemin),
             lecture: false,
             liste: self.completion.is_some(),
+            miniature: true,
         }));
         v.s(|s| (s.grandir, s.largeur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille)))
     }
 
     // ------------------------------------------------------------- Panneau bas
 
-    fn panneau_du_bas(&self, bas: Bas) -> V {
+    fn panneau_du_bas(&self, bas: Bas, hauteur: f32) -> V {
         let fautes: usize = self.onglets.iter().map(|o| o.fautes.len()).sum();
-        let problemes = if fautes > 0 {
-            format!("Problèmes ({fautes})")
-        } else {
-            "Problèmes".into()
+        let problemes = match fautes {
+            0 => "Problèmes".into(),
+            n => format!("Problèmes ({n})"),
         };
-        let noms = vec![
-            (
-                "Sortie".into(),
-                Msg::VoirBas(Bas::Sortie),
-                bas == Bas::Sortie,
-            ),
-            (
-                problemes,
-                Msg::VoirBas(Bas::Problemes),
-                bas == Bas::Problemes,
-            ),
-            (
-                "Débogueur".into(),
-                Msg::VoirBas(Bas::Debogueur),
-                bas == Bas::Debogueur,
-            ),
-        ];
+        let onglet = |nom: &str, b: Bas, cle: &str| {
+            let choisi = b == bas;
+            let mot = discret(nom, Msg::VoirBas(b)).s(|s| {
+                (s.gras, s.hauteur) = (choisi, Taille::Points(32.0));
+                s.couleur = Some(if choisi { "texte" } else { "discret" }.into());
+            });
+            colonne(vec![mot, repere(choisi)]).cle(cle)
+        };
         let entete = ligne(vec![
-            onglets(noms),
-            colonne(Vec::new()).grandir(),
-            discret("Vider", Msg::ViderSortie).nom("Vider la sortie"),
-            discret("×", Msg::CacherBas).nom("Cacher ce panneau"),
+            onglet("Sortie", Bas::Sortie, "sortie"),
+            onglet(&problemes, Bas::Problemes, "problemes"),
+            ressort(),
+            outil("corbeille", "Vider la sortie", Msg::ViderSortie),
+            outil("fermer", "Cacher ce panneau", Msg::CacherBas),
         ])
-        .s(|s| s.interieur = [4.0, 8.0, 4.0, 8.0]);
-        let mut b = vec![separateur(), entete];
+        .s(|s| s.interieur = [0.0, 8.0, 0.0, 6.0]);
+        let mut b = vec![entete];
         match bas {
             Bas::Sortie => b.push(self.sortie_du_programme()),
             Bas::Problemes => {
@@ -855,9 +1201,10 @@ impl Ide {
                 for o in &self.onglets {
                     lignes.extend(o.fautes.iter().map(|f| {
                         let ou = petit(format!("{}, ligne {}", o.nom(), f.place.0 + 1));
+                        let signe = icone("erreur", 15.0, "danger");
                         let vers = Msg::Aller(o.chemin.clone(), f.place, f.longueur);
                         rang(
-                            vec![texte(&f.message).grandir(), ou],
+                            vec![signe, texte(&f.message).grandir(), ou],
                             vers,
                             &f.message,
                             false,
@@ -867,9 +1214,8 @@ impl Ide {
                 if lignes.is_empty() {
                     lignes.push(vide("Aucune erreur dans les fichiers ouverts."));
                 }
-                b.push(defilant(lignes));
+                b.push(defilant(lignes).s(|s| s.interieur = [4.0, 8.0, 4.0, 8.0]));
             }
-            Bas::Debogueur => b.push(self.debogueur()),
         }
         if let Some(s) = &self.seance {
             let (nom, aide) = match s.arrete {
@@ -877,13 +1223,15 @@ impl Ide {
                 false => ("Répondre au programme", "Écrivez une réponse, puis Entrée"),
             };
             b.push(
-                colonne(vec![
-                    champ(nom, &self.clavier, aide, Msg::Clavier).cle("clavier")
+                ligne(vec![
+                    icone("commandes", 15.0, "accent"),
+                    champ(nom, &self.clavier, aide, Msg::Clavier)
+                        .cle("clavier")
+                        .grandir(),
                 ])
-                .s(|s| s.interieur = [6.0, 8.0, 6.0, 8.0]),
+                .s(|s| (s.espace, s.interieur) = (8.0, [6.0, 10.0, 6.0, 12.0])),
             );
         }
-        let hauteur = (self.fenetre.1 * 0.32).clamp(150.0, 420.0);
         colonne(b)
             .cle("bas")
             .s(|s| s.hauteur = Taille::Points(hauteur))
@@ -906,44 +1254,65 @@ impl Ide {
     }
 
     fn debogueur(&self) -> V {
-        let Some(s) = &self.seance else {
-            return vide(
-                "Cliquez sur un numéro de ligne pour poser un point d'arrêt, puis lancez avec F6.",
-            );
-        };
-        if !s.arrete {
-            return vide("Le programme s'exécute.");
+        let mut b = Vec::new();
+        match &self.seance {
+            Some(s) if s.arrete => {
+                b.push(
+                    ligne(vec![
+                        icone("pause", 15.0, "accent"),
+                        texte(&s.raison).grandir().s(|s| s.gras = true),
+                    ])
+                    .s(|s| (s.espace, s.interieur) = (8.0, [2.0, 8.0, 2.0, 8.0])),
+                );
+                b.push(titre_de_partie("Variables"));
+                montrer_les_variables(&s.variables, &mut Vec::new(), &mut b);
+                b.push(titre_de_partie("Appels"));
+                b.extend(s.cadres.iter().enumerate().map(|(i, c)| {
+                    let ou = c.chemin.as_deref().map(nom_de).unwrap_or_default();
+                    let ou = petit(format!("{ou}, ligne {}", c.ligne + 1));
+                    rang(
+                        vec![court(&c.nom).grandir(), ou],
+                        Msg::Cadre(i),
+                        &c.nom,
+                        i == s.choisi,
+                    )
+                }));
+            }
+            Some(_) => b.push(vide("Le programme s'exécute.")),
+            None => {
+                b.push(vide(
+                    "Cliquez sur un numéro de ligne pour poser un point d'arrêt : le programme s'y arrêtera, et ses variables s'afficheront ici.",
+                ));
+                let lancer = bouton("Déboguer ce programme", Msg::Faire(Cmd::Deboguer))
+                    .icone("débogueur")
+                    .nom(nom_de_commande(Cmd::Deboguer));
+                b.push(
+                    colonne(vec![variante(lancer, "principal")])
+                        .s(|s| s.interieur = [0.0, 10.0, 6.0, 10.0]),
+                );
+            }
         }
-        let cadres = s.cadres.iter().enumerate().map(|(i, c)| {
-            let ou = c.chemin.as_deref().map(nom_de).unwrap_or_default();
-            let ou = petit(format!("{ou}, ligne {}", c.ligne + 1));
-            rang(
-                vec![court(&c.nom).grandir(), ou],
-                Msg::Cadre(i),
-                &c.nom,
-                i == s.choisi,
-            )
-        });
-        let mut pile =
-            vec![texte(&s.raison).s(|s| (s.gras, s.interieur) = (true, [2.0, 8.0, 6.0, 8.0]))];
-        pile.extend(cadres);
-        let mut lignes = Vec::new();
-        montrer_les_variables(&s.variables, &mut Vec::new(), &mut lignes);
-        V::nouveau(
-            Genre::Ligne,
-            vec![
-                defilant(pile).cle("pile").s(|s| {
-                    (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 2.0)
-                }),
-                defilant(lignes).cle("variables").s(|s| {
-                    (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 3.0)
-                }),
-            ],
-        )
-        .s(|s| {
-            (s.grandir, s.hauteur, s.aligner) = (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
-            (s.espace, s.interieur) = (12.0, [0.0, 8.0, 0.0, 8.0]);
-        })
+        let points: Vec<V> = self
+            .points
+            .iter()
+            .flat_map(|(chemin, lignes)| lignes.iter().map(move |l| (chemin, *l)))
+            .map(|(chemin, l)| {
+                let nom = format!("{}, ligne {}", nom_de(chemin), l + 1);
+                rang(
+                    vec![icone("point", 14.0, "danger"), court(&nom).grandir()],
+                    Msg::Aller(chemin.clone(), (l, 0), 0),
+                    &nom,
+                    false,
+                )
+            })
+            .collect();
+        if !points.is_empty() {
+            b.push(titre_de_partie("Points d'arrêt"));
+            b.extend(points);
+        }
+        defilant(b)
+            .cle("debogueur")
+            .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0])
     }
 
     // ------------------------------------------------------------------ Dessin
@@ -954,13 +1323,16 @@ impl Ide {
             Err(refus) => return self.sans_dessin(o, refus),
         };
         let palette = dessin::MODELES.iter().map(|m| {
-            let mut v = bouton(m.genre, Msg::Palette(m.genre)).cle(m.genre);
+            let mut v = discret(m.genre, Msg::Palette(m.genre))
+                .icone(m.genre)
+                .cle(m.genre)
+                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
             v.n.deplacable = Some(format!("nouveau {}", m.genre));
             v.nom(format!("Ajouter {}", m.genre))
         });
         let palette = ligne(palette.collect()).cle("palette").s(|s| {
-            (s.espace, s.retour, s.interieur) = (6.0, true, [8.0, 10.0, 8.0, 10.0]);
-            s.fond = Some("surface".into());
+            (s.espace, s.retour, s.interieur) = (2.0, true, [6.0, 8.0, 6.0, 8.0]);
+            (s.fond, s.rayon) = (Some("surface".into()), Some(0.0));
         });
         let page = apercu(&d.racine, Vec::new(), &o.choisi).s(|s| {
             (s.grandir, s.hauteur_min) = (1.0, 200.0);
@@ -984,9 +1356,8 @@ impl Ide {
                 vec![
                     colonne(vec![palette, page])
                         .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
-                    reglages.s(|s| {
-                        (s.largeur, s.bordure, s.rayon) = (Taille::Points(270.0), true, Some(0.0))
-                    }),
+                    filet(None),
+                    reglages.s(|s| s.largeur = Taille::Points(270.0)),
                 ],
             )
             .s(|s| s.aligner = Some(Aligner::Etirer)),
@@ -1031,16 +1402,23 @@ impl Ide {
     fn reglages_de_la_piece(&self, o: &Onglet, d: &Dessin) -> V {
         let mut b = Vec::new();
         if let Some(p) = o.piece() {
-            b.push(texte(p.modele.genre).s(|s| (s.taille, s.gras) = (Some(15.0), true)));
+            b.push(
+                ligne(vec![
+                    icone(p.modele.genre, 18.0, "accent"),
+                    texte(p.modele.genre).s(|s| (s.taille, s.gras) = (Some(15.0), true)),
+                ])
+                .s(|s| s.espace = 8.0),
+            );
             if !o.choisi.is_empty() {
                 b.push(
                     ligne(vec![
-                        discret("Monter", Msg::MonterPiece(true)),
-                        discret("Descendre", Msg::MonterPiece(false)),
-                        discret("Dupliquer", Msg::Faire(Cmd::Dupliquer)),
-                        variante(bouton("Retirer", Msg::RetirerPiece), "danger"),
+                        outil("monter", "Monter", Msg::MonterPiece(true)),
+                        outil("descendre", "Descendre", Msg::MonterPiece(false)),
+                        outil("copier", "Dupliquer", Msg::Faire(Cmd::Dupliquer)),
+                        outil("corbeille", "Retirer", Msg::RetirerPiece)
+                            .s(|s| s.couleur = Some("danger".into())),
                     ])
-                    .s(|s| (s.espace, s.retour) = (2.0, true)),
+                    .s(|s| s.espace = 2.0),
                 );
             }
             b.extend(
@@ -1055,6 +1433,7 @@ impl Ide {
                 colonne(Vec::new()).s(|s| s.largeur = Taille::Points(chemin.len() as f32 * 12.0));
             let v = ligne(vec![
                 marge,
+                icone(p.modele.genre, 14.0, "discret"),
                 court(p.modele.genre),
                 petit(p.nom()).s(|s| (s.abreger, s.grandir) = (true, 1.0)),
             ])
@@ -1087,16 +1466,16 @@ impl Ide {
             .skip(premier)
             .take(VUES)
             .map(|(i, p)| {
-                let sorte = match p.sorte {
-                    2 | 3 => "fonction",
-                    5 => "champ",
-                    7 => "classe",
-                    9 => "module",
-                    14 => "mot-clé",
-                    _ => "nom",
+                let (sorte, signe) = match p.sorte {
+                    2 | 3 => ("fonction", icone("fonction", 15.0, "info")),
+                    5 => ("champ", icone("point", 15.0, "succès")),
+                    7 => ("classe", icone("classe", 15.0, "alerte")),
+                    9 => ("module", icone("projet", 15.0, "succès")),
+                    14 => ("mot-clé", icone("commandes", 15.0, "accent")),
+                    _ => ("nom", icone("point", 15.0, "discret")),
                 };
                 rang(
-                    vec![court(&p.mot).grandir(), petit(sorte)],
+                    vec![signe, court(&p.mot).grandir(), petit(sorte)],
                     Msg::Proposition(i),
                     &p.mot,
                     i == c.rang,
@@ -1190,12 +1569,14 @@ impl Ide {
             } => {
                 const VUES: usize = 12;
                 largeur = 620.0;
-                let nom = if fichiers.is_some() {
-                    "Ouvrir un fichier du projet"
-                } else {
-                    "Toutes les commandes"
+                let (nom, aide) = match fichiers {
+                    Some(_) => (
+                        "Ouvrir un fichier du projet",
+                        "Nom d'un fichier, ou > pour une commande",
+                    ),
+                    None => ("Toutes les commandes", "Nom d'une commande"),
                 };
-                let mut c = champ(nom, ecrit, nom, Msg::Champ).cle("dialogue");
+                let mut c = champ(nom, ecrit, aide, Msg::Champ).cle("dialogue");
                 c.n.editeur = Some(Rc::new(Editeur {
                     liste: true,
                     ..Editeur::default()
@@ -1205,12 +1586,16 @@ impl Ide {
                 let mut b = vec![c];
                 b.extend(choix.iter().enumerate().skip(premier).take(VUES).map(
                     |(i, (nom, detail, _))| {
-                        rang(
-                            vec![court(nom).grandir(), petit(detail)],
-                            Msg::Choix(i),
-                            nom,
-                            i == *choisi,
-                        )
+                        let mut dedans = Vec::new();
+                        if fichiers.is_some() {
+                            dedans.push(signe_de_fichier(nom));
+                        }
+                        dedans.push(court(nom).grandir());
+                        match fichiers.is_none() && !detail.is_empty() {
+                            true => dedans.push(touche(detail)),
+                            false => dedans.push(petit(detail)),
+                        }
+                        rang(dedans, Msg::Choix(i), nom, i == *choisi)
                     },
                 ));
                 if choix.is_empty() {
@@ -1255,7 +1640,7 @@ impl Ide {
                 lignes.extend(contenu(ici).into_iter().filter(|e| e.2).take(500).map(
                     |(chemin, nom, _)| {
                         rang(
-                            vec![court(&nom).grandir()],
+                            vec![icone("dossier", 15.0, "info"), court(&nom).grandir()],
                             Msg::Descendre(chemin),
                             &nom,
                             false,
@@ -1314,7 +1699,7 @@ impl Ide {
                     .iter()
                     .filter(|c| !c.2.is_empty())
                     .map(|(_, nom, r)| {
-                        ligne(vec![texte(nom).grandir(), petit(en_touches(r))])
+                        ligne(vec![texte(nom).grandir(), touche(&en_touches(r))])
                             .s(|s| s.interieur = [3.0, 8.0, 3.0, 8.0])
                     });
                 let b = vec![
@@ -1336,23 +1721,26 @@ impl Ide {
             .cle(sorte)
             .nom(nom)
             .sur(Msg::Renoncer, FERMETURE)
-            .s(|s| (s.largeur, s.espace, s.interieur) = (Taille::Points(largeur), 12.0, [20.0; 4]))
+            .s(|s| {
+                (s.largeur, s.largeur_max) = (Taille::Points(largeur), Some(largeur));
+                // Une liste se lit serrée ; une question respire.
+                (s.espace, s.interieur) = match d {
+                    Dialogue::Choix { .. } => (3.0, [10.0; 4]),
+                    _ => (12.0, [20.0; 4]),
+                };
+            })
     }
 }
 
 fn montrer_les_variables(variables: &[Variable], chemin: &mut Vec<usize>, lignes: &mut Vec<V>) {
     for (i, v) in variables.iter().enumerate() {
         chemin.push(i);
-        let marge =
-            colonne(Vec::new()).s(|s| s.largeur = Taille::Points((chemin.len() - 1) as f32 * 14.0));
-        let signe = match (v.numero > 0, v.ouverte) {
-            (true, true) => "−",
-            (true, false) => "+",
-            _ => "",
-        };
-        let signe = petit(signe).s(|s| s.largeur = Taille::Points(10.0));
-        let nom = texte(&v.nom).s(|s| s.gras = true);
-        let valeur = court(&v.valeur).grandir();
+        let marge = marge((chemin.len() - 1) as f32 * 14.0);
+        let signe = signe_d_ouverture(v.numero > 0, v.ouverte);
+        let nom = court(&v.nom).s(|s| s.couleur = Some("info".into()));
+        let valeur = court(&v.valeur).s(|s| {
+            (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+        });
         let ecrit = format!("{} {}", v.nom, v.valeur);
         lignes.push(rang(
             vec![marge, signe, nom, valeur],

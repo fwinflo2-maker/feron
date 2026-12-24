@@ -514,7 +514,8 @@ impl Polices {
 
     /// Raccourcit un texte avec « … » s'il dépasse.
     pub fn abreger(&self, texte: &str, taille: f32, gras: bool, largeur: f32) -> String {
-        if self.largeur(texte, taille, gras) <= largeur + 0.5 {
+        // Un texte vide tient partout, même quand une icône a pris toute la place.
+        if texte.is_empty() || self.largeur(texte, taille, gras) <= largeur + 0.5 {
             return texte.to_string();
         }
         let mut reste = largeur - self.avance('…', taille, gras);
@@ -609,6 +610,27 @@ impl Polices {
         self.images.insert(cle, image.clone());
         image
     }
+}
+
+/// Part couverte de chaque pixel par une forme fermée, dans une image donnée.
+pub(crate) fn couvrir(points: &[Point], l: usize, h: usize) -> Vec<u8> {
+    let mut aire = Aire {
+        l,
+        h,
+        cases: vec![0.0; l * h + 2],
+    };
+    for (k, a) in points.iter().enumerate() {
+        aire.segment(*a, points[(k + 1) % points.len()]);
+    }
+    let mut parts = Vec::with_capacity(l * h);
+    for ligne in aire.cases[..l * h].chunks_exact(l) {
+        let mut somme = 0.0;
+        parts.extend(ligne.iter().map(|c| {
+            somme += c;
+            (f32::abs(somme).min(1.0) * 255.0 + 0.5) as u8
+        }));
+    }
+    parts
 }
 
 /// Suit un contour : entre deux points de contrôle, le milieu est sur la courbe.

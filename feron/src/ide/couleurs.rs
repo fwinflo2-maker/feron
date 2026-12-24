@@ -180,6 +180,8 @@ pub fn programme(source: &str) -> Couleurs {
             }
             if !membre && est_du_langage(&l, &mots, rang) {
                 morceaux.push((debut, fin, Encre::Mot));
+            } else if l.get(fin) == Some(&'(') {
+                morceaux.push((debut, fin, Encre::Appel));
             }
             i = fin;
         }

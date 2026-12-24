@@ -538,3 +538,100 @@ fn un_contenu_fige_laisse_passer_le_clic() {
     assert_eq!(m.focusables(), [0]);
     assert_eq!(m.accessibilite().len(), 1);
 }
+
+#[test]
+fn un_trait_se_tire_entre_ses_bornes() {
+    let mut m = moteur(300, 100);
+    let mut trait_ = Noeud::nouveau(Genre::Separateur).style(|s| s.largeur = Taille::Points(1.0));
+    trait_.actions = CHANGEMENT;
+    trait_.valeur = Valeur::Nombre(100.0);
+    trait_.bornes = (50.0, 160.0);
+    let gauche = boite(100.0, 100.0);
+    let page = |trait_: Noeud| {
+        Noeud::nouveau(Genre::Ligne)
+            .avec(vec![gauche.clone(), trait_, Noeud::bouton("Voisin")])
+            .style(|s| s.aligner = Some(Aligner::Etirer))
+    };
+    m.montrer(page(trait_.clone()));
+    let valeur = |s: Vec<Sortie>| s.last().map(|s| (s.noeud, s.valeur.clone()));
+    // Deux points à côté du trait suffisent, même sur le bouton voisin.
+    m.recevoir(Entree::Bas(102.0, 50.0));
+    let s = m.recevoir(Entree::Souris(122.0, 50.0));
+    assert_eq!(valeur(s), Some((Some(2), Valeur::Nombre(120.0))));
+    let s = m.recevoir(Entree::Souris(290.0, 50.0));
+    assert_eq!(valeur(s), Some((Some(2), Valeur::Nombre(160.0))));
+    assert!(m.recevoir(Entree::Haut(290.0, 50.0)).is_empty());
+    assert!(m.recevoir(Entree::Souris(80.0, 50.0)).is_empty());
+    // À l'envers, tirer vers la gauche agrandit.
+    trait_.variante = "inverse".into();
+    m.montrer(page(trait_));
+    m.recevoir(Entree::Bas(100.0, 50.0));
+    let s = m.recevoir(Entree::Souris(80.0, 50.0));
+    assert_eq!(valeur(s), Some((Some(2), Valeur::Nombre(120.0))));
+}
+
+#[test]
+fn un_bouton_sans_texte_dit_son_nom() {
+    let mut m = moteur(200, 120);
+    let mut b = Noeud::bouton("");
+    (b.icone, b.nom) = (Some("exécuter"), "Exécuter".into());
+    let page = Noeud::nouveau(Genre::Colonne)
+        .avec(vec![b])
+        .style(|s| s.aligner = Some(Aligner::Debut));
+    m.montrer(page);
+    assert_eq!(m.accessibilite()[0].2, "Exécuter");
+    // L'icône se voit.
+    m.peindre();
+    let r = m.elements[1].rect;
+    let encre = |m: &Moteur| {
+        let (a, b) = (r.x as usize + 1, (r.x + r.l) as usize - 1);
+        let (c, d) = (r.y as usize + 1, (r.y + r.h) as usize - 1);
+        let surface = m.theme.surface;
+        (c..d)
+            .flat_map(|y| (a..b).map(move |x| (x, y)))
+            .filter(|(x, y)| m.toile.lire(*x, *y) != surface)
+            .count()
+    };
+    assert!(encre(&m) > 20);
+    // Son nom arrive après un instant, et repart avec la souris.
+    m.recevoir(Entree::Souris(r.x + 5.0, r.y + 5.0));
+    assert!(m.avancer(200.0));
+    m.peindre();
+    let sous = |m: &Moteur| m.toile.pixels[200 * (r.h as usize + 15)..].to_vec();
+    let sans = sous(&m);
+    m.avancer(600.0);
+    m.peindre();
+    assert!(sous(&m) != sans);
+    m.recevoir(Entree::Parti);
+    m.peindre();
+    assert!(sous(&m) == sans);
+}
+
+#[test]
+fn la_miniature_mene_partout() {
+    use ecran::editeur::{Document, Editeur};
+    let mut m = moteur(800, 300);
+    let texte = "ligne\n".repeat(900);
+    m.documents.insert("d".into(), Document::nouveau(&texte));
+    let mut e = Noeud::nouveau(Genre::Editeur).style(|s| s.grandir = 1.0);
+    e.cle = Some("d".into());
+    e.valeur = Valeur::Texte(texte);
+    e.editeur = Some(std::rc::Rc::new(Editeur {
+        miniature: true,
+        ..Editeur::default()
+    }));
+    m.montrer(Noeud::nouveau(Genre::Colonne).avec(vec![e]));
+    let haut = |m: &Moteur| m.documents["d"].haut;
+    m.recevoir(Entree::Bas(740.0, 290.0));
+    m.recevoir(Entree::Haut(740.0, 290.0));
+    let milieu = haut(&m);
+    assert!(milieu > 1000.0, "{milieu}");
+    m.recevoir(Entree::Bas(740.0, 295.0));
+    m.recevoir(Entree::Haut(740.0, 295.0));
+    assert!(haut(&m) > milieu);
+    // Cliquer dans le texte ne fait pas défiler.
+    let avant = haut(&m);
+    m.recevoir(Entree::Bas(200.0, 150.0));
+    assert_eq!(haut(&m), avant);
+    m.peindre();
+}

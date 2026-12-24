@@ -264,7 +264,11 @@ impl Ide {
                     vec![("threadId", J::Nombre(1))],
                     Some(Demande::Pile),
                 );
-                self.bas = Some(super::Bas::Debogueur);
+                self.bas.get_or_insert(super::Bas::Sortie);
+                if self.cote != Some(super::Cote::Debogueur) {
+                    self.cote_avant = Some(self.cote);
+                    self.cote = Some(super::Cote::Debogueur);
+                }
             }
             "exited" => {
                 let code = match champ(v, "body.exitCode") {
@@ -279,8 +283,11 @@ impl Ide {
                     (_, "0") => format!("\n[{nom} : terminé]\n"),
                     (_, code) => format!("\n[{nom} : terminé, code {code}]\n"),
                 });
-                if self.bas == Some(super::Bas::Debogueur) {
-                    self.bas = Some(super::Bas::Sortie);
+                // Le panneau d'avant revient, sauf si un autre a été choisi.
+                if let Some(avant) = self.cote_avant.take() {
+                    if self.cote == Some(super::Cote::Debogueur) {
+                        self.cote = avant;
+                    }
                 }
             }
             _ => {}

@@ -21,6 +21,8 @@ pub enum Genre {
     Progression,
     Courbe,
     Barres,
+    /// Un trait. S'il accepte un changement, il se tire pour régler une taille ;
+    /// « inverse » la fait grandir vers le haut ou la gauche.
     Separateur,
     /// Panneau centré qui suspend le reste de la fenêtre.
     Dialogue,
@@ -171,6 +173,9 @@ pub struct Noeud {
     pub(crate) inerte: bool,
     /// Le champ cache ce qu'on y écrit.
     pub secret: bool,
+    /// Nom d'une icône, seule ou devant le texte d'un bouton. Un bouton sans
+    /// texte montre son nom quand la souris s'y arrête.
+    pub icone: Option<&'static str>,
     /// « principal », « discret » ou « danger ».
     pub variante: String,
     pub bornes: (f32, f32),

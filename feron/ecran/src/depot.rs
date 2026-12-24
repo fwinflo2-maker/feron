@@ -1,12 +1,15 @@
 //! Glisser-déposer à la souris : prendre un élément, montrer où il ira, le
 //! lâcher. Le programme reçoit ce qui est déplacé et la place choisie.
 
-use crate::arbre::{Depot, Genre, DEPOT};
+use crate::arbre::{Depot, Genre, CHANGEMENT, DEPOT};
 use crate::moteur::{Action, Element, Moteur, Sortie, Valeur};
 use crate::toile::Rect;
 
 /// En deçà, un clic qui tremble reste un clic.
 const SEUIL: f32 = 5.0;
+/// Attentes avant de montrer le nom d'un bouton, ou une poignée, en ms.
+const DELAI_BULLE: f64 = 450.0;
+const DELAI_POIGNEE: f64 = 140.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Place {
@@ -45,12 +48,13 @@ pub(crate) enum Marque {
     Cadre(Rect),
     Trait(Rect),
     Nom(Rect, String),
+    Bulle(Rect, String),
 }
 
 impl Marque {
     pub fn zone(&self) -> Rect {
         match self {
-            Self::Cadre(r) | Self::Trait(r) | Self::Nom(r, _) => r.agrandi(3.0),
+            Self::Cadre(r) | Self::Trait(r) | Self::Nom(r, _) | Self::Bulle(r, _) => r.agrandi(3.0),
         }
     }
 }
@@ -157,7 +161,7 @@ impl Moteur {
 
     pub(crate) fn marques(&mut self) -> Vec<Marque> {
         let (Some(p), (x, y)) = (self.prise.filter(|p| p.tire), self.souris) else {
-            return Vec::new();
+            return self.marques_de_survol();
         };
         let Some(pris) = self.rang(p.id) else {
             return Vec::new();
@@ -181,6 +185,110 @@ impl Moteur {
         marques
     }
 
+    // ------------------------------------------------- Séparateurs et bulles
+
+    fn est_une_poignee(e: &Element) -> bool {
+        e.noeud.genre == Genre::Separateur && e.noeud.actions & CHANGEMENT != 0
+    }
+
+    /// Le séparateur à régler sous la souris, avec un peu de marge : son trait
+    /// est trop fin pour être visé.
+    pub(crate) fn poignee_sous(&self, x: f32, y: f32) -> Option<usize> {
+        if self.dialogue().is_some() {
+            return None;
+        }
+        self.elements
+            .iter()
+            .position(|e| Self::est_une_poignee(e) && e.montre.agrandi(3.0).contient(x, y))
+    }
+
+    /// Un trait debout se tire de gauche à droite.
+    pub(crate) fn debout(&self, i: usize) -> bool {
+        self.elements[i].montre.h > self.elements[i].montre.l
+    }
+
+    pub(crate) fn prendre_la_poignee(&mut self, x: f32, y: f32) -> bool {
+        let Some(i) = self.poignee_sous(x, y) else {
+            return false;
+        };
+        let Valeur::Nombre(v) = self.elements[i].noeud.valeur else {
+            return false;
+        };
+        let ici = if self.debout(i) { x } else { y };
+        self.poignee = Some((self.elements[i].id, v, ici));
+        true
+    }
+
+    pub(crate) fn tirer_la_poignee(&mut self, x: f32, y: f32, sorties: &mut Vec<Sortie>) -> bool {
+        let Some((id, v, depart)) = self.poignee else {
+            return false;
+        };
+        if let Some(i) = self.rang(id) {
+            let ecart = if self.debout(i) { x } else { y } - depart;
+            let sens = match self.elements[i].noeud.variante == "inverse" {
+                true => -1.0,
+                false => 1.0,
+            };
+            self.regler(i, v + sens * ecart, sorties);
+        }
+        true
+    }
+
+    /// Le nom d'un bouton qui n'a qu'une icône.
+    fn bulle_de(&self, i: usize) -> Option<&str> {
+        let n = &self.elements[i].noeud;
+        (n.genre == Genre::Bouton && n.icone.is_some() && n.texte.is_empty() && !n.nom.is_empty())
+            .then_some(n.nom.as_str())
+    }
+
+    /// Une marque de survol va bientôt paraître.
+    pub(crate) fn bulle_attendue(&self) -> bool {
+        let Some(i) = self.survole.and_then(|id| self.rang(id)) else {
+            return false;
+        };
+        let attend = match Self::est_une_poignee(&self.elements[i]) {
+            true => DELAI_POIGNEE,
+            false if self.bulle_de(i).is_some() => DELAI_BULLE,
+            false => return false,
+        };
+        (0.0..attend).contains(&(self.heure - self.survole_depuis))
+    }
+
+    fn marques_de_survol(&self) -> Vec<Marque> {
+        let tenue = self.poignee.map(|p| p.0);
+        let Some(i) = tenue.or(self.survole).and_then(|id| self.rang(id)) else {
+            return Vec::new();
+        };
+        let r = self.elements[i].montre;
+        let passe = self.heure - self.survole_depuis;
+        if Self::est_une_poignee(&self.elements[i]) {
+            let (l, h) = if self.debout(i) {
+                (3.0, r.h)
+            } else {
+                (r.l, 3.0)
+            };
+            let zone = Rect::new(r.x + (r.l - l) / 2.0, r.y + (r.h - h) / 2.0, l, h);
+            return match tenue.is_some() || passe >= DELAI_POIGNEE {
+                true => vec![Marque::Trait(zone)],
+                false => Vec::new(),
+            };
+        }
+        let Some(nom) = self.bulle_de(i).filter(|_| passe >= DELAI_BULLE) else {
+            return Vec::new();
+        };
+        let f = self.fenetre();
+        let l = self.polices.largeur(nom, 12.0, false).ceil() + 18.0;
+        let (h, libre) = (26.0, (f.l - l - 6.0).max(0.0));
+        // Le long du bord gauche, la bulle cacherait le bouton suivant.
+        let (x, y) = match (r.x < 10.0 && r.l < 60.0, r.y + r.h + h + 8.0 > f.h) {
+            (true, _) => (r.x + r.l + 6.0, r.y + (r.h - h) / 2.0),
+            (_, true) => (r.x + (r.l - l) / 2.0, r.y - h - 5.0),
+            _ => (r.x + (r.l - l) / 2.0, r.y + r.h + 5.0),
+        };
+        let place = Rect::new(x.clamp(6.0_f32.min(libre), libre).round(), y.round(), l, h);
+        vec![Marque::Bulle(place, nom.into())]
+    }
+
     pub(crate) fn marquer(&mut self, marques: &[Marque], zone: &Rect) {
         self.toile.couper(*zone);
         let accent = self.theme.accent;
@@ -191,6 +299,16 @@ impl Moteur {
                     self.toile.contour(*r, 6.0, 2.0, accent);
                 }
                 Marque::Trait(r) => self.toile.rectangle(*r, 1.5, accent),
+                Marque::Bulle(r, nom) => {
+                    let t = &self.theme;
+                    let (fond, bord, encre) = (t.relief, t.bordure, t.texte);
+                    self.toile.rectangle(*r, 5.0, fond);
+                    self.toile.contour(*r, 5.0, 1.0, bord);
+                    let haut = r.y + (r.h - self.polices.ligne(12.0, false).1) / 2.0;
+                    let toile = &mut self.toile;
+                    self.polices
+                        .ecrire(toile, nom, r.x + 9.0, haut, 12.0, false, encre);
+                }
                 Marque::Nom(r, nom) => {
                     self.toile.rectangle(*r, 6.0, accent);
                     let haut = r.y + (r.h - self.polices.ligne(13.0, true).1) / 2.0;

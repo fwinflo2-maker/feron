@@ -33,6 +33,11 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
 const SORTIE_MAX: usize = 300_000;
+/// Rang du thème sombre, celui d'une première ouverture.
+const SOMBRE: usize = 1;
+/// Bornes des panneaux qui se règlent à la souris.
+const LARGEUR: (f32, f32) = (180.0, 640.0);
+const HAUTEUR_MIN: f32 = 110.0;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cmd {
@@ -152,13 +157,13 @@ pub enum Cote {
     Fichiers,
     Recherche,
     Plan,
+    Debogueur,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Bas {
     Sortie,
     Problemes,
-    Debogueur,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -181,6 +186,9 @@ pub enum Msg {
     VoirCote(Cote),
     VoirBas(Bas),
     CacherBas,
+    /// Taille d'un panneau, réglée à la souris.
+    Largeur,
+    Hauteur,
     Mode(Mode),
     Recharger(usize),
     Garder(usize),
@@ -368,6 +376,13 @@ pub struct Ide {
     numero: usize,
     pub cote: Option<Cote>,
     pub bas: Option<Bas>,
+    /// Panneau de gauche à remontrer après un arrêt du débogueur.
+    cote_avant: Option<Option<Cote>>,
+    /// Tailles choisies à la souris.
+    pub largeur: f32,
+    pub hauteur: Option<f32>,
+    /// Branche Git du dossier.
+    pub branche: Option<String>,
     pub theme: usize,
     pub taille: f32,
     pub fenetre: (f32, f32),
@@ -409,7 +424,11 @@ impl Ide {
             numero: 0,
             cote: Some(Cote::Fichiers),
             bas: None,
-            theme: 0,
+            cote_avant: None,
+            largeur: 260.0,
+            hauteur: None,
+            branche: None,
+            theme: SOMBRE,
             taille: 14.0,
             fenetre: (1280.0, 800.0),
             place: (0, 0),
@@ -452,8 +471,10 @@ impl Ide {
 
     fn relire_le_dossier(&mut self) -> bool {
         let neuves = fichiers::arbre(&self.dossier, &self.deplies);
-        let change = neuves != self.entrees;
+        let branche = fichiers::branche(&self.dossier);
+        let change = neuves != self.entrees || branche != self.branche;
         self.entrees = neuves;
+        self.branche = branche;
         change
     }
 
@@ -808,6 +829,16 @@ impl Ide {
                     )),
                 };
             }
+            (Msg::Largeur, Action::Changement) => {
+                if let Valeur::Nombre(v) = valeur {
+                    self.largeur = v;
+                }
+            }
+            (Msg::Hauteur, Action::Changement) => {
+                if let Valeur::Nombre(v) = valeur {
+                    self.hauteur = Some(v);
+                }
+            }
             (Msg::Clavier, Action::Changement) => self.clavier = ecrit,
             (Msg::Clavier, Action::Validation) => self.repondre_au_programme(),
             (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m),
@@ -844,6 +875,8 @@ impl Ide {
             Msg::SupprimerEntree => self.dialogue = self.visee.clone().map(Dialogue::Supprimer),
             Msg::Onglet(i) => self.montrer_onglet(i),
             Msg::FermerOnglet(i) => self.demander_a_fermer(m, i),
+            // Un second clic referme le panneau.
+            Msg::VoirCote(c) if self.cote == Some(c) => self.cote = None,
             Msg::VoirCote(c) => self.voir_cote(c),
             Msg::VoirBas(b) => self.bas = Some(b),
             Msg::CacherBas => self.bas = None,
@@ -909,7 +942,7 @@ impl Ide {
         match c {
             Cote::Recherche => self.apres.push(Apres::Champ("mot-projet")),
             Cote::Plan => self.demander_le_plan(),
-            Cote::Fichiers => {}
+            Cote::Fichiers | Cote::Debogueur => {}
         }
     }
 
@@ -1184,7 +1217,18 @@ impl Ide {
                 *texte = ecrit;
                 erreur.clear();
             }
-            Some(Dialogue::Choix { texte, rang, .. }) => (*texte, *rang) = (ecrit, 0),
+            Some(Dialogue::Choix {
+                fichiers,
+                texte,
+                rang,
+            }) => {
+                *rang = 0;
+                // Le signe > passe des fichiers aux commandes.
+                match ecrit.strip_prefix('>').filter(|_| fichiers.is_some()) {
+                    Some(suite) => (*fichiers, *texte) = (None, suite.trim_start().into()),
+                    None => *texte = ecrit,
+                }
+            }
             Some(Dialogue::Dossier { ici, texte, erreur }) => {
                 let vise = PathBuf::from(&ecrit);
                 if vise.is_absolute() && vise.is_dir() {
@@ -1830,7 +1874,9 @@ impl Ide {
             format!("dossier={}", self.dossier.display()),
             format!("theme={}", THEMES[self.theme].nom),
             format!("taille={}", self.taille),
+            format!("largeur={}", self.largeur),
         ];
+        lignes.extend(self.hauteur.map(|h| format!("hauteur={h}")));
         lignes.extend(
             self.onglets
                 .iter()
@@ -1857,6 +1903,11 @@ impl Ide {
         if let Some(t) = lire("taille").and_then(|t| t.parse::<f32>().ok()) {
             self.taille = t.clamp(10.0, 28.0);
         }
+        let mesure = |nom: &str| lire(nom).and_then(|t| t.parse::<f32>().ok());
+        if let Some(l) = mesure("largeur") {
+            self.largeur = l.clamp(LARGEUR.0, LARGEUR.1);
+        }
+        self.hauteur = mesure("hauteur").filter(|h| *h >= HAUTEUR_MIN);
         if lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {
             return;
         }
@@ -2064,7 +2115,7 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
         None => dernier.filter(|d| d.is_dir()).unwrap_or(ici),
     };
     let mut ide = Ide::nouveau(feron, dossier, memoire);
-    let h = windows::ouvrir("Feron IDE", 1280.0, 800.0, THEMES[0].clone())?;
+    let h = windows::ouvrir("Feron IDE", 1280.0, 800.0, THEMES[SOMBRE].clone())?;
     windows::changer_icone(
         h,
         include_bytes!("icone-32.png"),

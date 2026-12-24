@@ -85,6 +85,29 @@ pub struct Entree {
     pub ouvert: bool,
 }
 
+/// Branche Git où se trouve ce dossier, lue sans lancer Git. Une version
+/// détachée se montre par le début de son numéro.
+pub fn branche(dossier: &Path) -> Option<String> {
+    let git = dossier
+        .ancestors()
+        .map(|d| d.join(".git"))
+        .find(|g| g.exists())?;
+    // Dans une copie de travail, « .git » est un fichier qui dit où regarder.
+    let git = match git.is_file() {
+        true => {
+            let ecrit = std::fs::read_to_string(&git).ok()?;
+            git.parent()?.join(ecrit.strip_prefix("gitdir:")?.trim())
+        }
+        false => git,
+    };
+    let tete = std::fs::read_to_string(git.join("HEAD")).ok()?;
+    let tete = tete.trim();
+    Some(match tete.strip_prefix("ref: refs/heads/") {
+        Some(nom) => nom.to_string(),
+        None => tete.chars().take(7).collect(),
+    })
+}
+
 /// Contenu d'un dossier : les dossiers d'abord, puis les fichiers, par nom.
 pub fn contenu(dossier: &Path) -> Vec<(PathBuf, String, bool)> {
     let entrees = std::fs::read_dir(dossier).into_iter().flatten().flatten();

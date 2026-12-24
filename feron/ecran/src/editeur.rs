@@ -18,6 +18,8 @@ pub enum Encre {
     Texte,
     Nombre,
     Commentaire,
+    /// Nom de ce qu'on appelle ou définit.
+    Appel,
     Faute,
 }
 
@@ -39,12 +41,15 @@ pub struct Editeur {
     /// Une liste est ouverte sous le curseur : les flèches, Entrée, Tab et
     /// Échap lui reviennent, comme des raccourcis.
     pub liste: bool,
+    /// Le texte entier, en tout petit, sur le bord droit.
+    pub miniature: bool,
 }
 
 type Resume<'a> = (
     &'a Vec<(Place, usize)>,
     &'a Vec<usize>,
     Option<usize>,
+    bool,
     bool,
     bool,
 );
@@ -57,6 +62,7 @@ impl Editeur {
             self.arret,
             self.lecture,
             self.liste,
+            self.miniature,
         )
     }
 }
@@ -83,6 +89,18 @@ impl std::hash::Hash for Editeur {
 pub const RETRAIT: usize = 4;
 const ANNULATIONS: usize = 2000;
 const BARRE: f32 = 12.0;
+/// Largeur de la miniature, et hauteur d'une de ses lignes.
+const MINIATURE: f32 = 86.0;
+const PAS_MINI: f32 = 2.0;
+
+/// Ce que la souris tient sur le bord droit.
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Bord {
+    #[default]
+    Rien,
+    Barre,
+    Miniature,
+}
 
 struct Geste {
     debut: Place,
@@ -109,7 +127,7 @@ pub struct Document {
     couleurs: Couleurs,
     coloree: Option<u64>,
     clic: (f64, Place),
-    barre: bool,
+    barre: Bord,
     /// Après Échap, Tab quitte l'éditeur au lieu d'écrire.
     sortir: bool,
 }
@@ -589,6 +607,18 @@ impl Document {
     }
 }
 
+fn encre_de(t: &crate::Theme, encre: Option<Encre>) -> crate::Couleur {
+    match encre {
+        Some(Encre::Mot) => t.accent,
+        Some(Encre::Texte) => t.succes,
+        Some(Encre::Nombre) => t.alerte,
+        Some(Encre::Commentaire) => t.discret,
+        Some(Encre::Appel) => t.info,
+        Some(Encre::Faute) => t.danger,
+        None => t.texte,
+    }
+}
+
 /// Mesures d'un éditeur à l'écran.
 #[derive(Clone, Copy)]
 struct Mesure {
@@ -598,6 +628,8 @@ struct Mesure {
     case: f32,
     taille: f32,
     lecture: bool,
+    /// Largeur de la miniature ; zéro sans elle.
+    mini: f32,
 }
 
 impl Moteur {
@@ -610,8 +642,16 @@ impl Moteur {
             false => (chiffres * case + 38.0).ceil(),
         };
         let r = e.montre;
+        let voulue = e.noeud.editeur.as_ref().is_some_and(|e| e.miniature);
+        // Dans une zone étroite, la place revient au texte.
+        let mini = if voulue && r.l > 560.0 {
+            MINIATURE
+        } else {
+            0.0
+        };
         Mesure {
-            zone: Rect::new(r.x + marge, r.y, (r.l - marge).max(1.0), r.h),
+            mini,
+            zone: Rect::new(r.x + marge, r.y, (r.l - marge - mini).max(1.0), r.h),
             ligne: (taille * 1.55).round(),
             case,
             taille,
@@ -789,6 +829,52 @@ impl Moteur {
         ((d.lignes.len() as f32 + if m.lecture { 0.5 } else { 3.0 }) * m.ligne - m.zone.h).max(0.0)
     }
 
+    /// Un long texte dépasse aussi de sa miniature : de combien elle remonte.
+    fn glisse_mini(m: &Mesure, d: &Document, h: f32) -> f32 {
+        let trop = (d.lignes.len() as f32 * PAS_MINI - h).max(0.0);
+        trop * (d.haut / Self::haut_max(m, d).max(1.0)).min(1.0)
+    }
+
+    fn peindre_la_miniature(&mut self, r: Rect, m: &Mesure, d: &Document, o: f32) {
+        let t = self.theme.clone();
+        let case = 0.95;
+        let gauche = r.x + r.l - m.mini + 4.0;
+        let place = ((m.mini - BARRE - 6.0) / case) as usize;
+        let glisse = Self::glisse_mini(m, d, r.h);
+        let y = |l: f32| r.y + l * PAS_MINI - glisse;
+        let vue = Rect::new(
+            gauche - 4.0,
+            y(d.haut / m.ligne),
+            m.mini - BARRE + 2.0,
+            r.h / m.ligne * PAS_MINI,
+        );
+        self.toile
+            .rectangle(vue.commun(&r), 0.0, t.texte.opacite(o * 0.07));
+        let premiere = (glisse / PAS_MINI) as usize;
+        let derniere = d.lignes.len().min(premiere + (r.h / PAS_MINI) as usize + 1);
+        for l in premiere..derniere {
+            let ligne = &d.lignes[l];
+            let long = ligne.len().min(place);
+            let couleurs = d.couleurs.get(l).map(Vec::as_slice).unwrap_or_default();
+            let mut c = ligne.iter().take_while(|c| **c == ' ').count();
+            while c < long {
+                let morceau = couleurs.iter().find(|m| m.1 > c);
+                let (fin, encre) = match morceau {
+                    Some((debut, fin, encre)) if *debut <= c => (*fin, encre_de(&t, Some(*encre))),
+                    Some((debut, ..)) => (*debut, t.discret),
+                    None => (long, t.discret),
+                };
+                let fin = fin.clamp(c + 1, long);
+                if ligne[c..fin].iter().any(|c| *c != ' ') {
+                    let x = gauche + c as f32 * case;
+                    let trait_ = Rect::new(x, y(l as f32), (fin - c) as f32 * case, 1.3);
+                    self.toile.rectangle(trait_, 0.0, encre.opacite(o * 0.6));
+                }
+                c = fin;
+            }
+        }
+    }
+
     /// Fait défiler l'éditeur sous la souris. Vrai s'il y en a un.
     pub(crate) fn rouler(&mut self, x: f32, y: f32, crans: f32) -> bool {
         let Some(i) = self.sous(x, y, |e| e.noeud.genre == Genre::Editeur) else {
@@ -820,19 +906,22 @@ impl Moteur {
             return;
         };
         let r = self.elements[i].montre;
-        let marge = self
-            .document(i)
-            .map(|d| self.mesure(&self.elements[i], d).zone.x);
-        if marge.is_some_and(|m| x < m) && !Self::lecture(&self.elements[i]) {
+        let mesure = self.document(i).map(|d| self.mesure(&self.elements[i], d));
+        let (marge, mini) = mesure.map_or((r.x, 0.0), |m| (m.zone.x, m.mini));
+        if x < marge && !Self::lecture(&self.elements[i]) {
             self.presse = None;
             return self.demander(i, Action::Marge, Valeur::Nombre(p.0 as f32), sorties);
         }
-        let barre = x > r.x + r.l - BARRE;
+        let barre = match r.x + r.l - x {
+            d if d < BARRE => Bord::Barre,
+            d if d < mini => Bord::Miniature,
+            _ => Bord::Rien,
+        };
         let heure = self.heure;
         let double = |d: &Document| heure - d.clic.0 < 400.0 && d.clic.1 == p;
         self.agir(i, sorties, |d| {
             d.barre = barre;
-            if barre {
+            if barre != Bord::Rien {
                 return;
             }
             (d.ancre, d.curseur) = match double(d) {
@@ -842,7 +931,7 @@ impl Moteur {
             d.clic = (heure, p);
             (d.voulue, d.ecrit, d.sortir) = (None, false, false);
         });
-        if barre {
+        if barre != Bord::Rien {
             self.etirer(i, x, y, sorties);
         }
     }
@@ -856,11 +945,15 @@ impl Moteur {
         let m = self.mesure(&self.elements[i], d);
         let haut =
             Self::haut_max(&m, d) * ((y - r.y - 12.0) / (r.h - 24.0).max(1.0)).clamp(0.0, 1.0);
+        let trop = Self::haut_max(&m, d);
+        let vise = (y - r.y + Self::glisse_mini(&m, d, r.h)) / PAS_MINI * m.ligne;
+        let vise = (vise - r.h / 2.0).clamp(0.0, trop);
         self.agir(i, sorties, |d| match d.barre {
-            true => d.haut = haut.round(),
+            Bord::Barre => d.haut = haut.round(),
+            Bord::Miniature => d.haut = vise.round(),
             // Le second clic d'un double ne défait pas le mot choisi.
-            false if d.clic.1 == p => {}
-            false => {
+            Bord::Rien if d.clic.1 == p => {}
+            Bord::Rien => {
                 d.curseur = p;
                 d.clic.0 = 0.0;
             }
@@ -1110,6 +1203,30 @@ impl Moteur {
             );
         }
         self.toile.couper(visible.commun(&m.zone));
+        // Un trait par niveau : les blocs se suivent de l'œil.
+        let mut niveaux = 0;
+        for l in premiere..derniere {
+            if plus.lecture {
+                break;
+            }
+            let ligne = &d.lignes[l];
+            let vides = ligne.iter().take_while(|c| **c == ' ').count();
+            if vides < ligne.len() {
+                niveaux = vides.div_ceil(RETRAIT);
+            } else if niveaux > 0 {
+                // Une ligne vide garde les traits du bloc, s'il continue après elle.
+                let suite = d.lignes[l..].iter().take(100).find_map(|s| {
+                    let vides = s.iter().take_while(|c| **c == ' ').count();
+                    (vides < s.len()).then(|| vides.div_ceil(RETRAIT))
+                });
+                niveaux = niveaux.min(suite.unwrap_or(0));
+            }
+            for k in 0..niveaux {
+                let ici = (m.zone.x + (k * RETRAIT) as f32 * m.case - d.gauche).round();
+                let fil = Rect::new(ici, y(l), 1.0, m.ligne);
+                self.toile.rectangle(fil, 0.0, t.bordure.opacite(o * 0.55));
+            }
+        }
         for l in premiere..derniere {
             let ligne = &d.lignes[l];
             if a != b && (a.0..=b.0).contains(&l) {
@@ -1137,14 +1254,7 @@ impl Moteur {
                     None => (ligne.len(), None),
                 };
                 let fin = fin.clamp(c + 1, ligne.len());
-                let encre = match encre {
-                    Some(Encre::Mot) => t.accent,
-                    Some(Encre::Texte) => t.succes,
-                    Some(Encre::Nombre) => t.alerte,
-                    Some(Encre::Commentaire) => t.discret,
-                    Some(Encre::Faute) => t.danger,
-                    None => t.texte,
-                };
+                let encre = encre_de(&t, encre);
                 self.polices.ecrire_code(
                     &mut self.toile,
                     ligne[c..fin].iter().copied(),
@@ -1176,7 +1286,16 @@ impl Moteur {
             self.toile.rectangle(curseur, 0.0, t.texte.opacite(o));
         }
         self.toile.couper(visible);
+        if m.mini > 0.0 {
+            self.peindre_la_miniature(r, &m, &d, o);
+        }
         let trop = Self::haut_max(&m, &d);
+        for ((l, _), _) in &fautes {
+            // Toutes les fautes du fichier se voient au bord.
+            let part = *l as f32 / d.lignes.len().max(1) as f32;
+            let marque = Rect::new(r.x + r.l - 4.0, r.y + part * (r.h - 4.0), 4.0, 3.0);
+            self.toile.rectangle(marque, 0.0, t.danger.opacite(o));
+        }
         if trop > 0.5 {
             let h = (r.h * r.h / (r.h + trop)).max(28.0);
             let place = r.y + (r.h - h) * (haut / trop).min(1.0);

@@ -181,6 +181,11 @@ pub struct Moteur {
     /// Texte à placer dans le presse-papiers du système.
     pub copie: Option<String>,
     pub(crate) images: ParId<(Rect, u64)>,
+    pub(crate) icones: HashMap<(usize, usize), crate::icones::Images>,
+    /// Heure où la souris est arrivée sur l'élément survolé.
+    pub(crate) survole_depuis: f64,
+    /// Séparateur tenu : son numéro, sa valeur et la place de la souris au départ.
+    pub(crate) poignee: Option<(u64, f32, f32)>,
     pub(crate) heure: f64,
     pub(crate) tout: bool,
     anime: bool,
@@ -220,6 +225,9 @@ impl Moteur {
             mesures: Mesures::default(),
             copie: None,
             images: ParId::default(),
+            icones: HashMap::new(),
+            survole_depuis: 0.0,
+            poignee: None,
             heure: 0.0,
             tout: true,
             anime: false,
@@ -256,6 +264,7 @@ impl Moteur {
             }
         }
         self.prise = self.prise.filter(|p| vivants.contains(&p.id));
+        self.poignee = self.poignee.filter(|p| vivants.contains(&p.0));
         for e in &self.elements {
             let nouveau = !self.etats.contains_key(&e.id);
             let etat = self.etats.entry(e.id).or_default();
@@ -427,6 +436,7 @@ impl Moteur {
                 self.anime |= !fini;
             }
         }
+        self.anime |= self.bulle_attendue();
         self.anime
     }
 
@@ -542,6 +552,9 @@ impl Moteur {
         match entree {
             Entree::Souris(x, y) => {
                 self.souris = (x, y);
+                if self.tirer_la_poignee(x, y, &mut sorties) {
+                    return sorties;
+                }
                 if self.tirer(x, y) {
                     self.survole = None;
                     self.anime = true;
@@ -559,6 +572,10 @@ impl Moteur {
             Entree::Bas(x, y) => {
                 self.souris = (x, y);
                 self.survoler();
+                self.survole_depuis = f64::INFINITY;
+                if self.prendre_la_poignee(x, y) {
+                    return sorties;
+                }
                 self.focus_visible = false;
                 let vise = self.sous(x, y, |e| Self::agit(&e.noeud));
                 self.focus = vise.map(|i| self.elements[i].id);
@@ -578,6 +595,10 @@ impl Moteur {
                 self.prendre(x, y);
             }
             Entree::Haut(x, y) => {
+                if self.poignee.take().is_some() {
+                    self.survoler();
+                    return sorties;
+                }
                 if self.lacher(x, y, &mut sorties) {
                     self.survoler();
                     return sorties;
@@ -706,10 +727,16 @@ impl Moteur {
 
     fn survoler(&mut self) {
         let (x, y) = self.souris;
-        let vise = self.sous(x, y, |e| {
-            Self::agit(&e.noeud) || matches!(e.noeud.genre, Genre::Courbe | Genre::Barres)
+        let vise = self.poignee_sous(x, y).or_else(|| {
+            self.sous(x, y, |e| {
+                Self::agit(&e.noeud) || matches!(e.noeud.genre, Genre::Courbe | Genre::Barres)
+            })
         });
-        self.survole = vise.map(|i| self.elements[i].id);
+        let vise = vise.map(|i| self.elements[i].id);
+        if self.survole != vise {
+            self.survole = vise;
+            self.survole_depuis = self.heure;
+        }
         self.avancer(self.heure);
         // Le changement de couleur demande des images de plus.
         self.anime = true;
@@ -766,7 +793,7 @@ impl Moteur {
         }
     }
 
-    fn regler(&mut self, i: usize, v: f32, sorties: &mut Vec<Sortie>) {
+    pub(crate) fn regler(&mut self, i: usize, v: f32, sorties: &mut Vec<Sortie>) {
         let n = &mut self.elements[i].noeud;
         let (a, b) = n.bornes;
         let v = match n.pas > 0.0 {

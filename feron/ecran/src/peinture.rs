@@ -8,6 +8,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Zones repeintes séparément ; au-delà, elles sont réunies.
 const ZONES_MAX: usize = 6;
+/// Entre une icône et le texte qui la suit.
+pub(crate) const ECART: f32 = 7.0;
 
 fn bits(h: &mut DefaultHasher, valeurs: &[f32]) {
     valeurs.iter().for_each(|v| v.to_bits().hash(h));
@@ -24,6 +26,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &n.variante,
         n.desactive,
         n.secret,
+        n.icone,
     )
         .hash(&mut h);
     (
@@ -251,6 +254,13 @@ impl Moteur {
         let taille = corps(s);
         let ligne = self.polices.ligne(taille, s.gras).1;
         match n.genre {
+            Genre::Texte if n.icone.is_some() => {
+                let cote = crate::icones::cote(taille);
+                let [_, droite, _, gauche] = s.interieur;
+                let x = r.x + gauche + (r.l - gauche - droite - cote) / 2.0;
+                let y = r.y + (r.h - cote) / 2.0;
+                self.icone(n.icone.unwrap_or_default(), x, y, cote, texte);
+            }
             Genre::Texte => {
                 let [haut, droite, _, gauche] = s.interieur;
                 let place = r.l - gauche - droite;
@@ -292,12 +302,23 @@ impl Moteur {
                 if let Some(bord) = bord {
                     self.toile.contour(r, rayon, 1.0, bord.opacite(o));
                 }
-                let mot = self.polices.abreger(&n.texte, taille, s.gras, r.l - 12.0);
-                let l = self.polices.largeur(&mot, taille, s.gras);
+                let cote = n.icone.map_or(0.0, |_| crate::icones::cote(taille));
+                let devant = match cote > 0.0 && !n.texte.is_empty() {
+                    true => cote + ECART,
+                    false => cote,
+                };
+                let place = r.l - 12.0 - devant;
+                let mot = self.polices.abreger(&n.texte, taille, s.gras, place);
+                let l = self.polices.largeur(&mot, taille, s.gras) + devant;
                 let x = match s.aligner {
-                    Some(crate::arbre::Aligner::Debut) => r.x + 14.0,
+                    Some(crate::arbre::Aligner::Debut) => r.x + 14.0_f32.min((r.l - l) / 2.0),
                     _ => r.x + (r.l - l) / 2.0,
                 };
+                if let Some(nom) = n.icone {
+                    let y = r.y + (r.h - cote) / 2.0;
+                    self.icone(nom, x, y, cote, encre.opacite(o));
+                }
+                let x = x + devant;
                 let y = r.y + (r.h - ligne) / 2.0;
                 self.polices.ecrire(
                     &mut self.toile,
