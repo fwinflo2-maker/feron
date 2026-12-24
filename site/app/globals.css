@@ -408,8 +408,17 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .pied h2 { margin-bottom: 8px; font: 650 15px/1.5 var(--titres); letter-spacing: 0; color: #fff; }
 .pied ul { padding: 0; list-style: none; }
 .pied li a { display: inline-block; padding-block: 6px; }
-.pied-fin { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 32px; margin-top: 40px; }
-.pied-fin a { text-decoration: underline; }
+.pied-fin { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 32px; margin-top: 48px; padding-top: 28px; }
+/* Le fil passe du métal froid à la braise, comme dans le signe. */
+.pied-fin::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, var(--bleu), var(--ciel) 45%, var(--braise) 75%, var(--braise-vive)); }
+.pied-auteur { display: flex; align-items: center; gap: 16px; }
+.pied-auteur svg { flex: none; width: 40px; }
+.pied-auteur strong { display: block; font: 750 1.15rem/1.35 var(--titres); letter-spacing: -.01em; color: #fff; }
+.pied-auteur span span { display: block; font-size: 14px; color: #8fa6c9; }
+.pied-marques { display: flex; flex-wrap: wrap; gap: 10px; }
+.pied-marques a { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px; border: 1px solid #27406b; border-radius: 99px; font: 600 13.5px/1.5 var(--titres); }
+.pied-marques a:hover { border-color: var(--ciel); text-decoration: none; }
+.pied-marques i { width: 7px; height: 7px; border-radius: 50%; background: var(--braise-vive); box-shadow: 0 0 8px var(--braise-vive); }
 /* Dans la documentation, la signature reste à la taille d'un titre. */
 .pied.sobre { padding-top: 48px; }
 .pied.sobre .metal { --taille: min(4.5rem, calc(150cqi / var(--n))); margin-block: 20px 28px; }

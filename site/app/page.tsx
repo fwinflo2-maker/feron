@@ -1,30 +1,23 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
-import type { CSSProperties } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AileVivante } from "@/components/AileVivante";
 import { Bibliotheques } from "@/components/Bibliotheques";
 import { Braises } from "@/components/Braises";
 import { Chantiers } from "@/components/Chantiers";
-import { Code, colorer } from "@/components/Code";
-import { Commande } from "@/components/Commande";
 import { Console } from "@/components/Console";
 import { Coupe } from "@/components/Coupe";
-import { ErreurVivante, type Cas } from "@/components/ErreurVivante";
 import { Etabli } from "@/components/Etabli";
-import { Forge } from "@/components/Forge";
 import { Signe } from "@/components/Logo";
 import { Telecharger } from "@/components/Telecharger";
 import { Traduction } from "@/components/Traduction";
-import apercu from "@/contenu/apercu.json";
 import { DESSINS, source } from "@/lib/dessins";
 import { EXEMPLES, NOMBRE_EXEMPLES, PUBLICS } from "@/lib/exemples";
 import { executerIci } from "@/lib/feron-construction";
-import { construirePlan } from "@/lib/plan";
 import { cellule } from "./docs/_tableau";
 import { GENERATIONS, STATUTS } from "@/lib/generations";
-import { DEPOT, DOCS, TELECHARGEMENT, VERSION } from "@/lib/site";
+import { DEPOT, TELECHARGEMENT, VERSION } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
 import "./accueil.css";
 
@@ -61,64 +54,8 @@ afficher("Moyenne :", moyenne(notes))`,
   },
 ];
 
-// Les réponses de Python ont été relevées avec Python 3.13.
-const DECISIONS = [
-  {
-    question: "Arrondir 2,5",
-    feron: "arrondir(2.5)",
-    python: "round(2.5)",
-    reponsePython: "2",
-    raison: "Feron arrondit comme on l'apprend à l'école.",
-  },
-  {
-    question: "Ajouter 1 à « vrai »",
-    feron: "vrai + 1",
-    python: "True + 1",
-    reponsePython: "2",
-    raison: "Un booléen n'est pas un nombre. Ce mélange cache souvent une faute.",
-  },
-  {
-    question: "Dépasser le plus grand décimal",
-    feron: "1e308 * 10",
-    python: "1e308 * 10",
-    reponsePython: "inf",
-    raison: "Un calcul impossible ne doit pas passer pour un résultat.",
-  },
-  {
-    question: "Chercher une valeur absente",
-    feron: "afficher([1, 2].position(5))",
-    python: "print([1, 2].index(5))",
-    reponsePython: "ValueError: 5 is not in list",
-    raison: "Ne pas trouver est une réponse, pas une panne.",
-  },
-];
-
-const ERREURS = [
-  { nom: "Faute de frappe", code: 'longeur("Feron")', corrige: 'longueur("Feron")' },
-  { nom: "Types", code: '"prix" + 25', corrige: 'afficher("prix", 25)' },
-  { nom: "Clé absente", code: '{"pain": 150}["lait"]', corrige: '{"pain": 150}.obtenir("lait", 0)' },
-  { nom: "Mot anglais", code: "3 > 2 et True", corrige: "3 > 2 et vrai" },
-];
-
-// Où chaque capacité fonctionne aujourd'hui.
-const LIEUX: { nom: string; ici: string; navigateur: string }[] = [
-  { nom: "Le langage, ses fonctions et ses erreurs expliquées", ici: "Oui", navigateur: "Oui" },
-  { nom: "Un programme réparti en plusieurs fichiers", ici: "Oui", navigateur: "Non" },
-  { nom: "Lire et écrire des fichiers", ici: "Oui", navigateur: "Non" },
-  { nom: "NumPy, pandas, Flask et les bibliothèques Python", ici: "Oui, Python est compris", navigateur: "Non" },
-  { nom: "Demander d'où vient une valeur, annuler une opération ratée", ici: "Oui", navigateur: "Oui" },
-  { nom: "Dates, hasard, maths, JSON et CSV sans Python", ici: "Oui", navigateur: "Oui" },
-  { nom: "Des paquets écrits en Feron, à partager", ici: "Oui", navigateur: "Non" },
-];
-
-const PALIERS = ["Les premiers mots", "Décider, répéter", "Organiser", "Construire"];
-const PAR_PALIER = Math.ceil(LECONS.length / PALIERS.length);
-
 const INSTRUCTION = "total = 3 * (4 + 1)";
 const CALCULS = ["4 + 1", "3 * 5"];
-
-/** Garde les guillemets français collés à leur mot. */
-const coller = (texte: string) => texte.replaceAll("« ", "«\u00a0").replaceAll(" »", "\u00a0»");
 
 async function repondre(code: string): Promise<string> {
   const { sortie, valeur, erreur } = await executerIci(code);
@@ -126,28 +63,8 @@ async function repondre(code: string): Promise<string> {
   return sortie.trimEnd() || valeur || "rien";
 }
 
-async function examiner(e: (typeof ERREURS)[number]): Promise<Cas> {
-  const { erreur } = await executerIci(e.code);
-  if (!erreur) throw new Error(`« ${e.code} » devrait donner une erreur`);
-  return {
-    ...e,
-    ...erreur,
-    message: coller(erreur.message),
-    aide: erreur.aide && coller(erreur.aide),
-    reponse: await repondre(e.corrige),
-  };
-}
-
 export default async function Accueil() {
-  const plan = await construirePlan("(2 + 3) * 4", executerIci);
   const ouvrages = await Promise.all(OUVRAGES.map(async (o) => ({ ...o, sortie: await repondre(o.code) })));
-  const decisions = await Promise.all(
-    DECISIONS.map(async (d) => {
-      const { sortie, valeur, erreur } = await executerIci(d.feron);
-      return { ...d, refus: Boolean(erreur), reponse: erreur ? coller(`${erreur.genre}\u00a0: ${erreur.message}`) : sortie.trimEnd() || valeur };
-    }),
-  );
-  const cas = await Promise.all(ERREURS.map(examiner));
   const premier = await repondre(source(DESSINS[0], DESSINS[0].reglages.map((r) => r.valeur)));
   const exemples = EXEMPLES.flatMap((g) => g.exemples);
   const chantiers = await Promise.all(
@@ -158,7 +75,6 @@ export default async function Accueil() {
     }),
   );
   const poids = Math.round(statSync(join(process.cwd(), "public/feron.wasm")).size / 1024);
-  const guides = DOCS.filter((d) => d.groupe === "Guides pratiques");
 
   return (
     <div className="accueil">
@@ -211,41 +127,10 @@ export default async function Accueil() {
             </dl>
           </div>
 
-          <div className="decisions">
-            <div className="decisions-tete">
-              <h3>Pas une traduction. Des décisions.</h3>
-              <p>
-                Changer les mots ne suffit pas à faire un langage. Devant la même question, Feron répond parfois autrement
-                que Python, et chaque écart a une raison.
-              </p>
-            </div>
-            <div className="decisions-liste" role="table" aria-label="La même question posée à Feron et à Python">
-              <div role="row" className="decisions-titres">
-                <span role="columnheader">Question</span>
-                <span role="columnheader">Feron</span>
-                <span role="columnheader">Python</span>
-                <span role="columnheader">Pourquoi</span>
-              </div>
-              {decisions.map((d) => (
-                <div role="row" key={d.question}>
-                  <strong role="cell">{d.question}</strong>
-                  <div role="cell" className="decision-feron" data-refus={d.refus || undefined}>
-                    <code>{colorer(d.feron, "feron")}</code>
-                    <b>{d.reponse}</b>
-                  </div>
-                  <div role="cell" className="decision-python">
-                    <code>{d.python}</code>
-                    <b>{d.reponsePython}</b>
-                  </div>
-                  <p role="cell">{d.raison}</p>
-                </div>
-              ))}
-            </div>
-            <p className="suite-liens">
-              <Link href="/pourquoi">Pourquoi programmer en français</Link>
-              <Link href="/docs/depuis-python">Toutes les différences avec Python</Link>
-            </p>
-          </div>
+          <p className="suite-liens">
+            <Link href="/pourquoi">Pourquoi programmer en français</Link>
+            <Link href="/docs/depuis-python">Les différences avec Python</Link>
+          </p>
         </div>
       </section>
 
@@ -291,6 +176,10 @@ export default async function Accueil() {
               valeur={await repondre(`${INSTRUCTION}\ntotal`)}
               poids={poids}
             />
+            <p className="suite-liens">
+              <Link href="/technologie">Voir où en est le moteur</Link>
+              <Link href="/atelier">Animer un calcul</Link>
+            </p>
             <ul className="preuves-moteur">
               <li>Un noyau en Rust, sans bibliothèque externe.</li>
               <li>Aucun code « unsafe » dans ce noyau : le compilateur le refuse.</li>
@@ -299,20 +188,6 @@ export default async function Accueil() {
                 Des tests sur Windows, Linux et macOS à chaque changement publié. <a href={DEPOT}>Vérifier dans le code</a>
               </li>
             </ul>
-          </div>
-        </div>
-        <div className="section-forge" role="region" aria-label="Comment Feron calcule">
-          <Forge plan={plan} mode="defilement">
-            <h3 className="grand">Voyez la machine penser.</h3>
-          </Forge>
-          <div className="large forge-suite">
-            <p>
-              Jetons, arbre et valeurs viennent de l'interpréteur lui-même.{" "}
-              <Link href="/technologie">Voir où en est le moteur, axe par axe</Link>
-            </p>
-            <Link className="bouton contour" href="/atelier">
-              Animer votre propre calcul
-            </Link>
           </div>
         </div>
       </section>
@@ -341,86 +216,27 @@ export default async function Accueil() {
             </p>
           </div>
           <Bibliotheques />
-          <div className="lieux">
-            <h3>Ce qui marche, et où</h3>
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Capacité</th>
-                  <th scope="col">Sur votre ordinateur</th>
-                  <th scope="col">Dans le navigateur</th>
-                </tr>
-              </thead>
-              <tbody>
-                {LIEUX.map((l) => (
-                  <tr key={l.nom}>
-                    <th scope="row">{l.nom}</th>
-                    <td>{l.ici}</td>
-                    <td data-non={l.navigateur === "Non" || undefined}>{l.navigateur}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="suite-liens">
-              <Link href="/docs/bibliotheque">Les modules de Feron</Link>
-              <Link href="/docs/paquets">Partager un paquet</Link>
-              <Link href="/docs/python">Utiliser une bibliothèque Python</Link>
-            </p>
-          </div>
+          <p className="suite-liens">
+            <Link href="/docs/bibliotheque">Les modules de Feron</Link>
+            <Link href="/docs/python">Utiliser une bibliothèque Python</Link>
+          </p>
         </div>
       </section>
 
       <section className="section" id="apprendre">
         <div className="large">
           <h2 className="titre-long">De votre première instruction à votre premier projet.</h2>
-          <ol className="terrasses">
-            {PALIERS.map((nom, p) => (
-              <li key={nom} style={{ "--palier": p } as CSSProperties}>
-                <h3>{nom}</h3>
-                <ol start={p * PAR_PALIER + 1}>
-                  {LECONS.slice(p * PAR_PALIER, (p + 1) * PAR_PALIER).map((l) => (
-                    <li key={l.id}>
-                      <Link href={`/visite/${l.id}`}>{l.titre}</Link>
-                    </li>
-                  ))}
-                </ol>
-              </li>
-            ))}
-            <li className="terrasse-projet" style={{ "--palier": PALIERS.length } as CSSProperties}>
-              <h3>Votre projet</h3>
-              <ul>
-                <li>
-                  <Link href="/docs/premier-projet">Un premier vrai projet</Link>
-                </li>
-                <li>
-                  <Link href={guides[0].href}>{guides.length} guides pratiques</Link>
-                </li>
-                <li>
-                  <Link href="/exemples">{NOMBRE_EXEMPLES} exemples à modifier</Link>
-                </li>
-                <li>
-                  <Link href="/docs">Toute la documentation</Link>
-                </li>
-              </ul>
-            </li>
-          </ol>
           <div className="apprendre-suite">
             <Link className="bouton" href={`/visite/${LECONS[0].id}`}>
               Commencer la première leçon
             </Link>
             <p>{LECONS.length} leçons courtes, chacune avec un programme à exécuter et un essai à faire.</p>
           </div>
-
-          <div className="blocage">
-            <div>
-              <h3 className="grand">Vous bloquez ? Feron vous montre où.</h3>
-              <p>La ligne, la colonne, la cause et souvent la correction, en français.</p>
-              <p>
-                <Link href="/docs/erreurs">Apprendre à lire une erreur</Link>
-              </p>
-            </div>
-            <ErreurVivante cas={cas} />
-          </div>
+          <p className="suite-liens">
+            <Link href="/docs/premier-projet">Un premier vrai projet</Link>
+            <Link href="/exemples">{NOMBRE_EXEMPLES} exemples à modifier</Link>
+            <Link href="/docs/erreurs">Lire une erreur</Link>
+          </p>
         </div>
       </section>
 
@@ -434,27 +250,6 @@ export default async function Accueil() {
             </p>
             <Telecharger />
           </div>
-          <ol className="premiers-gestes">
-            <li>
-              <h3>Créez un projet</h3>
-              <Commande>feron nouveau mon-projet</Commande>
-              <p>
-                Le dossier contient un programme, <code>principal.feron</code>, et la liste de ses bibliothèques.
-              </p>
-            </li>
-            <li>
-              <h3>Exécutez-le</h3>
-              <Commande>{"cd mon-projet\nferon principal.feron"}</Commande>
-              <p className="geste-reponse">
-                <samp>Bonjour, tout le monde !</samp>
-              </p>
-            </li>
-            <li>
-              <h3>Ajoutez une bibliothèque</h3>
-              <Commande>feron installer numpy</Commande>
-              <p>Elle reste dans le projet et n'encombre pas le reste de l'ordinateur.</p>
-            </li>
-          </ol>
           <p className="suite-liens">
             <Link href="/docs/demarrer">Lire le guide d'installation</Link>
             <Link href="/docs/commandes">Toutes les commandes</Link>
@@ -478,7 +273,7 @@ export default async function Accueil() {
                 <h3>{g.nom}</h3>
                 <div>
                   <p>
-                    <strong>{cellule(g.titre)}</strong> {cellule(g.texte)}
+                    <strong>{cellule(g.titre)}</strong>
                   </p>
                   <p className="critere">
                     <span className="statut" data-statut={g.statut}>
@@ -493,41 +288,11 @@ export default async function Accueil() {
             ))}
           </ol>
 
-          <div className="essai-avenir">
-            <div>
-              <h3 className="grand">Un programme qui explique ses résultats.</h3>
-              <p>
-                Demandez <code>pourquoi</code>, et Feron remonte jusqu'à la ligne d'où vient chaque valeur. Cette capacité
-                et les deux suivantes font partie du langage depuis la version 0.4.0.
-              </p>
-              <p className="suite-liens">
-                <Link href="/docs/pourquoi">Les essayer</Link>
-              </p>
-            </div>
-            <div className="apercu">
-              <Code>{apercu.pourquoi.code}</Code>
-              <pre className="sortie">{apercu.pourquoi.sortie}</pre>
-            </div>
-            <div className="apercu">
-              <h4>Une formule toujours à jour</h4>
-              <Code>{apercu.toujours.code}</Code>
-              <pre className="sortie">{apercu.toujours.sortie}</pre>
-            </div>
-            <div className="apercu">
-              <h4>Une opération complète, ou rien</h4>
-              <Code>{apercu.toutOuRien.code}</Code>
-              <pre className="sortie">{apercu.toutOuRien.sortie}</pre>
-            </div>
-          </div>
-
-          <div className="question">
-            <p>Qu'est-ce que Feron pourrait faire mieux, plus vite, plus simplement ou plus sûrement que les autres ?</p>
-            <p className="suite-liens">
-              <Link href="/docs/vision">Notre réponse, langage par langage</Link>
-              <Link href="/docs/mesures">Les mesures, bonnes et mauvaises</Link>
-              <Link href="/docs/feuille-de-route">La feuille de route</Link>
-            </p>
-          </div>
+          <p className="suite-liens">
+            <Link href="/docs/feuille-de-route">La feuille de route</Link>
+            <Link href="/docs/pourquoi">Un programme qui explique ses résultats</Link>
+            <Link href="/docs/mesures">Les mesures, bonnes et mauvaises</Link>
+          </p>
         </div>
       </section>
 

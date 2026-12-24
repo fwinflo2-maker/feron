@@ -177,6 +177,7 @@ export const GENERATIONS: Generation[] = [
     ],
     developpement: [
       { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
+      { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt" },
       { texte: "Une extension VS Code qui se sert de ces outils. Il reste à l'essayer dans un vrai VS Code" },
     ],
     avenir: [

@@ -42,6 +42,9 @@ export default function Nouveautes() {
         L'IDE et les trois modules sont expérimentaux. Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé. La
         conversation de l'IDE n'a pas encore été essayée avec le vrai Claude Code, seulement avec un programme de remplacement.
       </p>
+      <p>
+        La <Link href="/docs/version-0-6">version 0.6 en détail</Link> montre les nouveautés avec des programmes.
+      </p>
 
       <h2>Feron 0.5.0, décembre 2026</h2>
       <p>

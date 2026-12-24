@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(ADRESSE),
   title: { default: "Feron, le français devient un langage de programmation", template: "%s | Feron" },
   description: DESCRIPTION,
+  // « ./ » : chaque page se déclare à sa propre adresse.
+  alternates: { canonical: "./" },
   authors: [{ name: "Winamou Florent" }],
   creator: "Winamou Florent",
   publisher: "NEXUS TECHNOLOGIES",

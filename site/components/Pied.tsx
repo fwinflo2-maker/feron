@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Signe } from "@/components/Logo";
 import { executer } from "@/lib/feron";
 import { DEPOT, DOCS, VERSION } from "@/lib/site";
 
@@ -199,9 +200,19 @@ export function Pied() {
           ))}
         </nav>
         <div className="pied-fin">
-          <p>Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES, 2026.</p>
-          <p>
-            Feron {VERSION}, <a href={`${DEPOT}/blob/main/LICENSE`}>licence MIT</a>
+          <p className="pied-auteur">
+            <Signe clair />
+            <span>
+              <strong>Forgé par Winamou Florent</strong>
+              <span>Ingénieur en génie logiciel · NEXUS TECHNOLOGIES · 2026</span>
+            </span>
+          </p>
+          <p className="pied-marques">
+            <Link href="/docs/nouveautes">
+              <i aria-hidden="true" />
+              Feron {VERSION}
+            </Link>
+            <a href={`${DEPOT}/blob/main/LICENSE`}>Libre, licence MIT</a>
           </p>
         </div>
       </div>
