@@ -527,6 +527,22 @@
     "code": "notes = [(\"Awa\", 16.5), (\"Boris\", 9), (\"Chantal\", 13), (\"David\", 7.5)]\ntotal = 0\nmeilleure = rien\n\npour nom, note dans notes:\n    total += note\n    si meilleure == rien ou note > meilleure[1]:\n        meilleure = (nom, note)\n    si note >= 14:\n        mention = \"bien\"\n    sinon si note >= 10:\n        mention = \"admis\"\n    sinon:\n        mention = \"à revoir\"\n    afficher(f\"{nom:<9}{note:>5} {mention}\")\n\nafficher(f\"Moyenne : {total / longueur(notes):.2f}\")\nafficher(\"Meilleure note :\", meilleure[0])",
     "sortie": "Awa       16.5 bien\nBoris        9 à revoir\nChantal     13 admis\nDavid      7.5 à revoir\nMoyenne : 11.50\nMeilleure note : Awa\n"
   },
+  "docs/metier/page.tsx n° 1": {
+    "code": "afficher(0.1 + 0.2 == 0.3)\nafficher(exact(\"0.1\") + exact(\"0.2\") == exact(\"0.3\"))\nafficher(exact(\"19.99\") * 3)",
+    "sortie": "faux\nvrai\n59.97\n"
+  },
+  "docs/metier/page.tsx n° 2": {
+    "code": "depuis métier importer Montant, diviser, répartir\n\nafficher(répartir(100, [1, 1, 1]))\nafficher(diviser(10, 3, 2))\ntotal = Montant(\"19.99\", \"EUR\") * 3\nafficher(total)\nafficher(total.converti(\"655.957\", \"XAF\", 0))",
+    "sortie": "[33.34, 33.33, 33.33]\n3.33\n59.97 EUR\n39338 XAF\n"
+  },
+  "docs/metier/page.tsx n° 3": {
+    "code": "depuis métier importer Format, zone_nombre, zone_texte\n\narticle = Format([\n    zone_texte(\"code\", 6),\n    zone_nombre(\"prix\", 7, 2),\n])\nligne = article.écrire({\"code\": \"RIZ\", \"prix\": exact(\"12.5\")})\nafficher(f\"[{ligne}]\")\nafficher(article.lire(ligne))",
+    "sortie": "[RIZ   0001250]\n{\"code\": \"RIZ\", \"prix\": 12.50}\n"
+  },
+  "docs/metier/page.tsx n° 4": {
+    "code": "depuis métier importer ruptures\n\nventes = [(\"Douala\", 1200), (\"Douala\", 800), (\"Yaoundé\", 950)]\npour chaque ville, lignes dans ruptures(ventes, fonction(v): v[0]):\n    afficher(ville, somme([v[1] pour v dans lignes]))",
+    "sortie": "Douala 2000\nYaoundé 950\n"
+  },
   "docs/mots-cles/page.tsx n° 1": {
     "code": "classe = \"sixième\"\nafficher(\"Élèves de\", classe)\n\nclasse École:\n    niveau = classe\n\nÉcole.niveau",
     "sortie": "Élèves de sixième\n",

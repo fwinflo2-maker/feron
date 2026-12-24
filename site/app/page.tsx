@@ -432,7 +432,7 @@ export default async function Accueil() {
               Gratuit, sous licence MIT. Rien d'autre à installer : Python est compris, et n'importe quel éditeur de texte
               convient.
             </p>
-            {TELECHARGEMENT && <Telecharger />}
+            <Telecharger />
           </div>
           <ol className="premiers-gestes">
             <li>
@@ -569,9 +569,9 @@ export default async function Accueil() {
             <Link className="bouton" href="/console">
               Essayer Feron
             </Link>
-            <a className="bouton contour" href={TELECHARGEMENT ?? "#installer"}>
+            <Link className="bouton contour" href={TELECHARGEMENT}>
               Télécharger Feron
-            </a>
+            </Link>
             <a className="bouton contour" href={DEPOT}>
               Contribuer au projet sur GitHub
             </a>

@@ -6,7 +6,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Modules fournis avec Feron",
-  description: "Fichiers, JSON, CSV, dates, ensembles, hasard et maths : les modules de Feron, qui fonctionnent sans Python.",
+  description: "Fichiers, JSON, CSV, dates, ensembles, hasard et maths : les modules de Feron, qui fonctionnent sans Python.",
 };
 
 const TITRES = ["Écriture", "Effet"];
@@ -144,8 +144,8 @@ afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
           <code>attentes</code> sert à écrire des tests, lancés par <code>feron tester</code>.
         </li>
         <li>
-          <code>métier</code> et <code>écran</code> sont expérimentaux : voir{" "}
-          <Link href="/docs/version-0-5">la version 0.5 en détail</Link>.
+          <code>métier</code> et <code>écran</code> sont expérimentaux : voir <Link href="/docs/metier">Feron Métier</Link> et
+          <Link href="/docs/feron-ui">Feron UI</Link>.
         </li>
       </ul>
 

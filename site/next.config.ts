@@ -19,6 +19,14 @@ const config: NextConfig = {
         ],
       },
       {
+        // Le nom contient la version : ce contenu ne change jamais.
+        source: "/telechargements/:nom",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "Content-Disposition", value: "attachment" },
+        ],
+      },
+      {
         // Sans cette ligne, Next annonce les pages valables un an pour les caches
         // partagés : l'un d'eux pourrait montrer longtemps une ancienne version.
         // Les fichiers de _next/ portent une empreinte et gardent leur durée longue.
