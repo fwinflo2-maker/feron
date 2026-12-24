@@ -598,9 +598,10 @@ fn https_sans_protection() {
         "{recu}"
     );
     // Avec l'extension, le début d'une connexion chiffrée arrive quand même.
-    if let Ok(texte) = recus.recv_timeout(Duration::from_millis(200)) {
-        assert!(cfg!(feature = "https"), "{texte}");
-        assert!(!texte.contains("confidentiel"), "{texte}");
-        assert!(!texte.contains("HTTP/1.1"), "{texte}");
-    }
+    let arrive = recus.recv_timeout(Duration::from_millis(200));
+    #[cfg(not(feature = "https"))]
+    assert!(arrive.is_err(), "{arrive:?}");
+    let texte = arrive.unwrap_or_default();
+    assert!(!texte.contains("confidentiel"), "{texte}");
+    assert!(!texte.contains("HTTP/1.1"), "{texte}");
 }
