@@ -186,6 +186,9 @@ pub struct Definition {
     pub partagees: usize,
     /// Paramètres partagés : rang du paramètre, rang de la case.
     pub parametres_partages: Vec<(usize, usize)>,
+    /// Rang de la définition dans son texte, à partir de 1 : une tâche relit le
+    /// texte et y retrouve la même. 0 pour ce qui n'est pas un programme entier.
+    pub numero: usize,
 }
 
 impl Definition {

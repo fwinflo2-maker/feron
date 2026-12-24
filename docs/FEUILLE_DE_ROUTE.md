@@ -9,7 +9,7 @@ Cette page garde les preuves et l'ordre du travail.
 | --- | --- | --- |
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
 | 2. Autonomie | partiellement réalisé | modules courants sans Python ; pas de réseau natif |
-| 3. Innovation | partiellement réalisé | trois capacités publiées ; ni compilation ni parallélisme |
+| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs en développement, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
@@ -60,7 +60,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
 | Code intermédiaire, machine virtuelle | en recherche | aucun code ; étude dans `PERFORMANCES.md` | | prototype | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
-| Tâches natives, plusieurs cœurs | en recherche | évaluateur sur un seul fil ; `asynchrone` passe par `asyncio` | | modèle de mémoire | code intermédiaire |
+| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | branche `phase-14` | tâches qui dialoguent ; l'employer sur de vrais programmes | |
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |

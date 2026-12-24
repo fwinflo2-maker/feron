@@ -52,7 +52,8 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/portee.rs` | arbre → place de chaque variable |
 | `src/valeurs.rs` | types, égalité, ordre et affichage |
 | `src/internes.rs` | fonctions et méthodes fournies |
-| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier` et `écran` |
+| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `parallèle` et `écran` |
+| `src/copie.rs`, `src/parallele.rs` | valeurs copiées d'un fil à l'autre, tâches sur plusieurs cœurs |
 | `src/dico.rs` | dictionnaires : ordre d'arrivée et table compacte |
 | `src/vocabulaire.rs` | catalogue des mots-clés |
 | `src/exact.rs`, `src/fiches.rs` | nombres décimaux exacts ; `fiche`, réécrite en classe |

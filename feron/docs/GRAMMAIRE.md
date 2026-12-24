@@ -251,8 +251,36 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `parallèle` (plusieurs cœurs, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` signale une erreur.
+
+### Plusieurs calculs à la fois
+
+```feron
+depuis parallèle importer appliquer, ensemble
+
+fonction compter(nom):
+    retourner longueur(nom)
+
+afficher(appliquer(compter, ["Ana", "Léo", "Inès"]))
+afficher(ensemble(fonction(): 6 * 7, fonction(): "prêt"))
+```
+
+`appliquer(fonction, collection)` calcule un résultat par élément, sur les cœurs de l'ordinateur, et
+les rend dans l'ordre. `ensemble(...)` exécute plusieurs fonctions sans paramètre. `cœurs=2` limite le
+nombre de calculs menés de front ; `nombre_de_cœurs()` dit combien l'ordinateur en a.
+
+- **Une tâche travaille sur des copies.** Elle lit les variables du programme, mais ce qu'elle modifie
+  disparaît avec elle : seul ce qu'elle renvoie revient. Deux tâches ne peuvent pas s'abîmer leurs données.
+- **Le résultat ne dépend pas du nombre de cœurs.** Les affichages sortent dans l'ordre des éléments,
+  `hasard` donne les mêmes tirages après la même `graine`, et si plusieurs tâches échouent, l'erreur est
+  celle du premier élément fautif. Les autres tâches s'arrêtent.
+- Une tâche reçoit et renvoie des nombres, des textes, des collections et des objets. Elle ne peut pas
+  renvoyer une fonction ou une classe créée pendant la tâche, ni employer une bibliothèque Python.
+- Les fichiers écrits par une tâche sont bien écrits : donnez-leur des noms différents.
+- Copier a un prix. Le gain vient quand chaque tâche calcule longtemps, pas quand il y en a beaucoup.
+
+Avec `--enregistrer`, `--rejouer` et dans le navigateur, les tâches passent l'une après l'autre.
 
 ### Motifs
 

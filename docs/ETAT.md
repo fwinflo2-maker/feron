@@ -24,6 +24,7 @@ chose d'extérieur), **non implémenté**.
 | Limites de ressources (`--tours`, `--mémoire`) | expérimental | 0.5.0 | ce ne sont pas des barrières du système |
 | Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | fuseaux horaires |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
+| Tâches sur plusieurs cœurs, module `parallèle` | en développement | | tâches longues qui dialoguent, bibliothèques Python |
 | Forme intermédiaire, compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils

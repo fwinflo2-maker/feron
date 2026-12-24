@@ -15,6 +15,7 @@ use crate::modele::Modele;
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
 use crate::operations::cle;
+use crate::parallele::Tache;
 use crate::parser::nom_affiche;
 use crate::raisons::Suivi;
 pub(crate) use crate::valeurs::Resultat;
@@ -79,7 +80,7 @@ pub struct Evaluateur {
     pub(crate) base: usize,
     /// Variables que l'appel courant partage avec d'autres fonctions.
     pub(crate) cases: Vec<Case>,
-    place: usize,
+    pub(crate) place: usize,
     /// Adresse sous laquelle il faut changer de pile ; 0 si `place` suffit.
     plancher: usize,
     recoltes: Vec<Recolte>,
@@ -211,6 +212,10 @@ impl Evaluateur {
             Some(_) => self.monde.reserve.get(),
             None => tours,
         };
+        if self.monde.tache.as_ref().is_some_and(Tache::annulee) {
+            // Une autre tâche a échoué : celle-ci ne sert plus.
+            return Err(Erreur::nouvelle(Genre::Interruption, "la tâche est annulée", e).into());
+        }
         if reste == 0 {
             return Err(Erreur::nouvelle(
                 Genre::Interruption,
@@ -878,6 +883,9 @@ impl Evaluateur {
             } else {
                 erreur.avec_aide("donnez-lui une valeur avant de l'utiliser")
             });
+        }
+        if let Some(erreur) = self.reste_au_programme(&self.module, nom, e) {
+            return erreur;
         }
         Box::new(nom_inconnu(nom, globales.noms(), e))
     }

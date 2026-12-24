@@ -14,13 +14,14 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::valeurs::{Resultat, Valeur};
 use std::fmt;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// Ce qu'un type accepte.
 #[derive(Clone, PartialEq)]
 pub enum Type {
     Tout,
     Simple(&'static str),
-    Classe(Rc<str>),
+    Classe(Arc<str>),
     /// Une valeur au moins de cette liste.
     Un(Vec<Type>),
     Liste(Box<Type>),
@@ -46,10 +47,10 @@ impl Type {
             Noeud::Rien => Type::Simple("rien"),
             Noeud::Nom(v) => match SIMPLES.into_iter().find(|t| *t == &*v.nom) {
                 Some(t) => Type::Simple(t),
-                None => Type::Classe(v.nom.clone()),
+                None => Type::Classe(Arc::from(&*v.nom)),
             },
             // `modèles.Client`
-            Noeud::Attribut(_, nom) => Type::Classe(nom.clone()),
+            Noeud::Attribut(_, nom) => Type::Classe(Arc::from(&**nom)),
             Noeud::Binaire(OpBinaire::Ou | OpBinaire::OuBinaire, a, b) => {
                 let mut choix = Vec::new();
                 for t in [Type::lire(a), Type::lire(b)] {
@@ -88,7 +89,7 @@ impl Type {
             Type::Simple("décimal") => matches!(v, Valeur::Decimal(_) | Valeur::Entier(_)),
             Type::Simple(t) => !matches!(v, Valeur::Objet(_)) && v.nom_type() == *t,
             Type::Classe(nom) => match v {
-                Valeur::Objet(o) => o.classe.lignee().any(|c| c.nom == *nom),
+                Valeur::Objet(o) => o.classe.lignee().any(|c| *c.nom == **nom),
                 _ => false,
             },
             Type::Un(choix) => choix.iter().any(|t| t.accepte(v)),

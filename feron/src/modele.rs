@@ -16,6 +16,7 @@ use crate::internes::Interne;
 use crate::monde::Module;
 use crate::parser::nom_affiche;
 use crate::valeurs::{Classe, Resultat, Table, Valeur};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 pub struct Regle {
@@ -52,6 +53,102 @@ pub struct Modele {
     prive_ailleurs: bool,
     /// Un attribut est annoncé : les autres sont refusés.
     pub ferme: bool,
+}
+
+/// Règle prête à changer de fil : ses marques sont des numéros.
+struct CopieRegle {
+    nom: String,
+    genre: GenreMembre,
+    visibilite: Visibilite,
+    constant: bool,
+    partage: bool,
+    abstrait: bool,
+    finale: bool,
+    defaut: bool,
+    parametres: usize,
+    type_: Option<Type>,
+    classe: String,
+    marque: usize,
+    module: String,
+}
+
+/// Modèle prêt à changer de fil.
+pub(crate) struct CopieModele {
+    nom: String,
+    nature: NatureClasse,
+    regles: Vec<CopieRegle>,
+    marques: Vec<usize>,
+    propres: usize,
+    restreint: bool,
+    prive_ailleurs: bool,
+    ferme: bool,
+}
+
+/// Marques recréées dans une tâche, selon leur numéro d'origine. Deux modèles
+/// qui en partageaient une la partagent toujours.
+pub(crate) type Marques = HashMap<usize, Rc<()>>;
+
+impl Modele {
+    pub(crate) fn emporter(&self) -> CopieModele {
+        let numero = |marque: &Rc<()>| Rc::as_ptr(marque) as usize;
+        let regle = |r: &Rc<Regle>| CopieRegle {
+            nom: r.nom.to_string(),
+            genre: r.genre,
+            visibilite: r.visibilite,
+            constant: r.constant,
+            partage: r.partage,
+            abstrait: r.abstrait,
+            finale: r.finale,
+            defaut: r.defaut,
+            parametres: r.parametres,
+            type_: r.type_.clone(),
+            classe: r.classe.to_string(),
+            marque: numero(&r.marque),
+            module: r.module.to_string(),
+        };
+        CopieModele {
+            nom: self.nom.to_string(),
+            nature: self.nature,
+            regles: self.regles.iter().map(regle).collect(),
+            marques: self.marques.iter().map(numero).collect(),
+            propres: self.propres,
+            restreint: self.restreint,
+            prive_ailleurs: self.prive_ailleurs,
+            ferme: self.ferme,
+        }
+    }
+
+    pub(crate) fn retrouver(copie: &CopieModele, marques: &mut Marques) -> Rc<Modele> {
+        let mut marque = |numero: usize| marques.entry(numero).or_default().clone();
+        let regle = |r: &CopieRegle| {
+            Rc::new(Regle {
+                depart: nom_de_depart(&r.nom),
+                nom: r.nom.as_str().into(),
+                genre: r.genre,
+                visibilite: r.visibilite,
+                constant: r.constant,
+                partage: r.partage,
+                abstrait: r.abstrait,
+                finale: r.finale,
+                defaut: r.defaut,
+                parametres: r.parametres,
+                type_: r.type_.clone(),
+                classe: r.classe.as_str().into(),
+                marque: marque(r.marque),
+                module: r.module.as_str().into(),
+            })
+        };
+        Rc::new(Modele {
+            nom: copie.nom.as_str().into(),
+            nature: copie.nature,
+            regles: copie.regles.iter().map(regle).collect(),
+            marques: copie.marques.iter().map(|m| marque(*m)).collect(),
+            propres: copie.propres,
+            restreint: copie.restreint,
+            prive_ailleurs: copie.prive_ailleurs,
+            ferme: copie.ferme,
+        })
+    }
 }
 
 fn erreur(genre: Genre, message: String, e: Etendue, aide: &str) -> Box<Erreur> {

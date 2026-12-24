@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier` et `écran`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `parallèle` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 13] = [
+const MODULES: [(&str, &str); 14] = [
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -38,6 +38,7 @@ const MODULES: [(&str, &str); 13] = [
     ("programme", include_str!("fournis/vide.fe")),
     ("motifs", include_str!("fournis/motifs.fe")),
     ("métier", include_str!("fournis/métier.fe")),
+    ("parallèle", include_str!("fournis/parallèle.fe")),
     ("écran", include_str!("fournis/écran.fe")),
 ];
 
@@ -379,6 +380,8 @@ impl Evaluateur {
             Interne::Decomposer => texte_produit(unicode::decomposer(chaine(f, premier, e)?), e),
             Interne::SansAccents => texte_produit(unicode::sans_accents(chaine(f, premier, e)?), e),
             Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
+            Interne::AppliquerATous => self.appliquer_a_tous(premier, second, &mut nommes, e),
+            Interne::Coeurs => Ok(Entier(crate::parallele::coeurs() as i64)),
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));
@@ -641,7 +644,7 @@ impl Evaluateur {
     }
 
     /// Nombre suivant de la suite SplitMix64.
-    fn hasard(&self) -> u64 {
+    pub(crate) fn hasard(&self) -> u64 {
         let etat = self.monde.hasard.get().unwrap_or_else(|| {
             let mut melange = std::hash::RandomState::new().build_hasher();
             melange.write_i64((self.monde.horloge)().0);

@@ -5,7 +5,7 @@
 | Niveau | Contenu | Où | Règle d'entrée |
 | --- | --- | --- | --- |
 | A. Cœur | syntaxe, types, erreurs | `feron/src` | la sémantique en dépend |
-| B. Modules fournis | `fichiers`, `chemins`, `données`, `dates`, `textes`, `ensembles`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `écran` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
+| B. Modules fournis | `fichiers`, `chemins`, `données`, `dates`, `textes`, `ensembles`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `parallèle`, `écran` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
 | C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `client_http`, `canaux`, `fenetres` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
 | D. Cadres officiels | `web` ; `commandes` joue ce rôle pour le terminal | `bibliotheques/` | réunit des bibliothèques C, chacune restant utilisable seule |
 | E. Communauté | vos paquets | n'importe quel dépôt Git | aucune : pas d'accord à demander |

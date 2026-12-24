@@ -114,6 +114,8 @@ noms! {
         LireLot = "fichiers.lire_lot",
         DiviserExact = "métier.diviser",
         Mesurer = "métier.mesurer",
+        AppliquerATous = "parallèle.appliquer",
+        Coeurs = "parallèle.nombre_de_cœurs",
     }
 }
 
@@ -164,6 +166,7 @@ impl Interne {
             | Self::CopierFichier
             | Self::Renommer
             | Self::Nombre
+            | Self::AppliquerATous
             | Self::Pgcd => (2, 2),
             Self::Horloge
             | Self::Secondes
@@ -171,6 +174,7 @@ impl Interne {
             | Self::Arguments
             | Self::Liberer
             | Self::Systeme
+            | Self::Coeurs
             | Self::DossierCourant => (0, 0),
             Self::Variable => (1, 2),
             Self::Reperer => (5, 5),
@@ -215,6 +219,7 @@ impl Interne {
             Self::Trier => &["clé", "inverse"],
             Self::Minimum | Self::Maximum => &["clé"],
             Self::EcrireJson => &["retrait"],
+            Self::AppliquerATous => &["cœurs"],
             Self::LireCsv | Self::EcrireCsv => &["séparateur"],
             _ => &[],
         }

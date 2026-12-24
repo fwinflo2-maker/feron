@@ -20,6 +20,7 @@
 | `modele.rs`, `annotations.rs` | membres déclarés, visibilité, interfaces ; types vérifiés à l'exécution |
 | `fiches.rs` | prototype : réécrit une `fiche` en classe |
 | `exact.rs` | arithmétique décimale exacte |
+| `copie.rs`, `parallele.rs` | module `parallèle` : copie de valeurs d'un fil à l'autre, distribution des tâches |
 | `rechargement.rs`, `profil.rs` | `feron suivre` et `feron profiler` |
 | `adaptateur.rs`, `debogueur.rs` | `feron deboguer` : le premier parle à l'éditeur, le second arrête le programme |
 | `dialogue.rs` | messages JSON, communs au serveur et au débogueur |
@@ -49,6 +50,17 @@ objet Python n'est pas libéré avant la fin.
 `--mémoire N` compte les octets réservés. Le programme s'arrête avec un message situé
 après l'instruction qui dépasse ; au-delà de 256 Mio de plus, la réservation est refusée
 et la commande s'arrête net.
+
+## Plusieurs cœurs
+
+Une valeur ne change pas de fil : ses références se comptent sans protection, ce qui garde
+rapides les programmes ordinaires. `parallèle` donne donc à chaque fil son propre
+interpréteur. `copie.rs` écrit les valeurs sous une forme sans référence, puis les
+reconstruit ; une fonction part avec le texte où elle est écrite et les variables qu'elle
+lit. Au retour, les classes et les fonctions du programme redeviennent les originales.
+
+Après chaque tâche, le mécanisme de `tout ou rien` remet comme avant ce qu'elle a modifié :
+la suivante part du même état, quel que soit le fil qui la prend.
 
 ## Débogueur
 
