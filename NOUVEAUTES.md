@@ -19,6 +19,8 @@ L'historique jusqu'à la 0.4.0 est sur le
   `maintenant_dans`. Les règles viennent du système de l'ordinateur.
 - `modifie total`, au début d'une fonction : elle change la variable du programme ou de la
   fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
+- Éditeur : un renommage change tous les fichiers du dossier, imports compris. Dans le
+  doute, rien n'est changé et la raison est donnée.
 - Module `cobol` : lit et écrit les fichiers d'un programme COBOL à partir de sa description
   (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes. Pas encore essayé sur un
   fichier venu d'un vrai ordinateur IBM. Voir [Feron Métier](docs/METIER.md#module-cobol).

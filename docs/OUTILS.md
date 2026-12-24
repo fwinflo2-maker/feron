@@ -58,8 +58,12 @@ celle qui les appelle. La mesure ralentit le programme : comparez les parts, pas
 standard : erreurs, complétion, aide au survol, définition, emplois, plan,
 renommage, mise en page. Rien n'est exécuté.
 
-Un renommage est d'abord essayé en mémoire. Il est refusé si, dans l'arbre du
-programme, un seul autre nom change de place ou de sens.
+Un renommage touche tous les fichiers du dossier ouvert : la définition, les
+imports, `outils.nom` et les modules qui redonnent le nom. Il est d'abord essayé
+en mémoire et refusé, avec sa raison, si un seul autre nom change de place ou de
+sens, ou si un emploi ne peut pas être suivi (`m = outils`, puis `m.nom`). Les
+membres de classe ne se renomment pas encore. Les fichiers Python qui importent un
+module Feron ne sont pas lus.
 
 ## Débogueur
 

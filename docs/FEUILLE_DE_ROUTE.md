@@ -67,7 +67,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
-| Serveur de langage | en cours | `tests/serveur.rs` | 0.5.0 | renommage multi-fichiers | |
+| Serveur de langage | en cours | `tests/serveur.rs` | 0.5.0 | renommage des membres de classe | |
 | Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche `main` | essai dans un vrai VS Code | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
@@ -121,7 +121,7 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 ### Ensuite
 
 1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
-2. Essai de l'extension et du débogueur dans un vrai VS Code ; renommage dans plusieurs fichiers.
+2. Essai de l'extension et du débogueur dans un vrai VS Code.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
 4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.

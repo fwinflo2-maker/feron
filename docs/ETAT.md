@@ -37,7 +37,7 @@ chose d'extérieur), **non implémenté**.
 | --- | --- | --- | --- |
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
-| Serveur de langage | opérationnel | 0.5.0 | renommage dans plusieurs fichiers |
+| Serveur de langage | opérationnel | 0.5.0 | renommage des membres de classe |
 | Extension VS Code | en développement | 0.5.0 | essayée avec un éditeur factice et le vrai serveur, pas encore dans VS Code |
 | Paquets | partiel | oui | pas de registre ni de signature |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
