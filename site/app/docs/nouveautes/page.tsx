@@ -13,6 +13,34 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.6.0, décembre 2026</h2>
+      <p>Une fenêtre pour écrire et dessiner des programmes, et moins de recours à Python.</p>
+      <ul>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link>, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en
+          glissant ses éléments.
+        </li>
+        <li>
+          Le module <code>réseau</code> : demandes et téléchargements en HTTP et HTTPS, petit serveur.
+        </li>
+        <li>
+          Le module <code>parallèle</code> : un calcul réparti sur plusieurs cœurs.
+        </li>
+        <li>
+          Le module <code>cobol</code> : les fichiers d'un programme COBOL, lus à partir de leur description.
+        </li>
+        <li>
+          Les fuseaux horaires dans <code>dates</code>, et les fichiers en octets dans <code>fichiers</code>.
+        </li>
+        <li>
+          Un moteur plus rapide : sur l'ordinateur des mesures, 2,7 fois pour les boucles et 1,6 fois pour les appels de
+          fonction.
+        </li>
+      </ul>
+      <p className="note">
+        L'IDE et les trois modules sont expérimentaux. Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé.
+      </p>
+
       <h2>Feron 0.5.0, décembre 2026</h2>
       <p>
         Des mots plus français, de vrais objets et des outils de développement. La{" "}

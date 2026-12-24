@@ -19,8 +19,8 @@ export default function Metier() {
         COBOL, écrit en français.
       </p>
       <p className="note">
-        <strong>Expérimental</strong>, depuis la version 0.5.0. Feron n'exécute pas les programmes COBOL et ne lit pas encore
-        ses formats binaires. Il n'est pas certifié pour la banque.
+        <strong>Expérimental</strong>, depuis la version 0.5.0. Feron lit les fichiers d'un programme COBOL, mais n'exécute pas
+        ce programme. Il n'est pas certifié pour la banque.
       </p>
 
       <h2>Des nombres exacts</h2>
@@ -83,6 +83,28 @@ fonction compter(lignes, premier):
 trier_fichier("ventes.txt", "triees.txt", fonction(l): l[0:6])
 traiter("triees.txt", compter, reprise="ventes.reprise", taille=5000)`}</Code>
 
+      <h2>Lire un fichier COBOL</h2>
+      <p>
+        Depuis la 0.6.0, le module <code>cobol</code> part de la description du programme d'origine, copiée telle quelle. Il
+        connaît les textes EBCDIC, le COMP-3 et le binaire.
+      </p>
+      <Essai>{`importer cobol
+
+client = cobol.Enregistrement("""
+       01  CLIENT.
+           05  CODE-CLIENT   PIC X(6).
+           05  SOLDE         PIC S9(5)V99 COMP-3.
+""", "cp1147")
+
+octets = client.écrire({"CODE-CLIENT": "RIZ", "SOLDE": exact("-12.50")})
+afficher(client.largeur, octets)
+afficher(client.lire(octets))`}</Essai>
+      <p>
+        <code>lire_fichier</code> lit un fichier entier, <code>traiter</code> le lit par lots. Le fichier doit avoir été copié en
+        binaire : une conversion de texte détruit les nombres.
+      </p>
+      <p className="note">Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé. Comparez les premiers résultats.</p>
+
       <h2>Venir de COBOL</h2>
       <Tableau
         titres={["Besoin", "COBOL", "Feron"]}
@@ -98,7 +120,9 @@ traiter("triees.txt", compter, reprise="ventes.reprise", taille=5000)`}</Code>
 
       <h2>Limites</h2>
       <ul>
-        <li>Pas de COMP-3, d'EBCDIC, de copybooks, ni de fichiers indexés.</li>
+        <li>
+          Pas de fichiers indexés. <code>REDEFINES</code> et <code>OCCURS … DEPENDING</code> sont refusés, avec un message.
+        </li>
         <li>Pas d'états imprimables ni de piste d'audit.</li>
         <li>Lire et écrire des lignes fixes est de trois à neuf fois plus lent que le même travail en Python.</li>
         <li>Aucune mesure face à COBOL n'a été faite.</li>

@@ -29,6 +29,8 @@ const DATES = [
   ["`date.en_lettres()`, `date.en_chiffres()`", "« mardi 22 décembre 2026 », « 22/12/2026 »"],
   ["`date.année`, `date.mois`, `date.jour`, `date.jour_semaine`", "Donne une partie de la date"],
   ["`maintenant()`, `lire_moment(\"2026-12-23 22:30\")`", "Donne une date avec son heure, sans fuseau horaire"],
+  ["`maintenant_dans(\"Africa/Douala\")`", "L'heure qu'il est dans un fuseau"],
+  ["`vers_fuseau(universel, fuseau)`, `depuis_fuseau(local, fuseau)`", "Passe de l'heure universelle à l'heure d'un pays, et retour"],
   ["`secondes()`", "Sert à mesurer une durée"],
 ];
 
@@ -117,8 +119,8 @@ pour article dans fichiers.lignes("courses.txt"):
 - riz`}</Code>
       <Tableau titres={TITRES} lignes={FICHIERS} />
       <p>
-        Les textes sont en UTF-8. Pour une image ou un très grand fichier, employez{" "}
-        <Link href="/docs/fichiers">ouvrir</Link>, qui passe par Python.
+        Les textes sont en UTF-8. Pour une image, <code>lire_octets</code> et <code>écrire_octets</code> donnent le
+        contenu brut, par morceaux si besoin.
       </p>
 
       <h2>chemins, ensembles et textes</h2>
@@ -132,6 +134,35 @@ lundi = ensembles.en_ensemble(["Awa", "Boris"])
 mardi = ensembles.en_ensemble(["Boris", "Chloé"])
 afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
 
+      <h2>réseau</h2>
+      <p>
+        Interroger un service web, télécharger un fichier ou servir une page, sans démarrer Python. Le module est
+        expérimental ; HTTPS n'est essayé que sous Windows.
+      </p>
+      <Code titre="reponse.fe">{`importer réseau
+
+réponse = réseau.obtenir("https://example.com")
+afficher(réponse.code)
+réseau.télécharger("https://example.com", "page.html")`}</Code>
+
+      <h2>parallèle</h2>
+      <p>
+        <code>ensemble</code> lance plusieurs calculs sur plusieurs cœurs, et rend leurs résultats dans l'ordre. Chaque tâche
+        travaille sur une copie de ses données et n'emploie pas Python. Expérimental.
+      </p>
+      <Code titre="deux-calculs.fe">{`importer parallèle
+
+fonction somme(début, fin):
+    total = 0
+    pour n dans intervalle(début, fin):
+        total += n
+    renvoyer total
+
+afficher(parallèle.ensemble(
+    fonction(): somme(0, 500000),
+    fonction(): somme(500000, 1000000),
+))`}</Code>
+
       <h2>Les autres modules</h2>
       <ul>
         <li>
@@ -144,7 +175,7 @@ afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
           <code>attentes</code> sert à écrire des tests, lancés par <code>feron tester</code>.
         </li>
         <li>
-          <code>métier</code> et <code>écran</code> sont expérimentaux : voir <Link href="/docs/metier">Feron Métier</Link> et
+          <code>métier</code>, <code>cobol</code> et <code>écran</code> sont expérimentaux : voir <Link href="/docs/metier">Feron Métier</Link> et
           <Link href="/docs/feron-ui">Feron UI</Link>.
         </li>
       </ul>
@@ -152,8 +183,7 @@ afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
       <h2>Un fichier du même nom</h2>
       <p>
         Si votre dossier contient <code>dates.feron</code>, c'est lui qui est importé. L'ordre complet est dans{" "}
-        <Link href="/docs/modules">Modules et paquets</Link>. Il n'y a pas encore de module pour le réseau : passez par une{" "}
-        <Link href="/docs/python">bibliothèque Python</Link>.
+        <Link href="/docs/modules">Modules et paquets</Link>.
       </p>
     </>
   );

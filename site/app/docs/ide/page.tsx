@@ -27,6 +27,15 @@ export default function Ide() {
 feron ide essai.fe`}</Code>
       <p>Sans rien après, il rouvre le dernier dossier et ses onglets.</p>
 
+      <h2>Se repérer</h2>
+      <ul>
+        <li>À gauche, les icônes montrent les fichiers, la recherche, le plan du fichier et le débogueur.</li>
+        <li>En haut, un champ trouve un fichier ; tapez <code>&gt;</code> pour chercher une commande.</li>
+        <li>Au centre, le code, le dessin, ou les deux côte à côte. En bas, la sortie du programme et ses erreurs.</li>
+        <li>Une icône dit son nom quand la souris s'y arrête. Tirez le bord d'un panneau pour changer sa taille.</li>
+        <li>Quatre thèmes : sombre, papier, contraste et clair.</li>
+      </ul>
+
       <h2>Dessiner une interface</h2>
       <ol>
         <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin.</li>
@@ -54,7 +63,8 @@ feron ide essai.fe`}</Code>
       <h2>Limites</h2>
       <ul>
         <li>Windows seulement.</li>
-        <li>Pas de Git ni de terminal.</li>
+        <li>Pas de terminal. De Git, seule la branche est montrée.</li>
+        <li>Pas d'assistant : l'IDE n'écrit pas le code à votre place et n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
         <li>Changer un nom agit dans un seul fichier.</li>
         <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>
