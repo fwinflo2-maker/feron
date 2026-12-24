@@ -40,6 +40,9 @@ priorité, comme pour les autres modules.
 - Une construction sans l'option `https` reste sans dépendance ; elle refuse alors
   les adresses `https://`, sans se rabattre sur `http://`.
 - Fabriquer la commande sous Linux et macOS demande un compilateur C, pour `ring`.
+- `ring` n'a pas d'échange de clés à l'épreuve d'un ordinateur quantique. `rustls` conseille
+  `aws-lc-rs` pour cette raison ; il est plus lourd à construire. À revoir avant de déclarer
+  le module stable.
 
 ## Autres solutions
 

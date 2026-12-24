@@ -17,6 +17,10 @@ fn reglages() -> io::Result<Arc<ClientConfig>> {
         if autorites.is_empty() {
             return Err("aucun certificat d'autorité sur cet ordinateur".to_string());
         }
+        // Déconseillé par `rustls` pour une seule raison : `ring` n'a pas
+        // d'échange de clés à l'épreuve d'un ordinateur quantique. L'autre
+        // moteur demande une bibliothèque en C bien plus lourde à construire.
+        #[allow(deprecated)]
         let chiffrement = Arc::new(rustls::crypto::ring::default_provider());
         let reglages = ClientConfig::builder_with_provider(chiffrement)
             .with_safe_default_protocol_versions()

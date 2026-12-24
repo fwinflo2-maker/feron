@@ -584,17 +584,23 @@ fn isole_et_port_pris() {
     );
 }
 
-/// Sans l'extension HTTPS, le refus est clair et rien ne part en clair.
+/// En face, personne ne parle HTTPS : avec ou sans l'extension, le refus est
+/// clair et la demande ne part jamais en clair.
 #[test]
 fn https_sans_protection() {
     let (adresse, recus) = un("HTTP/1.1 200 OK\r\n\r\n");
     let recu = erreur(&format!(
-        "réseau.obtenir(\"{}\", délai=2)",
+        "réseau.obtenir(\"{}/confidentiel\", délai=2)",
         adresse.replace("http", "https")
     ));
     assert!(
         recu.contains("sans HTTPS") || recu.starts_with("ErreurRéseau"),
         "{recu}"
     );
-    assert!(recus.recv_timeout(Duration::from_millis(200)).is_err());
+    // Avec l'extension, le début d'une connexion chiffrée arrive quand même.
+    if let Ok(texte) = recus.recv_timeout(Duration::from_millis(200)) {
+        assert!(cfg!(feature = "https"), "{texte}");
+        assert!(!texte.contains("confidentiel"), "{texte}");
+        assert!(!texte.contains("HTTP/1.1"), "{texte}");
+    }
 }
