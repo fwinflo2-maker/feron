@@ -104,10 +104,10 @@ export const GENERATIONS: Generation[] = [
     ],
     developpement: [
       { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS n'est essayé que sous Windows" },
+      { texte: "La lecture et l'écriture de fichiers en octets, par morceaux si besoin" },
     ],
     avenir: [
       { texte: "Les fuseaux horaires" },
-      { texte: "La lecture et l'écriture de fichiers en octets" },
     ],
     difficultes: "Une adresse en https demande du chiffrement, et le noyau de Feron n'a aucune dépendance. HTTPS vit donc dans un paquet séparé, qui emploie le chiffrement du système.",
     criteres: [
