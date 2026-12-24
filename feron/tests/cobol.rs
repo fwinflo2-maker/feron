@@ -196,3 +196,32 @@ afficher(simple.écrire({"NOM": "Zoé", "PRIX": exact("12.5")}))
         assert!(ligne.contains(mots), "{ligne} / {mots}");
     }
 }
+
+/// La partie en Rust ne fait pas confiance à la forme qu'on lui donne.
+#[test]
+fn formes_impossibles() {
+    let affiche = sortie(
+        &dossier("formes"),
+        r#"
+depuis cobol importer lire_enregistrements, largeur_de_zone
+fonction essai(action):
+    essayer:
+        afficher("ACCEPTÉ", action())
+    sauf Erreur comme e:
+        afficher("refus")
+cercle = []
+cercle.ajouter(("A", rien, cercle))
+zone = ("A", "texte", faux, 2, 0, "latin-1")
+essai(fonction(): lire_enregistrements([1], ("A", rien, cercle), rien))
+essai(fonction(): lire_enregistrements([], ("A", rien, []), rien))
+essai(fonction(): lire_enregistrements([1, 2], ("A", -1, zone), rien))
+essai(fonction(): lire_enregistrements([1, 2, 3], ("A", rien, zone), rien))
+essai(fonction(): lire_enregistrements([1, 256], ("A", rien, zone), rien))
+essai(fonction(): lire_enregistrements([1, 2], ("G", rien, [("A", 9223372036854775807, zone)]), rien))
+essai(fonction(): largeur_de_zone(("A", "texte", faux, -2, 0, "latin-1")))
+essai(fonction(): largeur_de_zone(("A", "étendu", faux, 2, 3, "latin-1")))
+afficher(lire_enregistrements([65, 66, 67, 32], ("A", rien, zone), rien))
+"#,
+    );
+    assert_eq!(affiche, "refus\n".repeat(8) + "[\"AB\", \"C\"]\n");
+}

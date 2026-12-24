@@ -198,27 +198,71 @@ fn zone_cobol(f: Interne, v: &Valeur, e: Etendue) -> Result<(Rc<String>, Zone), 
     Ok((nom.clone(), zone))
 }
 
-/// Les octets d'une zone, à partir de `debut`, pris dans une grande liste.
-fn octets_de_zone(
-    f: Interne,
-    v: &Valeur,
-    debut: i64,
-    zone: &Zone,
-    e: Etendue,
-) -> Result<Vec<u8>, Erreur> {
-    let Valeur::Liste(liste) = v else {
-        return Err(attendu(f.nom(), "une liste d'octets", v, e));
-    };
-    let liste = liste.0.borrow();
-    let debut = usize::try_from(debut).unwrap_or(usize::MAX);
-    let morceau = liste
-        .get(debut..debut.saturating_add(zone.largeur()))
-        .ok_or_else(|| erreur_de_valeur("l'enregistrement est trop court", e))?;
-    let octet = |v: &Valeur| match v {
-        Entier(n @ 0..=255) => Ok(*n as u8),
-        _ => Err(attendu(f.nom(), "des entiers de 0 à 255", v, e)),
-    };
-    morceau.iter().map(octet).collect()
+/// Une rubrique de `cobol.fe` : (nom, fois, contenu). Le contenu est une zone,
+/// ou la liste des rubriques d'un groupe.
+struct Rubrique {
+    /// `None` pour FILLER : ses rubriques sont celles du groupe autour.
+    nom: Option<Rc<String>>,
+    fois: Option<usize>,
+    /// Octets d'un seul exemplaire.
+    largeur: usize,
+    contenu: Contenu,
+}
+
+enum Contenu {
+    Zone(Zone),
+    Groupe(Vec<Rubrique>),
+}
+
+impl Rubrique {
+    /// `niveaux` : groupes l'un dans l'autre encore permis. COBOL en a 49.
+    fn lire(f: Interne, v: &Valeur, niveaux: usize, e: Etendue) -> Result<Self, Erreur> {
+        let refus = || attendu(f.nom(), "la forme d'un enregistrement", v, e);
+        let dessous = niveaux.checked_sub(1).ok_or_else(refus)?;
+        let Valeur::Tuple(parties) = v else {
+            return Err(refus());
+        };
+        let [Texte(nom), fois, contenu] = &parties.0[..] else {
+            return Err(refus());
+        };
+        let fois = match fois {
+            Rien => None,
+            Entier(n) => Some(usize::try_from(*n).map_err(|_| refus())?),
+            _ => return Err(refus()),
+        };
+        let contenu = match contenu {
+            Valeur::Liste(enfants) => Contenu::Groupe(
+                enfants
+                    .0
+                    .borrow()
+                    .iter()
+                    .map(|enfant| Self::lire(f, enfant, dessous, e))
+                    .collect::<Result<_, _>>()?,
+            ),
+            zone => Contenu::Zone(zone_cobol(f, zone, e)?.1),
+        };
+        let largeur = match &contenu {
+            Contenu::Zone(zone) => zone.largeur(),
+            Contenu::Groupe(enfants) => enfants
+                .iter()
+                .try_fold(0_usize, |total, enfant| total.checked_add(enfant.place()?))
+                .ok_or_else(refus)?,
+        };
+        if largeur == 0 {
+            return Err(refus());
+        }
+        Ok(Self {
+            nom: (**nom != "FILLER").then(|| nom.clone()),
+            fois,
+            largeur,
+            contenu,
+        })
+    }
+
+    /// Octets de tous les exemplaires.
+    fn place(&self) -> Option<usize> {
+        self.largeur.checked_mul(self.fois.unwrap_or(1))
+    }
 }
 
 /// `lire_lot(chemin, position, combien)` : au plus `combien` lignes à partir
@@ -563,14 +607,27 @@ impl Evaluateur {
                 let (_, zone) = zone_cobol(f, premier, e)?;
                 Ok(Entier(zone.largeur() as i64))
             }
-            Interne::LireZone => {
-                let (nom, zone) = zone_cobol(f, &arguments[2], e)?;
-                let octets = octets_de_zone(f, premier, entier(f, second, e)?, &zone, e)?;
-                let lu = match zone.sorte {
-                    Sorte::Texte => zone.lire_texte(&octets).map(Valeur::texte),
-                    _ => zone.lire_nombre(&octets).map(Valeur::exact),
+            Interne::LireEnregistrements => {
+                let forme = Rubrique::lire(f, second, 51, e)?;
+                let octets = self.octets(f, premier, e)?;
+                if !octets.len().is_multiple_of(forme.largeur) {
+                    let message = format!(
+                        "{} octets ne font pas un nombre juste d'enregistrements de {}",
+                        octets.len(),
+                        forme.largeur
+                    );
+                    return Err(erreur_de_valeur(message, e).into());
+                }
+                let mut numero = match &arguments[2] {
+                    Rien => None,
+                    v => Some(entier(f, v, e)?),
                 };
-                lu.map_err(|cause| erreur_de_valeur(format!("« {nom} » : {cause}"), e).into())
+                let mut lus = Vec::with_capacity(octets.len() / forme.largeur);
+                for un in octets.chunks_exact(forme.largeur) {
+                    lus.push(self.lire_rubrique(&forme, un, numero, e)?);
+                    numero = numero.map(|n| n.saturating_add(1));
+                }
+                Ok(Valeur::liste(lus))
             }
             Interne::EcrireZone => {
                 let (nom, zone) = zone_cobol(f, second, e)?;
@@ -824,6 +881,71 @@ impl Evaluateur {
             valeurs.push(Entier(octet.into()));
         }
         Ok(Valeur::liste(valeurs))
+    }
+
+    /// Un exemplaire d'une rubrique. `octets` a exactement sa largeur.
+    fn lire_rubrique(
+        &mut self,
+        rubrique: &Rubrique,
+        octets: &[u8],
+        numero: Option<i64>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        self.tour(e)?;
+        let zone = match &rubrique.contenu {
+            Contenu::Zone(zone) => zone,
+            Contenu::Groupe(enfants) => {
+                let mut dico = Dico::default();
+                self.lire_groupe(&mut dico, enfants, octets, numero, e)?;
+                return Ok(Valeur::dictionnaire(dico));
+            }
+        };
+        let lu = match zone.sorte {
+            Sorte::Texte => zone.lire_texte(octets).map(Valeur::texte),
+            _ => zone.lire_nombre(octets).map(Valeur::exact),
+        };
+        lu.map_err(|cause| {
+            let nom = rubrique.nom.as_ref().map_or("FILLER", |nom| nom);
+            let message = match numero {
+                Some(n) => format!("enregistrement {n} : « {nom} » : {cause}"),
+                None => format!("« {nom} » : {cause}"),
+            };
+            erreur_de_valeur(message, e).into()
+        })
+    }
+
+    fn lire_groupe(
+        &mut self,
+        dico: &mut Dico,
+        enfants: &[Rubrique],
+        octets: &[u8],
+        numero: Option<i64>,
+        e: Etendue,
+    ) -> Resultat<()> {
+        let mut reste = octets;
+        for enfant in enfants {
+            let (ici, suite) = reste.split_at(enfant.largeur * enfant.fois.unwrap_or(1));
+            reste = suite;
+            let Some(nom) = &enfant.nom else {
+                if let (Contenu::Groupe(petits), None) = (&enfant.contenu, enfant.fois) {
+                    self.lire_groupe(dico, petits, ici, numero, e)?;
+                }
+                continue;
+            };
+            let valeur = match enfant.fois {
+                None => self.lire_rubrique(enfant, ici, numero, e)?,
+                Some(_) => {
+                    let mut lues = Vec::new();
+                    for un in ici.chunks_exact(enfant.largeur) {
+                        lues.push(self.lire_rubrique(enfant, un, numero, e)?);
+                    }
+                    Valeur::liste(lues)
+                }
+            };
+            let nom = Texte(nom.clone());
+            dico.inserer(cle(&nom, e)?, nom, valeur);
+        }
+        Ok(())
     }
 
     /// Les octets d'une suite d'entiers de 0 à 255.

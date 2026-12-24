@@ -8,7 +8,7 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
   tâche travaille sur une copie de ses données et n'emploie pas Python.
 - Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
-  serveur, sans Python. HTTPS n'est essayé que sous Windows. Voir la
+  serveur, sans Python. HTTPS est essayé sous Windows, Linux et macOS. Voir la
   [proposition](docs/propositions/FER-0002-reseau.md).
 - Moteur : les fonctions et les boucles sont traduites en opérations avant d'être exécutées.
   Sur un ordinateur, boucles 2,7 fois plus rapides, appels 1,6 fois, textes inchangés. Voir

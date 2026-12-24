@@ -50,7 +50,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
+| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | plusieurs clients à la fois | |
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
 | Fuseaux horaires | en développement | `tests/fournis.rs`, `src/zoneinfo.rs` | branche | navigateur | |
 | Fichiers en octets | en développement | `tests/fournis.rs` | branche | | |
