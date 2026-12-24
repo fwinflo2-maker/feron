@@ -20,7 +20,7 @@ export default function Ide() {
 
       <h2>Dessiner une interface</h2>
       <figure className="capture">
-        <img src="/ecran/ide-dessin.webp" width={1280} height={800} alt="Feron IDE : à gauche le programme, à droite la fenêtre dessinée et la liste des actions du bouton choisi." />
+        <img src="/ecran/ide-dessin.webp" width={1280} height={712} alt="Feron IDE : à gauche le programme, à droite la fenêtre dessinée et la liste des actions du bouton choisi." />
         <figcaption>Le code à gauche, le dessin à droite. Chaque geste dans l'un change l'autre.</figcaption>
       </figure>
       <ol>

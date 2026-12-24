@@ -41,7 +41,7 @@
   },
   "docs/bibliotheque/page.tsx n° 3": {
     "code": "importer hasard\n\néquipe = [\"Awa\", \"Boris\", \"Chloé\", \"Koffi\"]\nafficher(\"Dé :\", hasard.nombre(1, 6))\nafficher(\"Au tableau :\", hasard.choisir(équipe))\nafficher(\"Ordre de passage :\", hasard.mélanger(équipe))",
-    "sortie": "Dé : 5\nAu tableau : Chloé\nOrdre de passage : [\"Boris\", \"Awa\", \"Chloé\", \"Koffi\"]\n"
+    "sortie": "Dé : 6\nAu tableau : Boris\nOrdre de passage : [\"Awa\", \"Chloé\", \"Boris\", \"Koffi\"]\n"
   },
   "docs/bibliotheque/page.tsx n° 4": {
     "code": "importer maths\n\nnotes = [12, 15, 9, 18, 14]\nafficher(\"Moyenne :\", maths.moyenne(notes))\nafficher(\"Médiane :\", maths.médiane(notes))\nafficher(\"Écart type :\", arrondir(maths.écart_type(notes), 2))\nafficher(\"Hypoténuse :\", maths.racine(3 ** 2 + 4 ** 2))",
@@ -542,6 +542,10 @@
   "docs/metier/page.tsx n° 4": {
     "code": "depuis métier importer ruptures\n\nventes = [(\"Douala\", 1200), (\"Douala\", 800), (\"Yaoundé\", 950)]\npour chaque ville, lignes dans ruptures(ventes, fonction(v): v[0]):\n    afficher(ville, somme([v[1] pour v dans lignes]))",
     "sortie": "Douala 2000\nYaoundé 950\n"
+  },
+  "docs/metier/page.tsx n° 5": {
+    "code": "importer cobol\n\nclient = cobol.Enregistrement(\"\"\"\n       01  CLIENT.\n           05  CODE-CLIENT   PIC X(6).\n           05  SOLDE         PIC S9(5)V99 COMP-3.\n\"\"\", \"cp1147\")\n\noctets = client.écrire({\"CODE-CLIENT\": \"RIZ\", \"SOLDE\": exact(\"-12.50\")})\nafficher(client.largeur, octets)\nafficher(client.lire(octets))",
+    "sortie": "10 [217, 201, 233, 64, 64, 64, 0, 1, 37, 13]\n{\"CODE-CLIENT\": \"RIZ\", \"SOLDE\": -12.50}\n"
   },
   "docs/mots-cles/page.tsx n° 1": {
     "code": "classe = \"sixième\"\nafficher(\"Élèves de\", classe)\n\nclasse École:\n    niveau = classe\n\nÉcole.niveau",

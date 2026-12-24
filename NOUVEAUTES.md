@@ -11,7 +11,8 @@ L'historique jusqu'à la 0.4.0 est sur le
   L'installateur l'ajoute au menu Démarrer. Voir [Feron IDE](docs/IDE.md).
 - Extensions de Feron IDE : un dossier ajoute des commandes à l'IDE. Trois sont livrées,
   dont une pour parler avec Claude Code, l'assistant d'Anthropic, à côté du code. Il
-  s'installe à part et demande un compte. Voir [Extensions](docs/EXTENSIONS_IDE.md).
+  s'installe à part et demande un compte. La conversation a été essayée avec un programme
+  de remplacement, pas encore avec le vrai Claude Code. Voir [Extensions](docs/EXTENSIONS_IDE.md).
 - Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
   tâche travaille sur une copie de ses données et n'emploie pas Python.
 - Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
@@ -27,6 +28,8 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Module `cobol` : lit et écrit les fichiers d'un programme COBOL à partir de sa description
   (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes. Pas encore essayé sur un
   fichier venu d'un vrai ordinateur IBM. Voir [Feron Métier](docs/METIER.md#module-cobol).
+- `feron concevoir` refuse un fichier auquel du code a été ajouté, ou qui a changé depuis son
+  ouverture : l'enregistrer en aurait effacé une partie.
 
 ## 0.5.0, 24 décembre 2026
 
