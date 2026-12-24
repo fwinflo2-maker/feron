@@ -278,7 +278,7 @@ export default async function Pourquoi() {
             <Link className="bouton" href="/visite">
               Commencer la visite
             </Link>
-            <Link className="bouton contour sur-blanc" href="/#installer">
+            <Link className="bouton contour sur-blanc" href="/telecharger">
               Installer Feron
             </Link>
           </div>

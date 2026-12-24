@@ -2,11 +2,11 @@
 // Il lit les pages construites : ce qui est montré est ce qui se trouve.
 // Lancé après chaque « npm run build ».
 import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-import { ancres } from "../lib/ancres.ts";
-import { DOCS } from "../lib/site.ts";
+import { charger, chemin } from "./charger.mjs";
 
-const chemin = (c) => fileURLToPath(new URL(`../${c}`, import.meta.url));
+const { ancres } = await charger("lib/ancres.ts");
+const { DOCS } = await charger("lib/site.ts");
+
 const ENTITES = { amp: "&", lt: "<", gt: ">", quot: '"', nbsp: " " };
 const enTexte = (html) =>
   html

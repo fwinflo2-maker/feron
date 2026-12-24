@@ -1,4 +1,4 @@
-import { simplifier } from "./ancres.ts";
+import { simplifier } from "./ancres";
 
 /** Une partie de page : d'un titre au suivant. */
 export type Partie = { href: string; page: string; titre: string; texte: string };

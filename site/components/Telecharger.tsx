@@ -20,7 +20,7 @@ export function Telecharger() {
   const conseil = FICHIERS.find((f) => f.id === id);
   return (
     <div className="telecharger">
-      <a className="bouton" href={conseil?.href ?? TELECHARGEMENT}>
+      <a className="bouton" href={conseil?.href ?? TELECHARGEMENT} download={conseil?.nom}>
         {conseil ? `Télécharger pour ${conseil.systeme}` : `Télécharger Feron ${VERSION}`}
       </a>
       <p>
@@ -30,7 +30,7 @@ export function Telecharger() {
       <ul aria-label={`Fichiers de Feron ${VERSION}`}>
         {FICHIERS.map((f) => (
           <li key={f.id}>
-            <a href={f.href}>
+            <a href={f.href} download>
               <strong>{f.systeme}</strong> {f.detail}
             </a>
             <span>{f.poids} Mo</span>

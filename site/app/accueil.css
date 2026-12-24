@@ -231,13 +231,6 @@
 .installer { background: var(--voile); }
 .installer-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px clamp(40px, 7vw, 112px); align-items: start; }
 .installer h2 + p { margin-top: 20px; max-width: 32em; }
-.telecharger { margin-top: 28px; }
-.telecharger > p { margin-top: 12px; font-size: 15.5px; }
-.telecharger ul { margin-top: 24px; padding: 0; list-style: none; border-top: 1px solid #cfdbe8; }
-.telecharger li { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid #cfdbe8; font-size: 15.5px; }
-.telecharger li a { flex: 1; padding-block: 10px; }
-.telecharger li strong { font: 650 1em/1.5 var(--titres); }
-.telecharger li span { padding-block: 10px; color: var(--texte); }
 .premiers-gestes { padding: 0; list-style: none; counter-reset: geste; }
 .premiers-gestes li { position: relative; padding: 0 0 34px 60px; counter-increment: geste; }
 .premiers-gestes li::before { content: counter(geste); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px 6px 6px 6px; background: var(--marine); color: #fff; font: 750 16px var(--titres); }

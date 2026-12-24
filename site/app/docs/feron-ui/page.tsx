@@ -16,7 +16,7 @@ export default function FeronUI() {
       <p className="chapo">Des applications graphiques écrites en Feron, peintes par un moteur écrit pour Feron.</p>
       <p className="note">
         <strong>Prototype expérimental, sous Windows.</strong> Feron UI est arrivé dans la{" "}
-        <a href={`${DEPOT}/releases/tag/v0.5.0`}>version 0.5.0</a> et tout peut encore changer. Essayé sous Windows 11, sur un
+        <Link href="/telecharger">version 0.5.0</Link> et tout peut encore changer. Essayé sous Windows 11, sur un
         seul ordinateur. La console de ce site ne l'exécute pas.
       </p>
 

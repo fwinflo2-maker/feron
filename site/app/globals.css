@@ -57,6 +57,15 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .bouton:hover { background: var(--marine); border-color: var(--marine); }
 .contour { background: transparent; border-color: #5b7299; }
 .contour:hover { background: var(--marine-2); border-color: var(--ciel); }
+.telecharger { margin-top: 28px; }
+.telecharger > p { margin-top: 12px; font-size: 15.5px; }
+.telecharger ul { margin-top: 24px; padding: 0; list-style: none; border-top: 1px solid #cfdbe8; }
+.telecharger li { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid #cfdbe8; font-size: 15.5px; }
+.telecharger li a { flex: 1; padding-block: 10px; }
+.telecharger li strong { font: 650 1em/1.5 var(--titres); }
+.telecharger li span { padding-block: 10px; color: var(--texte); }
+.telecharger ~ h2 { margin-top: 56px; }
+.empreinte { overflow-wrap: anywhere; font-size: 13px; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
 
 /* Accueil */

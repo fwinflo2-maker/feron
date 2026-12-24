@@ -16,7 +16,7 @@ export default function Concepteur() {
       <p className="chapo">Posez les éléments à la souris. Le concepteur visuel de Feron UI écrit le code source.</p>
       <p className="note">
         <strong>Prototype, sous Windows.</strong> Il est compris dans Feron depuis la{" "}
-        <a href={`${DEPOT}/releases/tag/v0.5.0`}>version 0.5.0</a> : rien d'autre à installer.
+        <Link href="/telecharger">version 0.5.0</Link> : rien d'autre à installer.
       </p>
 
       <h2>L'ouvrir</h2>

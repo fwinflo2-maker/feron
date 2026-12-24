@@ -4,11 +4,8 @@ export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
 export const VERSION = "0.5.0";
 
-/**
- * Page où télécharger les exécutables. Tant qu'elle n'est pas définie, le site
- * explique seulement comment compiler Feron.
- */
-export const TELECHARGEMENT: string | undefined = `${DEPOT}/releases/latest`;
+/** Page où télécharger Feron. */
+export const TELECHARGEMENT = "/telecharger";
 
 export const DOCS = [
   { groupe: "Démarrer", href: "/docs", titre: "Présentation" },
@@ -66,15 +63,25 @@ export const DOCS = [
 export const VERSION_MAC: string = "0.5.0";
 const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
 
-/** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */
+/**
+ * Fichiers de la version publiée. Le site les sert lui-même : scripts/versions.mjs
+ * les place dans public/telechargements avant la construction, et refuse un
+ * fichier dont l'empreinte n'est pas celle-ci.
+ */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, poids: 20 },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, poids: 27 },
-  { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, poids: 24, version: VERSION_MAC },
-  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, poids: 24 },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, poids: 33 },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, poids: 29 },
-].map((f) => ({ ...f, href: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}` }));
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 19953879, sha256: "1501eaeee84b47483dfdb32147a093322d412a36a1155c035776c890cf1c35d8" },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 27201949, sha256: "7a99d6903edc42de98587ba96004ac8b36001852f77092c0cfdf65fd1ed2540e" },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, octets: 24616601, sha256: "b0197752c1abc7647418b5c60fbc1b0489ebe490826f2246a56587e9e06ec66c", version: VERSION_MAC },
+  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, octets: 24358491, sha256: "cf4a662c95ede978d8a036f86e7b77a518fdbea7fc0211ec5d2129e1c53a6262" },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 33232903, sha256: "b1546831c612163e2c34a7d43568d1fe597be744cd734f50213653afab93b493" },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 28917125, sha256: "c10574d324c9795faa90e2dd148f3ec9d37451725a4d8e80a9b8c12b5f34b1dc" },
+].map((f) => ({
+  ...f,
+  /** Arrondi, en mégaoctets. */
+  poids: Math.round(f.octets / 1e6),
+  href: `/telechargements/${f.nom}`,
+  origine: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}`,
+}));
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
 export const phasesFaites = () => ["aucune", "une", "deux", "trois", "quatre"][PHASES.filter((p) => p.faite).length];
