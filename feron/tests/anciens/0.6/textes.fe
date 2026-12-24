@@ -1,0 +1,6 @@
+# Les textes s'écrivent entre guillemets doubles ou simples.
+afficher("Bonjour, " + "Feron")
+afficher('ha' * 3)
+afficher("Porte", 1, "franchie :", vrai)
+afficher("première ligne\nseconde ligne")
+afficher("abc" < "abd")
