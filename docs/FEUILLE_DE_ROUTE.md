@@ -8,8 +8,8 @@ Cette page garde les preuves et l'ordre du travail.
 | Génération | État | Pourquoi |
 | --- | --- | --- |
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
-| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau pas encore publié |
-| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs en développement, pas de compilation |
+| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau encore expérimental |
+| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs à titre expérimental, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
@@ -23,8 +23,9 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 23 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le 24 décembre.
+Relevé du 24 décembre 2026. La colonne « version » donne la première version
+qui contient le travail. La dernière à télécharger est la 0.6.0, publiée le 24 décembre.
+« Branche » désigne `phase-14` : écrit et testé, absent de la 0.6.0.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -40,7 +41,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0, la 0.4.0 et la 0.5.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
-| Archives macOS | terminé | `feron-0.5.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
+| Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
 | Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | 0.5.0 | refaire à chaque version | |
 | **2. Autonomie** | | | | | |
@@ -50,29 +51,29 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | plusieurs clients à la fois | |
+| Réseau natif | expérimental | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | 0.6.0 | plusieurs clients à la fois | |
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
-| Fuseaux horaires | en développement | `tests/fournis.rs`, `src/zoneinfo.rs` | branche | navigateur | |
-| Fichiers en octets | en développement | `tests/fournis.rs` | branche | | |
-| Fichiers COBOL | en développement | `src/cobol.rs`, `tests/cobol.rs` | branche | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
+| Fuseaux horaires | expérimental | `tests/fournis.rs`, `src/zoneinfo.rs` | 0.6.0 | navigateur | |
+| Fichiers en octets | réalisé | `tests/fournis.rs` | 0.6.0 | | |
+| Fichiers COBOL | expérimental | `src/cobol.rs`, `tests/cobol.rs` | 0.6.0 ; `REDEFINES` : branche | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
 | Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
 | Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
-| Code intermédiaire, machine virtuelle | en développement | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | branche `phase-14` | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
+| Code intermédiaire, machine virtuelle | réalisé | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | 0.6.0 | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
-| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | branche `phase-14` | tâches qui dialoguent ; l'employer sur de vrais programmes | |
+| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | 0.6.0 | tâches qui dialoguent ; l'employer sur de vrais programmes | |
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
-| Serveur de langage | en cours | `tests/serveur.rs` | 0.5.0 | renommage des membres de classe | |
+| Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : branche | renommage des membres de classe | |
 | Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche `main` | essai dans un vrai VS Code | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
-| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
+| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 ; modifier une variable : branche | essai dans un vrai VS Code | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
-| Feron Studio | écarté | décision dans `OUTILS.md` | | | |
+| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0 | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
 | Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | 0.5.0 | trois programmes d'auteurs différents | |
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |
@@ -118,12 +119,22 @@ Feron UI, nombres exacts, ramasseur de cycles, borne de mémoire, débogueur, mo
 chemins, ensembles, accents, programmes anciens et règles reliées à leurs essais : tous
 écrits et testés, la plupart expérimentaux.
 
+### Fait dans la 0.6.0
+
+Feron IDE sous Windows et ses extensions, code intermédiaire, calcul sur plusieurs cœurs,
+réseau et HTTPS sans Python, fichiers en octets, fuseaux horaires, fichiers COBOL.
+
+### Écrit, pour la version suivante
+
+`modifie`, renommage dans tout le projet, `REDEFINES` pour COBOL,
+changement d'une variable pendant un arrêt du débogueur.
+
 ### Ensuite
 
 1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
 2. Essai de l'extension et du débogueur dans un vrai VS Code.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
+4. Conversation de Feron IDE essayée avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 
@@ -135,5 +146,5 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 
 ### Pas prévu
 
-Un éditeur autonome, une traduction des mots-clés en anglais, une dépendance à un
+Une traduction des mots-clés en anglais, une dépendance à un
 service en ligne.
