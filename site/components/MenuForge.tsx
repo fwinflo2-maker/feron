@@ -16,7 +16,7 @@ const LIENS = [
   { href: "/decouvrir", titre: "Découvrir", code: 'afficher("Je lis, donc je comprends.")', reponse: "Je lis, donc je comprends." },
   { href: "/technologie", titre: "Technologie", code: 'type(3 / 2)', reponse: '"décimal"' },
   { href: "/construire", titre: "Construire", code: '["fer"] + ["feu"]', reponse: '["fer", "feu"]' },
-  { href: "/#installer", titre: "Installer", code: "feron nouveau mon-projet", reponse: "Windows, Linux, macOS", terminal: true },
+  { href: "/telecharger", titre: "Télécharger", code: "feron nouveau mon-projet", reponse: "Windows, Linux, macOS", terminal: true },
   { href: "/docs", titre: "Documentation", code: 'longueur("documentation")', reponse: "13" },
   { href: "/console", titre: "Console", code: "6 * 7", reponse: "42" },
   { href: DEPOT, titre: "GitHub", code: '"ouvert".majuscules()', reponse: '"OUVERT"' },

@@ -28,8 +28,8 @@ export const AXES: Axe[] = [
     nom: "Moteur d'exécution",
     etat: "operationnel",
     present:
-      "Un interpréteur propre à Feron, écrit en Rust, sans bibliothèque externe. Il lit le texte, construit un arbre, range chaque variable à sa place avant de commencer, puis parcourt l'arbre. Le même code tourne sur ordinateur et dans le navigateur.",
-    suite: [{ etat: "etude", texte: "Un code intermédiaire, plus compact que l'arbre et plus rapide à parcourir." }],
+      "Un interpréteur propre à Feron, écrit en Rust, sans bibliothèque externe. Il lit le texte, construit un arbre, range chaque variable à sa place, puis traduit les fonctions et les boucles en opérations avant de les exécuter. Le même code tourne sur ordinateur et dans le navigateur.",
+    suite: [{ etat: "etude", texte: "D'autres parties du langage traduites en opérations, si les mesures le justifient." }],
     lien: { href: "/docs/architecture", titre: "Lire l'architecture" },
   },
   {
@@ -76,8 +76,10 @@ export const AXES: Axe[] = [
     nom: "Concurrence et parallélisme",
     etat: "etude",
     present:
-      "Le moteur exécute une instruction à la fois, sur un seul cœur. Les fonctions asynchrones existent, mais c'est Python qui les orchestre.",
-    suite: [{ etat: "etude", texte: "Des tâches propres à Feron, puis une répartition sur plusieurs cœurs." }],
+      "Un programme exécute une instruction à la fois ; depuis la 0.6.0, le module `parallèle` répartit un calcul sur plusieurs cœurs, à titre expérimental. Les fonctions asynchrones existent, mais c'est Python qui les orchestre.",
+    suite: [
+      { etat: "etude", texte: "Des tâches propres à Feron qui dialoguent entre elles." },
+    ],
     lien: { href: "/docs/asynchrone", titre: "Les programmes asynchrones" },
   },
   {
@@ -100,7 +102,7 @@ export const AXES: Axe[] = [
       "Des modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, ensembles, textes, hasard, maths et d'autres. Aucun ne démarre Python.",
     suite: [
       { etat: "developpement", texte: "Huit bibliothèques expérimentales, dont un client et un service web. Ces deux-là emploient encore Python." },
-      { etat: "etude", texte: "Un module réseau qui ne démarre pas Python." },
+      { etat: "operationnel", texte: "Un module réseau qui ne démarre pas Python, depuis la 0.6.0, encore expérimental." },
     ],
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
   },
@@ -124,7 +126,7 @@ export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
   { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier ou un dépôt Git ; aucun catalogue" },
-  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; le réseau natif manque" },
+  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; réseau et calcul parallèle depuis la 0.6.0, expérimentaux" },
   { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
   { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
   { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },

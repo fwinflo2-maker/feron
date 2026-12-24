@@ -52,13 +52,15 @@ programme sans bibliothèque Python n'en a pas besoin.
 | `src/portee.rs` | arbre → place de chaque variable |
 | `src/valeurs.rs` | types, égalité, ordre et affichage |
 | `src/internes.rs` | fonctions et méthodes fournies |
-| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier` et `écran` |
+| `src/fournis.rs`, `src/fournis/` | modules `fichiers`, `données`, `dates`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `parallèle`, `réseau` et `écran` |
+| `src/copie.rs`, `src/parallele.rs` | valeurs copiées d'un fil à l'autre, tâches sur plusieurs cœurs |
 | `src/dico.rs` | dictionnaires : ordre d'arrivée et table compacte |
 | `src/vocabulaire.rs` | catalogue des mots-clés |
 | `src/exact.rs`, `src/fiches.rs` | nombres décimaux exacts ; `fiche`, réécrite en classe |
 | `src/modele.rs` | membres déclarés, visibilité, interfaces |
 | `src/bureau.rs`, `ecran/` | Feron UI, expérimental : `cargo build --features bureau` |
 | `src/eval.rs` | exécution des instructions et des expressions |
+| `src/code.rs`, `src/machine.rs` | expérimental : fonctions et boucles traduites en opérations, puis exécutées |
 | `src/erreurs.rs` | ligne, colonne, extrait et aide |
 | `src/repl.rs` | console interactive |
 | `src/objets.rs` | classes, attributs, modules et importations |

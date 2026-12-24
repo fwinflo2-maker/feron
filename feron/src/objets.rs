@@ -152,7 +152,29 @@ impl Evaluateur {
         })
     }
 
+    fn sans_module(&self, chemin: &str, e: Etendue) -> Box<Erreur> {
+        let aide = match self.monde.tache {
+            Some(_) => {
+                "une tâche n'a pas accès aux bibliothèques Python : appelez-les dans le programme"
+                    .into()
+            }
+            None => format!(
+                "créez {}.fe, ou installez Python pour utiliser ses bibliothèques",
+                chemin.replace('.', "/")
+            ),
+        };
+        let message = format!("le module « {chemin} » est introuvable");
+        Erreur::nouvelle(Genre::Import, message, e)
+            .avec_aide(aide)
+            .into()
+    }
+
     fn sans_attribut(&self, objet: &Valeur, nom: &str, e: Etendue) -> Box<Erreur> {
+        if let Valeur::Module(m) = objet {
+            if let Some(erreur) = self.reste_au_programme(m, nom, e) {
+                return erreur;
+            }
+        }
         let mut connus: Vec<String> = Vec::new();
         let mut ajouter = |table: &Table| {
             let visibles = table.0.iter().filter(|(n, _)| !n.starts_with('·'));
@@ -676,7 +698,7 @@ impl Evaluateur {
             if self.monde.isole {
                 return Err(refus_isole(&format!("le module « {chemin} »"), e));
             }
-            return Err(sans_module(chemin, e));
+            return Err(self.sans_module(chemin, e));
         };
         let module = situe(pont.importer(chemin), e)?;
         match chemin.split_once('.') {
@@ -712,7 +734,7 @@ impl Evaluateur {
         match self.pont() {
             Some(pont) => situe(pont.depuis(chemin, nom), e),
             None if self.monde.isole => Err(refus_isole(&format!("le module « {chemin} »"), e)),
-            None => Err(sans_module(chemin, e)),
+            None => Err(self.sans_module(chemin, e)),
         }
     }
 
@@ -853,17 +875,4 @@ fn avec_proche(erreur: Erreur, nom: &str, connus: &[String]) -> Erreur {
         Some(proche) => erreur.avec_aide(format!("vouliez-vous écrire « {proche} » ?")),
         None => erreur,
     }
-}
-
-fn sans_module(chemin: &str, e: Etendue) -> Box<Erreur> {
-    Erreur::nouvelle(
-        Genre::Import,
-        format!("le module « {chemin} » est introuvable"),
-        e,
-    )
-    .avec_aide(format!(
-        "créez {}.fe, ou installez Python pour utiliser ses bibliothèques",
-        chemin.replace('.', "/")
-    ))
-    .into()
 }

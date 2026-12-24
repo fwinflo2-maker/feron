@@ -45,7 +45,7 @@ export default function Construire() {
           qu'elle fait aujourd'hui et les outils qui manquent encore.
         </p>
         <div className="actions">
-          <Link className="bouton" href="/#installer">
+          <Link className="bouton" href="/telecharger">
             Installer Feron
           </Link>
           <Link className="bouton contour sur-blanc" href="/docs/premier-projet">

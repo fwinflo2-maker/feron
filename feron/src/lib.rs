@@ -10,9 +10,12 @@
 pub mod adaptateur;
 mod annotations;
 pub mod ast;
+mod cobol;
+pub mod code;
 pub mod commande;
+mod copie;
 mod debogueur;
-mod dialogue;
+pub mod dialogue;
 mod dico;
 pub mod erreurs;
 pub mod essais;
@@ -24,11 +27,13 @@ pub mod formatage;
 pub mod fournis;
 pub mod internes;
 pub mod lexer;
+mod machine;
 mod modele;
 pub mod monde;
 mod motifs;
 mod objets;
 mod operations;
+mod parallele;
 pub mod parser;
 pub mod portee;
 mod profil;
@@ -37,6 +42,7 @@ mod ramasseur;
 pub mod rechargement;
 pub mod rejeu;
 pub mod repl;
+pub mod reseau;
 mod retour;
 pub mod serveur;
 pub mod symboles;
@@ -45,6 +51,7 @@ mod unicode;
 pub mod valeurs;
 pub mod verification;
 pub mod vocabulaire;
+pub mod zoneinfo;
 
 /// Pile à réserver au fil qui appelle l'interpréteur, en octets.
 ///

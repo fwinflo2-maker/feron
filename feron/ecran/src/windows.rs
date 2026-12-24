@@ -40,6 +40,16 @@ struct Zone {
     bas: i32,
 }
 
+/// Un écran, et sa partie que la barre des tâches laisse libre.
+#[repr(C)]
+#[derive(Default)]
+struct Ecran {
+    taille: u32,
+    entier: Zone,
+    libre: Zone,
+    drapeaux: u32,
+}
+
 #[repr(C)]
 #[derive(Default)]
 struct Message {
@@ -125,7 +135,20 @@ extern "system" {
     fn GetClipboardData(format: u32) -> H;
     fn SetClipboardData(format: u32, h: H) -> H;
     fn SystemParametersInfoW(quoi: u32, a: u32, p: *mut c_void, b: u32) -> i32;
+    fn GetWindowRect(f: H, z: *mut Zone) -> i32;
+    fn MonitorFromWindow(f: H, sinon: u32) -> H;
+    fn GetMonitorInfoW(e: H, i: *mut Ecran) -> i32;
     fn SetWindowTextW(f: H, t: *const u16) -> i32;
+    fn SendMessageW(f: H, m: u32, w: usize, l: isize) -> isize;
+    fn CreateIconFromResourceEx(
+        octets: *const u8,
+        taille: u32,
+        icone: i32,
+        version: u32,
+        l: i32,
+        h: i32,
+        quoi: u32,
+    ) -> H;
 }
 
 #[link(name = "gdi32")]
@@ -151,6 +174,7 @@ extern "system" {
 extern "system" {
     fn GetModuleHandleW(nom: *const u16) -> H;
     fn GlobalAlloc(quoi: u32, taille: usize) -> H;
+    fn GlobalFree(h: H) -> H;
     fn GlobalLock(h: H) -> *mut c_void;
     fn GlobalUnlock(h: H) -> i32;
     fn GlobalSize(h: H) -> usize;
@@ -253,19 +277,25 @@ fn lire_presse_papiers(h: H) -> Option<String> {
 
 fn ecrire_presse_papiers(h: H, texte: &str) {
     let codes = large(texte);
-    // SAFETY : le bloc a la taille copiée ; le système en devient propriétaire.
+    // SAFETY : le bloc a la taille copiée ; le système en devient propriétaire
+    // s'il l'accepte, sinon il est libéré ici.
     unsafe {
         let bloc = GlobalAlloc(2, codes.len() * 2);
         let p = GlobalLock(bloc) as *mut u16;
         if p.is_null() {
+            GlobalFree(bloc);
             return;
         }
         std::ptr::copy_nonoverlapping(codes.as_ptr(), p, codes.len());
         GlobalUnlock(bloc);
+        let mut pris = false;
         if OpenClipboard(h) != 0 {
             EmptyClipboard();
-            SetClipboardData(TEXTE_UNICODE, bloc);
+            pris = SetClipboardData(TEXTE_UNICODE, bloc) != 0;
             CloseClipboard();
+        }
+        if !pris {
+            GlobalFree(bloc);
         }
     }
 }
@@ -375,6 +405,17 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
                 .push(Entree::Molette(p[0] as f32 / e, p[1] as f32 / e, crans));
             Some(0)
         }
+        // F10 arrive comme une touche de menu.
+        0x0104 if w == 0x79 => {
+            let maj = enfoncee(0x10);
+            let touche = Touche::Fonction(10);
+            f.entrees.push(Entree::Touche {
+                touche,
+                maj,
+                ctrl: enfoncee(0x11),
+            });
+            Some(0)
+        }
         0x0100 => {
             let (maj, ctrl) = (enfoncee(0x10), enfoncee(0x11) && !enfoncee(0x12));
             if ctrl && w == 0x56 {
@@ -421,7 +462,11 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
             let genre = champ.map(|i| f.moteur.elements[i].noeud.genre);
             let forme = match genre {
                 _ if f.moteur.prise.is_some_and(|p| p.tire) => 32646,
-                Some(crate::Genre::Champ) => 32513,
+                Some(crate::Genre::Separateur) => match champ.is_some_and(|i| f.moteur.debout(i)) {
+                    true => 32644,
+                    false => 32645,
+                },
+                Some(crate::Genre::Champ | crate::Genre::Editeur) => 32513,
                 Some(crate::Genre::Courbe | crate::Genre::Barres) | None => 32512,
                 Some(_) => 32649,
             };
@@ -466,9 +511,16 @@ unsafe extern "system" fn traiter(h: H, m: u32, w: usize, l: isize) -> isize {
 }
 
 /// Accorde la barre de titre au thème, si cette version de Windows le permet.
-fn assombrir(h: H, sombre: bool) {
+fn assombrir(h: H, theme: &Theme) {
     type Regler = unsafe extern "system" fn(H, u32, *const c_void, u32) -> i32;
-    let sombre = i32::from(sombre);
+    let sombre = i32::from(theme.fond.luminance() < 0.2);
+    // Windows range les couleurs dans l'ordre bleu, vert, rouge.
+    let couleur = |c: crate::Couleur| i32::from_le_bytes([c.0, c.1, c.2, 0]);
+    let reglages = [
+        (20, sombre),
+        (35, couleur(theme.fond)),
+        (36, couleur(theme.texte)),
+    ];
     // SAFETY : la fonction a cette forme depuis Windows Vista ; un réglage
     // inconnu est refusé sans dommage.
     unsafe {
@@ -477,15 +529,25 @@ fn assombrir(h: H, sombre: bool) {
             c"DwmSetWindowAttribute".as_ptr().cast(),
         );
         if !f.is_null() {
-            std::mem::transmute::<*const c_void, Regler>(f)(h, 20, (&raw const sombre).cast(), 4);
+            let regler = std::mem::transmute::<*const c_void, Regler>(f);
+            for (quoi, valeur) in reglages {
+                regler(h, quoi, (&raw const valeur).cast(), 4);
+            }
         }
     }
 }
 
 /// Change le thème d'une fenêtre ouverte.
 pub fn changer_theme(h: isize, theme: Theme) -> Result<(), String> {
-    assombrir(h, theme.fond.luminance() < 0.2);
+    assombrir(h, &theme);
     avec(h, |m| m.changer_theme(theme))
+}
+
+/// Place et longueur d'une fenêtre qui tient entre deux bords de l'écran : elle
+/// se décale d'abord, et ne rapetisse que s'il le faut.
+fn tenir(place: i32, voulue: i32, debut: i32, fin: i32) -> (i32, i32) {
+    let longueur = voulue.min(fin.saturating_sub(debut));
+    (place.min(fin - longueur).max(debut), longueur)
 }
 
 /// Ouvre une fenêtre et renvoie son numéro.
@@ -538,9 +600,25 @@ pub fn ouvrir(titre: &str, largeur: f32, hauteur: f32, theme: Theme) -> Result<i
             ..Zone::default()
         };
         AdjustWindowRectExForDpi(&mut z, STYLE, 0, 0, dpi);
-        SetWindowPos(h, 0, 0, 0, z.droite - z.gauche, z.bas - z.haut, 0x16);
+        let voulue = (z.droite - z.gauche, z.bas - z.haut);
+        let mut ici = Zone::default();
+        GetWindowRect(h, &mut ici);
+        let mut ecran = Ecran {
+            taille: size_of::<Ecran>() as u32,
+            ..Ecran::default()
+        };
+        if GetMonitorInfoW(MonitorFromWindow(h, 2), &mut ecran) == 0 {
+            ecran.libre = Zone {
+                droite: i32::MAX,
+                bas: i32::MAX,
+                ..Zone::default()
+            };
+        }
+        let (x, large) = tenir(ici.gauche, voulue.0, ecran.libre.gauche, ecran.libre.droite);
+        let (y, haut) = tenir(ici.haut, voulue.1, ecran.libre.haut, ecran.libre.bas);
+        SetWindowPos(h, 0, x, y, large, haut, 0x14);
         GetClientRect(h, &mut z);
-        assombrir(h, theme.fond.luminance() < 0.2);
+        assombrir(h, &theme);
         let moteur = Moteur::nouveau(
             z.droite.max(1) as usize,
             z.bas.max(1) as usize,
@@ -646,6 +724,29 @@ pub fn changer_titre(h: isize, titre: &str) {
     unsafe { SetWindowTextW(h, large(titre).as_ptr()) };
 }
 
+/// Donne à la fenêtre son icône : petite pour le titre, grande pour la barre
+/// des tâches. Les images sont des PNG carrés.
+pub fn changer_icone(h: isize, petite: &[u8], grande: &[u8]) {
+    for (rang, image, cote) in [(0, petite, 32), (1, grande, 64)] {
+        // SAFETY : Windows lit l'image pendant l'appel et en garde une copie ;
+        // une image refusée donne zéro, et l'icône ordinaire reste.
+        unsafe {
+            let i = CreateIconFromResourceEx(
+                image.as_ptr(),
+                image.len() as u32,
+                1,
+                0x0003_0000,
+                cote,
+                cote,
+                0,
+            );
+            if i != 0 {
+                SendMessageW(h, 0x80, rang, i);
+            }
+        }
+    }
+}
+
 pub fn fermer(h: isize) {
     // La fenêtre quitte la table avant de recevoir ses derniers messages.
     let f = FENETRES.with(|t| t.borrow_mut().remove(&h));
@@ -654,6 +755,53 @@ pub fn fermer(h: isize) {
     }
     // SAFETY : sans pointeur ; une fenêtre déjà fermée est refusée sans dommage.
     unsafe { DestroyWindow(h) };
+}
+
+/// Ce que le système lit pour déplacer un fichier.
+#[repr(C)]
+struct Operation {
+    fenetre: H,
+    quoi: u32,
+    de: *const u16,
+    vers: *const u16,
+    options: u16,
+    interrompue: i32,
+    noms: *const c_void,
+    titre: *const u16,
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn SHFileOperationW(o: *mut Operation) -> i32;
+}
+
+/// Met un fichier ou un dossier à la corbeille.
+pub fn corbeille(chemin: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    // La liste des fichiers finit par deux zéros.
+    let mut de: Vec<u16> = chemin.as_os_str().encode_wide().collect();
+    de.extend([0, 0]);
+    let mut o = Operation {
+        fenetre: 0,
+        quoi: 3,
+        de: de.as_ptr(),
+        vers: std::ptr::null(),
+        // Avec corbeille, sans questions ; mais le système prévient si le
+        // fichier devait être détruit pour de bon.
+        options: 0x0040 | 0x0010 | 0x0004 | 0x0400 | 0x4000,
+        interrompue: 0,
+        noms: std::ptr::null(),
+        titre: std::ptr::null(),
+    };
+    // SAFETY : `o` et la liste qu'elle désigne vivent pendant l'appel.
+    let code = unsafe { SHFileOperationW(&mut o) };
+    match (code, o.interrompue) {
+        (0, 0) => Ok(()),
+        _ => Err(format!(
+            "impossible de supprimer « {} » (code {code})",
+            chemin.display()
+        )),
+    }
 }
 
 /// Attend qu'il se passe quelque chose, au plus `ms` millisecondes, et renvoie
@@ -709,5 +857,22 @@ pub fn attendre(ms: Option<f64>) -> Vec<(isize, Sortie)> {
         };
         // SAFETY : aucun objet n'est attendu, seulement les messages.
         unsafe { MsgWaitForMultipleObjects(0, std::ptr::null(), 0, pause, 0x04FF) };
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::tenir;
+
+    #[test]
+    fn une_fenetre_tient_dans_l_ecran() {
+        // Elle a la place : rien ne bouge.
+        assert_eq!(tenir(100, 800, 0, 1366), (100, 800));
+        // Trop à droite, elle se décale ; trop grande, elle rapetisse.
+        assert_eq!(tenir(700, 800, 0, 1366), (566, 800));
+        assert_eq!(tenir(130, 839, 0, 720), (0, 720));
+        // Un second écran, à gauche du premier.
+        assert_eq!(tenir(-300, 800, -1920, 0), (-800, 800));
+        assert_eq!(tenir(50, 800, 0, i32::MAX), (50, 800));
     }
 }

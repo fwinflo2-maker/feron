@@ -4,7 +4,12 @@
 
 #[cfg(feature = "bureau")]
 mod bureau;
+mod fuseau;
 mod heure;
+#[cfg(feature = "https")]
+mod https;
+#[cfg(all(feature = "bureau", windows))]
+mod ide;
 mod memoire;
 mod paquets;
 mod projet;
@@ -28,6 +33,8 @@ Utilisation :
   feron verifier --types     compare aussi les types que vous avez écrits
   feron suivre essai.fe   le relance quand un fichier change ; une fenêtre
                              reste ouverte et garde ce qu'elle montre
+  feron ide                  ouvre l'IDE : écrire, dessiner, exécuter, déboguer ;
+                             un dossier ou un fichier peut suivre (Windows)
   feron concevoir vue.fe  dessine une interface et l'écrit en Feron
   feron profiler essai.fe montre où passe le temps
   feron tester               exécute les fonctions test_... du projet
@@ -94,7 +101,9 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
     let sortie = io::stdout();
     // Vers un fichier ou un autre programme, écrire par gros blocs est bien
     // plus rapide ; dans un terminal, chaque ligne s'affiche tout de suite.
-    let suivie = std::env::var_os("FERON_DEBOGUEUR").is_some();
+    let suivie = ["FERON_DEBOGUEUR", "FERON_SORTIE_DIRECTE"]
+        .iter()
+        .any(|v| std::env::var_os(v).is_some());
     let sortie: Box<dyn Write> = if sortie.is_terminal() || suivie {
         Box::new(sortie)
     } else {
@@ -104,8 +113,11 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
         entree: Some(Box::new(|| lire_ligne(&mut io::stdin().lock()))),
         racine: racine.map(Path::to_path_buf),
         horloge: horloge(heure::decalage),
+        fuseaux: fuseau::decalage,
         arguments: arguments.iter().map(|a| a.to_string()).collect(),
         bureau: bureau_du_systeme(),
+        #[cfg(feature = "https")]
+        protection: Some(&https::Https),
         ..Contexte::nouveau(sortie)
     }
 }
@@ -140,6 +152,8 @@ fn commander(arguments: &[&str]) -> i32 {
             feron::rechargement::commander(chemin, suite, &preparer_essai)
         }
         ["concevoir", fichier] => concevoir(fichier),
+        ["ide"] => ouvrir_l_ide(None),
+        ["ide", vise] => ouvrir_l_ide(Some(vise)),
         ["profiler", suite @ ..] if !suite.is_empty() => {
             std::env::set_var("FERON_PROFIL", "1");
             commander(suite)
@@ -221,6 +235,19 @@ fn commander(arguments: &[&str]) -> i32 {
             commande::USAGE
         }
     }
+}
+
+#[cfg(all(feature = "bureau", windows))]
+fn ouvrir_l_ide(vise: Option<&str>) -> i32 {
+    match ide::commander(vise) {
+        Ok(()) => commande::SUCCES,
+        Err(raison) => signaler(&raison),
+    }
+}
+
+#[cfg(not(all(feature = "bureau", windows)))]
+fn ouvrir_l_ide(_: Option<&str>) -> i32 {
+    signaler("Feron IDE demande Feron UI, qui n'ouvre de fenêtre que sous Windows pour l'instant")
 }
 
 /// Ouvre le concepteur visuel, une application écrite en Feron.

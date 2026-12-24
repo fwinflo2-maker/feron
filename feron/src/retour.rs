@@ -71,30 +71,52 @@ impl Evaluateur {
             }
             Err(erreur) => {
                 self.developper(*photo);
-                // Une valeur copiée ici, puis partie chez Python et modifiée
-                // là-bas, a deux copies : la plus ancienne passe en dernier.
-                let (python, feron): (Vec<_>, Vec<_>) = gardes
-                    .into_iter()
-                    .partition(|(_, g)| matches!(g.contenu, Contenu::Python(..)));
-                let gardes = python.into_iter().chain(feron);
-                for (adresse, garde) in gardes {
-                    self.retablir(garde.contenu, e)?;
-                    if self.suivi.is_some() {
-                        self.monde
-                            .histoires
-                            .borrow_mut()
-                            .retablir(adresse, garde.histoire);
-                    }
-                }
+                self.tout_retablir(gardes, e)?;
                 Err(erreur)
             }
         }
     }
 
+    /// Fait un travail, puis remet comme avant tout ce qu'il a modifié, qu'il
+    /// ait réussi ou non.
+    pub(crate) fn sans_trace<T>(
+        &mut self,
+        e: Etendue,
+        travail: impl FnOnce(&mut Self) -> T,
+    ) -> Resultat<T> {
+        let monde = self.monde.clone();
+        monde.sauvegardes.borrow_mut().push(Sauvegarde::new());
+        monde.niveau.set(monde.niveau.get() + 1);
+        let resultat = travail(self);
+        monde.niveau.set(monde.niveau.get() - 1);
+        let gardes = monde.sauvegardes.borrow_mut().pop().unwrap_or_default();
+        self.tout_retablir(gardes, e)?;
+        Ok(resultat)
+    }
+
+    fn tout_retablir(&mut self, gardes: Sauvegarde, e: Etendue) -> Resultat<()> {
+        // Une valeur copiée ici, puis partie chez Python et modifiée là-bas, a
+        // deux copies : la plus ancienne passe en dernier.
+        let (python, feron): (Vec<_>, Vec<_>) = gardes
+            .into_iter()
+            .partition(|(_, g)| matches!(g.contenu, Contenu::Python(..)));
+        for (adresse, garde) in python.into_iter().chain(feron) {
+            self.retablir(garde.contenu, e)?;
+            if self.suivi.is_some() {
+                self.monde
+                    .histoires
+                    .borrow_mut()
+                    .retablir(adresse, garde.histoire);
+            }
+        }
+        Ok(())
+    }
+
     fn photographier(&self) -> Photo {
         // Seul le code d'un module, hors de toute fonction, change ses
-        // variables.
-        let module = self.locales.is_empty();
+        // variables. Tout appel en cours prend de la place ; `locales`, lui,
+        // sert aussi aux calculs d'une boucle du module.
+        let module = self.place == 0;
         let raisons = self.suivi.as_ref().map(|s| {
             let histoires = self.monde.histoires.borrow();
             Raisons {

@@ -7,11 +7,13 @@ use crate::erreurs::{Erreur, Genre};
 use crate::fournis;
 use crate::internes::Interne;
 use crate::lexer::{decouper, MotCle, TypeJeton};
+use crate::parallele::Tache;
 use crate::portee::Globales;
 use crate::profil::Profil;
 use crate::raisons::Histoires;
 use crate::ramasseur::Suspects;
 use crate::rechargement::Version;
+use crate::reseau::{Connexion, Ecoute, Protection};
 use crate::retour::Sauvegarde;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
 use std::cell::{Cell, OnceCell, RefCell};
@@ -25,6 +27,10 @@ pub type Clavier = Box<dyn FnMut() -> io::Result<Vec<u8>>>;
 
 /// Millisecondes depuis 1970, et minutes à ajouter pour obtenir l'heure locale.
 pub type Horloge = Box<dyn Fn() -> (i64, i64)>;
+
+/// Secondes entre l'heure d'un fuseau et l'heure universelle, à un instant
+/// compté depuis 1970. `None` si le système ne connaît pas ce fuseau.
+pub type Fuseaux = fn(&str, i64) -> Option<i64>;
 
 /// Horloge de l'ordinateur ; `decalage` donne les minutes de l'heure locale.
 pub fn horloge(decalage: impl Fn() -> i64 + 'static) -> Horloge {
@@ -64,6 +70,7 @@ pub struct Contexte {
     /// Accès aux bibliothèques Python.
     pub pont: Option<Rc<dyn Pont>>,
     pub horloge: Horloge,
+    pub fuseaux: Fuseaux,
     /// Refuse les fichiers et Python. Le langage s'y tient ; ce n'est pas une
     /// protection du système d'exploitation.
     pub isole: bool,
@@ -73,6 +80,11 @@ pub struct Contexte {
     pub arguments: Vec<String>,
     /// Fenêtres du module `écran` ; `None` si cet exécutable n'en ouvre pas.
     pub bureau: Option<Rc<dyn Bureau>>,
+    /// Vrai si les tâches de `parallèle` doivent passer l'une après l'autre,
+    /// sur un seul cœur : un journal garde l'ordre dans lequel l'heure est lue.
+    pub seul: bool,
+    /// Ce qui protège les connexions HTTPS. Sans lui, HTTP seul est possible.
+    pub protection: Option<&'static dyn Protection>,
 }
 
 impl Contexte {
@@ -86,10 +98,13 @@ impl Contexte {
             racine: None,
             pont: None,
             horloge: horloge(|| 0),
+            fuseaux: |_, _| None,
             isole: false,
             graine: None,
             arguments: Vec::new(),
             bureau: None,
+            seul: false,
+            protection: None,
         }
     }
 }
@@ -109,6 +124,11 @@ pub struct Memoire(Rc<RefCell<Vec<u8>>>);
 impl Memoire {
     pub fn octets(&self) -> Vec<u8> {
         self.0.borrow().clone()
+    }
+
+    /// Rend ce qui est écrit et repart de rien.
+    pub fn prendre(&self) -> Vec<u8> {
+        self.0.take()
     }
 }
 
@@ -220,7 +240,19 @@ pub struct Monde {
     pub(crate) arguments: Vec<String>,
     pub(crate) bureau: Option<Rc<dyn Bureau>>,
     pub(crate) horloge: Horloge,
+    pub(crate) fuseaux: Fuseaux,
     pub(crate) isole: bool,
+    pub(crate) seul: bool,
+    pub(crate) protection: Option<&'static dyn Protection>,
+    /// Connexions gardées ouvertes d'une demande à l'autre.
+    pub(crate) connexions: RefCell<Vec<Connexion>>,
+    /// Ports ouverts par le programme.
+    pub(crate) ecoutes: RefCell<HashMap<u16, Ecoute>>,
+    /// Présent si ce monde est celui d'une tâche de `parallèle`.
+    pub(crate) tache: Option<Tache>,
+    /// Variables que cette tâche n'a pas reçues, par module et par nom, et
+    /// pourquoi.
+    pub(crate) absentes: RefCell<HashMap<(String, String), String>>,
     /// Faux si `FERON_CONTRATS=0` : `exige` et `garantit` sont ignorés.
     pub(crate) contrats: bool,
     /// Vrai si `FERON_TYPES=1`, ce que fait `feron --types` : les types des
@@ -271,6 +303,22 @@ const ERREURS: [(&str, Option<Genre>); 12] = [
 
 impl Monde {
     pub fn nouveau(contexte: Contexte) -> Rc<Self> {
+        let profil = actif("FERON_PROFIL").then(|| RefCell::new(Profil::nouveau()));
+        Self::creer(contexte, None, Debogueur::ouvrir(), profil)
+    }
+
+    /// Monde d'une tâche. Le pas à pas et le profil suivent le programme
+    /// principal seulement.
+    pub(crate) fn de_tache(contexte: Contexte, tache: Tache) -> Rc<Self> {
+        Self::creer(contexte, Some(tache), None, None)
+    }
+
+    fn creer(
+        contexte: Contexte,
+        tache: Option<Tache>,
+        debogueur: Option<Rc<Debogueur>>,
+        profil: Option<RefCell<Profil>>,
+    ) -> Rc<Self> {
         let mut fournies: Vec<Nommee> = Interne::TOUTES
             .into_iter()
             .filter(|i| !i.nom().contains('.'))
@@ -294,7 +342,6 @@ impl Monde {
             }
             fournies.push((nom.into(), Valeur::Classe(classe)));
         }
-        let debogueur = Debogueur::ouvrir();
         Rc::new(Self {
             sortie: RefCell::new(contexte.sortie),
             entree: RefCell::new(contexte.entree),
@@ -310,11 +357,18 @@ impl Monde {
             arguments: contexte.arguments,
             bureau: contexte.bureau,
             isole: contexte.isole,
+            seul: contexte.seul,
+            protection: contexte.protection,
+            fuseaux: contexte.fuseaux,
+            connexions: RefCell::default(),
+            ecoutes: RefCell::default(),
+            tache,
+            absentes: RefCell::default(),
             suivre: actif("FERON_SUIVRE"),
             recharge: Cell::new(false),
             versions: RefCell::default(),
             principal: RefCell::default(),
-            profil: actif("FERON_PROFIL").then(|| RefCell::new(Profil::nouveau())),
+            profil,
             types: actif("FERON_TYPES"),
             contrats: std::env::var_os("FERON_CONTRATS").is_none_or(|v| v != "0"),
             hasard: Cell::new(contexte.graine),
@@ -329,6 +383,28 @@ impl Monde {
             programme: OnceCell::new(),
             fournies,
         })
+    }
+
+    fn compteur(&self) -> &Cell<u64> {
+        match self.memoire {
+            Some(_) => &self.reserve,
+            None => &self.tours,
+        }
+    }
+
+    /// Tours de boucle et appels encore permis.
+    pub(crate) fn tours_restants(&self) -> u64 {
+        self.compteur().get()
+    }
+
+    pub(crate) fn permettre_tours(&self, tours: u64) {
+        self.compteur().set(tours);
+    }
+
+    /// Classe d'erreur que Feron fournit sous ce nom.
+    pub(crate) fn fournie(&self, nom: &str) -> Option<Valeur> {
+        let trouvee = self.fournies.iter().find(|(n, _)| &**n == nom);
+        trouvee.map(|(_, v)| v.clone())
     }
 
     /// Objet que reçoit `sauf ... comme e` pour une erreur de Feron.

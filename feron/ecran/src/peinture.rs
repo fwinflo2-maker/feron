@@ -8,6 +8,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Zones repeintes séparément ; au-delà, elles sont réunies.
 const ZONES_MAX: usize = 6;
+/// Entre une icône et le texte qui la suit.
+pub(crate) const ECART: f32 = 7.0;
 
 fn bits(h: &mut DefaultHasher, valeurs: &[f32]) {
     valeurs.iter().for_each(|v| v.to_bits().hash(h));
@@ -24,12 +26,15 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &n.variante,
         n.desactive,
         n.secret,
+        n.plusieurs,
+        n.icone,
     )
         .hash(&mut h);
     (
         &s.fond,
         &s.couleur,
         s.bordure,
+        &s.contour,
         s.ombre,
         s.gras,
         s.abreger,
@@ -41,6 +46,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &[s.rayon.unwrap_or(-1.0), corps(s), n.bornes.0, n.bornes.1],
     );
     bits(&mut h, &n.points);
+    n.editeur.hash(&mut h);
     match &n.valeur {
         Valeur::Rien => 0.hash(&mut h),
         Valeur::Oui(b) => b.hash(&mut h),
@@ -167,6 +173,9 @@ impl Moteur {
                 &mut h,
                 &[s.survol, s.defilement, s.glisse, s.valeur.unwrap_or(0.0)],
             );
+            if e.noeud.genre == Genre::Editeur {
+                self.resume_editeur(e).hash(&mut h);
+            }
             if e.noeud.genre == Genre::Champ {
                 (&s.texte, s.curseur, s.ancre).hash(&mut h);
             }
@@ -236,10 +245,23 @@ impl Moteur {
             if s.bordure {
                 self.toile.contour(r, rayon, 1.0, t.bordure.opacite(o));
             }
+            if s.contour.is_some() {
+                let trait_choisi = self.couleur(&s.contour, t.accent);
+                // Dehors : sur un bouton coloré, le trait se confondrait avec lui.
+                self.toile
+                    .contour(r.agrandi(3.0), rayon + 3.0, 2.0, trait_choisi.opacite(o));
+            }
         }
         let taille = corps(s);
         let ligne = self.polices.ligne(taille, s.gras).1;
         match n.genre {
+            Genre::Texte if n.icone.is_some() => {
+                let cote = crate::icones::cote(taille);
+                let [_, droite, _, gauche] = s.interieur;
+                let x = r.x + gauche + (r.l - gauche - droite - cote) / 2.0;
+                let y = r.y + (r.h - cote) / 2.0;
+                self.icone(n.icone.unwrap_or_default(), x, y, cote, texte);
+            }
             Genre::Texte => {
                 let [haut, droite, _, gauche] = s.interieur;
                 let place = r.l - gauche - droite;
@@ -281,12 +303,23 @@ impl Moteur {
                 if let Some(bord) = bord {
                     self.toile.contour(r, rayon, 1.0, bord.opacite(o));
                 }
-                let mot = self.polices.abreger(&n.texte, taille, s.gras, r.l - 12.0);
-                let l = self.polices.largeur(&mot, taille, s.gras);
+                let cote = n.icone.map_or(0.0, |_| crate::icones::cote(taille));
+                let devant = match cote > 0.0 && !n.texte.is_empty() {
+                    true => cote + ECART,
+                    false => cote,
+                };
+                let place = r.l - 12.0 - devant;
+                let mot = self.polices.abreger(&n.texte, taille, s.gras, place);
+                let l = self.polices.largeur(&mot, taille, s.gras) + devant;
                 let x = match s.aligner {
-                    Some(crate::arbre::Aligner::Debut) => r.x + 14.0,
+                    Some(crate::arbre::Aligner::Debut) => r.x + 14.0_f32.min((r.l - l) / 2.0),
                     _ => r.x + (r.l - l) / 2.0,
                 };
+                if let Some(nom) = n.icone {
+                    let y = r.y + (r.h - cote) / 2.0;
+                    self.icone(nom, x, y, cote, encre.opacite(o));
+                }
+                let x = x + devant;
                 let y = r.y + (r.h - ligne) / 2.0;
                 self.polices.ecrire(
                     &mut self.toile,
@@ -298,6 +331,7 @@ impl Moteur {
                     encre.opacite(o),
                 );
             }
+            Genre::Editeur => self.peindre_editeur(i, r, o, visible),
             Genre::Champ => self.champ(i, &n, r, o, rayon, &etat, visible),
             Genre::Case => {
                 let coche = n.valeur == Valeur::Oui(true);
@@ -392,6 +426,12 @@ impl Moteur {
         };
         self.toile
             .contour(r, rayon, if actif { 2.0 } else { 1.0 }, bord.opacite(o));
+        if n.plusieurs {
+            let dedans = Rect::new(r.x + 2.0, r.y + 4.0, r.l - 4.0, r.h - 8.0);
+            self.toile.couper(visible.commun(&dedans));
+            self.peindre_le_champ(i, r, o, etat, actif);
+            return self.toile.couper(visible);
+        }
         let taille = corps(&n.style);
         let ligne = self.polices.ligne(taille, false).1;
         let y = r.y + (r.h - ligne) / 2.0;

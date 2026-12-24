@@ -1,0 +1,38 @@
+{
+  "nom": "Claude Code",
+  "version": "1.0.0",
+  "auteur": "Feron",
+  "description": "Parler de votre projet avec l'assistant d'Anthropic, et lui confier des changements.",
+  "logiciel": {
+    "nom": "Claude Code",
+    "programme": "claude",
+    "installer": ["winget", "install", "--id", "Anthropic.ClaudeCode", "--exact"],
+    "site": "https://code.claude.com",
+    "avertissement": "Claude Code est un logiciel d'Anthropic et demande un compte. Vos questions et les fichiers qu'il lit sont envoyés à Anthropic."
+  },
+  "conversation": {
+    "programme": "claude",
+    "arguments": ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+      "--setting-sources", "user", "--strict-mcp-config"],
+    "reprise": ["--resume", "{session}"],
+    "modes": [
+      {
+        "nom": "Lire",
+        "aide": "Il lit vos fichiers et répond, sans rien changer",
+        "arguments": ["--tools", "Read,Grep,Glob"]
+      },
+      {
+        "nom": "Modifier",
+        "aide": "Il peut aussi changer les fichiers de votre projet",
+        "arguments": ["--permission-mode", "acceptEdits"]
+      }
+    ]
+  },
+  "commandes": [
+    {
+      "nom": "Claude Code dans un terminal",
+      "programme": "claude",
+      "résultat": "terminal"
+    }
+  ]
+}

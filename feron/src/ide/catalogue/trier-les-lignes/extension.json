@@ -1,0 +1,14 @@
+{
+  "nom": "Trier les lignes",
+  "version": "1.0.0",
+  "auteur": "Feron",
+  "description": "Range les lignes choisies, ou tout le fichier, dans l'ordre du dictionnaire.",
+  "commandes": [
+    {
+      "nom": "Trier les lignes",
+      "programme": "trier.fe",
+      "arguments": ["{texte}"],
+      "résultat": "remplacer"
+    }
+  ]
+}

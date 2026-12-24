@@ -1,0 +1,123 @@
+# Feron IDE
+
+`feron ide` ouvre une fenêtre pour écrire, dessiner, exécuter et déboguer un
+programme Feron. Il est écrit en Rust, avec le moteur de [Feron UI](ECRAN.md) :
+ni navigateur, ni bibliothèque extérieure.
+
+**Expérimental.** Depuis la 0.6.0. Il demande Windows, le
+seul système où Feron UI ouvre une fenêtre. Pour la compiler : l'option `bureau`.
+
+```
+feron ide               rouvre le dernier dossier et ses onglets
+feron ide mon-projet    ouvre un dossier
+feron ide essai.fe      ouvre un fichier et son dossier
+```
+
+## Ce qu'il fait
+
+| Partie | Contenu |
+| --- | --- |
+| Fichiers | arborescence, onglets, création, renommage, corbeille, fichiers changés par un autre programme |
+| Écriture | couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
+| Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois, nouveau nom, plan |
+| Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
+| Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
+| Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
+| Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) |
+
+## La fenêtre
+
+La disposition est celle des éditeurs de code courants, avec le style de Feron.
+
+| Zone | Ce qu'on y trouve |
+| --- | --- |
+| En haut | projet ouvert, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
+| Bord gauche | fichiers, recherche, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
+| Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
+| À droite | conversation avec un assistant, si une extension en ajoute un |
+| En bas | sortie du programme, problèmes |
+| Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
+
+Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes les
+commandes, et Maj+F1 leurs raccourcis. Une icône dit son nom quand la souris s'y
+arrête. Les panneaux se règlent en tirant leur bord, et gardent leur taille d'une
+fois à l'autre. Quatre thèmes : sombre au départ, papier, contraste et clair.
+
+## Dessiner
+
+F4 passe du code au dessin, puis aux deux côte à côte. Un élément se glisse depuis
+la palette, puis se déplace dans la page ou dans la liste de sa structure.
+
+Le programme reste la seule source : le dessin est lu dans
+`fonction vue(valeurs, gestes):` et récrit à cette place. L'IDE récrit aussi les
+actions, la ligne qui importe `écran` et celle qui lance la vue. Le reste du fichier
+n'est pas touché. Chaque geste s'annule avec Ctrl+Z, comme une frappe.
+
+### Dire ce que fait un bouton
+
+Cliquez sur un bouton du dessin : une liste propose des actions, d'après les éléments
+présents. Avec un champ « Nom » et un texte « Message », elle propose de vider « Nom »,
+ou de montrer « Nom » dans « Message ». Le choix s'écrit aussitôt dans le programme :
+
+```feron
+fonction au_clic_envoyer():
+    valeurs["Message"] = "Bonjour " + valeurs.obtenir("Nom", "")
+    valeurs["Nom"] = ""
+```
+
+- Dans une phrase, `{Nom}` est remplacé par la valeur de l'élément « Nom ».
+- Un champ, une case ou un curseur agit aussi, quand sa valeur change.
+- Changer le nom d'un élément change les actions qui parlent de lui et sa valeur de
+  départ, mais pas les lignes écrites à la main.
+- Ce que vous écrivez à la main dans une de ces fonctions est gardé, à sa place.
+- Retirer un élément retire aussi sa fonction, sauf si elle contient des lignes écrites à
+  la main ou sert à un autre élément.
+
+Deux éléments qui agissent ou se remplissent ne portent pas le même nom. Un élément
+ajouté devient « Nom 2 » ; un nom déjà pris est refusé.
+
+Une option que le dessin ne connaît pas est gardée telle quelle. S'il rencontre
+un élément qu'il ne comprend pas, une boucle par exemple, il refuse de dessiner
+et montre la ligne, plutôt que de perdre du code.
+
+## Comment c'est fait
+
+L'IDE ne comprend pas le langage. Il lance la commande `feron` et lui parle :
+
+| Besoin | Programme | Protocole |
+| --- | --- | --- |
+| Erreurs, suites, définitions | `feron serveur` | LSP |
+| Exécution et débogage | `feron deboguer` | DAP |
+| Essais, vérification, projet neuf | `feron tester`, `feron verifier`, `feron nouveau` | leur sortie |
+
+Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
+
+| Fichier de `src/ide/` | Rôle |
+| --- | --- |
+| `mod.rs` | état, commandes et gestes |
+| `vue.rs` | description de la fenêtre |
+| `langage.rs`, `seance.rs` | conversation avec le serveur et le débogueur |
+| `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
+| `conversation.rs` | échanges avec l'assistant d'une extension |
+| `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
+| `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
+| `essais.rs` | essais, par de vrais gestes, sans fenêtre |
+
+L'éditeur de texte est un élément de Feron UI, dans `ecran/src/editeur.rs`. Les icônes
+sont dessinées pour Feron, dans `ecran/src/icones.rs`.
+
+`feron-ide.exe` est un petit lanceur : il ouvre `feron ide` sans fenêtre de console. Le
+menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient.
+
+## Limites
+
+- Windows seulement.
+- Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
+- Pas de terminal. De Git, seule la branche est montrée.
+- L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
+- Les extensions de VS Code ne fonctionnent pas ici.
+- Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
+  appelle.
+- Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre
+  fenêtre ou lire un fichier s'écrit dans le code.
+- Renommer agit dans un seul fichier.

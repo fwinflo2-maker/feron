@@ -32,7 +32,7 @@ export default function ProchaineVersion() {
       <h1>La version 0.5 en détail</h1>
       <p className="chapo">Des mots plus français, de vrais objets, des nombres exacts, et des fenêtres dessinées par Feron lui-même.</p>
       <p className="note">
-        Le vocabulaire, les objets, les nombres exacts, le débogueur et Feron UI sont expérimentaux : ils peuvent encore
+        Le vocabulaire, les objets, les nombres exacts, le débogueur et Feron UI sont expérimentaux : ils peuvent encore
         changer. Les programmes livrés avec la 0.3.0 et la 0.4.0 marchent sans modification.
       </p>
       <p>
@@ -131,7 +131,7 @@ afficher(Montant("19.99", "EUR") * 3)`}</Code>
       <p>
         Le module <code>métier</code> lit aussi des enregistrements de largeur fixe, traite de grands fichiers par lots et
         reprend après un arrêt. Il ne lit pas encore les formats binaires de COBOL, et Feron n'est pas certifié pour la
-        banque.
+        banque. <Link href="/docs/metier">Toute la page Feron Métier</Link>.
       </p>
 
       <h2>L'heure, les chemins, les accents</h2>
@@ -154,7 +154,7 @@ afficher(2 dans a, longueur(a.union([3, 4])))`}</Code>
       </p>
       <p>
         Il suit aussi les programmes en plusieurs fichiers. Il ne change pas les variables. Une extension VS Code
-        l'emploie avec F5 ; elle n'a été essayée qu'avec un éditeur simulé et n'est pas encore publiée.
+        l'emploie avec F5 ; elle n'a été essayée qu'avec un éditeur simulé et n'est pas encore publiée.
       </p>
 
       <h2>Feron UI, un premier moteur d'interfaces</h2>
@@ -211,7 +211,8 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
       <p>
         <code>feron concevoir vue.fe</code> ouvre un concepteur : on pose les éléments, on les déplace à la souris, et il
         écrit un programme Feron lisible. C'est un prototype. <code>feron suivre</code> applique vos modifications à une
-        application ouverte sans perdre ce qu'elle contient.
+        application ouverte sans perdre ce qu'elle contient.{" "}
+        <Link href="/docs/concepteur">Toute la page du concepteur</Link>.
       </p>
       <Capture
         nom="concepteur"

@@ -16,7 +16,8 @@ Tout ce qui suit marche avec Feron seul, sans Python ni compilateur COBOL.
 | Lecture par lots, reprise après arrêt | expérimental | reprise au lot interrompu |
 | Tri de fichiers plus grands que la mémoire, ruptures | expérimental | ordre, stabilité, fichiers provisoires effacés |
 | Données avec règles | prototype | `fiche`, voir [Langue](LANGUE.md) |
-| Fichiers indexés ou relatifs, COMP-3, EBCDIC, *copybooks* | non implémenté | Feron n'a pas encore de type « octets » |
+| Fichiers COBOL : *copybooks*, COMP-3, binaire, EBCDIC | expérimental, depuis la 0.6.0 | exemples de la documentation d'IBM, enregistrement écrit par un autre programme ; **aucun fichier venu d'un vrai ordinateur IBM** |
+| Fichiers indexés ou relatifs, enregistrements de longueur variable | non implémenté | |
 | États imprimables, totaux de pages | non implémenté | |
 | Piste d'audit, règles versionnées | non implémenté | |
 | SQLite, PostgreSQL, MariaDB natifs | non implémenté | SQLite passe par `base` et Python |
@@ -99,6 +100,50 @@ afficher(f"[{ligne}]", format.lire(ligne))
 `fichiers.lire_lot(chemin, position, combien)` est la brique de lecture : elle rend les
 lignes et l'octet où continuer.
 
+## Module `cobol`
+
+Expérimental, depuis la 0.6.0. La description est celle du programme COBOL, copiée
+telle quelle, numéros de lignes et commentaires compris.
+
+```feron
+importer cobol
+
+client = cobol.Enregistrement("""
+       01  CLIENT.
+           05  CODE-CLIENT   PIC X(6).
+           05  SOLDE         PIC S9(5)V99 COMP-3.
+""", "cp1147")
+
+octets = client.écrire({"CODE-CLIENT": "RIZ", "SOLDE": exact("-12.50")})
+afficher(client.largeur, octets)
+afficher(client.lire(octets))
+```
+
+```text
+10 [217, 201, 233, 64, 64, 64, 0, 1, 37, 13]
+{"CODE-CLIENT": "RIZ", "SOLDE": -12.50}
+```
+
+| Nom | Rôle |
+| --- | --- |
+| `Enregistrement(description, page)` | la forme d'un enregistrement ; `largeur`, `places()` |
+| `lire(octets)`, `écrire(valeurs)` | un enregistrement, en dictionnaire ; les nombres sont exacts |
+| `lire_fichier(chemin)`, `écrire_fichier(chemin, liste)` | un fichier entier, en mémoire |
+| `traiter(chemin, action, taille)` | un fichier de toute taille, par lots |
+
+`page` est la page de codes, à demander à qui donne le fichier : `cp297` ou `cp1147` (avec
+l'euro) pour un ordinateur IBM français, `cp037`, `cp500`, `cp1140`, `cp1148` ailleurs,
+`latin-1` ou `cp1252` pour un COBOL sur PC. Le fichier doit avoir été transféré **en binaire** :
+une conversion de texte détruit les nombres COMP-3.
+
+- Lu : `PIC` avec `X`, `A`, `9`, `S` et `V` ; `DISPLAY`, `COMP-3`, `COMP`, `COMP-4`, `BINARY` ;
+  `SIGN ... SEPARATE`, `OCCURS` fixe, `FILLER`, groupes. Les niveaux 88 et `VALUE` sont ignorés.
+- Refusé dès la description, avec le mot en cause : `REDEFINES`, `OCCURS ... DEPENDING`, `COMP-1`,
+  `COMP-2`, `COMP-5`, `SYNC`, `JUSTIFIED`, niveaux 66 et 77, `PIC` d'édition comme `ZZ9.99`.
+- Un chiffre abîmé est une erreur qui nomme l'enregistrement, la rubrique et ses octets. Feron ne
+  devine pas : une zone numérique remplie d'espaces est refusée aussi.
+- Un nombre binaire (`COMP`) peut dépasser son `PIC`, comme avec l'option `TRUNC(BIN)` : il est lu tel quel.
+
 ## Garanties, et leurs bornes
 
 - `tout ou rien` défait les changements **en mémoire**. Il ne couvre ni un fichier ni une base.
@@ -111,6 +156,9 @@ lignes et l'octet où continuer.
 
 - [`exact.rs`](../feron/src/exact.rs) : l'arithmétique, sans dépendance, avec ses tests.
 - `Valeur::Exact` : une valeur du moteur. Le nom `exact` reste libre : un programme peut le redéfinir.
+- [`cobol.rs`](../feron/src/cobol.rs) : une zone lue ou écrite, sans dépendance ;
+  [`fournis.rs`](../feron/src/fournis.rs) : un lot d'enregistrements lu ;
+  [`cobol.fe`](../feron/src/fournis/cobol.fe) : la description et les fichiers.
 - [`métier.fe`](../feron/src/fournis/métier.fe) : le reste est écrit en Feron, donc lisible et modifiable.
 - Écartés : une dépendance de grands nombres (128 bits suffisent aux montants) ; écrire
   `12.50` pour un exact (les programmes existants changeraient de résultat) ; convertir
@@ -135,8 +183,12 @@ Le calcul exact et le tri sont du même ordre qu'en Python. Lire et écrire les 
 trois à neuf fois plus lent : `Format` est écrit en Feron et contrôle chaque zone, le
 programme Python découpe le texte sans rien vérifier. À améliorer en premier.
 
+`cobol.traiter`, sur le même ordinateur chargé, trois mesures : de 0,04 à 0,07 ms par enregistrement
+de 72 octets et treize zones, soit au moins 14 000 par seconde.
+
 ## Suite
 
-1. Un type « octets », puis COMP-3, EBCDIC et les *copybooks*, chacun avec des fichiers réels.
+1. Essayer `cobol` sur de vrais fichiers d'ordinateurs IBM ; puis `REDEFINES`, tableaux de taille
+   variable et enregistrements de longueur variable, selon ce qu'ils contiennent.
 2. États paginés et piste d'audit, sur une application qui en a besoin.
 3. Des colonnes exactes dans `base`.

@@ -1,0 +1,8 @@
+# L'IDE donne le nom d'un fichier qui contient le texte choisi.
+importer fichiers, programme
+
+lignes = fichiers.lignes(programme.arguments()[0])
+mots = [mot pour ligne dans lignes pour mot dans ligne.séparer()]
+afficher("Lignes :", longueur(lignes))
+afficher("Mots :", longueur(mots))
+afficher("Lettres :", somme([longueur(mot) pour mot dans mots]))

@@ -16,6 +16,7 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, sans registre central |
 | Débogueur | `feron deboguer`, F5 dans VS Code | expérimental |
 | Profileur | `feron profiler` | expérimental |
+| [Feron IDE](IDE.md) | `feron ide` | expérimental, depuis la 0.6.0, Windows |
 
 ## Mise en page
 
@@ -83,10 +84,13 @@ qui traverse Python, les variables des fonctions qui l'entourent ne se lisent pa
 | Application autonome | expérience entièrement en français | refaire un éditeur de texte, sa mise à jour, sa signature, sur trois systèmes |
 | Hybride | le même serveur sert tous les éditeurs et l'Atelier du site | rien de plus à installer, mais deux présentations |
 
-**Décision : hybride.** `feron serveur` est le produit ; l'extension VS Code est
-son premier client. Pas d'éditeur propriétaire. L'Atelier du site reste l'endroit
-où essayer sans rien installer. Décision à revoir si
-VS Code devient l'obstacle, pas avant.
+**Première décision : hybride.** `feron serveur` est le produit ; l'extension
+VS Code est son premier client. L'Atelier du site reste l'endroit où essayer sans
+rien installer.
 
-[Feron UI](ECRAN.md) ne change pas cette décision : son champ de texte tient sur une
-ligne. Un éditeur demande en plus plusieurs lignes, et la coloration.
+**Décision revue le 24 décembre 2026 : une application aussi.** Dessiner une
+interface en glissant ses éléments, avec le code à côté, ne tient pas dans une
+extension sans refaire Feron UI dans un navigateur. [Feron IDE](IDE.md) emploie le
+même serveur et le même débogueur que VS Code : rien n'est fait deux fois. Elle
+ajoute à Feron UI un éditeur de plusieurs lignes. L'extension reste, pour ceux
+qui préfèrent VS Code et pour les autres systèmes.

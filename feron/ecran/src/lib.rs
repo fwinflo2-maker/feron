@@ -14,8 +14,11 @@
 #[allow(unsafe_code)]
 mod acces;
 pub mod arbre;
+mod champ;
 pub mod depot;
 mod disposition;
+pub mod editeur;
+pub mod icones;
 pub mod moteur;
 mod peinture;
 pub mod png;

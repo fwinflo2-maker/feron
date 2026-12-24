@@ -359,6 +359,7 @@ impl Adaptateur {
             .args(&lancement.arguments)
             .env("PYTHONUNBUFFERED", "1")
             .env("PYTHONUTF8", "1")
+            .env("FERON_SORTIE_DIRECTE", "1")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

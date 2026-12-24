@@ -13,6 +13,7 @@ const LIENS = [
   { href: "/construire", titre: "Construire", univers: /^\/construire/ },
   { href: "/docs", titre: "Documentation", univers: /^\/docs/ },
   { href: "/console", titre: "Console", univers: /^\/console/ },
+  { href: "/telecharger", titre: "Télécharger", univers: /^\/telecharger/ },
   { href: DEPOT, titre: "GitHub" },
 ];
 

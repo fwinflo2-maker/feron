@@ -1,0 +1,122 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Code } from "@/components/Code";
+import { Tableau } from "../_tableau";
+
+export const metadata: Metadata = {
+  title: "Feron IDE",
+  description: "Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme Feron, sous Windows.",
+};
+
+export default function Ide() {
+  return (
+    <>
+      <h1>Feron IDE</h1>
+      <p className="chapo">Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme Feron.</p>
+      <p className="note">
+        <strong>Expérimental, sous Windows.</strong> Il est compris dans Feron depuis la{" "}
+        <Link href="/telecharger">version 0.6.0</Link> : rien d'autre à installer.
+      </p>
+
+      <h2>Dessiner une interface</h2>
+      <figure className="capture">
+        <img src="/ecran/ide-dessin.webp" width={1280} height={712} alt="Feron IDE : à gauche le programme, à droite la fenêtre dessinée et la liste des actions du bouton choisi." />
+        <figcaption>Le code à gauche, le dessin à droite. Chaque geste dans l'un change l'autre.</figcaption>
+      </figure>
+      <ol>
+        <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin, puis aux deux côte à côte.</li>
+        <li>Glissez un élément de la palette vers la page : le code s'écrit à mesure.</li>
+        <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
+        <li>Ctrl+Z annule un geste, comme une frappe.</li>
+      </ol>
+      <h3>Dire ce que fait un bouton</h3>
+      <p>
+        Cliquez sur un bouton du dessin. Une liste propose des actions d'après les éléments présents : vider le champ « Nom »,
+        montrer « Nom » dans un texte, faire avancer une barre. Votre choix s'écrit aussitôt dans le programme :
+      </p>
+      <Code langue="feron">{`fonction au_clic_envoyer():
+    valeurs["Message"] = "Bonjour " + valeurs.obtenir("Nom", "")
+    valeurs["Nom"] = ""`}</Code>
+      <p>
+        Dans une phrase, <code>{"{Nom}"}</code> est remplacé par ce que contient le champ. Un curseur, une case ou un champ peut agir
+        aussi, quand sa valeur change. Ce que vous ajoutez à la main dans une de ces fonctions est gardé.
+        Retirer un élément retire aussi sa fonction, sauf si elle contient des lignes écrites à la main ou sert à un autre élément.
+      </p>
+      <p>
+        Le code reste la seule source : le dessin récrit la fonction <code>vue</code>, ces actions, la ligne qui importe{" "}
+        <code>écran</code> et celle qui lance la vue. Il ne touche pas au reste. Voyez aussi{" "}
+        <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
+      </p>
+
+      <h2>L'ouvrir</h2>
+      <p>
+        Après l'installation, choisissez <strong>Feron IDE</strong> dans le menu Démarrer. Dans un terminal, donnez un dossier ou
+        un fichier :
+      </p>
+      <Code langue="texte">{`feron ide mon-projet
+feron ide essai.fe`}</Code>
+      <p>Sans rien après, il rouvre le dernier dossier et ses onglets.</p>
+
+      <h2>Se repérer</h2>
+      <ul>
+        <li>À gauche, les icônes montrent les fichiers, la recherche, le plan du fichier, le débogueur et les extensions.</li>
+        <li>En haut, un champ trouve un fichier ; tapez <code>&gt;</code> pour chercher une commande.</li>
+        <li>Au centre, le code, le dessin, ou les deux côte à côte. En bas, la sortie du programme et ses erreurs.</li>
+        <li>Une icône dit son nom quand la souris s'y arrête. Tirez le bord d'un panneau pour changer sa taille.</li>
+        <li>Quatre thèmes : sombre, papier, contraste et clair.</li>
+      </ul>
+
+      <h2>Installer des extensions</h2>
+      <p>
+        Une extension ajoute des commandes à l'IDE, ou un assistant avec qui parler. Ouvrez le panneau Extensions, à gauche, puis cliquez sur{" "}
+        <strong>Installer</strong>. Trois sont livrées : Claude Code, Trier les lignes et Compter les mots.
+      </p>
+      <h3>Claude Code</h3>
+      <ol>
+        <li>Installez l'extension. Si Claude Code n'est pas sur l'ordinateur, l'IDE montre la commande qui l'installe et attend votre accord.</li>
+        <li>La première fois, ouvrez-le dans un terminal, par le bouton du panneau, et connectez-vous avec votre compte Anthropic.</li>
+        <li>
+          La conversation s'ouvre à droite du code. Écrivez, puis Entrée. La réponse s'affiche à mesure, avec les fichiers lus ou
+          changés ; un programme proposé se copie ou s'écrit dans votre fichier.
+        </li>
+        <li>
+          Au départ, il ne fait que lire. Choisissez <strong>Modifier</strong> pour qu'il puisse changer, déplacer ou effacer
+          vos fichiers sans demander à chaque fois.
+        </li>
+      </ol>
+      <p className="note">
+        <strong>Ce qui est envoyé.</strong> Vos questions et les fichiers que Claude Code lit partent chez Anthropic. Un changement
+        demandé s'écrit directement dans vos fichiers : gardez votre travail dans Git.
+      </p>
+      <p>
+        Vous pouvez aussi écrire la vôtre : un dossier, une description et un programme Feron. Le{" "}
+        <a href="https://github.com/fwinflo2-maker/feron/blob/main/docs/EXTENSIONS_IDE.md">guide</a> donne le format.
+      </p>
+
+      <h2>Les touches utiles</h2>
+      <Tableau
+        titres={["Touches", "Effet"]}
+        lignes={[
+          ["F5", "Exécuter le programme"],
+          ["F4", "Passer du code au dessin, puis aux deux"],
+          ["F9, F10, F11", "Point d'arrêt, avancer d'une ligne, entrer dans une fonction"],
+          ["F12", "Aller à la définition d'un nom"],
+          ["Ctrl+Maj+P", "Montrer toutes les commandes"],
+          ["Ctrl+Maj+X", "Montrer les extensions"],
+          ["Ctrl+Maj+L", "Parler avec l'assistant"],
+        ]}
+      />
+
+      <h2>Limites</h2>
+      <ul>
+        <li>Windows seulement.</li>
+        <li>Pas de terminal. De Git, seule la branche est montrée.</li>
+        <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
+        <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
+        <li>Les actions du dessin changent des valeurs. Cacher un élément ou ouvrir une autre fenêtre s'écrit dans le code.</li>
+        <li>Changer un nom agit dans un seul fichier.</li>
+        <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>
+      </ul>
+    </>
+  );
+}

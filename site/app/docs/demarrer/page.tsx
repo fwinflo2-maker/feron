@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
-import { DEPOT, TELECHARGEMENT, VERSION, VERSION_MAC } from "@/lib/site";
+import { DEPOT, TELECHARGEMENT } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Installer et démarrer",
@@ -28,10 +28,8 @@ export default function Demarrer() {
       </p>
 
       <h2>Sur votre ordinateur</h2>
-      {TELECHARGEMENT && (
-        <>
           <p>
-            Tout est sur la <a href={TELECHARGEMENT}>page des versions</a>, avec Python compris : vous n'avez rien
+            Tout est sur la <Link href={TELECHARGEMENT}>page de téléchargement</Link>, avec Python compris : vous n'avez rien
             d'autre à installer.
           </p>
           <ul>
@@ -44,17 +42,8 @@ export default function Demarrer() {
               <strong>Linux et macOS</strong> : décompressez l'archive de votre système, gardez son contenu ensemble,
               puis ajoutez le dossier à la variable <code>PATH</code>. Pour un Mac,
               choisissez « macos-arm64 » avec une puce Apple, « macos-x64 » avec un processeur Intel.
-              {VERSION_MAC !== VERSION && (
-                <>
-                  {" "}
-                  Pour l'instant, ces deux fichiers sont dans la{" "}
-                  <a href={`${DEPOT}/releases/tag/v${VERSION_MAC}`}>version {VERSION_MAC}</a>.
-                </>
-              )}
             </li>
           </ul>
-        </>
-      )}
       <p>
         Pour compiler Feron depuis son <a href={DEPOT}>code source</a>, il faut Git,{" "}
         <a href="https://rustup.rs">Rust</a> et <a href="https://www.python.org/downloads/">Python</a>.

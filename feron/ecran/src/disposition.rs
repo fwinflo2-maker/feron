@@ -116,6 +116,10 @@ impl Disposition<'_> {
                     h + s.espace * hauteurs.len().saturating_sub(1) as f32,
                 )
             }
+            Genre::Texte if n.icone.is_some() => {
+                let cote = crate::icones::cote(corps);
+                (cote, cote)
+            }
             Genre::Texte if s.abreger => (
                 self.polices
                     .largeur(&n.texte, corps, gras)
@@ -128,11 +132,23 @@ impl Disposition<'_> {
                 let l = lignes.iter().map(|t| self.polices.largeur(t, corps, gras));
                 (l.fold(0.0, f32::max).ceil(), lignes.len() as f32 * ligne)
             }
-            Genre::Bouton => (
-                self.polices.largeur(&n.texte, corps, gras).ceil() + 28.0,
-                36.0,
-            ),
+            Genre::Bouton => {
+                let icone = n.icone.map_or(0.0, |_| crate::icones::cote(corps));
+                let l = match (n.texte.is_empty(), icone > 0.0) {
+                    (true, true) => icone + 12.0,
+                    (_, avec) => {
+                        let ecart = if avec { crate::peinture::ECART } else { 0.0 };
+                        self.polices.largeur(&n.texte, corps, gras).ceil() + 28.0 + icone + ecart
+                    }
+                };
+                (l, 36.0)
+            }
+            Genre::Champ if n.plusieurs => {
+                let etat = self.etats.get(&self.elements[i].id);
+                (place, crate::champ::hauteur(self.polices, etat, n, place))
+            }
             Genre::Champ => (place.min(240.0), 36.0),
+            Genre::Editeur => (place, 240.0),
             Genre::Case => (
                 self.polices.largeur(&n.texte, corps, gras).ceil() + 28.0,
                 ligne.max(24.0),

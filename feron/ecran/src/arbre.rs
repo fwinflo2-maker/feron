@@ -14,18 +14,22 @@ pub enum Genre {
     Texte,
     Bouton,
     Champ,
+    /// Texte de plusieurs lignes, pour écrire un programme.
+    Editeur,
     Case,
     Curseur,
     Progression,
     Courbe,
     Barres,
+    /// Un trait. S'il accepte un changement, il se tire pour régler une taille ;
+    /// « inverse » la fait grandir vers le haut ou la gauche.
     Separateur,
     /// Panneau centré qui suspend le reste de la fenêtre.
     Dialogue,
 }
 
 impl Genre {
-    pub const TOUS: [(&'static str, Self); 14] = [
+    pub const TOUS: [(&'static str, Self); 15] = [
         ("colonne", Self::Colonne),
         ("ligne", Self::Ligne),
         ("grille", Self::Grille),
@@ -33,6 +37,7 @@ impl Genre {
         ("texte", Self::Texte),
         ("bouton", Self::Bouton),
         ("champ", Self::Champ),
+        ("éditeur", Self::Editeur),
         ("case", Self::Case),
         ("curseur", Self::Curseur),
         ("progression", Self::Progression),
@@ -101,6 +106,8 @@ pub struct Style {
     pub fond: Option<String>,
     pub couleur: Option<String>,
     pub bordure: bool,
+    /// Couleur d'un trait plus épais, qui montre un élément choisi.
+    pub contour: Option<String>,
     pub rayon: Option<f32>,
     pub ombre: bool,
     pub taille: Option<f32>,
@@ -127,6 +134,8 @@ pub const VALIDATION: u8 = 4;
 pub const FERMETURE: u8 = 8;
 pub const DEFILEMENT: u8 = 16;
 pub const DEPOT: u8 = 32;
+pub const CURSEUR: u8 = 64;
+pub const MARGE: u8 = 128;
 
 /// Où un élément accepte ce qu'on lâche sur lui.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -164,12 +173,19 @@ pub struct Noeud {
     pub(crate) inerte: bool,
     /// Le champ cache ce qu'on y écrit.
     pub secret: bool,
+    /// Le champ va à la ligne, et sa hauteur suit son texte.
+    pub plusieurs: bool,
+    /// Nom d'une icône, seule ou devant le texte d'un bouton. Un bouton sans
+    /// texte montre son nom quand la souris s'y arrête.
+    pub icone: Option<&'static str>,
     /// « principal », « discret » ou « danger ».
     pub variante: String,
     pub bornes: (f32, f32),
     pub pas: f32,
     pub points: Vec<f32>,
     pub etiquettes: Vec<String>,
+    /// Couleurs et fautes d'un éditeur.
+    pub editeur: Option<Rc<crate::editeur::Editeur>>,
     /// Actions que le programme veut connaître.
     pub actions: u8,
     pub enfants: Vec<Noeud>,

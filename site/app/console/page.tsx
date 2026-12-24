@@ -19,7 +19,7 @@ export default function PageConsole() {
         </p>
         <p>
           La console n'ouvre pas de fichiers et n'importe pas de bibliothèques Python. Pour cela,{" "}
-          <Link href="/#installer">installez Feron</Link>.
+          <Link href="/telecharger">installez Feron</Link>.
         </p>
         <Console lignes={10} partage />
       </div>

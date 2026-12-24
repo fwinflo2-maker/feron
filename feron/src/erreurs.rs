@@ -200,6 +200,21 @@ impl Erreur {
         })
     }
 
+    /// Remet la trace d'une erreur arrivée d'une tâche.
+    pub(crate) fn avec_trace(
+        mut self,
+        source: Rc<Source>,
+        appels: Vec<(Rc<str>, usize)>,
+        omis: usize,
+    ) -> Self {
+        self.trace = Some(Box::new(Trace {
+            source,
+            appels,
+            omis,
+        }));
+        self
+    }
+
     /// Texte où se trouve l'erreur, si elle est sortie d'une fonction.
     pub(crate) fn source(&self) -> Option<&Rc<Source>> {
         self.trace.as_ref().map(|t| &t.source)

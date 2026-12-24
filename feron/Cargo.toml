@@ -1,6 +1,6 @@
 [package]
 name = "feron"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
 authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
@@ -11,10 +11,15 @@ publish = false
 # Moteur graphique du module `écran`, expérimental : éteint par défaut, et
 # compris dans les archives Windows, le seul système où il ouvre une fenêtre.
 bureau = ["dep:feron-ecran"]
+# HTTPS pour le module `réseau`, expérimental. Éteint par défaut : sans lui, la
+# commande et la version du navigateur se construisent sans aucun paquet extérieur.
+https = ["dep:feron-https"]
 
 [dependencies]
-# Partie du projet, sans dépendance à son tour. Rien ne vient d'ailleurs.
+# Parties du projet. Le noyau ne connaît ni l'une ni l'autre : la commande les
+# branche.
 feron-ecran = { path = "ecran", optional = true }
+feron-https = { path = "https", optional = true }
 
 [lib]
 name = "feron"
@@ -24,8 +29,14 @@ path = "src/lib.rs"
 name = "feron"
 path = "src/main.rs"
 
+# Le lanceur de l'IDE, sans console.
+[[bin]]
+name = "feron-ide"
+path = "src/bin/feron-ide.rs"
+required-features = ["bureau"]
+
 [workspace]
-members = ["wasm", "python", "ecran"]
+members = ["wasm", "python", "ecran", "https"]
 
 [profile.release]
 lto = true

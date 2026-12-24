@@ -1,0 +1,16 @@
+# Plusieurs calculs à la fois, sur les cœurs de l'ordinateur. `appliquer` et
+# `nombre_de_cœurs` sont écrites en Rust.
+#
+# Chaque tâche travaille sur sa propre copie de ce qu'elle lit : elle ne peut
+# pas abîmer les données du programme ni celles des autres. Ce qu'elle renvoie
+# revient au programme.
+
+
+# Exécute plusieurs fonctions sans paramètre et renvoie leurs résultats, dans
+# l'ordre où les fonctions sont écrites.
+fonction ensemble(*actions):
+    retourner appliquer(lancer, actions)
+
+
+fonction lancer(action):
+    retourner action()

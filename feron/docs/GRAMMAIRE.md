@@ -251,8 +251,93 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
-navigateur, `fichiers` signale une erreur.
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `cobol` ([fichiers COBOL](../../docs/METIER.md#module-cobol), en développement), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+navigateur, `fichiers` et `réseau` signalent une erreur.
+
+`fichiers.lire` attend un texte en UTF-8. Pour tout autre fichier, `fichiers.lire_octets(chemin)` donne
+une liste d'entiers de 0 à 255 ; une position et un nombre d'octets, facultatifs, en choisissent un
+morceau. `fichiers.écrire_octets` remplace le contenu, `fichiers.ajouter_octets` écrit à la suite ; si un
+élément ne convient pas, le fichier reste intact. Un octet occupe 16 octets en mémoire : lisez un gros
+fichier par morceaux.
+
+### Fuseaux horaires
+
+```feron
+importer dates
+
+réunion = dates.depuis_fuseau(dates.Moment(2026, 12, 24, 15), "Africa/Douala")
+pour chaque ville dans ["Africa/Douala", "Europe/Paris", "Asia/Tokyo"]:
+    afficher(ville, dates.vers_fuseau(réunion, ville))
+```
+
+Un `Moment` ne porte pas de fuseau : gardez vos moments à l'heure universelle, et traduisez-les pour les
+montrer. `depuis_fuseau(local, fuseau)` donne le moment universel d'une heure locale, `vers_fuseau(universel,
+fuseau)` fait l'inverse, `décalage(fuseau, universel)` donne l'écart et `maintenant_dans(fuseau)` l'heure
+qu'il est. Un fuseau s'écrit avec son nom international.
+
+- Quand on recule les montres, la même heure passe deux fois : `depuis_fuseau` choisit la première, ou la
+  seconde avec `seconde_fois=vrai`. Quand on les avance, une heure n'existe pas : `ErreurValeur`.
+- Les règles viennent du système : Windows 10 ou 11, Linux ou macOS à jour. Un fuseau que l'ordinateur ne
+  connaît pas donne `ErreurValeur`. Dans le navigateur, les fuseaux ne sont pas disponibles.
+
+### Plusieurs calculs à la fois
+
+```feron
+depuis parallèle importer appliquer, ensemble
+
+fonction compter(nom):
+    retourner longueur(nom)
+
+afficher(appliquer(compter, ["Ana", "Léo", "Inès"]))
+afficher(ensemble(fonction(): 6 * 7, fonction(): "prêt"))
+```
+
+`appliquer(fonction, collection)` calcule un résultat par élément, sur les cœurs de l'ordinateur, et
+les rend dans l'ordre. `ensemble(...)` exécute plusieurs fonctions sans paramètre. `cœurs=2` limite le
+nombre de calculs menés de front ; `nombre_de_cœurs()` dit combien l'ordinateur en a.
+
+- **Une tâche travaille sur des copies.** Elle lit les variables du programme, mais ce qu'elle modifie
+  disparaît avec elle : seul ce qu'elle renvoie revient. Deux tâches ne peuvent pas s'abîmer leurs données.
+- **Le résultat ne dépend pas du nombre de cœurs.** Les affichages sortent dans l'ordre des éléments,
+  `hasard` donne les mêmes tirages après la même `graine`, et si plusieurs tâches échouent, l'erreur est
+  celle du premier élément fautif. Les autres tâches s'arrêtent.
+- Une tâche reçoit et renvoie des nombres, des textes, des collections et des objets. Elle ne peut pas
+  renvoyer une fonction ou une classe créée pendant la tâche, ni employer une bibliothèque Python.
+- Les fichiers écrits par une tâche sont bien écrits : donnez-leur des noms différents.
+
+Copier a un prix. Le gain vient quand chaque tâche calcule longtemps, pas quand il y en a beaucoup.
+
+Avec `--enregistrer`, `--rejouer` et dans le navigateur, les tâches passent l'une après l'autre.
+
+### Réseau
+
+```
+importer réseau
+
+villes = réseau.obtenir("https://api.exemple.org/villes", {"pays": "TG"}).vérifier().json()
+réseau.envoyer("https://api.exemple.org/villes", {"nom": "Lomé"}).vérifier()
+réseau.télécharger("https://exemple.org/carte.png", "carte.png")
+```
+
+`demander(méthode, adresse, …)` donne tous les réglages : `paramètres`, `json` ou `corps`, `entêtes`,
+`délai`, `maximum`, `redirections`. Une réponse a `code`, `réussie`, `adresse`, `entêtes` (noms en
+minuscules), `texte()`, `json()` et `vérifier()`, qui signale une erreur si le code est un refus.
+
+- Une machine absente, un délai dépassé ou un certificat refusé donne `ErreurRéseau`, qui est aussi une
+  `ErreurFichier`. Un refus du serveur donne `ErreurRéponse`, après `vérifier()` seulement.
+- `délai` borne chaque étape, pas l'échange entier : un gros fichier a le temps d'arriver s'il avance.
+- Une réponse en mémoire a 16 millions d'octets au plus. `télécharger` garde tout genre de fichier, et ne
+  remplace l'ancien qu'une fois tout reçu.
+- Une redirection de `https` vers `http` est refusée. Un mot de passe ou un cookie placé dans les entêtes
+  ne suit pas une redirection vers un autre serveur.
+- Une demande `POST` n'est jamais envoyée deux fois.
+
+`servir(fonction, port=8000)` répond aux demandes de cet ordinateur, l'une après l'autre. La fonction reçoit
+une demande (`méthode`, `chemin`, `paramètres`, `entêtes`, `contenu`, `json()`) et renvoie un texte, une
+valeur écrite en JSON, une `page(html)` ou un `Envoi(contenu, code, genre, entêtes)`. Il convient à un outil
+ou à un essai, pas à un site public : ni HTTPS, ni plusieurs clients à la fois.
+
+`--isolé` refuse le réseau. `--enregistrer` ne garde pas les réponses : un programme rejoué redemande.
 
 ### Motifs
 

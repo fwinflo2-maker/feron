@@ -69,6 +69,90 @@ fonction test_un_fichier_étranger_n_est_jamais_écrasé():
     attentes.égal(gardé, "afficher(1)\n")
 
 
+# Le programme que Feron IDE écrit quand un bouton vide un champ.
+constante ACTION = """valeurs = {
+    "Nom": "",
+}
+
+
+fonction au_clic_vider():
+    valeurs["Nom"] = ""
+
+
+gestes = {
+    "Vider": au_clic_vider,
+}
+
+
+"""
+
+
+fonction dessin_avec_bouton():
+    racine = dessin.nouveau()
+    pour chaque genre, nom dans [("Texte", "Message"), ("Bouton", "Vider")]:
+        nœud = dessin.créer(genre)
+        nœud["options"]["écrit"] = nom
+        racine["enfants"].ajouter(nœud)
+    renvoyer dessin.écrire(racine)
+
+
+# Ce que dit le refus de lire ce programme.
+fonction refus(source):
+    essayer:
+        dessin.lire(source)
+    sauf ErreurValeur comme e:
+        renvoyer texte(e)
+    renvoyer ""
+
+
+fonction test_les_actions_de_l_ide_ne_sont_jamais_effacées():
+    simple = dessin_avec_bouton()
+    lancement = "si __name__ =="
+    avec_action = simple.remplacer(lancement, ACTION + lancement).remplacer("vue({}, {})", "vue(valeurs, gestes)")
+    texte_vivant = simple.remplacer("Texte(\"Message\")", "Texte(valeurs.obtenir(\"Message\", \"Message\"))")
+    attentes.est_vrai("valeurs = {" dans refus(avec_action))
+    attentes.est_vrai("une action change ce que montre Texte" dans refus(texte_vivant))
+    pour chaque source dans [avec_action, texte_vivant]:
+        fichiers.écrire(CHEMIN, source)
+        p = Essai(Concepteur(CHEMIN), 1180, 900)
+        p.cliquer("Ajouter Titre")
+        p.cliquer("Enregistrer")
+        gardé = fichiers.lire(CHEMIN)
+        fichiers.effacer(CHEMIN)
+        attentes.égal(gardé, source)
+
+
+fonction test_du_code_ajouté_autour_de_la_vue_est_refusé():
+    simple = dessin_avec_bouton()
+    attentes.est_vrai("x = 1" dans refus(simple + "\nx = 1\n"))
+    attentes.est_vrai("importer fichiers" dans refus("importer fichiers\n" + simple))
+    attentes.est_vrai("# à moi" dans refus(simple.remplacer("fonction vue", "# à moi\nfonction vue")))
+    attentes.est_vrai("manque" dans refus(simple[:simple.position("si __name__")]))
+
+
+fonction test_la_mise_en_page_ne_compte_pas():
+    simple = dessin_avec_bouton()
+    attendu = dessin.lire(simple)
+    attentes.égal(dessin.lire(simple.remplacer("\n\n\n", "\n\n").remplacer("(\n        Texte", "(Texte")), attendu)
+    attentes.égal(dessin.lire(simple.remplacer("\n", "\r\n")), attendu)
+    attentes.égal(dessin.lire(simple.remplacer("intérieur=24,\n    )", "intérieur=24)")), attendu)
+
+
+fonction test_un_fichier_changé_ailleurs_n_est_pas_écrasé():
+    c, p = ouvrir()
+    p.cliquer("Ajouter Titre")
+    p.toucher("ctrl+s")
+    # Enregistrer deux fois de suite marche : le concepteur connaît ce qu'il a écrit.
+    p.cliquer("Ajouter Bouton")
+    p.toucher("ctrl+s")
+    attentes.est_vrai(p.contient("Enregistré dans"))
+    fichiers.écrire(CHEMIN, "afficher(1)\n")
+    p.toucher("ctrl+s")
+    gardé = fichiers.lire(CHEMIN)
+    fichiers.effacer(CHEMIN)
+    attentes.égal(gardé, "afficher(1)\n")
+
+
 fonction genres(nœud):
     renvoyer [e["genre"] pour e dans nœud["enfants"]]
 

@@ -1,11 +1,12 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier` et `écran`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `cobol`, `parallèle`, `réseau` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
 //! celui du module, comme « fichiers.lire ».
 
+use crate::cobol::{Page, Sorte, Zone};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, Evaluateur, Resultat};
 use crate::exact::{Arrondi, Exact};
@@ -19,13 +20,15 @@ use crate::operations::faute_exacte;
 use crate::operations::{cle, trop_d_elements, trop_grand};
 use crate::unicode;
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
+use crate::zoneinfo;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, BufRead, Read, Seek, Write};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 13] = [
+const MODULES: [(&str, &str); 16] = [
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -38,6 +41,9 @@ const MODULES: [(&str, &str); 13] = [
     ("programme", include_str!("fournis/vide.fe")),
     ("motifs", include_str!("fournis/motifs.fe")),
     ("métier", include_str!("fournis/métier.fe")),
+    ("cobol", include_str!("fournis/cobol.fe")),
+    ("parallèle", include_str!("fournis/parallèle.fe")),
+    ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
 ];
 
@@ -126,10 +132,9 @@ fn fini(f: Interne, d: f64, e: Etendue) -> Resultat<Valeur> {
     Err(Erreur::nouvelle(Genre::Calcul, message, e).into())
 }
 
-/// Lit un fichier de texte, sans la marque que Windows place parfois au début.
 /// Écrit tout le texte à côté, puis prend la place du fichier : une coupure
 /// laisse l'ancien contenu ou le nouveau, jamais un mélange.
-pub(crate) fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
+pub fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
     // Un raccourci garde sa cible.
     let chemin = std::fs::canonicalize(chemin).unwrap_or_else(|_| chemin.to_path_buf());
     let mut provisoire = chemin.clone().into_os_string();
@@ -156,6 +161,107 @@ fn lire_exact(f: Interne, v: &Valeur, e: Etendue) -> Result<Exact, Erreur> {
         Entier(n) => Ok(Exact::from(*n)),
         Valeur::Exact(x) => Ok(**x),
         _ => Err(attendu(f.nom(), "un entier ou un exact", v, e)),
+    }
+}
+
+/// Une zone de `cobol.fe` : (nom, sorte, signée, taille, décimales, page).
+fn zone_cobol(f: Interne, v: &Valeur, e: Etendue) -> Result<(Rc<String>, Zone), Erreur> {
+    let refus = || attendu(f.nom(), "une zone possible", v, e);
+    let Valeur::Tuple(parties) = v else {
+        return Err(refus());
+    };
+    let [Texte(nom), Texte(sorte), Booleen(signe), Entier(taille), Entier(decimales), Texte(page)] =
+        &parties.0[..]
+    else {
+        return Err(refus());
+    };
+    let Some(page) = Page::lire(page) else {
+        let connues = Page::NOMS.map(|(nom, _)| nom).join(", ");
+        let message = format!("la page de codes « {page} » est inconnue");
+        return Err(erreur_de_valeur(message, e).avec_aide(format!("choisissez parmi {connues}")));
+    };
+    let zone = Zone {
+        sorte: Zone::SORTES
+            .iter()
+            .find(|(nom, _)| **nom == **sorte)
+            .map(|(_, s)| *s)
+            .ok_or_else(refus)?,
+        signe: *signe,
+        taille: usize::try_from(*taille).map_err(|_| refus())?,
+        decimales: u8::try_from(*decimales).map_err(|_| refus())?,
+        page,
+    };
+    if !zone.possible() {
+        let message = format!("« {nom} » a une taille que Feron ne sait pas lire : {taille}");
+        return Err(erreur_de_valeur(message, e));
+    }
+    Ok((nom.clone(), zone))
+}
+
+/// Une rubrique de `cobol.fe` : (nom, fois, contenu). Le contenu est une zone,
+/// ou la liste des rubriques d'un groupe.
+struct Rubrique {
+    /// `None` pour FILLER : ses rubriques sont celles du groupe autour.
+    nom: Option<Rc<String>>,
+    fois: Option<usize>,
+    /// Octets d'un seul exemplaire.
+    largeur: usize,
+    contenu: Contenu,
+}
+
+enum Contenu {
+    Zone(Zone),
+    Groupe(Vec<Rubrique>),
+}
+
+impl Rubrique {
+    /// `niveaux` : groupes l'un dans l'autre encore permis. COBOL en a 49.
+    fn lire(f: Interne, v: &Valeur, niveaux: usize, e: Etendue) -> Result<Self, Erreur> {
+        let refus = || attendu(f.nom(), "la forme d'un enregistrement", v, e);
+        let dessous = niveaux.checked_sub(1).ok_or_else(refus)?;
+        let Valeur::Tuple(parties) = v else {
+            return Err(refus());
+        };
+        let [Texte(nom), fois, contenu] = &parties.0[..] else {
+            return Err(refus());
+        };
+        let fois = match fois {
+            Rien => None,
+            Entier(n) => Some(usize::try_from(*n).map_err(|_| refus())?),
+            _ => return Err(refus()),
+        };
+        let contenu = match contenu {
+            Valeur::Liste(enfants) => Contenu::Groupe(
+                enfants
+                    .0
+                    .borrow()
+                    .iter()
+                    .map(|enfant| Self::lire(f, enfant, dessous, e))
+                    .collect::<Result<_, _>>()?,
+            ),
+            zone => Contenu::Zone(zone_cobol(f, zone, e)?.1),
+        };
+        let largeur = match &contenu {
+            Contenu::Zone(zone) => zone.largeur(),
+            Contenu::Groupe(enfants) => enfants
+                .iter()
+                .try_fold(0_usize, |total, enfant| total.checked_add(enfant.place()?))
+                .ok_or_else(refus)?,
+        };
+        if largeur == 0 {
+            return Err(refus());
+        }
+        Ok(Self {
+            nom: (**nom != "FILLER").then(|| nom.clone()),
+            fois,
+            largeur,
+            contenu,
+        })
+    }
+
+    /// Octets de tous les exemplaires.
+    fn place(&self) -> Option<usize> {
+        self.largeur.checked_mul(self.fois.unwrap_or(1))
     }
 }
 
@@ -211,6 +317,7 @@ fn lire_lot(f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
     Ok(Valeur::tuple(vec![Valeur::liste(lignes), suite]))
 }
 
+/// Lit un fichier de texte, sans la marque que Windows place parfois au début.
 fn lire_texte(chemin: &str, e: Etendue) -> Resultat<String> {
     let illisible = |cause: &io::Error| refus("de lire", chemin, cause, e);
     if Path::new(chemin).is_dir() {
@@ -273,12 +380,29 @@ impl Evaluateur {
             if f == Interne::LireLot {
                 return lire_lot(f, arguments, e);
             }
+            if f == Interne::LireOctets {
+                return self.lire_octets(f, arguments, e);
+            }
             if f == Interne::DossierCourant {
                 let ici = std::env::current_dir()
                     .map_err(|cause| refus("de trouver", "le dossier courant", &cause, e))?;
                 return Ok(Valeur::texte(ici.to_string_lossy()));
             }
             return self.native_fichier(f, chaine(f, premier, e)?, second, e);
+        }
+        if f.nom().starts_with("réseau.") {
+            if cfg!(target_family = "wasm") {
+                return Err(erreur_de_fichier(
+                    "le navigateur ne donne pas accès au réseau".into(),
+                    e,
+                )
+                .avec_aide("exécutez ce programme avec Feron installé sur votre ordinateur")
+                .into());
+            }
+            if self.monde.isole {
+                return Err(refus_isole("le réseau", e));
+            }
+            return self.native_reseau(f, arguments, e);
         }
         match f {
             Interne::Moteur => {
@@ -379,6 +503,26 @@ impl Evaluateur {
             Interne::Decomposer => texte_produit(unicode::decomposer(chaine(f, premier, e)?), e),
             Interne::SansAccents => texte_produit(unicode::sans_accents(chaine(f, premier, e)?), e),
             Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
+            Interne::AppliquerATous => self.appliquer_a_tous(premier, second, &mut nommes, e),
+            Interne::Coeurs => Ok(Entier(crate::parallele::coeurs() as i64)),
+            Interne::EcartFuseau => {
+                let (nom, instant) = (chaine(f, premier, e)?, entier(f, second, e)?);
+                if cfg!(target_family = "wasm") {
+                    let message = "les fuseaux horaires ne sont pas disponibles dans le navigateur";
+                    return Err(erreur_de_valeur(message, e)
+                        .avec_aide("exécutez ce programme avec Feron installé sur votre ordinateur")
+                        .into());
+                }
+                let ecart = zoneinfo::nom_valide(nom)
+                    .then(|| (self.monde.fuseaux)(nom, instant))
+                    .flatten();
+                ecart.map(Entier).ok_or_else(|| {
+                    let message = format!("le fuseau « {nom} » est inconnu de cet ordinateur");
+                    erreur_de_valeur(message, e)
+                        .avec_aide("écrivez son nom international : « Africa/Douala », « Europe/Paris », « UTC »")
+                        .into()
+                })
+            }
             Interne::Secondes => Ok(Decimal((self.monde.horloge)().0 as f64 / 1000.0)),
             Interne::Graine => {
                 self.monde.hasard.set(Some(entier(f, premier, e)? as u64));
@@ -458,6 +602,50 @@ impl Evaluateur {
                 let x = lire_exact(f, premier, e)?;
                 let mesures = [x.chiffres() as i64, i64::from(x.decimales())];
                 Ok(Valeur::tuple(mesures.map(Entier).to_vec()))
+            }
+            Interne::VerifierZone => {
+                let (_, zone) = zone_cobol(f, premier, e)?;
+                Ok(Entier(zone.largeur() as i64))
+            }
+            Interne::LireEnregistrements => {
+                let forme = Rubrique::lire(f, second, 51, e)?;
+                let octets = self.octets(f, premier, e)?;
+                if !octets.len().is_multiple_of(forme.largeur) {
+                    let message = format!(
+                        "{} octets ne font pas un nombre juste d'enregistrements de {}",
+                        octets.len(),
+                        forme.largeur
+                    );
+                    return Err(erreur_de_valeur(message, e).into());
+                }
+                let mut numero = match &arguments[2] {
+                    Rien => None,
+                    v => Some(entier(f, v, e)?),
+                };
+                let mut lus = Vec::with_capacity(octets.len() / forme.largeur);
+                for un in octets.chunks_exact(forme.largeur) {
+                    lus.push(self.lire_rubrique(&forme, un, numero, e)?);
+                    numero = numero.map(|n| n.saturating_add(1));
+                }
+                Ok(Valeur::liste(lus))
+            }
+            Interne::EcrireZone => {
+                let (nom, zone) = zone_cobol(f, second, e)?;
+                let octets = match (zone.sorte, premier) {
+                    (Sorte::Texte, Texte(t)) => zone.ecrire_texte(t),
+                    (Sorte::Texte, v) => Err(format!("un texte est attendu, pas {}", v.nom_type())),
+                    (_, Entier(n)) => zone.ecrire_nombre(Exact::from(*n)),
+                    (_, Valeur::Exact(x)) => zone.ecrire_nombre(**x),
+                    (_, v) => Err(format!(
+                        "un entier ou un exact est attendu, pas {}",
+                        v.nom_type()
+                    )),
+                };
+                let octets =
+                    octets.map_err(|cause| erreur_de_valeur(format!("« {nom} » : {cause}"), e))?;
+                Ok(Valeur::liste(
+                    octets.into_iter().map(|o| Entier(o.into())).collect(),
+                ))
             }
             Interne::Pgcd => {
                 let mut a = entier(f, premier, e)?.unsigned_abs();
@@ -585,6 +773,18 @@ impl Evaluateur {
                     ouvert.and_then(|mut x| x.write_all(contenu.as_bytes())),
                 )
             }
+            Interne::EcrireOctets | Interne::AjouterOctets => {
+                // Tout est vérifié avant d'ouvrir : une faute ne vide pas le fichier.
+                let octets = self.octets(f, second, e)?;
+                let ajouter = f == Interne::AjouterOctets;
+                let ouvert = std::fs::OpenOptions::new()
+                    .create(true)
+                    .write(true)
+                    .append(ajouter)
+                    .truncate(!ajouter)
+                    .open(chemin);
+                fait("d'écrire", ouvert.and_then(|mut x| x.write_all(&octets)))
+            }
             Interne::Existe => Ok(Booleen(chemin.exists())),
             Interne::EstRaccourci => Ok(Booleen(chemin.is_symlink())),
             // Secondes depuis 1970, en temps universel.
@@ -640,8 +840,139 @@ impl Evaluateur {
         }
     }
 
+    /// `lire_octets(chemin, position, combien)` : une liste d'entiers de 0 à 255.
+    /// Une position après la fin donne une liste vide, comme à la fin d'une lecture
+    /// par morceaux.
+    fn lire_octets(&mut self, f: Interne, arguments: &[Valeur], e: Etendue) -> Resultat<Valeur> {
+        let chemin = chaine(f, &arguments[0], e)?;
+        let position = arguments.get(1).map_or(Ok(0), |v| entier(f, v, e))?;
+        let combien = match arguments.get(2) {
+            None | Some(Rien) => None,
+            Some(v) => Some(entier(f, v, e)?),
+        };
+        let (Ok(position), Ok(combien)) = (
+            u64::try_from(position),
+            combien.map(usize::try_from).transpose(),
+        ) else {
+            let message = "lire_octets() attend une position et un nombre d'octets positifs";
+            return Err(erreur_de_valeur(message, e).into());
+        };
+        if Path::new(chemin).is_dir() {
+            return Err(erreur_de_fichier(format!("« {chemin} » est un dossier"), e).into());
+        }
+        let limite = combien.unwrap_or(usize::MAX).min(ELEMENTS_MAX + 1) as u64;
+        let mut octets = Vec::new();
+        std::fs::File::open(chemin)
+            .and_then(|mut x| {
+                x.seek(io::SeekFrom::Start(position))?;
+                x.take(limite).read_to_end(&mut octets)
+            })
+            .map_err(|cause| refus("de lire", chemin, &cause, e))?;
+        if octets.len() > ELEMENTS_MAX {
+            return Err(trop_d_elements(e)
+                .avec_aide("lisez par morceaux : fichiers.lire_octets(chemin, position, combien)")
+                .into());
+        }
+        let mut valeurs = Vec::with_capacity(octets.len());
+        for octet in octets {
+            // Une liste tient seize fois plus de place que le fichier : `--mémoire`
+            // et `--tours` s'appliquent pendant qu'elle se remplit.
+            self.tour(e)?;
+            valeurs.push(Entier(octet.into()));
+        }
+        Ok(Valeur::liste(valeurs))
+    }
+
+    /// Un exemplaire d'une rubrique. `octets` a exactement sa largeur.
+    fn lire_rubrique(
+        &mut self,
+        rubrique: &Rubrique,
+        octets: &[u8],
+        numero: Option<i64>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        self.tour(e)?;
+        let zone = match &rubrique.contenu {
+            Contenu::Zone(zone) => zone,
+            Contenu::Groupe(enfants) => {
+                let mut dico = Dico::default();
+                self.lire_groupe(&mut dico, enfants, octets, numero, e)?;
+                return Ok(Valeur::dictionnaire(dico));
+            }
+        };
+        let lu = match zone.sorte {
+            Sorte::Texte => zone.lire_texte(octets).map(Valeur::texte),
+            _ => zone.lire_nombre(octets).map(Valeur::exact),
+        };
+        lu.map_err(|cause| {
+            let nom = rubrique.nom.as_ref().map_or("FILLER", |nom| nom);
+            let message = match numero {
+                Some(n) => format!("enregistrement {n} : « {nom} » : {cause}"),
+                None => format!("« {nom} » : {cause}"),
+            };
+            erreur_de_valeur(message, e).into()
+        })
+    }
+
+    fn lire_groupe(
+        &mut self,
+        dico: &mut Dico,
+        enfants: &[Rubrique],
+        octets: &[u8],
+        numero: Option<i64>,
+        e: Etendue,
+    ) -> Resultat<()> {
+        let mut reste = octets;
+        for enfant in enfants {
+            let (ici, suite) = reste.split_at(enfant.largeur * enfant.fois.unwrap_or(1));
+            reste = suite;
+            let Some(nom) = &enfant.nom else {
+                if let (Contenu::Groupe(petits), None) = (&enfant.contenu, enfant.fois) {
+                    self.lire_groupe(dico, petits, ici, numero, e)?;
+                }
+                continue;
+            };
+            let valeur = match enfant.fois {
+                None => self.lire_rubrique(enfant, ici, numero, e)?,
+                Some(_) => {
+                    let mut lues = Vec::new();
+                    for un in ici.chunks_exact(enfant.largeur) {
+                        lues.push(self.lire_rubrique(enfant, un, numero, e)?);
+                    }
+                    Valeur::liste(lues)
+                }
+            };
+            let nom = Texte(nom.clone());
+            dico.inserer(cle(&nom, e)?, nom, valeur);
+        }
+        Ok(())
+    }
+
+    /// Les octets d'une suite d'entiers de 0 à 255.
+    fn octets(&mut self, f: Interne, v: &Valeur, e: Etendue) -> Resultat<Vec<u8>> {
+        if matches!(v, Texte(_)) {
+            let aide = "pour un texte, employez fichiers.écrire(...) ou fichiers.ajouter(...)";
+            return Err(attendu(f.nom(), "une liste d'octets", v, e)
+                .avec_aide(aide)
+                .into());
+        }
+        let elements = self.elements(v, f.nom(), e)?;
+        let mut octets = Vec::with_capacity(elements.len());
+        for (rang, x) in elements.iter().enumerate() {
+            let Entier(n @ 0..=255) = x else {
+                let message = format!(
+                    "{}() attend des entiers de 0 à 255 ; l'élément {rang} ne convient pas",
+                    f.nom()
+                );
+                return Err(erreur_de_valeur(message, e).into());
+            };
+            octets.push(*n as u8);
+        }
+        Ok(octets)
+    }
+
     /// Nombre suivant de la suite SplitMix64.
-    fn hasard(&self) -> u64 {
+    pub(crate) fn hasard(&self) -> u64 {
         let etat = self.monde.hasard.get().unwrap_or_else(|| {
             let mut melange = std::hash::RandomState::new().build_hasher();
             melange.write_i64((self.monde.horloge)().0);

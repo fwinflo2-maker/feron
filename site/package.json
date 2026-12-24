@@ -7,7 +7,9 @@
   },
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/versions.mjs",
     "build": "next build",
+    "postbuild": "node scripts/indexer.mjs",
     "start": "next start",
     "types": "tsc --noEmit",
     "exemples": "node scripts/verifier-exemples.mjs",

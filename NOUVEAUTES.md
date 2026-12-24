@@ -3,6 +3,34 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## 0.6.0, décembre 2026
+
+- `feron ide` (expérimental, Windows) : une fenêtre pour écrire, dessiner, exécuter et
+  déboguer. Une interface s'y dessine en glissant ses éléments, et le programme s'écrit à
+  mesure. Un clic sur un bouton du dessin propose ce qu'il peut faire aux autres éléments.
+  L'installateur l'ajoute au menu Démarrer. Voir [Feron IDE](docs/IDE.md).
+- Extensions de Feron IDE : un dossier ajoute des commandes à l'IDE. Trois sont livrées,
+  dont une pour parler avec Claude Code, l'assistant d'Anthropic, à côté du code. Il
+  s'installe à part et demande un compte. La conversation a été essayée avec un programme
+  de remplacement, pas encore avec le vrai Claude Code. Voir [Extensions](docs/EXTENSIONS_IDE.md).
+- Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
+  tâche travaille sur une copie de ses données et n'emploie pas Python.
+- Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
+  serveur, sans Python. HTTPS est essayé sous Windows, Linux et macOS. Voir la
+  [proposition](docs/propositions/FER-0002-reseau.md).
+- Moteur : les fonctions et les boucles sont traduites en opérations avant d'être exécutées.
+  Sur un ordinateur, boucles 2,7 fois plus rapides, appels 1,6 fois, textes inchangés. Voir
+  [Performances](docs/PERFORMANCES.md).
+- `fichiers.lire_octets`, `écrire_octets` et `ajouter_octets` : le contenu brut d'un
+  fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
+- `dates` connaît les fuseaux horaires : `vers_fuseau`, `depuis_fuseau`, `décalage` et
+  `maintenant_dans`. Les règles viennent du système de l'ordinateur.
+- Module `cobol` : lit et écrit les fichiers d'un programme COBOL à partir de sa description
+  (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes. Pas encore essayé sur un
+  fichier venu d'un vrai ordinateur IBM. Voir [Feron Métier](docs/METIER.md#module-cobol).
+- `feron concevoir` refuse un fichier auquel du code a été ajouté, ou qui a changé depuis son
+  ouverture : l'enregistrer en aurait effacé une partie.
+
 ## 0.5.0, 24 décembre 2026
 
 ### Extension `.fe`

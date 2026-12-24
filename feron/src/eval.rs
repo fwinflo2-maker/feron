@@ -15,6 +15,7 @@ use crate::modele::Modele;
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
 use crate::operations::cle;
+use crate::parallele::Tache;
 use crate::parser::nom_affiche;
 use crate::raisons::Suivi;
 pub(crate) use crate::valeurs::Resultat;
@@ -31,7 +32,7 @@ pub(crate) const PLACE_MAX: usize = 100_000;
 #[cfg(target_arch = "wasm32")]
 pub(crate) const PLACE_MAX: usize = 4_000;
 /// Place prise par l'appel lui-même, en plus du corps de la fonction.
-const PLACE_APPEL: usize = 3;
+pub(crate) const PLACE_APPEL: usize = 3;
 /// Au-delà de cette taille, en octets, le tampon des textes est rendu.
 const TAMPON_MAX: usize = 64 * 1024;
 
@@ -79,9 +80,9 @@ pub struct Evaluateur {
     pub(crate) base: usize,
     /// Variables que l'appel courant partage avec d'autres fonctions.
     pub(crate) cases: Vec<Case>,
-    place: usize,
+    pub(crate) place: usize,
     /// Adresse sous laquelle il faut changer de pile ; 0 si `place` suffit.
-    plancher: usize,
+    pub(crate) plancher: usize,
     recoltes: Vec<Recolte>,
     /// Place où s'écrivent les textes formatés.
     tampon: String,
@@ -93,7 +94,7 @@ pub struct Evaluateur {
 
 /// Adresse approximative du sommet de la pile.
 #[inline(never)]
-fn sommet() -> usize {
+pub(crate) fn sommet() -> usize {
     let repere = 0_u8;
     std::hint::black_box(std::ptr::from_ref(&repere)) as usize
 }
@@ -211,6 +212,10 @@ impl Evaluateur {
             Some(_) => self.monde.reserve.get(),
             None => tours,
         };
+        if self.monde.tache.as_ref().is_some_and(Tache::annulee) {
+            // Une autre tâche a échoué : celle-ci ne sert plus.
+            return Err(Erreur::nouvelle(Genre::Interruption, "la tâche est annulée", e).into());
+        }
         if reste == 0 {
             return Err(Erreur::nouvelle(
                 Genre::Interruption,
@@ -262,7 +267,7 @@ impl Evaluateur {
         Ok(Flux::Suite)
     }
 
-    fn instruction(&mut self, i: &Instruction) -> Resultat<Flux> {
+    pub(crate) fn instruction(&mut self, i: &Instruction) -> Resultat<Flux> {
         self.debuter(&i.etendue);
         match &i.action {
             Action::Expression(e) => {
@@ -287,6 +292,9 @@ impl Evaluateur {
                 }
             }
             Action::TantQue(condition, corps) => {
+                if let Some(resultat) = self.boucle(i) {
+                    return resultat;
+                }
                 while self.condition(condition)? {
                     self.tour(i.etendue)?;
                     let flux = self.selon(condition, true, corps)?;
@@ -299,7 +307,12 @@ impl Evaluateur {
                     }
                 }
             }
-            Action::Pour(cible, e, corps) => return self.pour(cible, e, corps, i.etendue),
+            Action::Pour(cible, e, corps) => {
+                return match self.boucle(i) {
+                    Some(resultat) => resultat,
+                    None => self.pour(cible, e, corps, i.etendue),
+                }
+            }
             Action::Arreter => return Ok(Flux::Arreter),
             Action::Continuer => return Ok(Flux::Continuer),
             Action::Retourner(None) => {
@@ -622,18 +635,23 @@ impl Evaluateur {
     fn recolter(&mut self, a: &Expression, b: Option<&Expression>) -> Resultat<()> {
         let premiere = self.evaluer(a)?;
         let Some(b) = b else {
-            if let Some(Recolte::Liste(valeurs)) = self.recoltes.last_mut() {
-                valeurs.push(premiere);
-                if valeurs.len() > crate::valeurs::ELEMENTS_MAX {
-                    return Err(crate::operations::trop_d_elements(a.etendue).into());
-                }
-            }
-            return Ok(());
+            return self.recolter_valeur(premiere, a.etendue);
         };
         let valeur = self.evaluer(b)?;
         if let Some(Recolte::Dictionnaire(d)) = self.recoltes.last() {
             let d = d.clone();
             self.changer_element(&d, &premiere, valeur, a.etendue)?;
+        }
+        Ok(())
+    }
+
+    /// Ajoute une valeur à la liste que la compréhension construit.
+    pub(crate) fn recolter_valeur(&mut self, valeur: Valeur, e: Etendue) -> Resultat<()> {
+        if let Some(Recolte::Liste(valeurs)) = self.recoltes.last_mut() {
+            valeurs.push(valeur);
+            if valeurs.len() > crate::valeurs::ELEMENTS_MAX {
+                return Err(crate::operations::trop_d_elements(e).into());
+            }
         }
         Ok(())
     }
@@ -827,6 +845,11 @@ impl Evaluateur {
         Ok(())
     }
 
+    /// Remet une valeur à sa place, sans rien noter d'autre.
+    pub(crate) fn remettre(&mut self, variable: &Variable, valeur: Option<Valeur>) {
+        self.remplacer(variable, valeur);
+    }
+
     /// Renvoie l'ancienne valeur, à libérer une fois la place rendue.
     #[inline]
     fn remplacer(&mut self, variable: &Variable, valeur: Option<Valeur>) -> Option<Valeur> {
@@ -879,10 +902,13 @@ impl Evaluateur {
                 erreur.avec_aide("donnez-lui une valeur avant de l'utiliser")
             });
         }
+        if let Some(erreur) = self.reste_au_programme(&self.module, nom, e) {
+            return erreur;
+        }
         Box::new(nom_inconnu(nom, globales.noms(), e))
     }
 
-    fn affecter(&mut self, cible: &Cible, valeur: Valeur, e: Etendue) -> Resultat<()> {
+    pub(crate) fn affecter(&mut self, cible: &Cible, valeur: Valeur, e: Etendue) -> Resultat<()> {
         match cible {
             Cible::Nom(variable) => self.donner(variable, valeur, e),
             Cible::Element(ou, rang) => {
@@ -1518,8 +1544,22 @@ impl Evaluateur {
                 }
             }
         }
-        // La méthode se cherche après : un argument a pu la changer.
-        match self.fonction_simple(&objet, nom, e) {
+        self.methode_posee(&objet, nom, base, e)
+    }
+
+    /// Appelle une méthode d'un objet de Feron. L'objet et les arguments sont
+    /// posés à partir de `base`.
+    #[inline]
+    fn methode_posee(
+        &mut self,
+        objet: &Valeur,
+        nom: &Rc<str>,
+        base: usize,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        // La méthode se cherche après les arguments : l'un d'eux a pu la
+        // changer.
+        match self.fonction_simple(objet, nom, e) {
             Ok(Some(f)) => {
                 let recus = self.locales.len() - base;
                 if recus != f.definition.parametres.len() {
@@ -1530,7 +1570,7 @@ impl Evaluateur {
             }
             Ok(None) => {
                 let positions = self.locales.drain(base..).skip(1).flatten().collect();
-                self.methode(&objet, nom, None, Donnees::simples(positions), e)
+                self.methode(objet, nom, None, Donnees::simples(positions), e)
             }
             Err(refus) => {
                 self.locales.truncate(base);
@@ -1539,10 +1579,38 @@ impl Evaluateur {
         }
     }
 
+    /// Appelle une méthode dont l'objet et les arguments sont rangés à ces
+    /// places, qui se vident.
+    pub(crate) fn methode_placee(
+        &mut self,
+        places: std::ops::Range<usize>,
+        nom: &Rc<str>,
+        methode: Option<Methode>,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
+        let objet = self.locales[places.start].take().unwrap_or(Rien);
+        if matches!(objet, Valeur::Objet(_)) && !objet.est_ailleurs() {
+            let base = self.locales.len();
+            self.locales.push(Some(objet.clone()));
+            for rang in places.start + 1..places.end {
+                let argument = self.locales[rang].take();
+                self.locales.push(argument);
+            }
+            return self.methode_posee(&objet, nom, base, e);
+        }
+        let mut positions = Vec::with_capacity(places.len());
+        positions.extend(
+            self.locales[places.start + 1..places.end]
+                .iter_mut()
+                .filter_map(Option::take),
+        );
+        self.methode(&objet, nom, methode, Donnees::simples(positions), e)
+    }
+
     /// La fonction que `objet.nom(...)` appelle, dans le cas courant où ses
     /// paramètres se remplissent dans l'ordre.
     #[inline]
-    fn fonction_simple(
+    pub(crate) fn fonction_simple(
         &self,
         objet: &Valeur,
         nom: &str,
@@ -1653,7 +1721,12 @@ impl Evaluateur {
         self.evaluer(annotation)
     }
 
-    fn executer_fonction(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
+    pub(crate) fn executer_fonction(
+        &mut self,
+        f: &Fonction,
+        base: usize,
+        e: Etendue,
+    ) -> Resultat<Valeur> {
         match &f.definition.signature {
             Some(signature) if self.monde.types => self.executer_verifiee(f, signature, base, e),
             _ => self.executer(f, base, e),
@@ -1736,24 +1809,9 @@ impl Evaluateur {
         let place = d.hauteur + PLACE_APPEL;
         if self.place + place > PLACE_MAX {
             self.locales.truncate(base);
-            if d.sorte == Sorte::Formule {
-                return Err(Erreur::nouvelle(
-                    Genre::Limite,
-                    format!("le calcul de « {} » ne finit pas", d.nom),
-                    e,
-                )
-                .avec_aide("une formule « toujours » ne peut pas dépendre d'elle-même")
-                .into());
-            }
-            return Err(Erreur::nouvelle(
-                Genre::Limite,
-                format!("trop d'appels imbriqués dans {}()", d.nom),
-                e,
-            )
-            .avec_aide("vérifiez que la fonction finit par ne plus s'appeler elle-même")
-            .into());
+            return Err(appels_sans_fin(d, e));
         }
-        self.locales.resize(base + d.locales.len(), None);
+        self.locales.resize_with(base + d.locales.len(), || None);
         let mut cases = Vec::new();
         if d.captures.len() + d.partagees > 0 {
             cases.extend(f.captures.iter().cloned());
@@ -1794,9 +1852,9 @@ impl Evaluateur {
         // `hauteur` borne la récursion du corps lui-même.
         let besoin = d.hauteur * (crate::PILE / PLACE_MAX);
         let resultat = if self.plancher != 0 && sommet() < self.plancher + besoin {
-            self.changer_de_pile(&d.corps)
+            self.changer_de_pile(d)
         } else {
-            self.bloc(&d.corps)
+            self.corps(d)
         };
         if resultat.is_ok() {
             fin(self);
@@ -1827,15 +1885,15 @@ impl Evaluateur {
     }
 
     #[inline(never)]
-    fn changer_de_pile(&mut self, corps: &Bloc) -> Resultat<Flux> {
+    fn changer_de_pile(&mut self, d: &Definition) -> Resultat<Flux> {
         let Some(pont) = self.pont() else {
-            return self.bloc(corps);
+            return self.corps(d);
         };
         let ancien = self.plancher;
         let mut resultat = None;
         pont.relayer(&mut || {
             self.plancher = pont.plancher();
-            resultat = Some(self.bloc(corps));
+            resultat = Some(self.corps(d));
         });
         self.plancher = ancien;
         resultat.unwrap_or_else(|| {
@@ -1844,8 +1902,27 @@ impl Evaluateur {
     }
 }
 
-/// Erreur pour un nom qui n'a de valeur nulle part, avec une correction
-/// cherchée parmi `noms`.
+/// Erreur d'une fonction ou d'une formule qui n'en finit pas de s'appeler.
+#[cold]
+pub(crate) fn appels_sans_fin(d: &Definition, e: Etendue) -> Box<Erreur> {
+    if d.sorte == Sorte::Formule {
+        return Erreur::nouvelle(
+            Genre::Limite,
+            format!("le calcul de « {} » ne finit pas", d.nom),
+            e,
+        )
+        .avec_aide("une formule « toujours » ne peut pas dépendre d'elle-même")
+        .into();
+    }
+    Erreur::nouvelle(
+        Genre::Limite,
+        format!("trop d'appels imbriqués dans {}()", d.nom),
+        e,
+    )
+    .avec_aide("vérifiez que la fonction finit par ne plus s'appeler elle-même")
+    .into()
+}
+
 /// Erreur d'un programme isolé qui veut sortir de son espace.
 pub(crate) fn refus_isole(quoi: &str, e: Etendue) -> Box<Erreur> {
     Erreur::nouvelle(
@@ -1857,6 +1934,8 @@ pub(crate) fn refus_isole(quoi: &str, e: Etendue) -> Box<Erreur> {
     .into()
 }
 
+/// Erreur pour un nom qui n'a de valeur nulle part, avec une correction
+/// cherchée parmi `noms`.
 pub(crate) fn nom_inconnu<'a>(
     nom: &str,
     noms: impl Iterator<Item = &'a str>,
@@ -1876,7 +1955,7 @@ pub(crate) fn nom_inconnu<'a>(
     }
 }
 
-fn trop_ou_trop_peu(f: &Fonction, recus: usize, e: Etendue) -> Box<Erreur> {
+pub(crate) fn trop_ou_trop_peu(f: &Fonction, recus: usize, e: Etendue) -> Box<Erreur> {
     let objet = objet_compris(f);
     let attendus = f.definition.parametres.len() - objet;
     let recus = recus.saturating_sub(objet);

@@ -204,6 +204,7 @@ fn surveiller(
     creer: impl FnOnce(Rc<RefCell<Empreinte>>) -> Rejeu,
 ) -> (Contexte, Rejeu) {
     let empreinte = Rc::new(RefCell::new(Empreinte::nouvelle()));
+    contexte.seul = true;
     contexte.sortie = Box::new(Temoin {
         suite: contexte.sortie,
         empreinte: empreinte.clone(),

@@ -18,13 +18,18 @@ chose d'extérieur), **non implémenté**.
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones, éléments ajoutés à une liste après coup |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
-| Nombre décimal exact, module `métier` | expérimental | 0.5.0 | formats COBOL, états, piste d'audit ; voir [Feron Métier](METIER.md) |
+| Fichiers COBOL, module `cobol` | expérimental | 0.6.0 | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
+| Nombre décimal exact, module `métier` | expérimental | 0.5.0 | états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
 | Mémoire, ramasseur de cycles | opérationnel | 0.5.0 | un cercle qui passe par Python attend la fin du programme |
 | Limites de ressources (`--tours`, `--mémoire`) | expérimental | 0.5.0 | ce ne sont pas des barrières du système |
-| Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | fuseaux horaires |
+| Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | |
+| Fuseaux horaires, module `dates` | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; navigateur à faire |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
-| Forme intermédiaire, compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
+| Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; plusieurs clients à la fois à faire |
+| Tâches sur plusieurs cœurs, module `parallèle` | expérimental | 0.6.0 | tâches longues qui dialoguent, bibliothèques Python |
+| Forme intermédiaire | opérationnel | 0.6.0 | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
+| Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
 
@@ -39,6 +44,7 @@ chose d'extérieur), **non implémenté**.
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
 | Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
 | Débogueur | expérimental | 0.5.0 | essayé par un éditeur factice ; ne modifie pas les variables |
+| [Feron IDE](IDE.md) | expérimental | 0.6.0 | Windows seulement ; employé par ses seuls essais |
 
 ## Domaines d'application
 
@@ -59,7 +65,7 @@ seul, et [`taches`](../applications/taches/LISEZMOI.md), avec les bibliothèques
 | Domaine | Statut | Remarque |
 | --- | --- | --- |
 | Windows, Linux | opérationnel | fabriqués et essayés par l'intégration continue |
-| macOS | partiel | fabrication prête ; tests réussis ; archives de la 0.4.0 et de la 0.5.0 à compléter, faute de machine Mac libre chez GitHub |
+| macOS | opérationnel | tests réussis ; archives de la 0.5.0 pour puce Apple et processeur Intel, sans signature |
 | Intégration continue | opérationnel | Windows, Linux et macOS à chaque envoi |
 | Inventaire des composants, sommes de contrôle | opérationnel | joints à la 0.5.0 |
 | Signature Windows et macOS | bloqué | demande des certificats payants |

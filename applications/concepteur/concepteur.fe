@@ -49,15 +49,20 @@ classe Concepteur hérite de Composant:
         soi.faute = faux
         soi.racine = nouveau()
         soi.lisible = vrai
-        si fichiers.existe(chemin):
+        soi.connu = soi.contenu()
+        si soi.connu n'est pas rien:
             essayer:
-                soi.racine = lire(fichiers.lire(chemin))
+                soi.racine = lire(soi.connu)
             sauf ErreurValeur comme e:
                 soi.lisible = faux
                 soi.dire(texte(e), vrai)
         soi.choisi = soi.racine
         soi.passé = []
         soi.enregistré = vrai
+
+    # Le fichier tel qu'il est sur le disque, ou rien s'il n'existe pas.
+    fonction contenu(soi):
+        renvoyer fichiers.lire(soi.chemin) si fichiers.existe(soi.chemin) sinon rien
 
     fonction dire(soi, message, faute=faux):
         soi.message = message
@@ -157,10 +162,14 @@ classe Concepteur hérite de Composant:
 
     fonction enregistrer(soi):
         si non soi.lisible:
-            soi.dire("Ce fichier n'a pas été dessiné ici : choisissez un autre nom de fichier.", vrai)
+            soi.dire("Ce fichier contient autre chose qu'un dessin : il reste tel quel. Choisissez un autre nom de fichier.", vrai)
             renvoyer
         essayer:
+            si soi.contenu() != soi.connu:
+                soi.dire("Ce fichier a changé depuis son ouverture : il reste tel quel. Rouvrez-le pour voir ce qui a changé.", vrai)
+                renvoyer
             fichiers.remplacer(soi.chemin, écrire(soi.racine))
+            soi.connu = soi.contenu()
             soi.enregistré = vrai
             soi.dire(f"Enregistré dans {soi.chemin}")
         sauf ErreurFichier comme e:

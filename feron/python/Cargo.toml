@@ -1,6 +1,6 @@
 [package]
 name = "feron-python"
-version = "0.5.0"
+version = "0.6.0"
 edition = "2021"
 description = "Pont entre Feron et Python : il donne accès aux bibliothèques Python."
 publish = false
@@ -12,6 +12,8 @@ crate-type = ["cdylib"]
 [features]
 # Comme dans la commande : le moteur graphique du module `écran`.
 bureau = ["dep:feron-ecran"]
+# Et HTTPS.
+https = ["dep:feron-https"]
 
 [build-dependencies]
 pyo3-build-config = "0.30"
@@ -22,4 +24,5 @@ libc = "0.2"
 [dependencies]
 feron = { path = ".." }
 feron-ecran = { path = "../ecran", optional = true }
+feron-https = { path = "../https", optional = true }
 pyo3 = { version = "0.30", features = ["abi3-py39"] }
