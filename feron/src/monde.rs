@@ -13,6 +13,7 @@ use crate::profil::Profil;
 use crate::raisons::Histoires;
 use crate::ramasseur::Suspects;
 use crate::rechargement::Version;
+use crate::reseau::{Connexion, Ecoute, Protection};
 use crate::retour::Sauvegarde;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
 use std::cell::{Cell, OnceCell, RefCell};
@@ -77,6 +78,8 @@ pub struct Contexte {
     /// Vrai si les tâches de `parallèle` doivent passer l'une après l'autre,
     /// sur un seul cœur : un journal garde l'ordre dans lequel l'heure est lue.
     pub seul: bool,
+    /// Ce qui protège les connexions HTTPS. Sans lui, HTTP seul est possible.
+    pub protection: Option<&'static dyn Protection>,
 }
 
 impl Contexte {
@@ -95,6 +98,7 @@ impl Contexte {
             arguments: Vec::new(),
             bureau: None,
             seul: false,
+            protection: None,
         }
     }
 }
@@ -232,6 +236,11 @@ pub struct Monde {
     pub(crate) horloge: Horloge,
     pub(crate) isole: bool,
     pub(crate) seul: bool,
+    pub(crate) protection: Option<&'static dyn Protection>,
+    /// Connexions gardées ouvertes d'une demande à l'autre.
+    pub(crate) connexions: RefCell<Vec<Connexion>>,
+    /// Ports ouverts par le programme.
+    pub(crate) ecoutes: RefCell<HashMap<u16, Ecoute>>,
     /// Présent si ce monde est celui d'une tâche de `parallèle`.
     pub(crate) tache: Option<Tache>,
     /// Variables que cette tâche n'a pas reçues, par module et par nom, et
@@ -342,6 +351,9 @@ impl Monde {
             bureau: contexte.bureau,
             isole: contexte.isole,
             seul: contexte.seul,
+            protection: contexte.protection,
+            connexions: RefCell::default(),
+            ecoutes: RefCell::default(),
             tache,
             absentes: RefCell::default(),
             suivre: actif("FERON_SUIVRE"),

@@ -1,0 +1,171 @@
+# Le réseau, sans Python : interroger un service web, télécharger un fichier,
+# répondre à des demandes HTTP. Les fonctions qui manquent ici, comme
+# `échanger` et `recevoir`, sont écrites en Rust.
+
+importer données, programme
+
+
+# L'autre machine n'a pas pu répondre : nom, connexion, délai, certificat.
+classe ErreurRéseau(ErreurFichier):
+    rien
+
+
+# Elle a répondu par un refus ; `réponse` donne le détail.
+classe ErreurRéponse(ErreurRéseau):
+    fonction __créer__(soi, réponse):
+        parent().__créer__(f"{réponse.adresse} a répondu {réponse.code}")
+        soi.réponse = réponse
+
+
+classe Réponse:
+    # `entêtes` : noms en minuscules. `contenu` : `rien` si ce n'est pas un texte.
+    fonction __créer__(soi, adresse, code, entêtes, contenu):
+        soi.adresse = adresse
+        soi.code = code
+        soi.entêtes = entêtes
+        soi.contenu = contenu
+
+    @propriété
+    fonction réussie(soi):
+        retourner 200 <= soi.code < 300
+
+    fonction texte(soi):
+        si soi.contenu == rien:
+            échouer(ErreurValeur(f"la réponse de {soi.adresse} n'est pas un texte : gardez-la avec télécharger()"))
+        retourner soi.contenu
+
+    fonction json(soi):
+        essayer:
+            retourner données.lire_json(soi.texte())
+        sauf ErreurValeur comme e:
+            échouer(ErreurValeur(f"la réponse de {soi.adresse} n'est pas du JSON : {e}"))
+
+    # Renvoie la réponse si elle est réussie, signale une erreur sinon.
+    fonction vérifier(soi):
+        si non soi.réussie:
+            échouer(ErreurRéponse(soi))
+        retourner soi
+
+
+# --- Demander ---
+
+
+# `paramètres` s'ajoute à l'adresse. `json` devient le corps ; sinon `corps`, un
+# texte. `délai` : secondes d'attente au plus, à chaque étape. `maximum` : octets
+# acceptés dans la réponse. Une connexion sert de nouveau à la demande suivante.
+fonction demander(méthode, adresse, paramètres=rien, json=rien, corps=rien, entêtes=rien, délai=10, maximum=16000000, redirections=5):
+    retourner envoyer_à(méthode, adresse, paramètres, json, corps, entêtes, délai, maximum, redirections, rien)
+
+
+fonction obtenir(adresse, paramètres=rien, entêtes=rien, délai=10):
+    retourner demander("GET", adresse, paramètres, entêtes=entêtes, délai=délai)
+
+
+fonction envoyer(adresse, json, entêtes=rien, délai=10):
+    retourner demander("POST", adresse, json=json, entêtes=entêtes, délai=délai)
+
+
+# Écrit la réponse dans un fichier, quelle que soit sa nature. Le fichier ne
+# change de contenu qu'une fois tout reçu.
+fonction télécharger(adresse, chemin, paramètres=rien, entêtes=rien, délai=30, maximum=2000000000):
+    réponse = envoyer_à("GET", adresse, paramètres, rien, rien, entêtes, délai, maximum, 5, chemin)
+    retourner réponse.vérifier()
+
+
+fonction envoyer_à(méthode, adresse, paramètres, json, corps, entêtes, délai, maximum, redirections, chemin):
+    noms = {} si entêtes == rien sinon {nom.minuscules(): texte(v) pour nom, v dans entêtes.éléments()}
+    si json != rien:
+        corps = données.écrire_json(json)
+        si non ("content-type" dans noms):
+            noms["content-type"] = "application/json; charset=utf-8"
+    sinon si corps != rien et non ("content-type" dans noms):
+        noms["content-type"] = "text/plain; charset=utf-8"
+    essayer:
+        reçue = échanger(méthode, compléter(adresse, paramètres), noms, corps, délai, maximum, redirections, chemin)
+    sauf ErreurFichier comme e:
+        échouer(ErreurRéseau(texte(e)))
+    retourner Réponse(*reçue)
+
+
+# L'adresse avec ses paramètres. Une liste donne plusieurs fois le même nom.
+fonction compléter(adresse, paramètres):
+    si non paramètres:
+        retourner adresse
+    parties = []
+    pour nom, valeur dans paramètres.éléments():
+        pour v dans (valeur si type(valeur) == "liste" sinon [valeur]):
+            parties.ajouter(f"{coder(nom)}={coder(texte(v))}")
+    retourner adresse + ("&" si "?" dans adresse sinon "?") + "&".joindre(parties)
+
+
+# --- Répondre ---
+
+
+classe Demande:
+    # `paramètres` : ceux de l'adresse ; un nom répété garde sa dernière valeur.
+    fonction __créer__(soi, méthode, chemin, paramètres, entêtes, contenu, origine):
+        soi.méthode = méthode
+        soi.chemin = chemin
+        soi.paramètres = paramètres
+        soi.entêtes = entêtes
+        soi.contenu = contenu
+        soi.origine = origine
+
+    fonction json(soi):
+        si soi.contenu == rien:
+            échouer(ErreurValeur("la demande ne contient pas de texte"))
+        retourner données.lire_json(soi.contenu)
+
+
+# Ce qu'une fonction renvoie pour choisir le code, le genre ou les entêtes.
+classe Envoi:
+    fonction __créer__(soi, contenu="", code=200, genre=rien, entêtes=rien):
+        soi.contenu = contenu
+        soi.code = code
+        soi.genre = genre
+        soi.entêtes = {} si entêtes == rien sinon entêtes
+
+
+fonction page(html, code=200):
+    retourner Envoi(html, code, "text/html; charset=utf-8")
+
+
+# Répond aux demandes une par une, avec ce que renvoie `répondeur(demande)` : un
+# texte, une valeur écrite en JSON, une `page(...)` ou un `Envoi`. S'arrête avec
+# Ctrl+C, ou après `demandes` réponses. `prêt` reçoit le numéro du port.
+fonction servir(répondeur, port=8000, hôte="127.0.0.1", demandes=rien, délai=10, maximum=1000000, prêt=rien):
+    essayer:
+        numéro = ouvrir_port(hôte, port)
+    sauf ErreurFichier comme e:
+        échouer(ErreurRéseau(texte(e)))
+    essayer:
+        si prêt != rien:
+            prêt(numéro)
+        faites = 0
+        tant que demandes == rien ou faites < demandes:
+            demande = Demande(*recevoir(numéro, délai, maximum))
+            faites += 1
+            essayer:
+                envoi = en_envoi(répondeur(demande))
+                écrit = envoi.contenu si type(envoi.contenu) == "texte" sinon données.écrire_json(envoi.contenu)
+                répondre(numéro, envoi.code, entêtes_de(envoi), écrit)
+            sauf Erreur comme e:
+                # Le détail reste ici : le client n'a pas à le connaître.
+                programme.signaler(f"{demande.méthode} {demande.chemin} : {type(e)}, {e}")
+                répondre(numéro, 500, {"content-type": "text/plain; charset=utf-8"}, "Le service a rencontré une erreur.\n")
+    finalement:
+        fermer_port(numéro)
+
+
+fonction en_envoi(valeur):
+    retourner valeur si est_un(valeur, Envoi) sinon Envoi(valeur)
+
+
+fonction entêtes_de(envoi):
+    genre = envoi.genre
+    si genre == rien:
+        genre = "text/plain; charset=utf-8" si type(envoi.contenu) == "texte" sinon "application/json; charset=utf-8"
+    noms = {"content-type": genre, "x-content-type-options": "nosniff"}
+    pour nom, v dans envoi.entêtes.éléments():
+        noms[nom.minuscules()] = texte(v)
+    retourner noms

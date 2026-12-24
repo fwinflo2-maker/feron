@@ -116,6 +116,12 @@ noms! {
         Mesurer = "métier.mesurer",
         AppliquerATous = "parallèle.appliquer",
         Coeurs = "parallèle.nombre_de_cœurs",
+        Echanger = "réseau.échanger",
+        Coder = "réseau.coder",
+        OuvrirPort = "réseau.ouvrir_port",
+        Recevoir = "réseau.recevoir",
+        Repondre = "réseau.répondre",
+        FermerPort = "réseau.fermer_port",
     }
 }
 
@@ -183,6 +189,10 @@ impl Interne {
             Self::Arrondir => (1, 3),
             Self::DiviserExact => (3, 4),
             Self::LireLot => (3, 3),
+            Self::Recevoir => (3, 3),
+            Self::Repondre => (4, 4),
+            Self::OuvrirPort => (2, 2),
+            Self::Echanger => (8, 8),
             _ => (1, 1),
         }
     }

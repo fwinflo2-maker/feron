@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier`, `parallèle` et `écran`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `parallèle`, `réseau` et `écran`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -25,7 +25,7 @@ use std::path::{Path, PathBuf};
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 14] = [
+const MODULES: [(&str, &str); 15] = [
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -39,6 +39,7 @@ const MODULES: [(&str, &str); 14] = [
     ("motifs", include_str!("fournis/motifs.fe")),
     ("métier", include_str!("fournis/métier.fe")),
     ("parallèle", include_str!("fournis/parallèle.fe")),
+    ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
 ];
 
@@ -280,6 +281,20 @@ impl Evaluateur {
                 return Ok(Valeur::texte(ici.to_string_lossy()));
             }
             return self.native_fichier(f, chaine(f, premier, e)?, second, e);
+        }
+        if f.nom().starts_with("réseau.") {
+            if cfg!(target_family = "wasm") {
+                return Err(erreur_de_fichier(
+                    "le navigateur ne donne pas accès au réseau".into(),
+                    e,
+                )
+                .avec_aide("exécutez ce programme avec Feron installé sur votre ordinateur")
+                .into());
+            }
+            if self.monde.isole {
+                return Err(refus_isole("le réseau", e));
+            }
+            return self.native_reseau(f, arguments, e);
         }
         match f {
             Interne::Moteur => {

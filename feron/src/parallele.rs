@@ -16,6 +16,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Resultat};
 use crate::internes::{attendu, erreur_de_valeur, option, Interne};
 use crate::monde::{horloge, Borne, Contexte, Horloge, Memoire, Module, Monde, Nommee};
+use crate::reseau::Protection;
 use crate::valeurs::Valeur;
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -65,6 +66,7 @@ struct Reglages {
     programme: Option<PathBuf>,
     arguments: Vec<String>,
     isole: bool,
+    protection: Option<&'static dyn Protection>,
     memoire: Option<Borne>,
     tours: u64,
     observer: bool,
@@ -98,6 +100,7 @@ impl Chantier<'_> {
             racine: r.racine.clone(),
             arguments: r.arguments.clone(),
             isole: r.isole,
+            protection: r.protection,
             memoire: r.memoire,
             tours_max: r.tours,
             horloge,
@@ -310,6 +313,7 @@ impl Evaluateur {
                 programme: self.monde.programme.get().cloned(),
                 arguments: self.monde.arguments.clone(),
                 isole: self.monde.isole,
+                protection: self.monde.protection,
                 memoire: self.monde.memoire,
                 tours: self.monde.tours_restants(),
                 observer: self.monde.observer.get() && self.monde.debogueur.is_none(),

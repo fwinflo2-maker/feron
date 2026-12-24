@@ -39,6 +39,7 @@ mod ramasseur;
 pub mod rechargement;
 pub mod rejeu;
 pub mod repl;
+pub mod reseau;
 mod retour;
 pub mod serveur;
 pub mod symboles;
