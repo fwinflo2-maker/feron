@@ -12,7 +12,7 @@ mod annotations;
 pub mod ast;
 pub mod commande;
 mod debogueur;
-mod dialogue;
+pub mod dialogue;
 mod dico;
 pub mod erreurs;
 pub mod essais;

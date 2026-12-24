@@ -346,7 +346,7 @@ fn permet(f: &Fournisseur, rang: usize) -> bool {
             match rang {
                 APPUYER => m.role(i) == Some("bouton"),
                 COCHER => n.genre == Genre::Case,
-                VALEUR => n.genre == Genre::Champ,
+                VALEUR => matches!(n.genre, Genre::Champ | Genre::Editeur),
                 PLAGE => matches!(n.genre, Genre::Curseur | Genre::Progression),
                 _ => false,
             }
@@ -823,7 +823,7 @@ pub fn annoncer(h: H, dites: &mut Annonces) {
             let valeur = match &n.valeur {
                 Valeur::Oui(b) => i32::from(*b).to_string(),
                 Valeur::Nombre(v) => v.to_string(),
-                _ if n.genre == Genre::Champ => m.texte_montre(i),
+                _ if matches!(n.genre, Genre::Champ | Genre::Editeur) => m.texte_montre(i),
                 _ => String::new(),
             };
             (m.elements[i].id, (m.nom(i), valeur))
@@ -878,7 +878,7 @@ pub fn annoncer(h: H, dites: &mut Annonces) {
             let genre = avec(h, |m| m.rang(*id).map(|i| m.elements[i].noeud.genre));
             let (quoi, neuve) = match genre {
                 Ok(Some(Genre::Case)) => (30086, Variant::entier(i32::from(valeur == "1"))),
-                Ok(Some(Genre::Champ)) => (30045, Variant::texte(valeur)),
+                Ok(Some(Genre::Champ | Genre::Editeur)) => (30045, Variant::texte(valeur)),
                 _ => (
                     30047,
                     Variant {

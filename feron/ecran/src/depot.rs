@@ -61,7 +61,7 @@ impl Moteur {
         let retenu = self
             .presse
             .and_then(|id| self.rang(id))
-            .is_some_and(|i| matches!(self.elements[i].noeud.genre, Genre::Champ | Genre::Curseur));
+            .is_some_and(|i| matches!(self.elements[i].noeud.genre, Genre::Champ | Genre::Editeur | Genre::Curseur));
         self.prise = match self.sous(x, y, |e| e.noeud.deplacable.is_some()) {
             Some(i) if !retenu && !self.elements[i].noeud.desactive => Some(Prise {
                 id: self.elements[i].id,

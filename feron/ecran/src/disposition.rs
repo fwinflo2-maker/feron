@@ -133,6 +133,7 @@ impl Disposition<'_> {
                 36.0,
             ),
             Genre::Champ => (place.min(240.0), 36.0),
+            Genre::Editeur => (place, 240.0),
             Genre::Case => (
                 self.polices.largeur(&n.texte, corps, gras).ceil() + 28.0,
                 ligne.max(24.0),

@@ -465,7 +465,7 @@ impl Ecran {
             let (nom, rang, valeur) = match s.action {
                 Action::Fermer => ("fermer", 0, Valeur::Rien),
                 Action::Raccourci(r) => ("raccourci", 0, Valeur::texte(r)),
-                Action::Clic => ("clic", 0, Valeur::Rien),
+                Action::Clic | Action::Curseur | Action::Marge => ("clic", 0, Valeur::Rien),
                 Action::Changement => ("changement", 1, rendre(s.valeur)),
                 Action::Validation => ("validation", 2, rendre(s.valeur)),
                 Action::Fermeture => ("fermeture", 3, Valeur::Rien),

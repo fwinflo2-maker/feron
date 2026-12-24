@@ -14,6 +14,8 @@ pub enum Genre {
     Texte,
     Bouton,
     Champ,
+    /// Texte de plusieurs lignes, pour écrire un programme.
+    Editeur,
     Case,
     Curseur,
     Progression,
@@ -25,7 +27,7 @@ pub enum Genre {
 }
 
 impl Genre {
-    pub const TOUS: [(&'static str, Self); 14] = [
+    pub const TOUS: [(&'static str, Self); 15] = [
         ("colonne", Self::Colonne),
         ("ligne", Self::Ligne),
         ("grille", Self::Grille),
@@ -33,6 +35,7 @@ impl Genre {
         ("texte", Self::Texte),
         ("bouton", Self::Bouton),
         ("champ", Self::Champ),
+        ("éditeur", Self::Editeur),
         ("case", Self::Case),
         ("curseur", Self::Curseur),
         ("progression", Self::Progression),
@@ -101,6 +104,8 @@ pub struct Style {
     pub fond: Option<String>,
     pub couleur: Option<String>,
     pub bordure: bool,
+    /// Couleur d'un trait plus épais, qui montre un élément choisi.
+    pub contour: Option<String>,
     pub rayon: Option<f32>,
     pub ombre: bool,
     pub taille: Option<f32>,
@@ -127,6 +132,8 @@ pub const VALIDATION: u8 = 4;
 pub const FERMETURE: u8 = 8;
 pub const DEFILEMENT: u8 = 16;
 pub const DEPOT: u8 = 32;
+pub const CURSEUR: u8 = 64;
+pub const MARGE: u8 = 128;
 
 /// Où un élément accepte ce qu'on lâche sur lui.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
@@ -170,6 +177,8 @@ pub struct Noeud {
     pub pas: f32,
     pub points: Vec<f32>,
     pub etiquettes: Vec<String>,
+    /// Couleurs et fautes d'un éditeur.
+    pub editeur: Option<Rc<crate::editeur::Editeur>>,
     /// Actions que le programme veut connaître.
     pub actions: u8,
     pub enfants: Vec<Noeud>,

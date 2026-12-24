@@ -12,7 +12,7 @@ use std::io::{self, BufRead, Read, Write};
 const MESSAGE_MAX: usize = 64 * 1024 * 1024;
 
 /// Réponse en JSON.
-pub(crate) enum J {
+pub enum J {
     Nul,
     Oui(bool),
     Nombre(usize),
@@ -67,19 +67,19 @@ impl J {
     }
 }
 
-pub(crate) fn texte(t: impl Into<String>) -> J {
+pub fn texte(t: impl Into<String>) -> J {
     J::Texte(t.into())
 }
 
 /// Le message, ou `None` s'il est illisible.
-pub(crate) fn comprendre(message: &str) -> Option<Valeur> {
+pub fn comprendre(message: &str) -> Option<Valeur> {
     Json::nouveau(message, Etendue::nouvelle(0, 0, 0))
         .document()
         .ok()
 }
 
 /// Valeur rangée à ce chemin dans un message : `params.position.line`.
-pub(crate) fn champ(v: &Valeur, chemin: &str) -> Option<Valeur> {
+pub fn champ(v: &Valeur, chemin: &str) -> Option<Valeur> {
     let mut ici = v.clone();
     for nom in chemin.split('.') {
         let Valeur::Dictionnaire(d) = &ici else {
@@ -94,26 +94,26 @@ pub(crate) fn champ(v: &Valeur, chemin: &str) -> Option<Valeur> {
     Some(ici)
 }
 
-pub(crate) fn champ_texte(v: &Valeur, chemin: &str) -> Option<String> {
+pub fn champ_texte(v: &Valeur, chemin: &str) -> Option<String> {
     match champ(v, chemin)? {
         Valeur::Texte(t) => Some(t.to_string()),
         _ => None,
     }
 }
 
-pub(crate) fn champ_nombre(v: &Valeur, chemin: &str) -> Option<usize> {
+pub fn champ_nombre(v: &Valeur, chemin: &str) -> Option<usize> {
     match champ(v, chemin)? {
         Valeur::Entier(n) => usize::try_from(n).ok(),
         _ => None,
     }
 }
 
-pub(crate) fn champ_oui(v: &Valeur, chemin: &str) -> bool {
+pub fn champ_oui(v: &Valeur, chemin: &str) -> bool {
     matches!(champ(v, chemin), Some(Valeur::Booleen(true)))
 }
 
 /// Éléments d'une liste ; aucun si ce champ n'en est pas une.
-pub(crate) fn champ_liste(v: &Valeur, chemin: &str) -> Vec<Valeur> {
+pub fn champ_liste(v: &Valeur, chemin: &str) -> Vec<Valeur> {
     match champ(v, chemin) {
         Some(Valeur::Liste(l)) => l.0.borrow().clone(),
         _ => Vec::new(),
@@ -121,7 +121,7 @@ pub(crate) fn champ_liste(v: &Valeur, chemin: &str) -> Vec<Valeur> {
 }
 
 /// Un message : des en-têtes, une ligne vide, puis le JSON.
-pub(crate) fn lire_message(entree: &mut dyn BufRead) -> Option<String> {
+pub fn lire_message(entree: &mut dyn BufRead) -> Option<String> {
     let mut taille = None;
     loop {
         let mut ligne = String::new();
@@ -143,7 +143,7 @@ pub(crate) fn lire_message(entree: &mut dyn BufRead) -> Option<String> {
     String::from_utf8(octets).ok()
 }
 
-pub(crate) fn ecrire_message(sortie: &mut dyn Write, json: &str) -> io::Result<()> {
+pub fn ecrire_message(sortie: &mut dyn Write, json: &str) -> io::Result<()> {
     write!(sortie, "Content-Length: {}\r\n\r\n{json}", json.len())?;
     sortie.flush()
 }

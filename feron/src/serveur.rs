@@ -30,7 +30,7 @@ use std::time::Duration;
 const REPOS: Duration = Duration::from_millis(200);
 
 /// Chemin d'une adresse `file:///d%3A/Projets/a.fe`.
-fn vers_chemin(uri: &str) -> Option<PathBuf> {
+pub fn vers_chemin(uri: &str) -> Option<PathBuf> {
     let reste = uri.strip_prefix("file://")?;
     let mut octets = Vec::new();
     let mut suite = reste.bytes();
@@ -53,7 +53,7 @@ fn vers_chemin(uri: &str) -> Option<PathBuf> {
     Some(chemin.into())
 }
 
-fn vers_uri(chemin: &Path) -> String {
+pub fn vers_uri(chemin: &Path) -> String {
     let texte = chemin.to_string_lossy().replace('\\', "/");
     let mut uri = String::from("file://");
     if !texte.starts_with('/') {

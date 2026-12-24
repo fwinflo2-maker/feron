@@ -30,6 +30,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &s.fond,
         &s.couleur,
         s.bordure,
+        &s.contour,
         s.ombre,
         s.gras,
         s.abreger,
@@ -41,6 +42,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &[s.rayon.unwrap_or(-1.0), corps(s), n.bornes.0, n.bornes.1],
     );
     bits(&mut h, &n.points);
+    n.editeur.hash(&mut h);
     match &n.valeur {
         Valeur::Rien => 0.hash(&mut h),
         Valeur::Oui(b) => b.hash(&mut h),
@@ -167,6 +169,9 @@ impl Moteur {
                 &mut h,
                 &[s.survol, s.defilement, s.glisse, s.valeur.unwrap_or(0.0)],
             );
+            if e.noeud.genre == Genre::Editeur {
+                self.resume_editeur(e).hash(&mut h);
+            }
             if e.noeud.genre == Genre::Champ {
                 (&s.texte, s.curseur, s.ancre).hash(&mut h);
             }
@@ -236,6 +241,12 @@ impl Moteur {
             if s.bordure {
                 self.toile.contour(r, rayon, 1.0, t.bordure.opacite(o));
             }
+            if s.contour.is_some() {
+                let trait_choisi = self.couleur(&s.contour, t.accent);
+                // Dehors : sur un bouton coloré, le trait se confondrait avec lui.
+                self.toile
+                    .contour(r.agrandi(3.0), rayon + 3.0, 2.0, trait_choisi.opacite(o));
+            }
         }
         let taille = corps(s);
         let ligne = self.polices.ligne(taille, s.gras).1;
@@ -298,6 +309,7 @@ impl Moteur {
                     encre.opacite(o),
                 );
             }
+            Genre::Editeur => self.peindre_editeur(i, r, o, visible),
             Genre::Champ => self.champ(i, &n, r, o, rayon, &etat, visible),
             Genre::Case => {
                 let coche = n.valeur == Valeur::Oui(true);

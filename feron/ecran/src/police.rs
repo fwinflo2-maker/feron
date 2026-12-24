@@ -321,6 +321,8 @@ impl Aire {
 pub struct Polices {
     normales: Vec<Rc<Police>>,
     grasses: Vec<Rc<Police>>,
+    /// Lettres de même largeur, pour le code, puis les autres.
+    fixes: Vec<Rc<Police>>,
     images: HashMap<(usize, usize, u32, u8), Rc<Image>>,
 }
 
@@ -346,39 +348,109 @@ fn candidats(gras: bool) -> Vec<PathBuf> {
     tous
 }
 
+fn fixes() -> Vec<PathBuf> {
+    let windows = std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into());
+    vec![
+        format!("{windows}\\Fonts\\consola.ttf").into(),
+        format!("{windows}\\Fonts\\cour.ttf").into(),
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf".into(),
+        "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf".into(),
+        "/System/Library/Fonts/Supplemental/Courier New.ttf".into(),
+    ]
+}
+
+/// Rang de chaque famille.
+const FIXE: usize = 2;
+
 impl Polices {
     pub fn du_systeme() -> Result<Self, String> {
-        let charger = |gras| -> Vec<Rc<Police>> {
-            let fichiers = candidats(gras).into_iter();
+        let charger = |fichiers: Vec<PathBuf>| -> Vec<Rc<Police>> {
+            let fichiers = fichiers.into_iter();
             let lus = fichiers.filter_map(|f| Police::lire(std::fs::read(f).ok()?));
             lus.map(Rc::new).collect()
         };
-        let normales = charger(false);
-        let mut grasses = charger(true);
+        let normales = charger(candidats(false));
+        let mut grasses = charger(candidats(true));
         if normales.is_empty() {
             return Err("aucune police TrueType connue sur ce système".into());
         }
         if grasses.is_empty() {
             grasses = normales.clone();
         }
+        let mut fixes = charger(fixes());
+        fixes.extend(normales.iter().cloned());
         Ok(Self {
             normales,
             grasses,
+            fixes,
             images: HashMap::new(),
         })
     }
 
-    fn famille(&self, gras: bool) -> &[Rc<Police>] {
-        if gras {
-            &self.grasses
-        } else {
-            &self.normales
+    fn famille(&self, f: usize) -> &[Rc<Police>] {
+        match f {
+            0 => &self.normales,
+            FIXE => &self.fixes,
+            _ => &self.grasses,
+        }
+    }
+
+    /// Largeur d'une lettre de code.
+    pub fn case(&self, taille: f32) -> f32 {
+        let (i, g) = self.trouver('0', FIXE);
+        self.fixes[i].avance(g) * taille
+    }
+
+    pub fn ligne_de_code(&self, taille: f32) -> f32 {
+        (self.fixes[0].montee + self.fixes[0].descente) * taille
+    }
+
+    /// Écrit du code : chaque lettre occupe une case, une tabulation quatre.
+    pub fn ecrire_code(
+        &mut self,
+        toile: &mut Toile,
+        texte: impl Iterator<Item = char>,
+        x: f32,
+        y: f32,
+        taille: f32,
+        c: Couleur,
+    ) {
+        let e = toile.echelle;
+        let base = ((y + self.fixes[0].montee * taille) * e).round() as i32;
+        let case = self.case(taille) * e;
+        let mut stylo = x * e;
+        for lettre in texte {
+            if !lettre.is_whitespace() {
+                self.lettre(toile, lettre, stylo, base, taille * e, FIXE, c);
+            }
+            stylo += if lettre == '\t' { 4.0 * case } else { case };
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lettre(
+        &mut self,
+        toile: &mut Toile,
+        lettre: char,
+        stylo: f32,
+        base: i32,
+        corps: f32,
+        f: usize,
+        c: Couleur,
+    ) {
+        let (i, g) = self.trouver(lettre, f);
+        // Quatre positions par pixel : l'espacement reste régulier.
+        let quart = ((stylo - stylo.floor()) * 4.0) as u8;
+        let image = self.image(i, g, corps, f, quart);
+        if image.l > 0 {
+            let gauche = stylo.floor() as i32 + image.x;
+            toile.masque(gauche, base + image.y, image.l, &image.couvertures, c);
         }
     }
 
     /// Police et rang d'une lettre.
-    fn trouver(&self, c: char, gras: bool) -> (usize, usize) {
-        let famille = self.famille(gras);
+    fn trouver(&self, c: char, f: usize) -> (usize, usize) {
+        let famille = self.famille(f);
         let trouvee = famille
             .iter()
             .enumerate()
@@ -394,8 +466,8 @@ impl Polices {
         if c == '\t' {
             return 4.0 * self.avance(' ', taille, gras);
         }
-        let (i, g) = self.trouver(c, gras);
-        self.famille(gras)[i].avance(g) * taille
+        let (i, g) = self.trouver(c, gras.into());
+        self.famille(gras.into())[i].avance(g) * taille
     }
 
     pub fn largeur(&self, texte: &str, taille: f32, gras: bool) -> f32 {
@@ -404,7 +476,7 @@ impl Polices {
 
     /// Distance du haut de la ligne à la ligne d'écriture, puis hauteur totale.
     pub fn ligne(&self, taille: f32, gras: bool) -> (f32, f32) {
-        let p = &self.famille(gras)[0];
+        let p = &self.famille(gras.into())[0];
         (p.montee * taille, (p.montee + p.descente) * taille)
     }
 
@@ -472,21 +544,14 @@ impl Polices {
         for lettre in texte.chars() {
             let avance = self.avance(lettre, taille, gras) * e;
             if !lettre.is_whitespace() {
-                let (i, g) = self.trouver(lettre, gras);
-                // Quatre positions par pixel : l'espacement reste régulier.
-                let quart = ((stylo - stylo.floor()) * 4.0) as u8;
-                let image = self.image(i, g, taille * e, gras, quart);
-                if image.l > 0 {
-                    let gauche = stylo.floor() as i32 + image.x;
-                    toile.masque(gauche, base + image.y, image.l, &image.couvertures, c);
-                }
+                self.lettre(toile, lettre, stylo, base, taille * e, gras.into(), c);
             }
             stylo += avance;
         }
     }
 
-    fn image(&mut self, i: usize, g: usize, corps: f32, gras: bool, quart: u8) -> Rc<Image> {
-        let cle = (i + if gras { 100 } else { 0 }, g, corps.to_bits(), quart);
+    fn image(&mut self, i: usize, g: usize, corps: f32, f: usize, quart: u8) -> Rc<Image> {
+        let cle = (i + 100 * f, g, corps.to_bits(), quart);
         if let Some(image) = self.images.get(&cle) {
             return image.clone();
         }
@@ -494,7 +559,7 @@ impl Polices {
         if self.images.len() > 8000 {
             self.images.clear();
         }
-        let p = &self.famille(gras)[i];
+        let p = &self.famille(f)[i];
         let mut contours = Vec::new();
         p.contours(g, 0, &mut contours);
         let e = corps / p.unites;

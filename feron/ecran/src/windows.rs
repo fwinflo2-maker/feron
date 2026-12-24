@@ -375,6 +375,13 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
                 .push(Entree::Molette(p[0] as f32 / e, p[1] as f32 / e, crans));
             Some(0)
         }
+        // F10 arrive comme une touche de menu.
+        0x0104 if w == 0x79 => {
+            let maj = enfoncee(0x10);
+            let touche = Touche::Fonction(10);
+            f.entrees.push(Entree::Touche { touche, maj, ctrl: enfoncee(0x11) });
+            Some(0)
+        }
         0x0100 => {
             let (maj, ctrl) = (enfoncee(0x10), enfoncee(0x11) && !enfoncee(0x12));
             if ctrl && w == 0x56 {
@@ -421,7 +428,7 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
             let genre = champ.map(|i| f.moteur.elements[i].noeud.genre);
             let forme = match genre {
                 _ if f.moteur.prise.is_some_and(|p| p.tire) => 32646,
-                Some(crate::Genre::Champ) => 32513,
+                Some(crate::Genre::Champ | crate::Genre::Editeur) => 32513,
                 Some(crate::Genre::Courbe | crate::Genre::Barres) | None => 32512,
                 Some(_) => 32649,
             };
@@ -654,6 +661,50 @@ pub fn fermer(h: isize) {
     }
     // SAFETY : sans pointeur ; une fenêtre déjà fermée est refusée sans dommage.
     unsafe { DestroyWindow(h) };
+}
+
+/// Ce que le système lit pour déplacer un fichier.
+#[repr(C)]
+struct Operation {
+    fenetre: H,
+    quoi: u32,
+    de: *const u16,
+    vers: *const u16,
+    options: u16,
+    interrompue: i32,
+    noms: *const c_void,
+    titre: *const u16,
+}
+
+#[link(name = "shell32")]
+extern "system" {
+    fn SHFileOperationW(o: *mut Operation) -> i32;
+}
+
+/// Met un fichier ou un dossier à la corbeille.
+pub fn corbeille(chemin: &std::path::Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    // La liste des fichiers finit par deux zéros.
+    let mut de: Vec<u16> = chemin.as_os_str().encode_wide().collect();
+    de.extend([0, 0]);
+    let mut o = Operation {
+        fenetre: 0,
+        quoi: 3,
+        de: de.as_ptr(),
+        vers: std::ptr::null(),
+        // Avec corbeille, sans questions ; mais le système prévient si le
+        // fichier devait être détruit pour de bon.
+        options: 0x0040 | 0x0010 | 0x0004 | 0x0400 | 0x4000,
+        interrompue: 0,
+        noms: std::ptr::null(),
+        titre: std::ptr::null(),
+    };
+    // SAFETY : `o` et la liste qu'elle désigne vivent pendant l'appel.
+    let code = unsafe { SHFileOperationW(&mut o) };
+    match (code, o.interrompue) {
+        (0, 0) => Ok(()),
+        _ => Err(format!("impossible de supprimer « {} » (code {code})", chemin.display())),
+    }
 }
 
 /// Attend qu'il se passe quelque chose, au plus `ms` millisecondes, et renvoie

@@ -89,6 +89,10 @@ pub enum Action {
     Fermeture,
     /// Une zone montre une autre partie de son contenu.
     Defilement,
+    /// Le curseur d'un éditeur a changé de place.
+    Curseur,
+    /// Clic sur un numéro de ligne d'un éditeur ; la valeur est la ligne.
+    Marge,
     /// Un élément déplacé à la souris arrive ici.
     Depot(crate::depot::Place),
     /// Une touche que rien n'a retenue, comme « ctrl+s ».
@@ -155,6 +159,8 @@ pub struct Mesures {
 pub struct Moteur {
     pub elements: Vec<Element>,
     pub etats: ParId<Etat>,
+    /// Textes des éditeurs, par clé. Ils restent quand l'éditeur disparaît.
+    pub documents: HashMap<String, crate::editeur::Document>,
     pub polices: Polices,
     pub theme: Theme,
     pub toile: Toile,
@@ -167,6 +173,8 @@ pub struct Moteur {
     pub focus_visible: bool,
     pub souris: (f32, f32),
     pub inspecteur: bool,
+    /// F12 appartient au programme, et non à l'inspecteur.
+    pub f12_libre: bool,
     /// Les animations sont remplacées par leur résultat.
     pub calme: bool,
     pub mesures: Mesures,
@@ -195,6 +203,7 @@ impl Moteur {
         Ok(Self {
             elements: Vec::new(),
             etats: ParId::default(),
+            documents: HashMap::new(),
             polices: Polices::du_systeme()?,
             theme,
             toile: Toile::nouvelle(largeur, hauteur, echelle),
@@ -206,6 +215,7 @@ impl Moteur {
             focus_visible: false,
             souris: (-1.0, -1.0),
             inspecteur: false,
+            f12_libre: false,
             calme: false,
             mesures: Mesures::default(),
             copie: None,
@@ -263,6 +273,7 @@ impl Moteur {
                 }
             }
         }
+        self.accorder_les_documents();
         // Un dialogue prend le focus, puis le rend.
         if let Some(d) = self.dialogue() {
             if !self
@@ -497,7 +508,7 @@ impl Moteur {
     fn agit(n: &Noeud) -> bool {
         let saisie = matches!(
             n.genre,
-            Genre::Bouton | Genre::Champ | Genre::Case | Genre::Curseur
+            Genre::Bouton | Genre::Champ | Genre::Editeur | Genre::Case | Genre::Curseur
         );
         !n.desactive && !n.inerte && (saisie || n.actions & arbre::CLIC != 0)
     }
@@ -558,6 +569,10 @@ impl Moteur {
                         let etat = self.etat(i);
                         (etat.curseur, etat.ancre) = (place, place);
                     }
+                    if self.elements[i].noeud.genre == Genre::Editeur {
+                        self.appuyer(i, x, y, &mut sorties);
+                        return sorties;
+                    }
                     self.glisser(i, x, y, &mut sorties);
                 }
                 self.prendre(x, y);
@@ -574,6 +589,9 @@ impl Moteur {
                 }
             }
             Entree::Molette(x, y, crans) => {
+                if self.rouler(x, y, crans) {
+                    return sorties;
+                }
                 let cible = self.sous(x, y, |e| {
                     let defile = self.etats.get(&e.id).map_or(0.0, |s| s.defilement);
                     let trop = e.contenu - e.rect.h;
@@ -595,6 +613,10 @@ impl Moteur {
             Entree::Lettre(c) if !c.is_control() => self.ecrire(&c.to_string(), &mut sorties),
             Entree::Lettre(_) => {}
             Entree::Coller(t) => {
+                if let Some(i) = self.editeur_actif() {
+                    self.saisir(i, &t, &mut sorties);
+                    return sorties;
+                }
                 let propre: String = t
                     .chars()
                     .map(|c| if c.is_control() { ' ' } else { c })
@@ -632,6 +654,10 @@ impl Moteur {
                         (Genre::Champ, Valeur::Texte(t)) => {
                             self.donner_focus(i);
                             self.ecrire(&t, &mut sorties);
+                        }
+                        (Genre::Editeur, Valeur::Texte(t)) => {
+                            self.touche_d_editeur(i, Touche::Lettre('a'), false, true, &mut sorties);
+                            self.saisir(i, &t, &mut sorties);
                         }
                         (Genre::Curseur, Valeur::Nombre(v)) => self.regler(i, v, &mut sorties),
                         _ => {}
@@ -683,12 +709,14 @@ impl Moteur {
         self.anime = true;
     }
 
-    fn demander(&self, i: usize, action: Action, valeur: Valeur, sorties: &mut Vec<Sortie>) {
+    pub(crate) fn demander(&self, i: usize, action: Action, valeur: Valeur, sorties: &mut Vec<Sortie>) {
         let bit = match action {
             Action::Clic => arbre::CLIC,
             Action::Changement => arbre::CHANGEMENT,
             Action::Validation => arbre::VALIDATION,
             Action::Defilement => arbre::DEFILEMENT,
+            Action::Curseur => arbre::CURSEUR,
+            Action::Marge => arbre::MARGE,
             _ => arbre::FERMETURE,
         };
         if self.elements[i].noeud.actions & bit != 0 {
@@ -709,12 +737,13 @@ impl Moteur {
         self.demander(i, Action::Clic, Valeur::Rien, sorties);
     }
 
-    fn glisser(&mut self, i: usize, x: f32, _y: f32, sorties: &mut Vec<Sortie>) {
+    fn glisser(&mut self, i: usize, x: f32, y: f32, sorties: &mut Vec<Sortie>) {
         match self.elements[i].noeud.genre {
             Genre::Champ => {
                 let place = self.lettre_sous(i, x);
                 self.etat(i).curseur = place;
             }
+            Genre::Editeur => self.etirer(i, x, y, sorties),
             Genre::Curseur => {
                 let e = &self.elements[i];
                 let part = ((x - e.montre.x - 9.0) / (e.montre.l - 18.0).max(1.0)).clamp(0.0, 1.0);
@@ -743,6 +772,9 @@ impl Moteur {
     /// Texte tel qu'il est montré : un champ secret ne montre que des points.
     pub fn texte_montre(&self, i: usize) -> String {
         let e = &self.elements[i];
+        if let (Genre::Editeur, Some(d)) = (e.noeud.genre, self.document(i)) {
+            return d.texte();
+        }
         let texte = self.etats.get(&e.id).map_or("", |s| &s.texte);
         match e.noeud.secret {
             true => "•".repeat(texte.chars().count()),
@@ -773,6 +805,9 @@ impl Moteur {
 
     /// Remplace la sélection, ou insère à la place du curseur.
     fn ecrire(&mut self, ajout: &str, sorties: &mut Vec<Sortie>) {
+        if let Some(i) = self.editeur_actif() {
+            return self.saisir(i, ajout, sorties);
+        }
         let Some(i) = self.champ_actif() else { return };
         let s = self.etat(i);
         let (a, b) = (s.curseur.min(s.ancre), s.curseur.max(s.ancre));
@@ -803,7 +838,7 @@ impl Moteur {
     }
 
     fn touche(&mut self, t: Touche, maj: bool, ctrl: bool, sorties: &mut Vec<Sortie>) {
-        if t == Touche::Fonction(12) {
+        if t == Touche::Fonction(12) && !self.f12_libre {
             self.inspecteur = !self.inspecteur;
             self.tout = true;
             return;
@@ -811,6 +846,11 @@ impl Moteur {
         if t == Touche::Echap && self.prise.take().is_some_and(|p| p.tire) {
             self.anime = true;
             return;
+        }
+        if let Some(i) = self.editeur_actif() {
+            if self.touche_d_editeur(i, t, maj, ctrl, sorties) {
+                return;
+            }
         }
         if t == Touche::Tab {
             let tous = self.focusables();
@@ -829,6 +869,16 @@ impl Moteur {
             return self.donner_focus(tous[suivant]);
         }
         if let Some(i) = self.champ_actif() {
+            // Une liste accompagne ce champ : les flèches la parcourent.
+            let liste = self.elements[i].noeud.editeur.as_ref().is_some_and(|e| e.liste);
+            if let (true, Touche::Haut | Touche::Bas) = (liste, t) {
+                let nom = if t == Touche::Haut { "haut" } else { "bas" };
+                return sorties.push(Sortie {
+                    noeud: None,
+                    action: Action::Raccourci(nom.into()),
+                    valeur: Valeur::Rien,
+                });
+            }
             if self.touche_de_champ(i, t, maj, ctrl, sorties) {
                 return;
             }
@@ -853,6 +903,7 @@ impl Moteur {
                     self.focus_visible = true;
                     return self.regler(i, v, sorties);
                 }
+                (Genre::Editeur, _) => {}
                 (_, Touche::Entree | Touche::Espace) if !ctrl => {
                     self.focus_visible = true;
                     return self.activer(i, sorties);
@@ -895,6 +946,8 @@ impl Moteur {
             Touche::Fonction(n) => format!("f{n}"),
             Touche::Echap => "échap".into(),
             Touche::Entree if ctrl => "entrée".into(),
+            Touche::Espace if ctrl => "espace".into(),
+            Touche::Suppr => "suppr".into(),
             _ => return,
         };
         let nom = format!(
@@ -1033,7 +1086,7 @@ impl Moteur {
             Genre::Texte if n.style.taille.is_some_and(|t| t >= 20.0) => "titre",
             Genre::Texte => "texte",
             Genre::Bouton => "bouton",
-            Genre::Champ => "champ de texte",
+            Genre::Champ | Genre::Editeur => "champ de texte",
             Genre::Case => "case à cocher",
             Genre::Curseur => "curseur",
             Genre::Progression => "progression",

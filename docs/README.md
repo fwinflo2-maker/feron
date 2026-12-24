@@ -5,7 +5,8 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | Page | Pour qui |
 | --- | --- |
 | [Démarrer](DEMARRER.md) | écrire et tester un premier projet |
-| [Outils](OUTILS.md) | commandes, éditeur, tests, décision sur Feron Studio |
+| [Outils](OUTILS.md) | commandes, éditeur, tests |
+| [Feron IDE](IDE.md) | écrire, dessiner, exécuter et déboguer dans une fenêtre |
 | [Classes et objets](OBJETS.md) | le modèle objet, du premier exemple à la référence |
 | [Vocabulaire](VOCABULAIRE.md) | les mots-clés, leurs raisons, le passage d'une version à l'autre |
 | [Langue](LANGUE.md) | pourquoi Feron se dit ainsi : trois syntaxes comparées, règles pour un mot nouveau |

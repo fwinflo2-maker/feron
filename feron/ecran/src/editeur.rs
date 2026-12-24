@@ -1,0 +1,1287 @@
+//! Texte de plusieurs lignes, pour écrire un programme : curseur, sélection,
+//! annulation, retrait automatique et couleurs.
+//!
+//! Le moteur garde un [`Document`] par clé d'élément. Il survit quand l'éditeur
+//! quitte l'écran : revenir à un fichier retrouve la place et l'annulation.
+
+use crate::arbre::Genre;
+use crate::moteur::{Action, Element, Moteur, Sortie, Touche, Valeur};
+use crate::toile::Rect;
+
+/// Rang de la ligne et de la lettre, à partir de zéro.
+pub type Place = (usize, usize);
+
+/// Rôle d'un morceau de texte ; le thème choisit sa couleur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Encre {
+    Mot,
+    Texte,
+    Nombre,
+    Commentaire,
+    Faute,
+}
+
+/// Pour chaque ligne : début, fin et rôle des morceaux colorés.
+pub type Couleurs = Vec<Vec<(usize, usize, Encre)>>;
+
+/// Ce qu'un éditeur montre en plus de son texte.
+#[derive(Clone, Default)]
+pub struct Editeur {
+    pub colorer: Option<fn(&str) -> Couleurs>,
+    /// Place et longueur de ce qu'il faut souligner.
+    pub fautes: Vec<(Place, usize)>,
+    /// Lignes marquées d'un point d'arrêt.
+    pub points: Vec<usize>,
+    /// Ligne où un programme est arrêté.
+    pub arret: Option<usize>,
+    /// Se lit et se copie, sans se modifier ; sans numéros de ligne.
+    pub lecture: bool,
+    /// Une liste est ouverte sous le curseur : les flèches, Entrée, Tab et
+    /// Échap lui reviennent, comme des raccourcis.
+    pub liste: bool,
+}
+
+type Resume<'a> = (&'a Vec<(Place, usize)>, &'a Vec<usize>, Option<usize>, bool, bool);
+
+impl Editeur {
+    fn resume(&self) -> Resume<'_> {
+        (&self.fautes, &self.points, self.arret, self.lecture, self.liste)
+    }
+}
+
+impl std::fmt::Debug for Editeur {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Editeur").field(&self.resume()).finish()
+    }
+}
+
+/// La fonction de couleur ne change pas en cours de route : elle ne compte pas.
+impl PartialEq for Editeur {
+    fn eq(&self, autre: &Self) -> bool {
+        self.resume() == autre.resume()
+    }
+}
+
+impl std::hash::Hash for Editeur {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        self.resume().hash(h);
+    }
+}
+
+pub const RETRAIT: usize = 4;
+const ANNULATIONS: usize = 2000;
+const BARRE: f32 = 12.0;
+
+struct Geste {
+    debut: Place,
+    retire: String,
+    ajoute: String,
+    avant: (Place, Place),
+}
+
+#[derive(Default)]
+pub struct Document {
+    lignes: Vec<Vec<char>>,
+    pub curseur: Place,
+    pub ancre: Place,
+    /// Colonne que les flèches Haut et Bas essaient de garder.
+    voulue: Option<usize>,
+    /// Partie montrée, en points.
+    pub haut: f32,
+    pub gauche: f32,
+    passe: Vec<Geste>,
+    futur: Vec<Geste>,
+    /// La lettre suivante rejoint le geste précédent.
+    ecrit: bool,
+    pub version: u64,
+    couleurs: Couleurs,
+    coloree: Option<u64>,
+    clic: (f64, Place),
+    barre: bool,
+    /// Après Échap, Tab quitte l'éditeur au lieu d'écrire.
+    sortir: bool,
+}
+
+/// Place de la fin d'un texte posé à `debut`.
+fn fin_de(debut: Place, texte: &str) -> Place {
+    match texte.rsplit_once('\n') {
+        Some((avant, reste)) => (
+            debut.0 + 1 + avant.matches('\n').count(),
+            reste.chars().count(),
+        ),
+        None => (debut.0, debut.1 + texte.chars().count()),
+    }
+}
+
+impl Document {
+    pub fn nouveau(texte: &str) -> Self {
+        Self {
+            lignes: texte.split('\n').map(|l| l.chars().collect()).collect(),
+            ..Self::default()
+        }
+    }
+
+    pub fn texte(&self) -> String {
+        let mut t = String::new();
+        for (i, l) in self.lignes.iter().enumerate() {
+            if i > 0 {
+                t.push('\n');
+            }
+            t.extend(l);
+        }
+        t
+    }
+
+    pub fn nombre_de_lignes(&self) -> usize {
+        self.lignes.len()
+    }
+
+    fn borner(&self, (l, c): Place) -> Place {
+        let l = l.min(self.lignes.len().saturating_sub(1));
+        (l, c.min(self.lignes[l].len()))
+    }
+
+    fn fin_au_plus(&self, p: Place) -> Place {
+        match p.0 < self.lignes.len() {
+            true => self.borner(p),
+            false => self.borner((p.0, usize::MAX)),
+        }
+    }
+
+    pub fn choix(&self) -> (Place, Place) {
+        (
+            self.curseur.min(self.ancre),
+            self.curseur.max(self.ancre),
+        )
+    }
+
+    pub fn extrait(&self, a: Place, b: Place) -> String {
+        if a.0 == b.0 {
+            return self.lignes[a.0][a.1..b.1].iter().collect();
+        }
+        let mut t: String = self.lignes[a.0][a.1..].iter().collect();
+        for l in &self.lignes[a.0 + 1..b.0] {
+            t.push('\n');
+            t.extend(l);
+        }
+        t.push('\n');
+        t.extend(&self.lignes[b.0][..b.1]);
+        t
+    }
+
+    /// Échange une partie du texte, sans rien noter.
+    fn poser(&mut self, a: Place, b: Place, ajout: &str) {
+        let suite = self.lignes[b.0].split_off(b.1);
+        self.lignes[a.0].truncate(a.1);
+        self.lignes.drain(a.0 + 1..=b.0.max(a.0));
+        let mut morceaux = ajout.split('\n');
+        self.lignes[a.0].extend(morceaux.next().unwrap_or("").chars());
+        let neuves: Vec<Vec<char>> = morceaux.map(|m| m.chars().collect()).collect();
+        let derniere = a.0 + neuves.len();
+        self.lignes.splice(a.0 + 1..a.0 + 1, neuves);
+        self.lignes[derniere].extend(suite);
+        self.version += 1;
+    }
+
+    /// Échange une partie du texte ; le geste peut s'annuler. Une place au-delà
+    /// de la fin, comme les serveurs de langage en donnent, vaut la fin.
+    pub fn remplacer(&mut self, a: Place, b: Place, ajout: &str) {
+        let a = self.fin_au_plus(a);
+        let b = self.fin_au_plus(b).max(a);
+        if a == b && ajout.is_empty() {
+            return;
+        }
+        let retire = self.extrait(a, b);
+        let avant = (self.curseur, self.ancre);
+        self.poser(a, b, ajout);
+        let lettre = retire.is_empty() && ajout.chars().count() == 1 && ajout != "\n";
+        let suite = self.passe.last_mut().filter(|g| {
+            self.ecrit && lettre && !ajout.starts_with(' ') && fin_de(g.debut, &g.ajoute) == a
+        });
+        match suite {
+            Some(g) => g.ajoute.push_str(ajout),
+            None => {
+                self.passe.push(Geste {
+                    debut: a,
+                    retire,
+                    ajoute: ajout.into(),
+                    avant,
+                });
+                if self.passe.len() > ANNULATIONS {
+                    self.passe.remove(0);
+                }
+            }
+        }
+        self.ecrit = lettre;
+        self.futur.clear();
+        self.curseur = fin_de(a, ajout);
+        self.ancre = self.curseur;
+        self.voulue = None;
+    }
+
+    /// Prend un texte venu d'ailleurs en ne changeant que ce qui diffère : le
+    /// curseur et l'annulation restent utiles.
+    pub fn recevoir(&mut self, texte: &str) {
+        let neuves: Vec<Vec<char>> = texte.split('\n').map(|l| l.chars().collect()).collect();
+        if neuves == self.lignes {
+            return;
+        }
+        let paires = || self.lignes.iter().zip(&neuves);
+        let tete = paires().take_while(|(a, b)| a == b).count();
+        let court = self.lignes.len().min(neuves.len());
+        let tete = tete.min(court - 1);
+        let queue = (self.lignes.iter().rev().zip(neuves.iter().rev()))
+            .take_while(|(a, b)| a == b)
+            .count()
+            .min(court - 1 - tete);
+        let (fin, fin_neuve) = (self.lignes.len() - 1 - queue, neuves.len() - 1 - queue);
+        let ajout: Vec<String> = neuves[tete..=fin_neuve]
+            .iter()
+            .map(|l| l.iter().collect())
+            .collect();
+        let curseur = self.curseur;
+        self.ecrit = false;
+        self.remplacer((tete, 0), (fin, self.lignes[fin].len()), &ajout.join("\n"));
+        self.ecrit = false;
+        let decale = match curseur.0 > fin {
+            true => (curseur.0 + fin_neuve - fin, curseur.1),
+            false => curseur,
+        };
+        self.curseur = self.borner(decale);
+        self.ancre = self.curseur;
+    }
+
+    pub fn annuler(&mut self) -> bool {
+        let Some(g) = self.passe.pop() else {
+            return false;
+        };
+        self.poser(g.debut, fin_de(g.debut, &g.ajoute), &g.retire);
+        (self.curseur, self.ancre) = (self.borner(g.avant.0), self.borner(g.avant.1));
+        self.futur.push(g);
+        self.ecrit = false;
+        true
+    }
+
+    pub fn retablir(&mut self) -> bool {
+        let Some(g) = self.futur.pop() else {
+            return false;
+        };
+        self.poser(g.debut, fin_de(g.debut, &g.retire), &g.ajoute);
+        self.curseur = fin_de(g.debut, &g.ajoute);
+        self.ancre = self.curseur;
+        self.passe.push(g);
+        self.ecrit = false;
+        true
+    }
+
+    pub fn ecrire(&mut self, ajout: &str) {
+        let (a, b) = self.choix();
+        self.remplacer(a, b, ajout);
+    }
+
+    /// Échange tout le texte, sans garder de quoi revenir en arrière.
+    fn refaire(&mut self, texte: &str) {
+        if self.texte() == texte {
+            return;
+        }
+        self.lignes = texte.split('\n').map(|l| l.chars().collect()).collect();
+        self.version += 1;
+        self.curseur = self.borner(self.curseur);
+        self.ancre = self.borner(self.ancre);
+    }
+
+    pub fn ligne(&self, l: usize) -> String {
+        self.lignes.get(l).into_iter().flatten().collect()
+    }
+
+    /// Le mot où se trouve le curseur, ou que le curseur termine.
+    pub fn mot(&self) -> (Place, Place) {
+        self.mot_sous(self.curseur)
+    }
+
+    /// Rôle de la lettre qui précède le curseur.
+    pub fn encre(&self) -> Option<Encre> {
+        let (l, c) = self.curseur;
+        let morceaux = self.couleurs.get(l)?;
+        let dedans = morceaux.iter().find(|m| m.0 < c && c <= m.1);
+        dedans.map(|m| m.2)
+    }
+
+    /// Choisit une partie du texte ; le curseur va à la fin.
+    pub fn choisir(&mut self, a: Place, b: Place) {
+        (self.ancre, self.curseur) = (self.borner(a), self.borner(b));
+        (self.voulue, self.ecrit) = (None, false);
+    }
+
+    /// Lignes que touche la sélection.
+    fn lignes_choisies(&self) -> (usize, usize) {
+        let (a, b) = self.choix();
+        (a.0, if b.1 == 0 && b.0 > a.0 { b.0 - 1 } else { b.0 })
+    }
+
+    fn echanger_les_lignes(&mut self, (a, b): (usize, usize), neuves: &[String]) {
+        self.ecrit = false;
+        self.remplacer((a, 0), (b, self.lignes[b].len()), &neuves.join("\n"));
+        self.ecrit = false;
+    }
+
+    /// Met les lignes choisies en commentaire, ou les en sort.
+    pub fn commenter(&mut self) {
+        let (a, b) = self.lignes_choisies();
+        let lignes: Vec<String> = (a..=b).map(|l| self.ligne(l)).collect();
+        let pleines = || lignes.iter().filter(|l| !l.trim().is_empty());
+        let retrait = |l: &String| l.chars().take_while(|c| *c == ' ').count();
+        let Some(marge) = pleines().map(retrait).min() else {
+            return;
+        };
+        let deja = pleines().all(|l| l.trim_start().starts_with('#'));
+        let neuves: Vec<String> = lignes
+            .iter()
+            .map(|l| match l.trim_start() {
+                "" => l.clone(),
+                suite if deja => {
+                    let suite = suite.strip_prefix('#').unwrap_or(suite);
+                    " ".repeat(retrait(l)) + suite.strip_prefix(' ').unwrap_or(suite)
+                }
+                _ => format!("{}# {}", " ".repeat(marge), &l[marge..]),
+            })
+            .collect();
+        let (curseur, ancre) = (self.curseur, self.ancre);
+        self.echanger_les_lignes((a, b), &neuves);
+        let suivre = |d: &Self, (l, c): Place| {
+            let ecart = match (a..=b).contains(&l) {
+                true => neuves[l - a].chars().count() as isize
+                    - lignes[l - a].chars().count() as isize,
+                false => 0,
+            };
+            d.borner((l, c.saturating_add_signed(ecart)))
+        };
+        (self.curseur, self.ancre) = (suivre(self, curseur), suivre(self, ancre));
+    }
+
+    pub fn dupliquer(&mut self) {
+        let (a, b) = self.lignes_choisies();
+        let lignes: Vec<String> = (a..=b).map(|l| self.ligne(l)).collect();
+        let (curseur, ancre) = (self.curseur, self.ancre);
+        let n = lignes.len();
+        self.echanger_les_lignes((a, b), &[lignes.clone(), lignes].concat());
+        self.curseur = self.borner((curseur.0 + n, curseur.1));
+        self.ancre = self.borner((ancre.0 + n, ancre.1));
+    }
+
+    /// Échange les lignes choisies avec celle d'avant, ou d'après.
+    pub fn deplacer(&mut self, bas: bool) {
+        let (a, b) = self.lignes_choisies();
+        if (!bas && a == 0) || (bas && b + 1 >= self.lignes.len()) {
+            return;
+        }
+        let zone = if bas { (a, b + 1) } else { (a - 1, b) };
+        let mut lignes: Vec<String> = (zone.0..=zone.1).map(|l| self.ligne(l)).collect();
+        match bas {
+            true => lignes.rotate_right(1),
+            false => lignes.rotate_left(1),
+        }
+        let (curseur, ancre) = (self.curseur, self.ancre);
+        self.echanger_les_lignes(zone, &lignes);
+        let pas = if bas { 1 } else { -1 };
+        let suivre = |(l, c): Place| (l.saturating_add_signed(pas), c);
+        self.curseur = self.borner(suivre(curseur));
+        self.ancre = self.borner(suivre(ancre));
+    }
+
+    /// Remplace partout un texte, d'un seul geste. Renvoie le nombre de places.
+    pub fn remplacer_tout(&mut self, mot: &str, neuf: &str) -> usize {
+        let places = self.places(mot);
+        if places.is_empty() {
+            return 0;
+        }
+        let long = mot.chars().count();
+        let neuf: Vec<char> = neuf.chars().collect();
+        let mut lignes = self.lignes.clone();
+        let mut libre = (usize::MAX, 0);
+        let mut faites = 0;
+        // De la fin vers le début, sans compter deux fois une même lettre.
+        for (l, c) in places.into_iter().rev() {
+            if l == libre.0 && c + long > libre.1 {
+                continue;
+            }
+            lignes[l].splice(c..c + long, neuf.iter().copied());
+            libre = (l, c);
+            faites += 1;
+        }
+        let textes: Vec<String> = lignes.iter().map(|l| l.iter().collect()).collect();
+        let curseur = self.curseur;
+        self.echanger_les_lignes((0, self.lignes.len() - 1), &textes);
+        self.curseur = self.borner(curseur);
+        self.ancre = self.curseur;
+        faites
+    }
+
+    /// Une ligne neuve reprend le retrait, et l'augmente après « : ».
+    fn aller_a_la_ligne(&mut self) {
+        let (a, _) = self.choix();
+        let avant = &self.lignes[a.0][..a.1];
+        let mut retrait = avant.iter().take_while(|c| **c == ' ').count();
+        if avant.iter().rev().find(|c| **c != ' ') == Some(&':') {
+            retrait += RETRAIT;
+        }
+        self.ecrire(&format!("\n{}", " ".repeat(retrait)));
+    }
+
+    /// Décale les lignes choisies vers la droite ou vers la gauche.
+    fn decaler(&mut self, droite: bool) {
+        let (a, b) = self.choix();
+        if droite && a.0 == b.0 {
+            let trous = RETRAIT - a.1 % RETRAIT;
+            return self.ecrire(&" ".repeat(trous));
+        }
+        // Une ligne où rien n'est choisi ne bouge pas.
+        let fin = if b.1 == 0 && b.0 > a.0 { b.0 - 1 } else { b.0 };
+        let mut lignes = Vec::new();
+        let mut pas = Vec::new();
+        for l in &self.lignes[a.0..=fin] {
+            let vides = l.iter().take(RETRAIT).take_while(|c| **c == ' ').count();
+            let (n, t): (isize, String) = match droite {
+                true if l.is_empty() => (0, String::new()),
+                true => (
+                    RETRAIT as isize,
+                    " ".repeat(RETRAIT) + &l.iter().collect::<String>(),
+                ),
+                false => (-(vides as isize), l[vides..].iter().collect()),
+            };
+            pas.push(n);
+            lignes.push(t);
+        }
+        if pas.iter().all(|n| *n == 0) {
+            return;
+        }
+        let (curseur, ancre) = (self.curseur, self.ancre);
+        self.remplacer((a.0, 0), (fin, self.lignes[fin].len()), &lignes.join("\n"));
+        let suivre = |(l, c): Place| match pas.get(l.wrapping_sub(a.0)) {
+            Some(n) if c > 0 => (l, c.saturating_add_signed(*n)),
+            _ => (l, c),
+        };
+        self.curseur = self.borner(suivre(curseur));
+        self.ancre = self.borner(suivre(ancre));
+    }
+
+    fn avant(&self, (l, c): Place) -> Place {
+        match (l, c) {
+            (0, 0) => (0, 0),
+            (l, 0) => (l - 1, self.lignes[l - 1].len()),
+            (l, c) => (l, c - 1),
+        }
+    }
+
+    fn apres(&self, (l, c): Place) -> Place {
+        if c < self.lignes[l].len() {
+            (l, c + 1)
+        } else if l + 1 < self.lignes.len() {
+            (l + 1, 0)
+        } else {
+            (l, c)
+        }
+    }
+
+    fn lettre(&self, (l, c): Place) -> bool {
+        let c = self.lignes[l].get(c);
+        c.is_some_and(|c| c.is_alphanumeric() || *c == '_')
+    }
+
+    fn mot_avant(&self, p: Place) -> Place {
+        if p.1 == 0 {
+            return self.avant(p);
+        }
+        let mut c = p.1;
+        while c > 0 && !self.lettre((p.0, c - 1)) {
+            c -= 1;
+        }
+        while c > 0 && self.lettre((p.0, c - 1)) {
+            c -= 1;
+        }
+        (p.0, c)
+    }
+
+    fn mot_apres(&self, p: Place) -> Place {
+        let long = self.lignes[p.0].len();
+        if p.1 == long {
+            return self.apres(p);
+        }
+        let mut c = p.1;
+        while c < long && self.lettre((p.0, c)) {
+            c += 1;
+        }
+        while c < long && !self.lettre((p.0, c)) {
+            c += 1;
+        }
+        (p.0, c)
+    }
+
+    fn mot_sous(&self, p: Place) -> (Place, Place) {
+        let (mut a, mut b) = (p.1, p.1);
+        while a > 0 && self.lettre((p.0, a - 1)) {
+            a -= 1;
+        }
+        while self.lettre((p.0, b)) {
+            b += 1;
+        }
+        ((p.0, a), (p.0, b))
+    }
+
+    /// Cherche un texte après le curseur, puis depuis le début, sans tenir
+    /// compte des majuscules. Le choisit s'il existe.
+    pub fn chercher(&mut self, mot: &str, arriere: bool) -> bool {
+        let places = self.places(mot);
+        let (a, b) = self.choix();
+        let vise = match arriere {
+            false => places.iter().find(|p| **p >= b).or(places.first()),
+            true => places.iter().rev().find(|p| **p < a).or(places.last()),
+        };
+        let Some((l, c)) = vise.copied() else {
+            return false;
+        };
+        self.choisir((l, c), (l, c + mot.chars().count()));
+        true
+    }
+
+    /// Places d'un texte, sans tenir compte des majuscules.
+    pub fn places(&self, mot: &str) -> Vec<Place> {
+        let bas = |c: char| c.to_lowercase().next().unwrap_or(c);
+        let mot: Vec<char> = mot.chars().map(bas).collect();
+        if mot.is_empty() || mot.contains(&'\n') {
+            return Vec::new();
+        }
+        let mut places = Vec::new();
+        for (l, ligne) in self.lignes.iter().enumerate() {
+            let ligne: Vec<char> = ligne.iter().map(|c| bas(*c)).collect();
+            let trouvees = ligne.windows(mot.len()).enumerate();
+            places.extend(trouvees.filter(|(_, w)| *w == mot).map(|(c, _)| (l, c)));
+        }
+        places
+    }
+
+    /// Cases qu'occupe le début d'une ligne : une tabulation en prend quatre.
+    fn cases(&self, (l, c): Place) -> usize {
+        let avant = self.lignes[l].iter().take(c);
+        avant.map(|c| if *c == '\t' { RETRAIT } else { 1 }).sum()
+    }
+
+    fn lettre_a(&self, l: usize, x: f32) -> usize {
+        let mut cases = 0.0;
+        for (c, lettre) in self.lignes[l].iter().enumerate() {
+            let large = if *lettre == '\t' { RETRAIT as f32 } else { 1.0 };
+            if x < cases + large / 2.0 {
+                return c;
+            }
+            cases += large;
+        }
+        self.lignes[l].len()
+    }
+}
+
+/// Mesures d'un éditeur à l'écran.
+#[derive(Clone, Copy)]
+struct Mesure {
+    /// Zone du texte, sans les numéros de ligne.
+    zone: Rect,
+    ligne: f32,
+    case: f32,
+    taille: f32,
+    lecture: bool,
+}
+
+impl Moteur {
+    fn mesure(&self, e: &Element, d: &Document) -> Mesure {
+        let taille = crate::disposition::corps(&e.noeud.style);
+        let case = self.polices.case(taille);
+        let chiffres = d.lignes.len().to_string().len().max(3) as f32;
+        let marge = match Self::lecture(e) {
+            true => 12.0,
+            false => (chiffres * case + 38.0).ceil(),
+        };
+        let r = e.montre;
+        Mesure {
+            zone: Rect::new(r.x + marge, r.y, (r.l - marge).max(1.0), r.h),
+            ligne: (taille * 1.55).round(),
+            case,
+            taille,
+            lecture: Self::lecture(e),
+        }
+    }
+
+    fn lecture(e: &Element) -> bool {
+        e.noeud.editeur.as_ref().is_some_and(|e| e.lecture)
+    }
+
+    fn cle(e: &Element) -> &str {
+        e.noeud.cle.as_deref().unwrap_or("")
+    }
+
+    /// Le document d'un élément, s'il est un éditeur.
+    pub fn document(&self, i: usize) -> Option<&Document> {
+        self.documents.get(Self::cle(&self.elements[i]))
+    }
+
+    /// Accorde les documents aux textes de la description.
+    pub(crate) fn accorder_les_documents(&mut self) {
+        for e in &self.elements {
+            if e.noeud.genre != Genre::Editeur {
+                continue;
+            }
+            let Valeur::Texte(t) = &e.noeud.valeur else {
+                continue;
+            };
+            let cle = Self::cle(e);
+            match self.documents.get_mut(cle) {
+                Some(d) if Self::lecture(e) => d.refaire(t),
+                Some(d) => d.recevoir(t),
+                None => {
+                    self.documents.insert(cle.into(), Document::nouveau(t));
+                }
+            }
+            let d = self.documents.get_mut(cle).expect("vient d'être rangé");
+            if d.coloree != Some(d.version) {
+                d.coloree = Some(d.version);
+                let colorer = e.noeud.editeur.as_ref().and_then(|e| e.colorer);
+                d.couleurs = colorer.map(|c| c(&d.texte())).unwrap_or_default();
+            }
+        }
+    }
+
+    pub(crate) fn editeur_actif(&self) -> Option<usize> {
+        let i = self.focus.and_then(|f| self.rang(f))?;
+        (self.elements[i].noeud.genre == Genre::Editeur).then_some(i)
+    }
+
+    /// Fait un changement, puis montre le curseur et prévient le programme.
+    fn agir(&mut self, i: usize, sorties: &mut Vec<Sortie>, geste: impl FnOnce(&mut Document)) {
+        let cle = Self::cle(&self.elements[i]).to_string();
+        let Some(d) = self.documents.get_mut(&cle) else {
+            return;
+        };
+        let (avant, place) = (d.version, d.curseur);
+        geste(d);
+        let (change, bouge) = (d.version != avant, d.curseur != place);
+        if change {
+            d.coloree = Some(d.version);
+            let texte = d.texte();
+            let colorer = self.elements[i].noeud.editeur.as_ref();
+            d.couleurs = colorer
+                .and_then(|e| e.colorer)
+                .map(|c| c(&texte))
+                .unwrap_or_default();
+            self.elements[i].noeud.valeur = Valeur::Texte(texte.clone());
+            self.demander(i, Action::Changement, Valeur::Texte(texte), sorties);
+        }
+        if change || bouge {
+            self.montrer_curseur(i);
+            self.demander(i, Action::Curseur, Valeur::Rien, sorties);
+        }
+    }
+
+    pub(crate) fn montrer_curseur(&mut self, i: usize) {
+        let e = &self.elements[i];
+        let Some(d) = self.document(i) else { return };
+        let m = self.mesure(e, d);
+        let y = d.curseur.0 as f32 * m.ligne;
+        let x = d.cases(d.curseur) as f32 * m.case;
+        let cle = Self::cle(e).to_string();
+        let Some(d) = self.documents.get_mut(&cle) else {
+            return;
+        };
+        let bas = (y + 2.0 * m.ligne - m.zone.h).max(0.0);
+        d.haut = d.haut.clamp(bas.min(y), (y - m.ligne).max(0.0).max(bas));
+        let droite = (x + 4.0 * m.case - m.zone.l + BARRE).max(0.0);
+        d.gauche = d.gauche.clamp(droite.min(x), (x - 2.0 * m.case).max(0.0).max(droite));
+    }
+
+    /// Montre une place et y met le curseur, par exemple celle d'une erreur.
+    pub fn aller_a(&mut self, cle: &str, place: Place, longueur: usize) {
+        let Some(d) = self.documents.get_mut(cle) else {
+            return;
+        };
+        d.ancre = d.borner(place);
+        d.curseur = d.borner((place.0, place.1 + longueur));
+        d.voulue = None;
+        d.ecrit = false;
+        self.viser_editeur(cle);
+    }
+
+    /// Donne le clavier à un éditeur et montre son curseur.
+    pub fn viser_editeur(&mut self, cle: &str) {
+        let vise = self
+            .elements
+            .iter()
+            .position(|e| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle);
+        if let Some(i) = vise {
+            self.focus = Some(self.elements[i].id);
+            self.focus_visible = false;
+            let e = &self.elements[i];
+            if let Some(d) = self.document(i) {
+                // Une place hors de l'écran arrive au milieu, pas au bord.
+                let m = self.mesure(e, d);
+                let y = d.curseur.0 as f32 * m.ligne;
+                if y < d.haut || y + m.ligne > d.haut + m.zone.h {
+                    if let Some(d) = self.documents.get_mut(cle) {
+                        d.haut = (y - m.zone.h / 2.0).max(0.0);
+                    }
+                }
+            }
+            self.montrer_curseur(i);
+        }
+    }
+
+    /// Change un texte depuis le programme. Renvoie le nouveau texte s'il a
+    /// changé ; le curseur reste visible.
+    pub fn modifier(&mut self, cle: &str, geste: impl FnOnce(&mut Document)) -> Option<String> {
+        let d = self.documents.get_mut(cle)?;
+        let avant = d.version;
+        geste(d);
+        let texte = (d.version != avant).then(|| d.texte());
+        let ici = |e: &Element| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle;
+        if let Some(i) = self.elements.iter().position(ici) {
+            if let Some(t) = &texte {
+                self.elements[i].noeud.valeur = Valeur::Texte(t.clone());
+            }
+            self.montrer_curseur(i);
+        }
+        texte
+    }
+
+    /// Fait voir les dernières lignes, comme un terminal.
+    pub fn montrer_la_fin(&mut self, cle: &str) {
+        let ici = |e: &Element| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle;
+        let Some(i) = self.elements.iter().position(ici) else {
+            return;
+        };
+        let Some(d) = self.document(i) else { return };
+        let haut = Self::haut_max(&self.mesure(&self.elements[i], d), d);
+        if let Some(d) = self.documents.get_mut(cle) {
+            d.haut = haut;
+        }
+    }
+
+    /// Place du curseur dans la fenêtre : gauche, haut, hauteur de ligne.
+    pub fn place_du_curseur(&self, cle: &str) -> Option<(f32, f32, f32)> {
+        let ici = |e: &&Element| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle;
+        let e = self.elements.iter().find(ici)?;
+        let d = self.documents.get(cle)?;
+        let m = self.mesure(e, d);
+        let y = m.zone.y + d.curseur.0 as f32 * m.ligne - d.haut;
+        let x = m.zone.x + d.cases(d.curseur) as f32 * m.case - d.gauche;
+        Some((x, y, m.ligne))
+    }
+
+    fn haut_max(m: &Mesure, d: &Document) -> f32 {
+        // La dernière ligne peut monter, pour écrire ailleurs qu'en bas.
+        ((d.lignes.len() as f32 + if m.lecture { 0.5 } else { 3.0 }) * m.ligne - m.zone.h).max(0.0)
+    }
+
+    /// Fait défiler l'éditeur sous la souris. Vrai s'il y en a un.
+    pub(crate) fn rouler(&mut self, x: f32, y: f32, crans: f32) -> bool {
+        let Some(i) = self.sous(x, y, |e| e.noeud.genre == Genre::Editeur) else {
+            return false;
+        };
+        let Some(d) = self.document(i) else {
+            return false;
+        };
+        let m = self.mesure(&self.elements[i], d);
+        let haut = (d.haut + crans * 3.0 * m.ligne).clamp(0.0, Self::haut_max(&m, d));
+        let cle = Self::cle(&self.elements[i]).to_string();
+        if let Some(d) = self.documents.get_mut(&cle) {
+            d.haut = haut.round();
+        }
+        true
+    }
+
+    fn place_sous(&self, i: usize, x: f32, y: f32) -> Option<Place> {
+        let d = self.document(i)?;
+        let m = self.mesure(&self.elements[i], d);
+        let l = ((y - m.zone.y + d.haut) / m.ligne).floor().max(0.0) as usize;
+        let l = l.min(d.lignes.len() - 1);
+        Some((l, d.lettre_a(l, (x - m.zone.x + d.gauche) / m.case)))
+    }
+
+    /// La souris appuie dans un éditeur.
+    pub(crate) fn appuyer(&mut self, i: usize, x: f32, y: f32, sorties: &mut Vec<Sortie>) {
+        let Some(p) = self.place_sous(i, x, y) else {
+            return;
+        };
+        let r = self.elements[i].montre;
+        let marge = self
+            .document(i)
+            .map(|d| self.mesure(&self.elements[i], d).zone.x);
+        if marge.is_some_and(|m| x < m) && !Self::lecture(&self.elements[i]) {
+            self.presse = None;
+            return self.demander(i, Action::Marge, Valeur::Nombre(p.0 as f32), sorties);
+        }
+        let barre = x > r.x + r.l - BARRE;
+        let heure = self.heure;
+        let double = |d: &Document| heure - d.clic.0 < 400.0 && d.clic.1 == p;
+        self.agir(i, sorties, |d| {
+            d.barre = barre;
+            if barre {
+                return;
+            }
+            (d.ancre, d.curseur) = match double(d) {
+                true => d.mot_sous(p),
+                false => (p, p),
+            };
+            d.clic = (heure, p);
+            (d.voulue, d.ecrit, d.sortir) = (None, false, false);
+        });
+        if barre {
+            self.etirer(i, x, y, sorties);
+        }
+    }
+
+    /// La souris, tenue, se déplace dans un éditeur.
+    pub(crate) fn etirer(&mut self, i: usize, x: f32, y: f32, sorties: &mut Vec<Sortie>) {
+        let (Some(p), Some(d)) = (self.place_sous(i, x, y), self.document(i)) else {
+            return;
+        };
+        let r = self.elements[i].montre;
+        let m = self.mesure(&self.elements[i], d);
+        let haut = Self::haut_max(&m, d) * ((y - r.y - 12.0) / (r.h - 24.0).max(1.0)).clamp(0.0, 1.0);
+        self.agir(i, sorties, |d| match d.barre {
+            true => d.haut = haut.round(),
+            // Le second clic d'un double ne défait pas le mot choisi.
+            false if d.clic.1 == p => {}
+            false => {
+                d.curseur = p;
+                d.clic.0 = 0.0;
+            }
+        });
+    }
+
+    /// Texte tapé ou collé.
+    pub(crate) fn saisir(&mut self, i: usize, ajout: &str, sorties: &mut Vec<Sortie>) {
+        if Self::lecture(&self.elements[i]) {
+            return;
+        }
+        let propre: String = ajout
+            .replace("\r\n", "\n")
+            .chars()
+            .map(|c| if c == '\r' { '\n' } else { c })
+            .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
+            .collect();
+        self.agir(i, sorties, |d| d.ecrire(&propre));
+    }
+
+    /// Vrai si l'éditeur a retenu la touche.
+    pub(crate) fn touche_d_editeur(
+        &mut self,
+        i: usize,
+        t: Touche,
+        maj: bool,
+        ctrl: bool,
+        sorties: &mut Vec<Sortie>,
+    ) -> bool {
+        let Some(d) = self.document(i) else {
+            return false;
+        };
+        let m = self.mesure(&self.elements[i], d);
+        let page = ((m.zone.h / m.ligne) as usize).saturating_sub(2).max(1);
+        let (a, b) = d.choix();
+        let sortir = d.sortir;
+        let lecture = Self::lecture(&self.elements[i]);
+        if self.elements[i].noeud.editeur.as_ref().is_some_and(|e| e.liste) && !ctrl && !maj {
+            let nom = match t {
+                Touche::Haut => "haut",
+                Touche::Bas => "bas",
+                Touche::Entree => "entrée",
+                Touche::Tab => "tab",
+                Touche::Echap => "échap",
+                _ => "",
+            };
+            if !nom.is_empty() {
+                sorties.push(Sortie {
+                    noeud: None,
+                    action: Action::Raccourci(nom.into()),
+                    valeur: Valeur::Rien,
+                });
+                return true;
+            }
+        }
+        match t {
+            Touche::Tab if lecture => return false,
+            Touche::Lettre('z' | 'y') | Touche::Entree | Touche::Retour | Touche::Suppr
+                if lecture =>
+            {
+                return true
+            }
+            Touche::Lettre('z') if ctrl && maj => {}
+            Touche::Lettre(_) if ctrl && maj => return false,
+            Touche::Espace if ctrl => return false,
+            Touche::Tab if sortir => return false,
+            Touche::Lettre('c' | 'x') if ctrl => {
+                if a != b {
+                    self.copie = Some(d.extrait(a, b));
+                    if t == Touche::Lettre('x') && !lecture {
+                        self.agir(i, sorties, |d| d.ecrire(""));
+                    }
+                }
+                return true;
+            }
+            Touche::Lettre('a' | 'z' | 'y') if ctrl => {}
+            Touche::Lettre(_) | Touche::Fonction(_) => return false,
+            Touche::Entree if ctrl => return false,
+            _ => {}
+        }
+        let mut retenue = true;
+        self.agir(i, sorties, |d| {
+            d.sortir = false;
+            let p = d.curseur;
+            let long = d.lignes[p.0].len();
+            let fin = d.lignes.len() - 1;
+            let vertical = |d: &mut Document, l: usize| {
+                let voulue = d.voulue.unwrap_or(d.curseur.1);
+                d.voulue = Some(voulue);
+                d.borner((l, voulue))
+            };
+            let mut garder = false;
+            let place = match t {
+                Touche::Lettre('z') if !maj => {
+                    d.annuler();
+                    return;
+                }
+                Touche::Lettre('z' | 'y') => {
+                    d.retablir();
+                    return;
+                }
+                Touche::Lettre(_) => {
+                    (d.ancre, d.curseur) = ((0, 0), (fin, d.lignes[fin].len()));
+                    return;
+                }
+                Touche::Tab => return d.decaler(!maj),
+                Touche::Entree => return d.aller_a_la_ligne(),
+                Touche::Espace => return,
+                Touche::Echap => {
+                    // Rien n'est choisi : la touche sert au reste de la fenêtre.
+                    retenue = a != b;
+                    d.ancre = d.curseur;
+                    d.sortir = true;
+                    return;
+                }
+                Touche::Retour | Touche::Suppr => {
+                    if a != b {
+                        return d.ecrire("");
+                    }
+                    let avant = &d.lignes[p.0][..p.1];
+                    let vide = p.1 > 0 && avant.iter().all(|c| *c == ' ');
+                    let autre = match (t, ctrl) {
+                        (Touche::Retour, _) if vide => (p.0, (p.1 - 1) / RETRAIT * RETRAIT),
+                        (Touche::Retour, true) => d.mot_avant(p),
+                        (Touche::Retour, false) => d.avant(p),
+                        (_, true) => d.mot_apres(p),
+                        (_, false) => d.apres(p),
+                    };
+                    return d.remplacer(p.min(autre), p.max(autre), "");
+                }
+                Touche::Gauche if ctrl => d.mot_avant(p),
+                Touche::Droite if ctrl => d.mot_apres(p),
+                Touche::Gauche if a != b && !maj => a,
+                Touche::Droite if a != b && !maj => b,
+                Touche::Gauche => d.avant(p),
+                Touche::Droite => d.apres(p),
+                Touche::Debut if ctrl => (0, 0),
+                Touche::Fin if ctrl => (fin, d.lignes[fin].len()),
+                // D'abord le début du texte, puis celui de la ligne.
+                Touche::Debut => {
+                    let debut = d.lignes[p.0].iter().take_while(|c| **c == ' ').count();
+                    (p.0, if p.1 == debut { 0 } else { debut })
+                }
+                Touche::Fin => (p.0, long),
+                Touche::Haut | Touche::Bas if ctrl && maj => {
+                    if !lecture {
+                        d.deplacer(t == Touche::Bas);
+                    }
+                    return;
+                }
+                Touche::Haut | Touche::PageHaut | Touche::Bas | Touche::PageBas => {
+                    garder = true;
+                    let pas = match t {
+                        Touche::PageHaut | Touche::PageBas => page,
+                        _ => 1,
+                    };
+                    match t {
+                        Touche::Haut | Touche::PageHaut if p.0 == 0 => (0, 0),
+                        Touche::Haut | Touche::PageHaut => vertical(d, p.0.saturating_sub(pas)),
+                        _ if p.0 == fin => (fin, long),
+                        _ => vertical(d, (p.0 + pas).min(fin)),
+                    }
+                }
+                Touche::Fonction(_) => return,
+            };
+            d.curseur = place;
+            if !maj {
+                d.ancre = place;
+            }
+            if !garder {
+                d.voulue = None;
+            }
+            d.ecrit = false;
+        });
+        retenue
+    }
+
+    pub(crate) fn peindre_editeur(&mut self, i: usize, r: Rect, o: f32, visible: Rect) {
+        let t = self.theme.clone();
+        let e = &self.elements[i];
+        let cle = Self::cle(e).to_string();
+        // Sorti le temps de peindre : la toile et les polices restent libres.
+        let Some(d) = self.documents.remove(&cle) else {
+            return;
+        };
+        let m = self.mesure(e, &d);
+        let actif = self.focus == Some(e.id);
+        let fautes = e.noeud.editeur.as_ref().map(|e| e.fautes.clone());
+        let fautes = fautes.unwrap_or_default();
+        let plus = e.noeud.editeur.clone().unwrap_or_default();
+        self.toile.rectangle(r, 0.0, t.surface.opacite(o));
+        let haut = d.haut.round();
+        let premiere = (haut / m.ligne) as usize;
+        let combien = (r.h / m.ligne).ceil() as usize + 1;
+        let derniere = (premiere + combien).min(d.lignes.len());
+        let y = |l: usize| r.y + l as f32 * m.ligne - haut;
+        let x = |p: Place| m.zone.x + d.cases(p) as f32 * m.case - d.gauche;
+        let retrait = (m.ligne - self.polices.ligne_de_code(m.taille)) / 2.0;
+        let (a, b) = d.choix();
+        if a == b && !plus.lecture {
+            let ici = Rect::new(r.x, y(d.curseur.0), r.l, m.ligne);
+            self.toile
+                .rectangle(ici, 0.0, t.relief.opacite(if actif { o * 0.6 } else { o * 0.3 }));
+        }
+        if let Some(l) = plus.arret.filter(|l| (premiere..derniere).contains(l)) {
+            let ici = Rect::new(r.x, y(l), r.l, m.ligne);
+            self.toile.rectangle(ici, 0.0, t.alerte.opacite(o * 0.22));
+        }
+        for l in plus.points.iter().filter(|l| (premiere..derniere).contains(l)) {
+            let g = 5.0;
+            let rond = Rect::new(r.x + 6.0, y(*l) + m.ligne / 2.0 - g, 2.0 * g, 2.0 * g);
+            self.toile.rectangle(rond, g, t.danger.opacite(o));
+        }
+        for l in premiere..derniere {
+            if plus.lecture {
+                break;
+            }
+            let numero = (l + 1).to_string();
+            let large = numero.len() as f32 * m.case;
+            let faute = fautes.iter().any(|(p, _)| p.0 == l);
+            let encre = match (faute, l == d.curseur.0) {
+                (true, _) => t.danger,
+                (_, true) => t.texte,
+                _ => t.discret,
+            };
+            self.polices.ecrire_code(
+                &mut self.toile,
+                numero.chars(),
+                m.zone.x - 16.0 - large,
+                y(l) + retrait,
+                m.taille,
+                encre.opacite(o),
+            );
+        }
+        self.toile.couper(visible.commun(&m.zone));
+        for l in premiere..derniere {
+            let ligne = &d.lignes[l];
+            if a != b && (a.0..=b.0).contains(&l) {
+                let debut = if l == a.0 { x(a) } else { x((l, 0)) };
+                // Le retour à la ligne choisi se voit aussi.
+                let fin = match l == b.0 {
+                    true => x(b),
+                    false => x((l, ligne.len())) + m.case * 0.6,
+                };
+                let zone = Rect::new(debut, y(l), fin - debut, m.ligne);
+                let force = if actif { 0.28 } else { 0.16 };
+                self.toile.rectangle(zone, 0.0, t.accent.opacite(o * force));
+            }
+            let vide = Vec::new();
+            let couleurs = d.couleurs.get(l).unwrap_or(&vide);
+            let mut suivant = 0;
+            let mut c = 0;
+            while c < ligne.len() {
+                while couleurs.get(suivant).is_some_and(|m| m.1 <= c) {
+                    suivant += 1;
+                }
+                let (fin, encre) = match couleurs.get(suivant) {
+                    Some((debut, fin, encre)) if *debut <= c => (*fin, Some(*encre)),
+                    Some((debut, ..)) => (*debut, None),
+                    None => (ligne.len(), None),
+                };
+                let fin = fin.clamp(c + 1, ligne.len());
+                let encre = match encre {
+                    Some(Encre::Mot) => t.accent,
+                    Some(Encre::Texte) => t.succes,
+                    Some(Encre::Nombre) => t.alerte,
+                    Some(Encre::Commentaire) => t.discret,
+                    Some(Encre::Faute) => t.danger,
+                    None => t.texte,
+                };
+                self.polices.ecrire_code(
+                    &mut self.toile,
+                    ligne[c..fin].iter().copied(),
+                    x((l, c)),
+                    y(l) + retrait,
+                    m.taille,
+                    encre.opacite(o),
+                );
+                c = fin;
+            }
+        }
+        for ((l, c), long) in &fautes {
+            if (premiere..derniere).contains(l) {
+                let c = (*c).min(d.lignes[*l].len());
+                let fin = (c + long.max(&1)).min(d.lignes[*l].len().max(c + 1));
+                let debut = x((*l, c));
+                let large = (fin - c) as f32 * m.case;
+                let trait_ = Rect::new(debut, y(*l) + m.ligne - 3.0, large.max(6.0), 2.0);
+                self.toile.rectangle(trait_, 1.0, t.danger.opacite(o));
+            }
+        }
+        if actif && !plus.lecture && (premiere..derniere).contains(&d.curseur.0) {
+            let curseur = Rect::new(
+                x(d.curseur).round() - 1.0,
+                y(d.curseur.0) + 2.0,
+                2.0,
+                m.ligne - 4.0,
+            );
+            self.toile.rectangle(curseur, 0.0, t.texte.opacite(o));
+        }
+        self.toile.couper(visible);
+        let trop = Self::haut_max(&m, &d);
+        if trop > 0.5 {
+            let h = (r.h * r.h / (r.h + trop)).max(28.0);
+            let place = r.y + (r.h - h) * (haut / trop).min(1.0);
+            let barre = Rect::new(r.x + r.l - 9.0, place + 2.0, 6.0, h - 4.0);
+            self.toile.rectangle(barre, 3.0, t.discret.opacite(o * 0.6));
+        }
+        self.documents.insert(cle, d);
+    }
+
+    /// Ce qui change l'image d'un éditeur, pour ne repeindre qu'à propos.
+    pub(crate) fn resume_editeur(&self, e: &Element) -> (u64, Place, Place, u32, u32) {
+        self.documents
+            .get(Self::cle(e))
+            .map_or((0, (0, 0), (0, 0), 0, 0), |d| {
+                (
+                    d.version,
+                    d.curseur,
+                    d.ancre,
+                    d.haut.to_bits(),
+                    d.gauche.to_bits(),
+                )
+            })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn hasard(graine: &mut u64) -> usize {
+        *graine = graine.wrapping_mul(6364136223846793005).wrapping_add(1);
+        (*graine >> 33) as usize
+    }
+
+    #[test]
+    fn annuler_defait_n_importe_quelle_suite_de_gestes() {
+        let mut g = 7;
+        for _ in 0..200 {
+            let depart = "un\n  deux :\n\ntrois é";
+            let mut d = Document::nouveau(depart);
+            for _ in 0..40 {
+                let l = hasard(&mut g) % d.lignes.len();
+                let p = d.borner((l, hasard(&mut g) % 9));
+                d.curseur = p;
+                if hasard(&mut g) % 2 == 0 {
+                    d.ancre = p;
+                } else {
+                    d.ancre = d.borner(d.ancre);
+                }
+                match hasard(&mut g) % 7 {
+                    0 => d.ecrire("x"),
+                    1 => d.ecrire("a\nb\n"),
+                    2 => d.ecrire(""),
+                    3 => d.aller_a_la_ligne(),
+                    4 => d.decaler(true),
+                    5 => d.decaler(false),
+                    _ => {
+                        let t = d.texte().replacen('u', "\nU", 1);
+                        d.recevoir(&t);
+                        assert_eq!(d.texte(), t);
+                    }
+                }
+            }
+            let fin = d.texte();
+            while d.annuler() {}
+            assert_eq!(d.texte(), depart);
+            while d.retablir() {}
+            assert_eq!(d.texte(), fin);
+        }
+    }
+
+    #[test]
+    fn le_retrait_suit_les_blocs() {
+        let mut d = Document::nouveau("si vrai:");
+        d.curseur = (0, 8);
+        d.ancre = d.curseur;
+        d.aller_a_la_ligne();
+        d.ecrire("x");
+        d.aller_a_la_ligne();
+        assert_eq!(d.texte(), "si vrai:\n    x\n    ");
+        d.decaler(false);
+        assert_eq!(d.texte(), "si vrai:\n    x\n");
+    }
+
+    #[test]
+    fn chercher_fait_le_tour() {
+        let mut d = Document::nouveau("Été\nété");
+        assert!(d.chercher("été", false));
+        assert_eq!(d.choix().0, (0, 0));
+        assert!(d.chercher("été", false));
+        assert_eq!(d.choix().0, (1, 0));
+        assert!(d.chercher("été", false));
+        assert_eq!(d.choix().0, (0, 0));
+        assert!(d.chercher("été", true));
+        assert_eq!(d.choix().0, (1, 0));
+        assert!(!d.chercher("hiver", false));
+        assert_eq!(d.remplacer_tout("été", "an"), 2);
+        assert_eq!(d.texte(), "an\nan");
+        assert!(d.annuler());
+        assert_eq!(d.texte(), "Été\nété");
+    }
+
+    #[test]
+    fn les_lignes_se_commentent_se_doublent_et_se_deplacent() {
+        let mut d = Document::nouveau("a:\n    b\n\n    c\nfin");
+        d.choisir((0, 0), (4, 0));
+        d.commenter();
+        assert_eq!(d.texte(), "# a:\n#     b\n\n#     c\nfin");
+        d.commenter();
+        assert_eq!(d.texte(), "a:\n    b\n\n    c\nfin");
+        d.choisir((0, 1), (0, 1));
+        d.dupliquer();
+        assert_eq!(d.texte(), "a:\na:\n    b\n\n    c\nfin");
+        assert_eq!(d.curseur, (1, 1));
+        d.choisir((2, 0), (2, 0));
+        d.deplacer(false);
+        assert_eq!(d.texte(), "a:\n    b\na:\n\n    c\nfin");
+        assert_eq!(d.curseur, (1, 0));
+        d.deplacer(true);
+        assert_eq!(d.texte(), "a:\na:\n    b\n\n    c\nfin");
+    }
+
+    #[test]
+    fn une_place_au_dela_de_la_fin_vaut_la_fin() {
+        let mut d = Document::nouveau("x=1\ny\n");
+        d.remplacer((0, 0), (3, 0), "x = 1\ny\n");
+        assert_eq!(d.texte(), "x = 1\ny\n");
+        d.remplacer((9, 4), (12, 7), "fin");
+        assert_eq!(d.texte(), "x = 1\ny\nfin");
+        d.remplacer((1, 0), (1, 80), "z");
+        assert_eq!(d.texte(), "x = 1\nz\nfin");
+        while d.annuler() {}
+        assert_eq!(d.texte(), "x=1\ny\n");
+    }
+}

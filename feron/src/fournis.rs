@@ -129,7 +129,7 @@ fn fini(f: Interne, d: f64, e: Etendue) -> Resultat<Valeur> {
 /// Lit un fichier de texte, sans la marque que Windows place parfois au début.
 /// Écrit tout le texte à côté, puis prend la place du fichier : une coupure
 /// laisse l'ancien contenu ou le nouveau, jamais un mélange.
-pub(crate) fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
+pub fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
     // Un raccourci garde sa cible.
     let chemin = std::fs::canonicalize(chemin).unwrap_or_else(|_| chemin.to_path_buf());
     let mut provisoire = chemin.clone().into_os_string();

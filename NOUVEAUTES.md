@@ -3,6 +3,12 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## En développement, pas encore publié
+
+- `feron ide` (expérimental, Windows) : une fenêtre pour écrire, dessiner, exécuter et
+  déboguer. Une interface s'y dessine en glissant ses éléments, et le programme s'écrit à
+  mesure. Voir [Feron IDE](docs/IDE.md).
+
 ## 0.5.0, 24 décembre 2026
 
 ### Extension `.fe`

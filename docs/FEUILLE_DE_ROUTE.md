@@ -69,7 +69,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
-| Feron Studio | écarté | décision dans `OUTILS.md` | | | |
+| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | branche `feron-ide` | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
 | Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | 0.5.0 | trois programmes d'auteurs différents | |
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |

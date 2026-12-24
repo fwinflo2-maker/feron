@@ -125,6 +125,8 @@ un fichier qu'il ne comprend pas en entier et ne l'écrase jamais.
 Pas encore : les formes calculées (listes, conditions), les couleurs, les composants du
 programme, le choix de plusieurs éléments.
 
+[Feron IDE](IDE.md) reprend ce concepteur en Rust, à côté du code, avec les couleurs.
+
 ## Glisser-déposer
 
 ```feron
@@ -159,6 +161,7 @@ qui ne réagit pas. Prévoyez toujours un autre moyen que la souris pour faire l
 | `src/fournis/écran.fe` | l'API, en Feron |
 | `src/bureau.rs` | traduit les descriptions, avec des erreurs en français |
 | `ecran/` | le moteur, qui ne connaît pas Feron |
+| `ecran/src/editeur.rs` | l'éditeur de plusieurs lignes ; seul l'IDE l'emploie, `écran.fe` ne le propose pas |
 | `ecran/src/windows.rs` | la fenêtre |
 | `ecran/src/acces.rs` | les lecteurs d'écran ; avec `windows.rs`, les deux seuls fichiers du moteur avec du code `unsafe` |
 
