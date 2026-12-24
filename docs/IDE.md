@@ -1,11 +1,11 @@
 # Feron IDE
 
 `feron ide` ouvre une fenêtre pour écrire, dessiner, exécuter et déboguer un
-programme Feron. Elle est écrite en Rust, avec le moteur de [Feron UI](ECRAN.md) :
+programme Feron. Il est écrit en Rust, avec le moteur de [Feron UI](ECRAN.md) :
 ni navigateur, ni bibliothèque extérieure.
 
-**En développement.** Elle n'est pas dans la 0.5.0. Elle demande Windows, le seul
-système où Feron UI ouvre une fenêtre, et la fonctionnalité `bureau`.
+**Expérimental.** Il arrive avec la 0.6.0, en préparation, et demande Windows, le
+seul système où Feron UI ouvre une fenêtre. Pour la compiler : l'option `bureau`.
 
 ```
 feron ide               rouvre le dernier dossier et ses onglets
@@ -13,7 +13,7 @@ feron ide mon-projet    ouvre un dossier
 feron ide essai.fe      ouvre un fichier et son dossier
 ```
 
-## Ce qu'elle fait
+## Ce qu'il fait
 
 | Partie | Contenu |
 | --- | --- |
@@ -41,7 +41,7 @@ et montre la ligne, plutôt que de perdre du code.
 
 ## Comment c'est fait
 
-L'IDE ne comprend pas le langage. Elle lance deux programmes et leur parle :
+L'IDE ne comprend pas le langage. Il lance deux programmes et leur parle :
 
 | Besoin | Programme | Protocole |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ L'IDE ne comprend pas le langage. Elle lance deux programmes et leur parle :
 | Exécution et débogage | `feron deboguer` | DAP |
 | Essais, vérification, projet neuf | la commande du même nom | sa sortie |
 
-Ce qu'elle montre est donc ce que montrent la ligne de commande et VS Code.
+Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 
 | Fichier de `src/ide/` | Rôle |
 | --- | --- |
@@ -62,9 +62,12 @@ Ce qu'elle montre est donc ce que montrent la ligne de commande et VS Code.
 
 L'éditeur de texte est un élément de Feron UI, dans `ecran/src/editeur.rs`.
 
+`feron-ide.exe` est un petit lanceur : il ouvre `feron ide` sans fenêtre de console. Le
+menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient.
+
 ## Limites
 
-- Windows seulement. Lancée hors d'un terminal, elle ouvre aussi une console.
+- Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
 - Pas de Git, ni de terminal.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue

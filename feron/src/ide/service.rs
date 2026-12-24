@@ -38,7 +38,10 @@ pub struct Service {
 
 impl Service {
     pub fn lancer(feron: &Path, commande: &str, dossier: &Path) -> io::Result<Self> {
-        let mut enfant = preparer(feron, dossier).arg(commande).stderr(Stdio::null()).spawn()?;
+        let mut enfant = preparer(feron, dossier)
+            .arg(commande)
+            .stderr(Stdio::null())
+            .spawn()?;
         let (envoi, messages) = channel();
         if let Some(sortie) = enfant.stdout.take() {
             std::thread::spawn(move || {
@@ -65,7 +68,9 @@ impl Service {
     }
 
     pub fn envoyer(&mut self, message: &J) {
-        let Some(entree) = &mut self.entree else { return };
+        let Some(entree) = &mut self.entree else {
+            return;
+        };
         if ecrire_message(entree, &message.en_texte()).is_err() {
             self.entree = None;
         }
@@ -113,7 +118,10 @@ pub struct Commande {
 
 impl Commande {
     pub fn lancer(feron: &Path, arguments: &[&str], dossier: &Path) -> io::Result<Self> {
-        let mut enfant = preparer(feron, dossier).args(arguments).stderr(Stdio::piped()).spawn()?;
+        let mut enfant = preparer(feron, dossier)
+            .args(arguments)
+            .stderr(Stdio::piped())
+            .spawn()?;
         drop(enfant.stdin.take());
         let (envoi, ecrits) = channel();
         if let Some(f) = enfant.stdout.take() {

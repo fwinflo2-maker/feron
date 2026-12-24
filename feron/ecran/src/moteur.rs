@@ -656,7 +656,13 @@ impl Moteur {
                             self.ecrire(&t, &mut sorties);
                         }
                         (Genre::Editeur, Valeur::Texte(t)) => {
-                            self.touche_d_editeur(i, Touche::Lettre('a'), false, true, &mut sorties);
+                            self.touche_d_editeur(
+                                i,
+                                Touche::Lettre('a'),
+                                false,
+                                true,
+                                &mut sorties,
+                            );
                             self.saisir(i, &t, &mut sorties);
                         }
                         (Genre::Curseur, Valeur::Nombre(v)) => self.regler(i, v, &mut sorties),
@@ -709,7 +715,13 @@ impl Moteur {
         self.anime = true;
     }
 
-    pub(crate) fn demander(&self, i: usize, action: Action, valeur: Valeur, sorties: &mut Vec<Sortie>) {
+    pub(crate) fn demander(
+        &self,
+        i: usize,
+        action: Action,
+        valeur: Valeur,
+        sorties: &mut Vec<Sortie>,
+    ) {
         let bit = match action {
             Action::Clic => arbre::CLIC,
             Action::Changement => arbre::CHANGEMENT,
@@ -870,7 +882,11 @@ impl Moteur {
         }
         if let Some(i) = self.champ_actif() {
             // Une liste accompagne ce champ : les flèches la parcourent.
-            let liste = self.elements[i].noeud.editeur.as_ref().is_some_and(|e| e.liste);
+            let liste = self.elements[i]
+                .noeud
+                .editeur
+                .as_ref()
+                .is_some_and(|e| e.liste);
             if let (true, Touche::Haut | Touche::Bas) = (liste, t) {
                 let nom = if t == Touche::Haut { "haut" } else { "bas" };
                 return sorties.push(Sortie {

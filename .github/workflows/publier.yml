@@ -55,6 +55,10 @@ jobs:
           Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           & "$env:LOCALAPPDATA\Programs\Feron\feron.exe" python
           if ($LASTEXITCODE) { exit 1 }
+          # Le lanceur de l'IDE et ses raccourcis.
+          foreach ($attendu in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Feron IDE.lnk") {
+            if (-not (Test-Path $attendu)) { Write-Output "absent : $attendu"; exit 1 }
+          }
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.nom }}

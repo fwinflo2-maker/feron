@@ -3,11 +3,23 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## En développement, pas encore publié
+## 0.6.0, en préparation, pas encore publiée
 
 - `feron ide` (expérimental, Windows) : une fenêtre pour écrire, dessiner, exécuter et
   déboguer. Une interface s'y dessine en glissant ses éléments, et le programme s'écrit à
-  mesure. Voir [Feron IDE](docs/IDE.md).
+  mesure. L'installateur l'ajoute au menu Démarrer. Voir [Feron IDE](docs/IDE.md).
+- Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
+  tâche travaille sur une copie de ses données et n'emploie pas Python.
+- Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
+  serveur, sans Python. HTTPS n'est essayé que sous Windows. Voir la
+  [proposition](docs/propositions/FER-0002-reseau.md).
+- Moteur : les fonctions et les boucles sont traduites en opérations avant d'être exécutées.
+  Sur un ordinateur, boucles 2,7 fois plus rapides, appels 1,6 fois, textes inchangés. Voir
+  [Performances](docs/PERFORMANCES.md).
+- `fichiers.lire_octets`, `écrire_octets` et `ajouter_octets` : le contenu brut d'un
+  fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
+- `dates` connaît les fuseaux horaires : `vers_fuseau`, `depuis_fuseau`, `décalage` et
+  `maintenant_dans`. Les règles viennent du système de l'ordinateur.
 
 ## 0.5.0, 24 décembre 2026
 

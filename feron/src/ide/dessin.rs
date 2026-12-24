@@ -26,11 +26,28 @@ pub enum Lien {
 }
 
 const fn cadre(genre: &'static str, depart: &'static [(&'static str, &'static str)]) -> Modele {
-    Modele { genre, cadre: true, ecrit: false, lien: Lien::Aucun, depart }
+    Modele {
+        genre,
+        cadre: true,
+        ecrit: false,
+        lien: Lien::Aucun,
+        depart,
+    }
 }
 
-const fn piece(genre: &'static str, ecrit: bool, lien: Lien, depart: &'static [(&'static str, &'static str)]) -> Modele {
-    Modele { genre, cadre: false, ecrit, lien, depart }
+const fn piece(
+    genre: &'static str,
+    ecrit: bool,
+    lien: Lien,
+    depart: &'static [(&'static str, &'static str)],
+) -> Modele {
+    Modele {
+        genre,
+        cadre: false,
+        ecrit,
+        lien,
+        depart,
+    }
 }
 
 pub const MODELES: [Modele; 14] = [
@@ -42,10 +59,25 @@ pub const MODELES: [Modele; 14] = [
     piece("Titre", true, Lien::Aucun, &[("écrit", "\"Titre\"")]),
     piece("Texte", true, Lien::Aucun, &[("écrit", "\"Texte\"")]),
     piece("Bouton", true, Lien::Geste, &[("écrit", "\"Bouton\"")]),
-    piece("Champ", true, Lien::Valeur("\"\""), &[("écrit", "\"Champ\"")]),
+    piece(
+        "Champ",
+        true,
+        Lien::Valeur("\"\""),
+        &[("écrit", "\"Champ\"")],
+    ),
     piece("Case", true, Lien::Valeur("faux"), &[("écrit", "\"Case\"")]),
-    piece("Curseur", false, Lien::Valeur("0"), &[("nom", "\"Curseur\"")]),
-    piece("Progression", false, Lien::Valeur("0"), &[("nom", "\"Progression\"")]),
+    piece(
+        "Curseur",
+        false,
+        Lien::Valeur("0"),
+        &[("nom", "\"Curseur\"")],
+    ),
+    piece(
+        "Progression",
+        false,
+        Lien::Valeur("0"),
+        &[("nom", "\"Progression\"")],
+    ),
     piece("Séparateur", false, Lien::Aucun, &[]),
     piece("Ressort", false, Lien::Aucun, &[]),
 ];
@@ -64,7 +96,9 @@ pub struct Piece {
 
 impl PartialEq for Piece {
     fn eq(&self, a: &Self) -> bool {
-        self.modele.genre == a.modele.genre && self.options == a.options && self.enfants == a.enfants
+        self.modele.genre == a.modele.genre
+            && self.options == a.options
+            && self.enfants == a.enfants
     }
 }
 
@@ -99,13 +133,18 @@ impl Piece {
         let depart = modele.depart.iter();
         Some(Self {
             modele,
-            options: depart.map(|(n, v)| (n.to_string(), v.to_string())).collect(),
+            options: depart
+                .map(|(n, v)| (n.to_string(), v.to_string()))
+                .collect(),
             enfants: Vec::new(),
         })
     }
 
     pub fn brute(&self, option: &str) -> Option<&str> {
-        self.options.iter().find(|(n, _)| n == option).map(|(_, v)| v.as_str())
+        self.options
+            .iter()
+            .find(|(n, _)| n == option)
+            .map(|(_, v)| v.as_str())
     }
 
     pub fn texte(&self, option: &str) -> Option<String> {
@@ -300,7 +339,10 @@ si __name__ == \"__main__\":
 
 impl Dessin {
     pub fn lire(source: &str) -> Result<Self, Refus> {
-        let sans = |raison: &str| Refus { ligne: None, raison: raison.into() };
+        let sans = |raison: &str| Refus {
+            ligne: None,
+            raison: raison.into(),
+        };
         let mut place = 0;
         let mut debut = None;
         for ligne in source.split_inclusive('\n') {
@@ -308,7 +350,9 @@ impl Dessin {
                 debut = Some(place + ligne.len());
             } else if let (Some(d), true) = (debut, place >= debut.unwrap_or(0)) {
                 let t = ligne.trim_start();
-                let mot = ["renvoyer ", "retourner "].into_iter().find(|m| t.starts_with(m));
+                let mot = ["renvoyer ", "retourner "]
+                    .into_iter()
+                    .find(|m| t.starts_with(m));
                 if let Some(mot) = mot {
                     let depart = place + ligne.len() - t.len() + mot.len();
                     return Self::lire_a(source, depart);
@@ -317,17 +361,24 @@ impl Dessin {
                     let ligne = source[..place.max(d)].matches('\n').count();
                     return Err(Refus {
                         ligne: Some(ligne),
-                        raison: "le dessin ne sait lire qu'une vue qui renvoie directement ses éléments".into(),
+                        raison:
+                            "le dessin ne sait lire qu'une vue qui renvoie directement ses éléments"
+                                .into(),
                     });
                 }
             }
             place += ligne.len();
         }
-        Err(sans("ce programme n'a pas de « fonction vue(valeurs, gestes): »"))
+        Err(sans(
+            "ce programme n'a pas de « fonction vue(valeurs, gestes): »",
+        ))
     }
 
     fn lire_a(source: &str, depart: usize) -> Result<Self, Refus> {
-        let mut l = Lecteur { source, place: depart };
+        let mut l = Lecteur {
+            source,
+            place: depart,
+        };
         l.avancer();
         let debut = l.place;
         let racine = l.piece()?;
@@ -340,7 +391,10 @@ impl Dessin {
         if !reste.is_empty() && !reste.starts_with('#') {
             return Err(l.refus("la vue contient un calcul après ses éléments"));
         }
-        Ok(Self { racine, zone: (debut, fin) })
+        Ok(Self {
+            racine,
+            zone: (debut, fin),
+        })
     }
 
     /// Le programme avec ce dessin à la place de l'ancien.
@@ -357,20 +411,31 @@ impl Dessin {
 /// Met à jour la ligne `depuis écran importer`.
 fn importer(source: &str, racine: &Piece) -> String {
     const DEBUT: &str = "depuis écran importer ";
-    let mut noms: Vec<&str> = racine.parcourir().iter().map(|(_, p)| p.modele.genre).collect();
-    let ancienne = source
-        .lines()
-        .find(|l| l.strip_prefix(DEBUT).is_some_and(|s| !s.contains(['(', '\\', '#']) && !s.contains(" comme ")));
+    let mut noms: Vec<&str> = racine
+        .parcourir()
+        .iter()
+        .map(|(_, p)| p.modele.genre)
+        .collect();
+    let ancienne = source.lines().find(|l| {
+        l.strip_prefix(DEBUT)
+            .is_some_and(|s| !s.contains(['(', '\\', '#']) && !s.contains(" comme "))
+    });
     let reste = ancienne.map_or(source.to_string(), |a| source.replacen(a, "", 1));
     let employe = |nom: &str| {
         reste.match_indices(nom).any(|(i, _)| {
             let lettre = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
-            !lettre(reste[..i].chars().next_back()) && !lettre(reste[i + nom.len()..].chars().next())
+            !lettre(reste[..i].chars().next_back())
+                && !lettre(reste[i + nom.len()..].chars().next())
         })
     };
     let anciens: Vec<&str> = ancienne
         .and_then(|l| l.strip_prefix(DEBUT))
-        .map(|s| s.split(',').map(str::trim).filter(|n| !n.is_empty()).collect())
+        .map(|s| {
+            s.split(',')
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .collect()
+        })
         .unwrap_or_default();
     noms.extend(anciens.iter().filter(|n| modele(n).is_some() && employe(n)));
     noms.sort_unstable();
@@ -433,7 +498,11 @@ impl Lecteur<'_> {
 
     fn mot(&mut self) -> String {
         self.avancer();
-        let mot: String = self.reste().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        let mot: String = self
+            .reste()
+            .chars()
+            .take_while(|c| c.is_alphanumeric() || *c == '_')
+            .collect();
         self.place += mot.len();
         mot
     }
@@ -489,7 +558,11 @@ impl Lecteur<'_> {
                 false => self.refus(format!("l'élément « {genre} » est inconnu du dessin")),
             });
         };
-        let mut p = Piece { modele, options: Vec::new(), enfants: Vec::new() };
+        let mut p = Piece {
+            modele,
+            options: Vec::new(),
+            enfants: Vec::new(),
+        };
         let mut liens = Vec::new();
         self.exiger("(")?;
         while !self.passer(")") {
@@ -504,13 +577,21 @@ impl Lecteur<'_> {
         let attendus = match modele.lien {
             Lien::Aucun => vec![],
             Lien::Geste => vec![format!("gestes.obtenir({nom})")],
-            Lien::Valeur(d) if modele.genre == "Progression" => vec![format!("valeurs.obtenir({nom}, {d})")],
-            Lien::Valeur(d) => vec![format!("valeurs.obtenir({nom}, {d})"), format!("gestes.obtenir({nom})")],
+            Lien::Valeur(d) if modele.genre == "Progression" => {
+                vec![format!("valeurs.obtenir({nom}, {d})")]
+            }
+            Lien::Valeur(d) => vec![
+                format!("valeurs.obtenir({nom}, {d})"),
+                format!("gestes.obtenir({nom})"),
+            ],
         };
         if liens != attendus {
             self.place = depart;
             self.avancer();
-            return Err(self.refus(format!("les liens de {} avec le programme ont été changés à la main", p.modele.genre)));
+            return Err(self.refus(format!(
+                "les liens de {} avec le programme ont été changés à la main",
+                p.modele.genre
+            )));
         }
         Ok(p)
     }
@@ -531,7 +612,10 @@ impl Lecteur<'_> {
         self.place = depart;
         if modele(&mot).is_some() {
             if !p.modele.cadre {
-                return Err(self.refus(format!("{} ne contient pas d'autre élément", p.modele.genre)));
+                return Err(self.refus(format!(
+                    "{} ne contient pas d'autre élément",
+                    p.modele.genre
+                )));
             }
             p.enfants.push(self.piece()?);
             return Ok(());
@@ -547,7 +631,10 @@ impl Lecteur<'_> {
             p.options.insert(0, ("écrit".into(), valeur));
             return Ok(());
         }
-        Err(self.refus(format!("« {} » n'est pas un élément du dessin", valeur.lines().next().unwrap_or(""))))
+        Err(self.refus(format!(
+            "« {} » n'est pas un élément du dessin",
+            valeur.lines().next().unwrap_or("")
+        )))
     }
 }
 
@@ -564,9 +651,15 @@ mod tests {
         for (i, m) in MODELES.iter().enumerate() {
             assert!(d.racine.inserer(&[i], Piece::creer(m.genre).unwrap()));
         }
-        d.racine.sous_mut(&[5]).unwrap().regler_texte("écrit", "Dis \"oui\"\\\n");
+        d.racine
+            .sous_mut(&[5])
+            .unwrap()
+            .regler_texte("écrit", "Dis \"oui\"\\\n");
         let neuf = d.poser(&source);
-        assert!(neuf.ends_with("\n# À moi\nx = \"Colonne\"  # reste\n"), "{neuf}");
+        assert!(
+            neuf.ends_with("\n# À moi\nx = \"Colonne\"  # reste\n"),
+            "{neuf}"
+        );
         assert!(neuf.contains("depuis écran importer Bouton, Carte, Case, Champ, Colonne, Curseur, Défilant, Grille, Ligne, Progression, Ressort, Séparateur, Texte, Titre, lancer\n"), "{neuf}");
         let relu = Dessin::lire(&neuf).unwrap();
         assert!(relu.racine == d.racine);
@@ -581,20 +674,34 @@ mod tests {
         d.racine.inserer(&[1], Piece::creer("Ressort").unwrap());
         let neuf = d.poser(source);
         assert!(neuf.starts_with("depuis écran importer Colonne, Ressort, Texte\n"));
-        assert!(neuf.contains("Texte(\"a\", fond=choisir(1, [2, 3])),"), "{neuf}");
+        assert!(
+            neuf.contains("Texte(\"a\", fond=choisir(1, [2, 3])),"),
+            "{neuf}"
+        );
         assert!(neuf.contains("intérieur=(8, 12),"));
         let refuse = |vue: &str| {
             let source = format!("fonction vue(valeurs, gestes):\n    renvoyer {vue}\n");
             Dessin::lire(&source).err().unwrap()
         };
-        assert_eq!(refuse("Colonne(\n        Texte(\"a\"),  # note\n    )").ligne, Some(2));
+        assert_eq!(
+            refuse("Colonne(\n        Texte(\"a\"),  # note\n    )").ligne,
+            Some(2)
+        );
         assert!(refuse("Colonne(*lignes)").raison.contains("*lignes"));
         assert!(refuse("Colonne(Tableau([]))").raison.contains("Tableau"));
         assert!(refuse("Texte(\"a\")").raison.contains("cadre"));
-        assert!(refuse("Colonne(Bouton(\"a\", gestes.obtenir(\"b\")))").raison.contains("liens"));
-        assert!(refuse("Colonne(").raison.contains("inconnu") || refuse("Colonne(").raison.contains("terminée"));
+        assert!(refuse("Colonne(Bouton(\"a\", gestes.obtenir(\"b\")))")
+            .raison
+            .contains("liens"));
+        assert!(
+            refuse("Colonne(").raison.contains("inconnu")
+                || refuse("Colonne(").raison.contains("terminée")
+        );
         assert!(Dessin::lire("x = 1\n").is_err());
-        assert!(Dessin::lire("fonction vue(valeurs, gestes):\n    x = 1\n    renvoyer Colonne()\n").is_err());
+        assert!(Dessin::lire(
+            "fonction vue(valeurs, gestes):\n    x = 1\n    renvoyer Colonne()\n"
+        )
+        .is_err());
     }
 
     #[test]
@@ -604,7 +711,10 @@ mod tests {
             r.inserer(&[r.enfants.len()], Piece::creer(g).unwrap());
         }
         let noms = |r: &Piece| -> Vec<String> {
-            r.parcourir().iter().map(|(c, p)| format!("{}{}", c.len(), p.modele.genre)).collect()
+            r.parcourir()
+                .iter()
+                .map(|(c, p)| format!("{}{}", c.len(), p.modele.genre))
+                .collect()
         };
         let vers = r.arrivee(&[1], Place::Dans).unwrap();
         assert_eq!(r.deplacer(&[0], &vers), Some(vec![0, 0]));

@@ -87,7 +87,11 @@ pub enum Cmd {
 
 pub const COMMANDES: [(Cmd, &str, &str); 47] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
-    (Cmd::NouveauDessin, "Nouveau dessin d'interface", "ctrl+maj+n"),
+    (
+        Cmd::NouveauDessin,
+        "Nouveau dessin d'interface",
+        "ctrl+maj+n",
+    ),
     (Cmd::NouveauDossier, "Nouveau dossier", ""),
     (Cmd::NouveauProjet, "Nouveau projet", ""),
     (Cmd::OuvrirFichier, "Ouvrir un fichier du projet", "ctrl+p"),
@@ -104,7 +108,11 @@ pub const COMMANDES: [(Cmd, &str, &str); 47] = [
     (Cmd::Suivant, "Résultat suivant", "f3"),
     (Cmd::Precedent, "Résultat précédent", "maj+f3"),
     (Cmd::AllerLigne, "Aller à une ligne", "ctrl+g"),
-    (Cmd::Commenter, "Mettre en commentaire, ou l'enlever", "ctrl+k"),
+    (
+        Cmd::Commenter,
+        "Mettre en commentaire, ou l'enlever",
+        "ctrl+k",
+    ),
     (Cmd::Dupliquer, "Dupliquer la ligne ou l'élément", "ctrl+d"),
     (Cmd::Formater, "Mettre en page le fichier", "ctrl+maj+i"),
     (Cmd::Completer, "Proposer une suite", "ctrl+espace"),
@@ -124,7 +132,11 @@ pub const COMMANDES: [(Cmd, &str, &str); 47] = [
     (Cmd::Tester, "Lancer les essais du projet", "f7"),
     (Cmd::Verifier, "Vérifier tout le projet", "maj+f7"),
     (Cmd::ModeSuivant, "Passer du code au dessin", "f4"),
-    (Cmd::Cote, "Montrer ou cacher le panneau de gauche", "ctrl+b"),
+    (
+        Cmd::Cote,
+        "Montrer ou cacher le panneau de gauche",
+        "ctrl+b",
+    ),
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
@@ -218,10 +230,22 @@ pub enum Saisie {
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Dialogue {
-    Saisie { quoi: Saisie, texte: String, erreur: String },
+    Saisie {
+        quoi: Saisie,
+        texte: String,
+        erreur: String,
+    },
     /// Une commande, ou un fichier du projet, choisi en tapant.
-    Choix { fichiers: Option<Vec<PathBuf>>, texte: String, rang: usize },
-    Dossier { ici: PathBuf, texte: String, erreur: String },
+    Choix {
+        fichiers: Option<Vec<PathBuf>>,
+        texte: String,
+        rang: usize,
+    },
+    Dossier {
+        ici: PathBuf,
+        texte: String,
+        erreur: String,
+    },
     Supprimer(PathBuf),
     /// Fermer cet onglet perdrait ses changements.
     Fermer(usize),
@@ -276,7 +300,8 @@ impl Onglet {
 
 /// Windows ne distingue pas les majuscules d'un chemin.
 fn meme(a: &Path, b: &Path) -> bool {
-    a == b || cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    a == b
+        || cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
 }
 
 pub fn nom_de(chemin: &Path) -> String {
@@ -442,12 +467,19 @@ impl Ide {
     }
 
     pub fn travaille(&self) -> bool {
-        self.seance.is_some() || self.commande.is_some() || self.projet.flux.is_some() || self.langage.attend()
+        self.seance.is_some()
+            || self.commande.is_some()
+            || self.projet.flux.is_some()
+            || self.langage.attend()
     }
 
     pub fn titre(&self) -> String {
         match self.onglet() {
-            Some(o) => format!("{}{} – Feron IDE", if o.modifie() { "● " } else { "" }, o.nom()),
+            Some(o) => format!(
+                "{}{} – Feron IDE",
+                if o.modifie() { "● " } else { "" },
+                o.nom()
+            ),
             None => format!("{} – Feron IDE", nom_de(&self.dossier)),
         }
     }
@@ -478,7 +510,8 @@ impl Ide {
         };
         self.numero += 1;
         let cle = format!("doc{}", self.numero);
-        m.documents.insert(cle.clone(), Document::nouveau(&lu.texte));
+        m.documents
+            .insert(cle.clone(), Document::nouveau(&lu.texte));
         let feron = est_un_programme(&chemin);
         let dessine = lu.texte.starts_with("# Dessiné avec");
         self.onglets.push(Onglet {
@@ -494,7 +527,11 @@ impl Ide {
             fautes: Vec::new(),
             version: 0,
             a_dire: feron,
-            mode: if feron && dessine { Mode::Dessin } else { Mode::Code },
+            mode: if feron && dessine {
+                Mode::Dessin
+            } else {
+                Mode::Code
+            },
             choisi: Vec::new(),
             frappe: None,
             chemin,
@@ -527,7 +564,8 @@ impl Ide {
         if o.mode == Mode::Dessin {
             o.mode = Mode::Deux;
         }
-        self.apres.push(Apres::Aller(o.cle.clone(), place, longueur));
+        self.apres
+            .push(Apres::Aller(o.cle.clone(), place, longueur));
     }
 
     fn fermer(&mut self, m: &mut Moteur, i: usize) {
@@ -583,7 +621,9 @@ impl Ide {
     }
 
     fn enregistrer_tout(&mut self) -> bool {
-        let modifies: Vec<usize> = (0..self.onglets.len()).filter(|i| self.onglets[*i].modifie()).collect();
+        let modifies: Vec<usize> = (0..self.onglets.len())
+            .filter(|i| self.onglets[*i].modifie())
+            .collect();
         modifies.into_iter().all(|i| self.enregistrer(i))
     }
 
@@ -608,7 +648,9 @@ impl Ide {
             self.relire_le_dessin(i);
         }
         if let Some(c) = &mut self.cherche {
-            c.nombre = Document::nouveau(&self.onglets[i].texte).places(&c.mot).len();
+            c.nombre = Document::nouveau(&self.onglets[i].texte)
+                .places(&c.mot)
+                .len();
         }
     }
 
@@ -627,7 +669,9 @@ impl Ide {
 
     /// Traite ce que la fenêtre transmet.
     pub fn recevoir(&mut self, m: &mut Moteur, s: Sortie) {
-        let message = s.noeud.and_then(|i| self.messages.get(i).cloned().flatten());
+        let message = s
+            .noeud
+            .and_then(|i| self.messages.get(i).cloned().flatten());
         match (s.action, message) {
             (Action::Fermer, _) => self.demander_a_quitter(),
             (Action::Raccourci(nom), _) => self.raccourci(m, &nom),
@@ -638,7 +682,9 @@ impl Ide {
     }
 
     fn relever_le_curseur(&mut self, m: &Moteur) {
-        let Some(o) = self.onglets.get(self.actif) else { return };
+        let Some(o) = self.onglets.get(self.actif) else {
+            return;
+        };
         if let Some(d) = m.documents.get(&o.cle) {
             self.place = d.curseur;
         }
@@ -756,7 +802,10 @@ impl Ide {
                 self.projet.trouves.clear();
                 self.projet.flux = match self.projet.mot.chars().count() {
                     0 | 1 => None,
-                    _ => Some(fichiers::chercher(self.dossier.clone(), self.projet.mot.clone())),
+                    _ => Some(fichiers::chercher(
+                        self.dossier.clone(),
+                        self.projet.mot.clone(),
+                    )),
                 };
             }
             (Msg::Clavier, Action::Changement) => self.clavier = ecrit,
@@ -874,9 +923,19 @@ impl Ide {
             Cmd::NouveauProjet => self.demander(Saisie::Projet(self.dossier.clone()), ""),
             Cmd::OuvrirFichier => {
                 let fichiers = fichiers::tous(&self.dossier, 20_000);
-                self.dialogue = Some(Dialogue::Choix { fichiers: Some(fichiers), texte: String::new(), rang: 0 });
+                self.dialogue = Some(Dialogue::Choix {
+                    fichiers: Some(fichiers),
+                    texte: String::new(),
+                    rang: 0,
+                });
             }
-            Cmd::Palette => self.dialogue = Some(Dialogue::Choix { fichiers: None, texte: String::new(), rang: 0 }),
+            Cmd::Palette => {
+                self.dialogue = Some(Dialogue::Choix {
+                    fichiers: None,
+                    texte: String::new(),
+                    rang: 0,
+                })
+            }
             Cmd::OuvrirDossier => self.dialogue = Some(dialogue_de_dossier(self.dossier.clone())),
             Cmd::Raccourcis => self.dialogue = Some(Dialogue::Raccourcis),
             Cmd::Enregistrer => drop(self.enregistrer(self.actif)),
@@ -884,7 +943,11 @@ impl Ide {
             Cmd::FermerOnglet => self.demander_a_fermer(m, self.actif),
             Cmd::OngletSuivant | Cmd::OngletPrecedent if !self.onglets.is_empty() => {
                 let n = self.onglets.len();
-                let pas = if commande == Cmd::OngletSuivant { 1 } else { n - 1 };
+                let pas = if commande == Cmd::OngletSuivant {
+                    1
+                } else {
+                    n - 1
+                };
                 self.montrer_onglet((self.actif + pas) % n);
             }
             Cmd::Annuler => self.ecrire(m, self.actif, |d| {
@@ -908,7 +971,9 @@ impl Ide {
                     self.ecrire(m, self.actif, Document::commenter);
                 }
             }
-            Cmd::Dupliquer if self.code_visible() => self.ecrire(m, self.actif, Document::dupliquer),
+            Cmd::Dupliquer if self.code_visible() => {
+                self.ecrire(m, self.actif, Document::dupliquer)
+            }
             Cmd::Dupliquer => self.dupliquer_piece(m),
             Cmd::Formater | Cmd::Completer | Cmd::Aide | Cmd::Definition | Cmd::References => {
                 self.interroger(commande);
@@ -1020,7 +1085,9 @@ impl Ide {
         if let Some(mot) = mot {
             c.mot = mot;
         }
-        c.nombre = Document::nouveau(&self.onglets[self.actif].texte).places(&c.mot).len();
+        c.nombre = Document::nouveau(&self.onglets[self.actif].texte)
+            .places(&c.mot)
+            .len();
         self.apres.push(Apres::Champ("mot"));
     }
 
@@ -1067,7 +1134,11 @@ impl Ide {
 
     fn erreur_suivante(&mut self, m: &mut Moteur) {
         let Some(o) = self.onglet() else { return };
-        let suivante = o.fautes.iter().find(|f| f.place > self.place).or(o.fautes.first());
+        let suivante = o
+            .fautes
+            .iter()
+            .find(|f| f.place > self.place)
+            .or(o.fautes.first());
         match suivante.cloned() {
             Some(f) => {
                 let chemin = o.chemin.clone();
@@ -1083,13 +1154,21 @@ impl Ide {
     fn dossier_vise(&self) -> PathBuf {
         match &self.visee {
             Some(c) if c.is_dir() => c.clone(),
-            Some(c) => c.parent().filter(|p| p.starts_with(&self.dossier)).unwrap_or(&self.dossier).into(),
+            Some(c) => c
+                .parent()
+                .filter(|p| p.starts_with(&self.dossier))
+                .unwrap_or(&self.dossier)
+                .into(),
             None => self.dossier.clone(),
         }
     }
 
     fn demander(&mut self, quoi: Saisie, texte: impl Into<String>) {
-        self.dialogue = Some(Dialogue::Saisie { quoi, texte: texte.into(), erreur: String::new() });
+        self.dialogue = Some(Dialogue::Saisie {
+            quoi,
+            texte: texte.into(),
+            erreur: String::new(),
+        });
     }
 
     fn demander_a_fermer(&mut self, m: &mut Moteur, i: usize) {
@@ -1120,7 +1199,10 @@ impl Ide {
 
     /// Ce que montre la palette : le texte, puis son raccourci ou son dossier.
     pub fn choix(&self) -> Vec<(String, String, usize)> {
-        let Some(Dialogue::Choix { fichiers, texte, .. }) = &self.dialogue else {
+        let Some(Dialogue::Choix {
+            fichiers, texte, ..
+        }) = &self.dialogue
+        else {
             return Vec::new();
         };
         let mots: Vec<String> = texte.split_whitespace().map(plat).collect();
@@ -1136,12 +1218,19 @@ impl Ide {
                 .filter(|l| convient(&l.0))
                 .collect(),
             Some(f) => {
-                let court = |c: &Path| c.strip_prefix(&self.dossier).unwrap_or(c).display().to_string();
+                let court = |c: &Path| {
+                    c.strip_prefix(&self.dossier)
+                        .unwrap_or(c)
+                        .display()
+                        .to_string()
+                };
                 let noms = f.iter().enumerate().map(|(i, c)| (nom_de(c), court(c), i));
                 let mut tous: Vec<_> = noms.filter(|l| convient(&l.1)).collect();
                 // Un nom qui commence par ce qui est écrit passe devant.
                 tous.sort_by_cached_key(|l| {
-                    let debut = mots.first().is_some_and(|m| plat(&l.0).starts_with(m.as_str()));
+                    let debut = mots
+                        .first()
+                        .is_some_and(|m| plat(&l.0).starts_with(m.as_str()));
                     (!debut, l.1.len())
                 });
                 tous
@@ -1154,7 +1243,9 @@ impl Ide {
         let choix = self.choix();
         match self.dialogue.take() {
             Some(Dialogue::Choix { fichiers, rang, .. }) => {
-                let Some((_, _, i)) = choix.get(rang) else { return };
+                let Some((_, _, i)) = choix.get(rang) else {
+                    return;
+                };
                 match fichiers {
                     Some(f) => drop(self.ouvrir(m, &f[*i])),
                     None => self.faire(m, COMMANDES[*i].0),
@@ -1162,7 +1253,11 @@ impl Ide {
             }
             Some(Dialogue::Saisie { quoi, texte, .. }) => {
                 if let Err(erreur) = self.saisir(m, &quoi, texte.trim()) {
-                    self.dialogue = Some(Dialogue::Saisie { quoi, texte, erreur });
+                    self.dialogue = Some(Dialogue::Saisie {
+                        quoi,
+                        texte,
+                        erreur,
+                    });
                 }
             }
             Some(Dialogue::Dossier { ici, texte, .. }) => {
@@ -1186,7 +1281,8 @@ impl Ide {
                 }
             }
             Some(Dialogue::Quitter) => {
-                if self.enregistrer_tout() {
+                let tout_est_garde = self.enregistrer_tout();
+                if tout_est_garde {
                     self.quitter();
                 }
             }
@@ -1206,7 +1302,11 @@ impl Ide {
     fn supprimer(&mut self, m: &mut Moteur, chemin: &Path) {
         match windows::corbeille(chemin) {
             Ok(()) => {
-                while let Some(i) = self.onglets.iter().position(|o| o.chemin.starts_with(chemin)) {
+                while let Some(i) = self
+                    .onglets
+                    .iter()
+                    .position(|o| o.chemin.starts_with(chemin))
+                {
                     self.fermer(m, i);
                 }
                 self.visee = None;
@@ -1226,7 +1326,11 @@ impl Ide {
                     nom.push_str(".fe");
                 }
                 let chemin = parent.join(nom);
-                let depart = if *dessin { dessin::modele_de_fichier() } else { String::new() };
+                let depart = if *dessin {
+                    dessin::modele_de_fichier()
+                } else {
+                    String::new()
+                };
                 creer(&chemin, |c| {
                     use std::io::Write;
                     std::fs::File::create_new(c)?.write_all(depart.as_bytes())
@@ -1263,14 +1367,16 @@ impl Ide {
                 if neuf.exists() && !meme {
                     return Err(format!("« {texte} » existe déjà"));
                 }
-                std::fs::rename(ancien, &neuf).map_err(|e| format!("impossible de renommer ({e})"))?;
+                std::fs::rename(ancien, &neuf)
+                    .map_err(|e| format!("impossible de renommer ({e})"))?;
                 self.suivre_le_nom(ancien, &neuf);
             }
             Saisie::Ligne => {
                 let ligne = texte.parse::<usize>().ok().filter(|l| *l > 0);
                 let ligne = ligne.ok_or("écrivez un numéro de ligne")?;
                 if let Some(o) = self.onglet() {
-                    self.apres.push(Apres::Aller(o.cle.clone(), (ligne - 1, 0), 0));
+                    self.apres
+                        .push(Apres::Aller(o.cle.clone(), (ligne - 1, 0), 0));
                 }
             }
             Saisie::Symbole(_) => self.demander_le_renommage(texte),
@@ -1280,10 +1386,14 @@ impl Ide {
 
     /// Les onglets et les points d'arrêt suivent un fichier renommé.
     fn suivre_le_nom(&mut self, ancien: &Path, neuf: &Path) {
-        let suivre = |c: &Path| c.strip_prefix(ancien).ok().map(|reste| match reste.as_os_str().is_empty() {
-            true => neuf.to_path_buf(),
-            false => neuf.join(reste),
-        });
+        let suivre = |c: &Path| {
+            c.strip_prefix(ancien)
+                .ok()
+                .map(|reste| match reste.as_os_str().is_empty() {
+                    true => neuf.to_path_buf(),
+                    false => neuf.join(reste),
+                })
+        };
         for o in &mut self.onglets {
             if let Some(c) = suivre(&o.chemin) {
                 if o.feron {
@@ -1299,15 +1409,23 @@ impl Ide {
             }
         }
         let points = std::mem::take(&mut self.points);
-        self.points = points.into_iter().map(|(c, p)| (suivre(&c).unwrap_or(c), p)).collect();
+        self.points = points
+            .into_iter()
+            .map(|(c, p)| (suivre(&c).unwrap_or(c), p))
+            .collect();
         let deplies = std::mem::take(&mut self.deplies);
-        self.deplies = deplies.into_iter().map(|c| suivre(&c).unwrap_or(c)).collect();
+        self.deplies = deplies
+            .into_iter()
+            .map(|c| suivre(&c).unwrap_or(c))
+            .collect();
         self.visee = Some(neuf.into());
         self.relire_le_dossier();
     }
 
     fn recharger(&mut self, m: &mut Moteur, i: usize) {
-        let Some(o) = self.onglets.get_mut(i) else { return };
+        let Some(o) = self.onglets.get_mut(i) else {
+            return;
+        };
         match fichiers::lire(&o.chemin) {
             Ok(lu) => {
                 (o.crlf, o.bom, o.date, o.conflit) = (lu.crlf, lu.bom, lu.date, false);
@@ -1321,7 +1439,11 @@ impl Ide {
     // ---------------------------------------------------------------- Dessin
 
     /// Change le dessin, puis récrit la vue dans le programme.
-    fn dessiner(&mut self, m: &mut Moteur, geste: impl FnOnce(&mut Piece, &Chemin) -> Option<Chemin>) {
+    fn dessiner(
+        &mut self,
+        m: &mut Moteur,
+        geste: impl FnOnce(&mut Piece, &Chemin) -> Option<Chemin>,
+    ) {
         let i = self.actif;
         let Some(o) = self.onglets.get(i) else { return };
         let Ok(d) = &o.dessin else { return };
@@ -1342,7 +1464,11 @@ impl Ide {
     fn ajouter_piece(&mut self, m: &mut Moteur, genre: &str) {
         self.dessiner(m, |racine, choisi| {
             let cadre = racine.sous(choisi)?.modele.cadre;
-            let place = if cadre { ecran::depot::Place::Dans } else { ecran::depot::Place::Apres };
+            let place = if cadre {
+                ecran::depot::Place::Dans
+            } else {
+                ecran::depot::Place::Apres
+            };
             let vers = racine.arrivee(choisi, place)?;
             racine.inserer(&vers, Piece::creer(genre)?).then_some(vers)
         });
@@ -1356,7 +1482,11 @@ impl Ide {
             if let Some(genre) = quoi.strip_prefix("nouveau ") {
                 return racine.inserer(&vers, Piece::creer(genre)?).then_some(vers);
             }
-            let de: Option<Chemin> = quoi.strip_prefix("pièce ")?.split('/').map(|n| n.parse().ok()).collect();
+            let de: Option<Chemin> = quoi
+                .strip_prefix("pièce ")?
+                .split('/')
+                .map(|n| n.parse().ok())
+                .collect();
             racine.deplacer(&de?, &vers)
         });
     }
@@ -1380,7 +1510,11 @@ impl Ide {
         self.dessiner(m, |racine, choisi| {
             let mut vers = choisi.clone();
             let rang = vers.last_mut()?;
-            *rang = if haut { rang.checked_sub(1)? } else { *rang + 2 };
+            *rang = if haut {
+                rang.checked_sub(1)?
+            } else {
+                *rang + 2
+            };
             racine.deplacer(choisi, &vers)
         });
     }
@@ -1407,7 +1541,13 @@ impl Ide {
             vue::Nature::Nombre(min, max) => match ecrit.trim().replace(',', ".") {
                 t if t.is_empty() => None,
                 t => match t.parse::<f32>() {
-                    Ok(n) if (min..=max).contains(&n) && !t.ends_with('.') && !t.starts_with(['.', '+']) => Some(t),
+                    Ok(n)
+                        if (min..=max).contains(&n)
+                            && !t.ends_with('.')
+                            && !t.starts_with(['.', '+']) =>
+                    {
+                        Some(t)
+                    }
                     // Pas encore un nombre : le programme garde l'ancien.
                     _ => return,
                 },
@@ -1494,7 +1634,11 @@ impl Ide {
         if !self.enregistrer_tout() {
             return;
         }
-        self.preparer_la_sortie(&format!("{}{}", if deboguer { "débogage de " } else { "" }, nom_de(&programme)));
+        self.preparer_la_sortie(&format!(
+            "{}{}",
+            if deboguer { "débogage de " } else { "" },
+            nom_de(&programme)
+        ));
         match Seance::ouvrir(&self.feron, &programme, deboguer) {
             Ok(s) => self.seance = Some(s),
             Err(e) => self.noter(&format!("Impossible de lancer Feron ({e})\n")),
@@ -1527,7 +1671,9 @@ impl Ide {
     }
 
     fn changer_point(&mut self, ligne: usize) {
-        let Some(o) = self.onglet().filter(|o| o.feron) else { return };
+        let Some(o) = self.onglet().filter(|o| o.feron) else {
+            return;
+        };
         let chemin = o.chemin.clone();
         let points = self.points.entry(chemin.clone()).or_default();
         if !points.remove(&ligne) {
@@ -1547,21 +1693,34 @@ impl Ide {
     fn voir_cadre(&mut self, m: &mut Moteur, i: usize) {
         let Some(s) = &mut self.seance else { return };
         s.choisir_cadre(i);
-        if let Some((chemin, ligne)) = s.cadre_choisi().and_then(|c| Some((c.chemin.clone()?, c.ligne))) {
+        if let Some((chemin, ligne)) = s
+            .cadre_choisi()
+            .and_then(|c| Some((c.chemin.clone()?, c.ligne)))
+        {
             self.aller(m, &chemin, (ligne, 0), 0);
         }
     }
 
     /// Une erreur montrée dans la sortie mène à sa ligne.
     fn suivre_la_sortie(&mut self, m: &mut Moteur) {
-        let Some(d) = m.documents.get("sortie") else { return };
+        let Some(d) = m.documents.get("sortie") else {
+            return;
+        };
         let (a, b) = d.choix();
         if a != b {
             return;
         }
-        let Some((nom, place)) = lire_un_lien(&d.ligne(a.0)) else { return };
-        let voisin = self.onglet().and_then(|o| o.chemin.parent()).map(|p| p.join(&nom));
-        let chemin = [Some(self.dossier.join(&nom)), voisin].into_iter().flatten().find(|c| c.is_file());
+        let Some((nom, place)) = lire_un_lien(&d.ligne(a.0)) else {
+            return;
+        };
+        let voisin = self
+            .onglet()
+            .and_then(|o| o.chemin.parent())
+            .map(|p| p.join(&nom));
+        let chemin = [Some(self.dossier.join(&nom)), voisin]
+            .into_iter()
+            .flatten()
+            .find(|c| c.is_file());
         if let Some(c) = chemin {
             self.aller(m, &c, place, 0);
         }
@@ -1627,7 +1786,9 @@ impl Ide {
             if o.conflit || date == o.date || date.is_none() {
                 continue;
             }
-            let Ok(lu) = fichiers::lire(&o.chemin) else { continue };
+            let Ok(lu) = fichiers::lire(&o.chemin) else {
+                continue;
+            };
             change = true;
             if lu.texte == o.enregistre {
                 o.date = date;
@@ -1670,7 +1831,11 @@ impl Ide {
             format!("theme={}", THEMES[self.theme].nom),
             format!("taille={}", self.taille),
         ];
-        lignes.extend(self.onglets.iter().map(|o| format!("fichier={}", o.chemin.display())));
+        lignes.extend(
+            self.onglets
+                .iter()
+                .map(|o| format!("fichier={}", o.chemin.display())),
+        );
         if let Some(o) = self.onglet() {
             lignes.push(format!("actif={}", o.chemin.display()));
         }
@@ -1683,7 +1848,8 @@ impl Ide {
 
     /// Retrouve les réglages, et les onglets si le dossier est le même.
     fn retrouver(&mut self, m: &mut Moteur, souvenir: &str) {
-        let lignes: Vec<(&str, &str)> = souvenir.lines().filter_map(|l| l.split_once('=')).collect();
+        let lignes: Vec<(&str, &str)> =
+            souvenir.lines().filter_map(|l| l.split_once('=')).collect();
         let lire = |nom: &str| lignes.iter().find(|(n, _)| *n == nom).map(|(_, v)| *v);
         if let Some(t) = lire("theme").and_then(|n| THEMES.iter().position(|t| t.nom == n)) {
             self.theme = t;
@@ -1710,12 +1876,18 @@ impl Ide {
         let Some(o) = self.onglets.get(self.actif).filter(|o| o.feron) else {
             return;
         };
-        let Some(d) = m.documents.get(&o.cle) else { return };
+        let Some(d) = m.documents.get(&o.cle) else {
+            return;
+        };
         let (l, c) = d.curseur;
         let avant: Vec<char> = d.ligne(l).chars().take(c).collect();
         let nom = |c: &char| c.is_alphanumeric() || *c == '_';
         let debut = c - avant.iter().rev().take_while(|c| nom(c)).count();
-        let point = debut > 0 && avant[debut - 1] == '.' && avant.get(debut.wrapping_sub(2)).is_some_and(|c| nom(c) || matches!(c, ')' | ']' | '"'));
+        let point = debut > 0
+            && avant[debut - 1] == '.'
+            && avant
+                .get(debut.wrapping_sub(2))
+                .is_some_and(|c| nom(c) || matches!(c, ')' | ']' | '"'));
         let ecrit = matches!(d.encre(), Some(Encre::Texte | Encre::Commentaire));
         let commence = avant.get(debut).is_some_and(|c| !c.is_ascii_digit());
         if ecrit || !(commence || point && debut == c) {
@@ -1738,7 +1910,9 @@ impl Ide {
     }
 
     fn accepter(&mut self, m: &mut Moteur, rang: usize) {
-        let Some(c) = self.completion.take() else { return };
+        let Some(c) = self.completion.take() else {
+            return;
+        };
         let Some(p) = c.choix.get(rang) else { return };
         let debut = c.debut;
         let mot = p.mot.clone();
@@ -1759,10 +1933,13 @@ impl Completion {
             .iter()
             .filter_map(|p| {
                 let nom = plat(&p.mot);
-                nom.contains(&cherche).then(|| (!p.mot.starts_with(mot), !nom.starts_with(&cherche), p))
+                nom.contains(&cherche)
+                    .then(|| (!p.mot.starts_with(mot), !nom.starts_with(&cherche), p))
             })
             .collect();
-        choix.sort_by(|a, b| (a.1, a.0, a.2.mot.len(), &a.2.mot).cmp(&(b.1, b.0, b.2.mot.len(), &b.2.mot)));
+        choix.sort_by(|a, b| {
+            (a.1, a.0, a.2.mot.len(), &a.2.mot).cmp(&(b.1, b.0, b.2.mot.len(), &b.2.mot))
+        });
         // Le mot est complet : Entrée doit passer à la ligne.
         let complet = choix.first().is_some_and(|c| c.2.mot == mot);
         self.choix = match complet {
@@ -1793,7 +1970,9 @@ pub fn plat(t: &str) -> String {
 pub fn en_touches(raccourci: &str) -> String {
     let mots = raccourci.split('+').map(|m| {
         let mut lettres = m.chars();
-        lettres.next().map_or(String::new(), |c| c.to_uppercase().chain(lettres).collect())
+        lettres
+            .next()
+            .map_or(String::new(), |c| c.to_uppercase().chain(lettres).collect())
     });
     mots.collect::<Vec<_>>().join("+")
 }
@@ -1806,7 +1985,11 @@ fn creer(chemin: &Path, faire: impl FnOnce(&Path) -> std::io::Result<()>) -> Res
 }
 
 fn dialogue_de_dossier(ici: PathBuf) -> Dialogue {
-    Dialogue::Dossier { texte: ici.display().to_string(), ici, erreur: String::new() }
+    Dialogue::Dossier {
+        texte: ici.display().to_string(),
+        ici,
+        erreur: String::new(),
+    }
 }
 
 /// Fichier et place d'une ligne comme « --> essai.fe, ligne 3, colonne 5 ».
@@ -1831,7 +2014,13 @@ fn suivre_les_points(points: &mut BTreeSet<usize>, avant: &str, apres: &str) {
     }
     let debut = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let reste = a.len().min(b.len()) - debut;
-    let fin = a.iter().rev().zip(b.iter().rev()).take(reste).take_while(|(x, y)| x == y).count();
+    let fin = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take(reste)
+        .take_while(|(x, y)| x == y)
+        .count();
     *points = points
         .iter()
         .filter_map(|p| match *p {
@@ -1845,15 +2034,25 @@ fn suivre_les_points(points: &mut BTreeSet<usize>, avant: &str, apres: &str) {
 }
 
 fn souvenir() -> Option<PathBuf> {
-    Some(PathBuf::from(std::env::var_os("APPDATA")?).join("Feron").join("ide.txt"))
+    Some(
+        PathBuf::from(std::env::var_os("APPDATA")?)
+            .join("Feron")
+            .join("ide.txt"),
+    )
 }
 
 /// Ouvre l'IDE sur un dossier, un fichier, ou le dernier projet.
 pub fn commander(vise: Option<&str>) -> Result<(), String> {
     let feron = std::env::current_exe().map_err(|e| format!("Feron est introuvable ({e})"))?;
     let memoire = souvenir();
-    let retenu = memoire.as_ref().and_then(|c| std::fs::read_to_string(c).ok()).unwrap_or_default();
-    let dernier = retenu.lines().find_map(|l| l.strip_prefix("dossier=")).map(PathBuf::from);
+    let retenu = memoire
+        .as_ref()
+        .and_then(|c| std::fs::read_to_string(c).ok())
+        .unwrap_or_default();
+    let dernier = retenu
+        .lines()
+        .find_map(|l| l.strip_prefix("dossier="))
+        .map(PathBuf::from);
     let ici = std::env::current_dir().map_err(|e| e.to_string())?;
     let vise = vise.map(|v| ici.join(v));
     if let Some(v) = vise.as_ref().filter(|v| !v.exists()) {
@@ -1866,6 +2065,11 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
     };
     let mut ide = Ide::nouveau(feron, dossier, memoire);
     let h = windows::ouvrir("Feron IDE", 1280.0, 800.0, THEMES[0].clone())?;
+    windows::changer_icone(
+        h,
+        include_bytes!("icone-32.png"),
+        include_bytes!("icone-64.png"),
+    );
     windows::avec(h, |m| {
         m.f12_libre = true;
         ide.retrouver(m, &retenu);

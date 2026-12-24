@@ -64,11 +64,20 @@ impl Seance {
             termine: false,
         };
         // Le lancement attend la réponse : « au_debut » se règle d'ici là.
-        s.demander("initialize", vec![("adapterID", texte("feron"))], Some(Demande::Lancer));
+        s.demander(
+            "initialize",
+            vec![("adapterID", texte("feron"))],
+            Some(Demande::Lancer),
+        );
         Ok(s)
     }
 
-    fn demander(&mut self, commande: &str, arguments: Vec<(&'static str, J)>, suite: Option<Demande>) {
+    fn demander(
+        &mut self,
+        commande: &str,
+        arguments: Vec<(&'static str, J)>,
+        suite: Option<Demande>,
+    ) {
         let seq = self.service.numero();
         self.service.envoyer(&J::Objet(vec![
             ("seq", J::Nombre(seq)),
@@ -91,11 +100,16 @@ impl Seance {
     }
 
     pub fn placer(&mut self, chemin: &Path, points: &BTreeSet<usize>) {
-        let points = points.iter().map(|l| J::Objet(vec![("line", J::Nombre(l + 1))]));
+        let points = points
+            .iter()
+            .map(|l| J::Objet(vec![("line", J::Nombre(l + 1))]));
         let source = J::Objet(vec![("path", texte(chemin.to_string_lossy()))]);
         self.demander(
             "setBreakpoints",
-            vec![("source", source), ("breakpoints", J::Liste(points.collect()))],
+            vec![
+                ("source", source),
+                ("breakpoints", J::Liste(points.collect())),
+            ],
             None,
         );
     }
@@ -113,7 +127,8 @@ impl Seance {
         self.raison.clear();
         self.choisi = 0;
         // Les numéros d'un arrêt ne valent plus au suivant.
-        self.demandes.retain(|_, d| matches!(d, Demande::Calcul | Demande::Lancer));
+        self.demandes
+            .retain(|_, d| matches!(d, Demande::Calcul | Demande::Lancer));
     }
 
     pub fn pause(&mut self) {
@@ -189,7 +204,9 @@ fn lire_les_variables(v: &Valeur, liste: &str) -> Vec<Variable> {
 
 impl Ide {
     pub(super) fn vivre_avec_le_programme(&mut self, m: &mut Moteur) -> bool {
-        let Some(s) = &mut self.seance else { return false };
+        let Some(s) = &mut self.seance else {
+            return false;
+        };
         let recus = s.service.recevoir();
         let vivant = s.service.vivant;
         let change = !recus.is_empty() || !vivant;
@@ -242,7 +259,11 @@ impl Ide {
                         _ => "Pas suivant".into(),
                     },
                 };
-                s.demander("stackTrace", vec![("threadId", J::Nombre(1))], Some(Demande::Pile));
+                s.demander(
+                    "stackTrace",
+                    vec![("threadId", J::Nombre(1))],
+                    Some(Demande::Pile),
+                );
                 self.bas = Some(super::Bas::Debogueur);
             }
             "exited" => {
@@ -271,7 +292,8 @@ impl Ide {
         let demande = champ_nombre(v, "request_seq").and_then(|n| s.demandes.remove(&n));
         if !champ_oui(v, "success") {
             let raison = champ_texte(v, "message").unwrap_or_default();
-            let lancement = champ_texte(v, "command").is_some_and(|c| c == "launch" || c == "configurationDone");
+            let lancement = champ_texte(v, "command")
+                .is_some_and(|c| c == "launch" || c == "configurationDone");
             if lancement {
                 self.seance = None;
             }
@@ -291,9 +313,15 @@ impl Ide {
                         ligne: champ_nombre(c, "line")?.saturating_sub(1),
                     })
                 };
-                s.cadres = champ_liste(v, "body.stackFrames").iter().filter_map(lire).collect();
+                s.cadres = champ_liste(v, "body.stackFrames")
+                    .iter()
+                    .filter_map(lire)
+                    .collect();
                 // Le premier appel qui a un fichier : le reste vient de Feron.
-                let vu = s.cadres.iter().position(|c| c.chemin.as_ref().is_some_and(|c| c.is_file()));
+                let vu = s
+                    .cadres
+                    .iter()
+                    .position(|c| c.chemin.as_ref().is_some_and(|c| c.is_file()));
                 self.voir_cadre(m, vu.unwrap_or(0));
             }
             Some(Demande::Portees) => {

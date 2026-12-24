@@ -126,6 +126,16 @@ extern "system" {
     fn SetClipboardData(format: u32, h: H) -> H;
     fn SystemParametersInfoW(quoi: u32, a: u32, p: *mut c_void, b: u32) -> i32;
     fn SetWindowTextW(f: H, t: *const u16) -> i32;
+    fn SendMessageW(f: H, m: u32, w: usize, l: isize) -> isize;
+    fn CreateIconFromResourceEx(
+        octets: *const u8,
+        taille: u32,
+        icone: i32,
+        version: u32,
+        l: i32,
+        h: i32,
+        quoi: u32,
+    ) -> H;
 }
 
 #[link(name = "gdi32")]
@@ -379,7 +389,11 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
         0x0104 if w == 0x79 => {
             let maj = enfoncee(0x10);
             let touche = Touche::Fonction(10);
-            f.entrees.push(Entree::Touche { touche, maj, ctrl: enfoncee(0x11) });
+            f.entrees.push(Entree::Touche {
+                touche,
+                maj,
+                ctrl: enfoncee(0x11),
+            });
             Some(0)
         }
         0x0100 => {
@@ -653,6 +667,29 @@ pub fn changer_titre(h: isize, titre: &str) {
     unsafe { SetWindowTextW(h, large(titre).as_ptr()) };
 }
 
+/// Donne à la fenêtre son icône : petite pour le titre, grande pour la barre
+/// des tâches. Les images sont des PNG carrés.
+pub fn changer_icone(h: isize, petite: &[u8], grande: &[u8]) {
+    for (rang, image, cote) in [(0, petite, 32), (1, grande, 64)] {
+        // SAFETY : Windows lit l'image pendant l'appel et en garde une copie ;
+        // une image refusée donne zéro, et l'icône ordinaire reste.
+        unsafe {
+            let i = CreateIconFromResourceEx(
+                image.as_ptr(),
+                image.len() as u32,
+                1,
+                0x0003_0000,
+                cote,
+                cote,
+                0,
+            );
+            if i != 0 {
+                SendMessageW(h, 0x80, rang, i);
+            }
+        }
+    }
+}
+
 pub fn fermer(h: isize) {
     // La fenêtre quitte la table avant de recevoir ses derniers messages.
     let f = FENETRES.with(|t| t.borrow_mut().remove(&h));
@@ -703,7 +740,10 @@ pub fn corbeille(chemin: &std::path::Path) -> Result<(), String> {
     let code = unsafe { SHFileOperationW(&mut o) };
     match (code, o.interrompue) {
         (0, 0) => Ok(()),
-        _ => Err(format!("impossible de supprimer « {} » (code {code})", chemin.display())),
+        _ => Err(format!(
+            "impossible de supprimer « {} » (code {code})",
+            chemin.display()
+        )),
     }
 }
 

@@ -10,6 +10,7 @@ use crate::ast::{
     Noeud, Sorte, Source, Variable,
 };
 use crate::valeurs::Valeur;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -106,10 +107,28 @@ pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Global
     let mut portee = Portee {
         source,
         globales,
+        compteur: Some(&Cell::new(0)),
         fonction: None,
         interieures: None,
     };
     portee.bloc(programme);
+}
+
+/// Définitions d'un programme dont les adresses viennent d'être données, selon
+/// leur numéro.
+pub(crate) fn definitions(programme: &mut Bloc) -> HashMap<usize, Rc<Definition>> {
+    fn recenser(b: &mut Bloc, table: &mut HashMap<usize, Rc<Definition>>) {
+        bloc(b, &mut |vu| match vu {
+            Visite::Fonction(d) => recenser(&mut d.corps, table),
+            Visite::Faite(d) => {
+                table.insert(d.numero, d.clone());
+            }
+            _ => {}
+        });
+    }
+    let mut table = HashMap::new();
+    recenser(programme, &mut table);
+    table
 }
 
 /// Donne ses adresses à une fonction créée hors d'un programme.
@@ -118,6 +137,7 @@ pub(crate) fn resoudre_seule(d: &mut Definition, source: &Rc<Source>, globales: 
     let mut portee = Portee {
         source,
         globales,
+        compteur: None,
         fonction: None,
         interieures: None,
     };
@@ -140,6 +160,7 @@ pub(crate) fn resoudre_dans(
     let mut portee = Portee {
         source,
         globales,
+        compteur: None,
         fonction: connues,
         interieures: None,
     };
@@ -164,6 +185,8 @@ enum Visite<'a> {
     Ecrite(&'a mut Variable),
     Lue(&'a mut Variable),
     Fonction(&'a mut Definition),
+    /// La même, une fois visitée.
+    Faite(&'a Rc<Definition>),
 }
 
 fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
@@ -284,11 +307,17 @@ fn contrat(c: &mut Contrat, voir: &mut dyn FnMut(Visite)) {
 /// calculés à l'extérieur, son corps à l'intérieur.
 fn definition(d: &mut Rc<Definition>, voir: &mut dyn FnMut(Visite)) {
     // Le parser vient de la créer : elle n'est pas encore partagée.
-    let Some(d) = Rc::get_mut(d) else { return };
-    for e in d.decorateurs.iter_mut().chain(&mut d.retour) {
+    let Some(interieur) = Rc::get_mut(d) else {
+        return;
+    };
+    for e in interieur
+        .decorateurs
+        .iter_mut()
+        .chain(&mut interieur.retour)
+    {
         expression(e, voir);
     }
-    for parametre in &mut d.parametres {
+    for parametre in &mut interieur.parametres {
         for e in [&mut parametre.defaut, &mut parametre.annotation]
             .into_iter()
             .flatten()
@@ -296,7 +325,8 @@ fn definition(d: &mut Rc<Definition>, voir: &mut dyn FnMut(Visite)) {
             expression(e, voir);
         }
     }
-    voir(Visite::Fonction(d));
+    voir(Visite::Fonction(interieur));
+    voir(Visite::Faite(d));
 }
 
 fn arguments(a: &mut Arguments, voir: &mut dyn FnMut(Visite)) {
@@ -428,7 +458,7 @@ fn preparer(d: &mut Definition) {
             preparer(interieure);
             interieure.libres.iter().for_each(|nom| ajouter(nom, true));
         }
-        Visite::Ecrite(_) => {}
+        Visite::Ecrite(_) | Visite::Faite(_) => {}
     });
     d.libres = libres;
 }
@@ -532,6 +562,8 @@ fn hauteur_definition(d: &Definition) -> usize {
 struct Portee<'a> {
     source: &'a Rc<Source>,
     globales: &'a mut Globales,
+    /// Nombre de définitions déjà numérotées.
+    compteur: Option<&'a Cell<usize>>,
     /// Noms connus de la fonction en cours ; `None` au niveau du programme.
     fonction: Option<HashMap<Rc<str>, Adresse>>,
     /// Noms que voient les fonctions intérieures, s'ils diffèrent : une classe
@@ -547,11 +579,16 @@ impl Portee<'_> {
                 v.adresse = connue.unwrap_or_else(|| Adresse::Globale(self.globales.rang(&v.nom)));
             }
             Visite::Fonction(d) => self.definition(d),
+            Visite::Faite(_) => {}
         });
     }
 
     fn definition(&mut self, d: &mut Definition) {
         d.source = self.source.clone();
+        if let Some(compteur) = self.compteur {
+            compteur.set(compteur.get() + 1);
+            d.numero = compteur.get();
+        }
         let mut partagees: HashSet<Rc<str>> = HashSet::new();
         bloc(&mut d.corps, &mut |noeud| {
             if let Visite::Fonction(interieure) = noeud {
@@ -592,6 +629,7 @@ impl Portee<'_> {
         let mut interieur = Portee {
             source: self.source,
             globales: &mut *self.globales,
+            compteur: self.compteur,
             fonction: Some(adresses),
             interieures,
         };

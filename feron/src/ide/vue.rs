@@ -5,7 +5,9 @@ use super::dessin::{Chemin, Piece};
 use super::fichiers::contenu;
 use super::seance::Variable;
 use super::*;
-use ecran::arbre::{Aligner, Depot, Repartir, CHANGEMENT, CLIC, CURSEUR, DEPOT, FERMETURE, MARGE, VALIDATION};
+use ecran::arbre::{
+    Aligner, Depot, Repartir, CHANGEMENT, CLIC, CURSEUR, DEPOT, FERMETURE, MARGE, VALIDATION,
+};
 use ecran::editeur::Editeur;
 use ecran::{Noeud, Style, Taille};
 use std::rc::Rc;
@@ -18,7 +20,11 @@ pub struct V {
 
 impl V {
     fn nouveau(genre: Genre, enfants: Vec<V>) -> Self {
-        Self { n: Noeud::nouveau(genre), msg: None, enfants }
+        Self {
+            n: Noeud::nouveau(genre),
+            msg: None,
+            enfants,
+        }
     }
 
     fn s(mut self, regler: impl FnOnce(&mut Style)) -> Self {
@@ -56,7 +62,11 @@ impl V {
 
     fn poser(self, messages: &mut Vec<Option<Msg>>) -> Noeud {
         messages.push(self.msg);
-        let enfants = self.enfants.into_iter().map(|e| e.poser(messages)).collect();
+        let enfants = self
+            .enfants
+            .into_iter()
+            .map(|e| e.poser(messages))
+            .collect();
         self.n.avec(enfants)
     }
 }
@@ -70,7 +80,12 @@ fn ligne(enfants: Vec<V>) -> V {
 }
 
 fn texte(t: impl AsRef<str>) -> V {
-    V { n: Noeud::texte(t.as_ref()), msg: None, enfants: Vec::new() }.s(|s| s.taille = Some(13.0))
+    V {
+        n: Noeud::texte(t.as_ref()),
+        msg: None,
+        enfants: Vec::new(),
+    }
+    .s(|s| s.taille = Some(13.0))
 }
 
 fn petit(t: impl AsRef<str>) -> V {
@@ -82,9 +97,13 @@ fn court(t: impl AsRef<str>) -> V {
 }
 
 fn bouton(t: &str, msg: Msg) -> V {
-    V { n: Noeud::bouton(t), msg: None, enfants: Vec::new() }
-        .sur(msg, CLIC)
-        .s(|s| (s.taille, s.hauteur) = (Some(13.0), Taille::Points(30.0)))
+    V {
+        n: Noeud::bouton(t),
+        msg: None,
+        enfants: Vec::new(),
+    }
+    .sur(msg, CLIC)
+    .s(|s| (s.taille, s.hauteur) = (Some(13.0), Taille::Points(30.0)))
 }
 
 fn variante(mut v: V, nom: &str) -> V {
@@ -97,7 +116,11 @@ fn discret(t: &str, msg: Msg) -> V {
 }
 
 fn commande(t: &str, c: Cmd) -> V {
-    let (_, nom, raccourci) = COMMANDES.iter().find(|(x, ..)| *x == c).copied().unwrap_or((c, t, ""));
+    let (_, nom, raccourci) = COMMANDES
+        .iter()
+        .find(|(x, ..)| *x == c)
+        .copied()
+        .unwrap_or((c, t, ""));
     let nom = match raccourci {
         "" => nom.to_string(),
         r => format!("{nom} ({})", en_touches(r)),
@@ -109,15 +132,20 @@ fn onglets(noms: Vec<(String, Msg, bool)>) -> V {
     let boutons = noms.into_iter().map(|(nom, msg, choisi)| {
         discret(&nom, msg)
             .cle(nom.split(' ').next().unwrap_or_default())
-            .si(choisi, |v| v.s(|s| (s.fond, s.gras) = (Some("surface".into()), true)))
+            .si(choisi, |v| {
+                v.s(|s| (s.fond, s.gras) = (Some("surface".into()), true))
+            })
     });
     ligne(boutons.collect()).s(|s| {
-        (s.espace, s.interieur, s.fond, s.rayon) = (2.0, [3.0; 4], Some("relief".into()), Some(8.0));
+        (s.espace, s.interieur, s.fond, s.rayon) =
+            (2.0, [3.0; 4], Some("relief".into()), Some(8.0));
     })
 }
 
 fn champ(nom: &str, valeur: &str, indication: &str, msg: Msg) -> V {
-    let mut v = V::nouveau(Genre::Champ, Vec::new()).sur(msg, CHANGEMENT | VALIDATION).nom(nom);
+    let mut v = V::nouveau(Genre::Champ, Vec::new())
+        .sur(msg, CHANGEMENT | VALIDATION)
+        .nom(nom);
     v.n.valeur = Valeur::Texte(valeur.into());
     v.n.indication = indication.into();
     v.s(|s| (s.taille, s.hauteur) = (Some(13.0), Taille::Points(32.0)))
@@ -165,7 +193,9 @@ pub enum Nature {
     Oui,
 }
 
-const COULEURS: &[&str] = &["fond", "surface", "relief", "texte", "discret", "accent", "succès", "alerte", "danger"];
+const COULEURS: &[&str] = &[
+    "fond", "surface", "relief", "texte", "discret", "accent", "succès", "alerte", "danger",
+];
 
 pub fn nature(option: &str) -> Nature {
     match option {
@@ -187,11 +217,23 @@ pub fn nature(option: &str) -> Nature {
 /// Les réglages proposés pour un élément, avec leur nom à l'écran.
 fn reglages(p: &Piece) -> Vec<(&'static str, &'static str)> {
     let propres: &[(&str, &str)] = match p.modele.genre {
-        "Titre" | "Texte" => &[("écrit", "Texte"), ("taille", "Taille"), ("gras", "Gras"), ("couleur", "Couleur")],
+        "Titre" | "Texte" => &[
+            ("écrit", "Texte"),
+            ("taille", "Taille"),
+            ("gras", "Gras"),
+            ("couleur", "Couleur"),
+        ],
         "Bouton" => &[("écrit", "Texte et nom"), ("variante", "Apparence")],
-        "Champ" => &[("écrit", "Étiquette et nom"), ("indication", "Exemple montré")],
+        "Champ" => &[
+            ("écrit", "Étiquette et nom"),
+            ("indication", "Exemple montré"),
+        ],
         "Case" => &[("écrit", "Texte et nom")],
-        "Curseur" => &[("nom", "Nom"), ("minimum", "Minimum"), ("maximum", "Maximum")],
+        "Curseur" => &[
+            ("nom", "Nom"),
+            ("minimum", "Minimum"),
+            ("maximum", "Maximum"),
+        ],
         "Progression" => &[("nom", "Nom"), ("maximum", "Maximum")],
         // Un ressort ne se règle pas.
         "Ressort" => return Vec::new(),
@@ -211,7 +253,11 @@ fn reglages(p: &Piece) -> Vec<(&'static str, &'static str)> {
         ],
         false => &[],
     };
-    let place = [("largeur", "Largeur"), ("hauteur", "Hauteur"), ("grandir", "Part de la place libre")];
+    let place = [
+        ("largeur", "Largeur"),
+        ("hauteur", "Hauteur"),
+        ("grandir", "Part de la place libre"),
+    ];
     propres.iter().chain(cadre).chain(&place).copied().collect()
 }
 
@@ -225,7 +271,9 @@ fn habiller(p: &Piece, s: &mut Style) {
     s.espace = n("espace").unwrap_or(s.espace);
     s.interieur = n("intérieur").map_or(s.interieur, |v| [v; 4]);
     s.rayon = n("rayon").or(s.rayon);
-    s.taille = n("taille").filter(|t| (4.0..=300.0).contains(t)).or(s.taille);
+    s.taille = n("taille")
+        .filter(|t| (4.0..=300.0).contains(t))
+        .or(s.taille);
     s.fond = p.texte("fond").or(s.fond.take());
     s.couleur = p.texte("couleur").or(s.couleur.take());
     let oui = |o: &str, avant: bool| p.brute(o).map_or(avant, |v| v == "vrai");
@@ -261,7 +309,8 @@ fn saisissable(mut v: V, p: &Piece, chemin: &Chemin) -> V {
         v.n.deplacable = Some(format!("pièce {}", chemin_ecrit(chemin)));
     }
     let nom = format!("{} {}", p.modele.genre, p.nom());
-    v.sur(Msg::Piece(chemin.clone()), CLIC | DEPOT).nom(nom.trim())
+    v.sur(Msg::Piece(chemin.clone()), CLIC | DEPOT)
+        .nom(nom.trim())
 }
 
 /// L'élément comme il sera dans la fenêtre du programme.
@@ -335,8 +384,18 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
         }
         "Curseur" | "Progression" => {
             let curseur = p.modele.genre == "Curseur";
-            let mut v = V::nouveau(if curseur { Genre::Curseur } else { Genre::Progression }, Vec::new());
-            let bornes = (p.nombre("minimum").unwrap_or(0.0), p.nombre("maximum").unwrap_or(100.0));
+            let mut v = V::nouveau(
+                if curseur {
+                    Genre::Curseur
+                } else {
+                    Genre::Progression
+                },
+                Vec::new(),
+            );
+            let bornes = (
+                p.nombre("minimum").unwrap_or(0.0),
+                p.nombre("maximum").unwrap_or(100.0),
+            );
             // Une valeur au milieu montre à quoi l'élément ressemble.
             v.n.valeur = Valeur::Nombre((bornes.0 + bornes.1) / 2.0);
             v.n.bornes = bornes;
@@ -374,9 +433,15 @@ impl Ide {
         let corps = V::nouveau(Genre::Ligne, corps).cle("corps").s(|s| {
             (s.grandir, s.hauteur, s.aligner) = (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
         });
-        let fenetre = colonne(vec![self.barre(), separateur(), corps, separateur(), self.etat()])
-            .cle("fenetre")
-            .grandir();
+        let fenetre = colonne(vec![
+            self.barre(),
+            separateur(),
+            corps,
+            separateur(),
+            self.etat(),
+        ])
+        .cle("fenetre")
+        .grandir();
         let mut tout = vec![fenetre];
         tout.extend(self.propositions());
         tout.extend(self.explication());
@@ -389,15 +454,26 @@ impl Ide {
 
     fn barre(&self) -> V {
         let mut b = vec![
-            texte("Feron IDE").s(|s| (s.gras, s.couleur, s.largeur) = (true, Some("accent".into()), Taille::Points(68.0))),
-            discret(&nom_de(&self.dossier), Msg::Faire(Cmd::OuvrirDossier)).nom("Ouvrir un autre dossier"),
+            texte("Feron IDE").s(|s| {
+                (s.gras, s.couleur, s.largeur) = (true, Some("accent".into()), Taille::Points(68.0))
+            }),
+            discret(&nom_de(&self.dossier), Msg::Faire(Cmd::OuvrirDossier))
+                .nom("Ouvrir un autre dossier"),
             commande("Nouveau", Cmd::NouveauFichier),
             commande("Dessiner", Cmd::NouveauDessin),
             commande("Enregistrer", Cmd::Enregistrer),
         ];
         if let Some(o) = self.onglet().filter(|o| o.feron) {
-            let modes = [("Code", Mode::Code), ("Dessin", Mode::Dessin), ("Les deux", Mode::Deux)];
-            b.push(onglets(modes.map(|(n, x)| (n.into(), Msg::Mode(x), o.mode == x)).into()));
+            let modes = [
+                ("Code", Mode::Code),
+                ("Dessin", Mode::Dessin),
+                ("Les deux", Mode::Deux),
+            ];
+            b.push(onglets(
+                modes
+                    .map(|(n, x)| (n.into(), Msg::Mode(x), o.mode == x))
+                    .into(),
+            ));
         }
         b.push(colonne(Vec::new()).grandir());
         match &self.seance {
@@ -420,17 +496,28 @@ impl Ide {
             b.push(variante(commande("Arrêter", Cmd::Arreter), "danger"));
         }
         b.push(commande("Commandes", Cmd::Palette));
-        ligne(b).s(|s| (s.espace, s.interieur, s.fond) = (6.0, [7.0, 12.0, 7.0, 12.0], Some("surface".into())))
+        ligne(b).s(|s| {
+            (s.espace, s.interieur, s.fond) = (6.0, [7.0, 12.0, 7.0, 12.0], Some("surface".into()))
+        })
     }
 
     fn etat(&self) -> V {
-        let mut b = vec![court(&self.message).s(|s| (s.taille, s.grandir, s.largeur) = (Some(12.0), 1.0, Taille::Points(0.0)))];
+        let mut b = vec![court(&self.message)
+            .s(|s| (s.taille, s.grandir, s.largeur) = (Some(12.0), 1.0, Taille::Points(0.0)))];
         b[0].n.annoncer = true;
         if let Some(o) = self.onglet() {
             if self.code_visible() {
-                b.push(petit(format!("Ligne {}, colonne {}", self.place.0 + 1, self.place.1 + 1)));
+                b.push(petit(format!(
+                    "Ligne {}, colonne {}",
+                    self.place.0 + 1,
+                    self.place.1 + 1
+                )));
             }
-            b.push(petit(if o.crlf { "Fins de ligne Windows" } else { "UTF-8" }));
+            b.push(petit(if o.crlf {
+                "Fins de ligne Windows"
+            } else {
+                "UTF-8"
+            }));
             if o.feron {
                 let t = match o.fautes.len() {
                     0 => "Aucune erreur".into(),
@@ -438,16 +525,30 @@ impl Ide {
                     n => format!("{n} erreurs"),
                 };
                 let v = discret(&t, Msg::VoirBas(Bas::Problemes));
-                b.push(v.si(!o.fautes.is_empty(), |v| v.s(|s| s.couleur = Some("danger".into()))));
+                b.push(v.si(!o.fautes.is_empty(), |v| {
+                    v.s(|s| s.couleur = Some("danger".into()))
+                }));
             }
         }
-        b.push(discret(&format!("Thème {}", THEMES[self.theme].nom), Msg::Faire(Cmd::Theme)));
-        ligne(b).s(|s| (s.espace, s.interieur, s.fond) = (14.0, [2.0, 12.0, 2.0, 12.0], Some("surface".into())))
+        b.push(discret(
+            &format!("Thème {}", THEMES[self.theme].nom),
+            Msg::Faire(Cmd::Theme),
+        ));
+        ligne(b).s(|s| {
+            (s.espace, s.interieur, s.fond) = (14.0, [2.0, 12.0, 2.0, 12.0], Some("surface".into()))
+        })
     }
 
     fn panneau(&self, c: Cote) -> V {
-        let noms = [("Fichiers", Cote::Fichiers), ("Chercher", Cote::Recherche), ("Plan", Cote::Plan)];
-        let mut b = vec![onglets(noms.map(|(n, x)| (n.into(), Msg::VoirCote(x), c == x)).into())];
+        let noms = [
+            ("Fichiers", Cote::Fichiers),
+            ("Chercher", Cote::Recherche),
+            ("Plan", Cote::Plan),
+        ];
+        let mut b = vec![onglets(
+            noms.map(|(n, x)| (n.into(), Msg::VoirCote(x), c == x))
+                .into(),
+        )];
         match c {
             Cote::Fichiers => self.fichiers(&mut b),
             Cote::Recherche => self.recherche_projet(&mut b),
@@ -455,14 +556,17 @@ impl Ide {
                 let mut lignes: Vec<V> = Vec::new();
                 if let Some(o) = self.onglet() {
                     lignes.extend(self.plan.iter().map(|(nom, profondeur, l, classe)| {
-                        let marge = colonne(Vec::new()).s(|s| s.largeur = Taille::Points(*profondeur as f32 * 12.0));
+                        let marge = colonne(Vec::new())
+                            .s(|s| s.largeur = Taille::Points(*profondeur as f32 * 12.0));
                         let sorte = petit(if *classe { "classe" } else { "fonction" });
                         let vers = Msg::Aller(o.chemin.clone(), (*l, 0), 0);
                         rang(vec![marge, court(nom).grandir(), sorte], vers, nom, false)
                     }));
                 }
                 if lignes.is_empty() {
-                    lignes.push(vide("Les fonctions et les classes du fichier ouvert s'affichent ici."));
+                    lignes.push(vide(
+                        "Les fonctions et les classes du fichier ouvert s'affichent ici.",
+                    ));
                 }
                 b.push(defilant(lignes));
             }
@@ -486,7 +590,8 @@ impl Ide {
             .entrees
             .iter()
             .map(|e| {
-                let marge = colonne(Vec::new()).s(|s| s.largeur = Taille::Points(e.profondeur as f32 * 12.0));
+                let marge = colonne(Vec::new())
+                    .s(|s| s.largeur = Taille::Points(e.profondeur as f32 * 12.0));
                 let signe = match (e.dossier, e.ouvert) {
                     (true, true) => "−",
                     (true, false) => "+",
@@ -494,23 +599,45 @@ impl Ide {
                 };
                 let signe = petit(signe).s(|s| s.largeur = Taille::Points(10.0));
                 let choisi = self.visee.as_ref() == Some(&e.chemin);
-                let nom = court(&e.nom).grandir().si(e.dossier, |v| v.s(|s| s.gras = true));
-                rang(vec![marge, signe, nom], Msg::Entree(e.chemin.clone(), e.dossier), &e.nom, choisi)
-                    .cle(e.chemin.to_string_lossy())
+                let nom = court(&e.nom)
+                    .grandir()
+                    .si(e.dossier, |v| v.s(|s| s.gras = true));
+                rang(
+                    vec![marge, signe, nom],
+                    Msg::Entree(e.chemin.clone(), e.dossier),
+                    &e.nom,
+                    choisi,
+                )
+                .cle(e.chemin.to_string_lossy())
             })
             .collect();
         if lignes.is_empty() {
             lignes.push(vide("Ce dossier est vide."));
         }
         b.push(defilant(lignes).cle("arbre"));
-        if self.visee.as_ref().is_some_and(|v| v.starts_with(&self.dossier) && *v != self.dossier) {
-            let actions = vec![discret("Renommer", Msg::NommerEntree), discret("Supprimer", Msg::SupprimerEntree)];
+        if self
+            .visee
+            .as_ref()
+            .is_some_and(|v| v.starts_with(&self.dossier) && *v != self.dossier)
+        {
+            let actions = vec![
+                discret("Renommer", Msg::NommerEntree),
+                discret("Supprimer", Msg::SupprimerEntree),
+            ];
             b.push(ligne(actions).s(|s| s.espace = 2.0));
         }
     }
 
     fn recherche_projet(&self, b: &mut Vec<V>) {
-        b.push(champ("Chercher dans le projet", &self.projet.mot, "Chercher dans le projet", Msg::MotProjet).cle("mot-projet"));
+        b.push(
+            champ(
+                "Chercher dans le projet",
+                &self.projet.mot,
+                "Chercher dans le projet",
+                Msg::MotProjet,
+            )
+            .cle("mot-projet"),
+        );
         let n = self.projet.trouves.len();
         if self.projet.mot.chars().count() > 1 {
             b.push(petit(match (n, self.projet.flux.is_some()) {
@@ -526,10 +653,18 @@ impl Ide {
             if dernier != Some(&t.chemin) {
                 dernier = Some(&t.chemin);
                 let nom = t.chemin.strip_prefix(&self.dossier).unwrap_or(&t.chemin);
-                lignes.push(court(nom.to_string_lossy()).s(|s| (s.gras, s.interieur) = (true, [8.0, 8.0, 2.0, 8.0])));
+                lignes.push(
+                    court(nom.to_string_lossy())
+                        .s(|s| (s.gras, s.interieur) = (true, [8.0, 8.0, 2.0, 8.0])),
+                );
             }
             let numero = petit((t.place.0 + 1).to_string()).s(|s| s.largeur = Taille::Points(28.0));
-            lignes.push(rang(vec![numero, court(&t.extrait).grandir()], Msg::Trouve(i), &t.extrait, false));
+            lignes.push(rang(
+                vec![numero, court(&t.extrait).grandir()],
+                Msg::Trouve(i),
+                &t.extrait,
+                false,
+            ));
         }
         b.push(defilant(lignes).cle("trouves"));
     }
@@ -547,7 +682,10 @@ impl Ide {
                     .s(|s| s.rayon = Some(6.0))
                     .si(choisi, |v| v.s(|s| s.fond = Some("surface".into())))
             });
-            b.push(ligne(noms.collect()).s(|s| (s.espace, s.interieur, s.retour) = (2.0, [4.0, 8.0, 4.0, 8.0], true)));
+            b.push(
+                ligne(noms.collect())
+                    .s(|s| (s.espace, s.interieur, s.retour) = (2.0, [4.0, 8.0, 4.0, 8.0], true)),
+            );
         }
         match self.onglet() {
             Some(o) => {
@@ -559,7 +697,10 @@ impl Ide {
                             bouton("Reprendre la version du disque", Msg::Recharger(i)),
                             bouton("Garder la mienne", Msg::Garder(i)),
                         ])
-                        .s(|s| (s.espace, s.interieur, s.fond) = (8.0, [8.0, 12.0, 8.0, 12.0], Some("relief".into()))),
+                        .s(|s| {
+                            (s.espace, s.interieur, s.fond) =
+                                (8.0, [8.0, 12.0, 8.0, 12.0], Some("relief".into()))
+                        }),
                     );
                 }
                 if self.cherche.is_some() && self.code_visible() {
@@ -573,7 +714,8 @@ impl Ide {
                     zones.push(self.dessin(o));
                 }
                 b.push(V::nouveau(Genre::Ligne, zones).cle("zones").s(|s| {
-                    (s.grandir, s.hauteur, s.aligner) = (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
+                    (s.grandir, s.hauteur, s.aligner) =
+                        (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
                 }));
             }
             None => b.push(self.accueil()),
@@ -581,7 +723,9 @@ impl Ide {
         if let Some(bas) = self.bas {
             b.push(self.panneau_du_bas(bas));
         }
-        colonne(b).cle("centre").s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
+        colonne(b)
+            .cle("centre")
+            .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
     }
 
     fn accueil(&self) -> V {
@@ -592,17 +736,24 @@ impl Ide {
             ("Dessiner une interface", Cmd::NouveauDessin),
         ];
         let boutons = choix.iter().enumerate().map(|(i, (nom, c))| {
-            variante(bouton(nom, Msg::Faire(*c)), if i == 0 { "principal" } else { "" })
+            variante(
+                bouton(nom, Msg::Faire(*c)),
+                if i == 0 { "principal" } else { "" },
+            )
         });
         let mut b = vec![
             texte("Que voulez-vous faire ?").s(|s| (s.taille, s.gras) = (Some(24.0), true)),
             ligne(boutons.collect()).s(|s| (s.espace, s.retour) = (10.0, true)),
             petit("Ou choisissez un fichier à gauche."),
         ];
-        b.extend([Cmd::OuvrirFichier, Cmd::Palette, Cmd::Raccourcis].iter().filter_map(|c| {
-            let (_, nom, r) = COMMANDES.iter().find(|(x, ..)| x == c)?;
-            Some(petit(format!("{nom} : {}", en_touches(r))))
-        }));
+        b.extend(
+            [Cmd::OuvrirFichier, Cmd::Palette, Cmd::Raccourcis]
+                .iter()
+                .filter_map(|c| {
+                    let (_, nom, r) = COMMANDES.iter().find(|(x, ..)| x == c)?;
+                    Some(petit(format!("{nom} : {}", en_touches(r))))
+                }),
+        );
         colonne(b).cle("accueil").s(|s| {
             (s.grandir, s.espace, s.interieur) = (1.0, 16.0, [48.0; 4]);
             s.repartir = Repartir::Centre;
@@ -610,24 +761,32 @@ impl Ide {
     }
 
     fn barre_de_recherche(&self) -> V {
-        let Some(c) = &self.cherche else { return colonne(Vec::new()) };
+        let Some(c) = &self.cherche else {
+            return colonne(Vec::new());
+        };
         let trouves = match (c.mot.is_empty(), c.nombre) {
             (true, _) => String::new(),
             (_, 0) => "Aucun".into(),
             (_, n) => format!("{n} trouvé{}", if n > 1 { "s" } else { "" }),
         };
         ligne(vec![
-            champ("Chercher", &c.mot, "Chercher", Msg::Mot).cle("mot").grandir(),
+            champ("Chercher", &c.mot, "Chercher", Msg::Mot)
+                .cle("mot")
+                .grandir(),
             petit(trouves).s(|s| s.largeur = Taille::Points(70.0)),
             discret("Précédent", Msg::Faire(Cmd::Precedent)),
             discret("Suivant", Msg::Faire(Cmd::Suivant)),
-            champ("Remplacer par", &c.neuf, "Remplacer par", Msg::Neuf).cle("neuf").grandir(),
+            champ("Remplacer par", &c.neuf, "Remplacer par", Msg::Neuf)
+                .cle("neuf")
+                .grandir(),
             discret("Remplacer", Msg::Remplacer),
             discret("Tout", Msg::RemplacerTout).nom("Tout remplacer"),
             discret("×", Msg::FinirRecherche).nom("Fermer la recherche"),
         ])
         .cle("recherche")
-        .s(|s| (s.espace, s.interieur, s.fond) = (6.0, [6.0, 10.0, 6.0, 10.0], Some("surface".into())))
+        .s(|s| {
+            (s.espace, s.interieur, s.fond) = (6.0, [6.0, 10.0, 6.0, 10.0], Some("surface".into()))
+        })
     }
 
     fn code(&self, o: &Onglet) -> V {
@@ -637,9 +796,17 @@ impl Ide {
             .sur(Msg::Editeur, CHANGEMENT | CURSEUR | MARGE);
         v.n.valeur = Valeur::Texte(o.texte.clone());
         v.n.editeur = Some(Rc::new(Editeur {
-            colorer: o.feron.then_some(couleurs::programme as fn(&str) -> ecran::editeur::Couleurs),
+            colorer: o
+                .feron
+                .then_some(couleurs::programme as fn(&str) -> ecran::editeur::Couleurs),
             fautes: o.fautes.iter().map(|f| (f.place, f.longueur)).collect(),
-            points: self.points.get(&o.chemin).into_iter().flatten().copied().collect(),
+            points: self
+                .points
+                .get(&o.chemin)
+                .into_iter()
+                .flatten()
+                .copied()
+                .collect(),
             arret: self.arret_dans(&o.chemin),
             lecture: false,
             liste: self.completion.is_some(),
@@ -651,11 +818,27 @@ impl Ide {
 
     fn panneau_du_bas(&self, bas: Bas) -> V {
         let fautes: usize = self.onglets.iter().map(|o| o.fautes.len()).sum();
-        let problemes = if fautes > 0 { format!("Problèmes ({fautes})") } else { "Problèmes".into() };
+        let problemes = if fautes > 0 {
+            format!("Problèmes ({fautes})")
+        } else {
+            "Problèmes".into()
+        };
         let noms = vec![
-            ("Sortie".into(), Msg::VoirBas(Bas::Sortie), bas == Bas::Sortie),
-            (problemes, Msg::VoirBas(Bas::Problemes), bas == Bas::Problemes),
-            ("Débogueur".into(), Msg::VoirBas(Bas::Debogueur), bas == Bas::Debogueur),
+            (
+                "Sortie".into(),
+                Msg::VoirBas(Bas::Sortie),
+                bas == Bas::Sortie,
+            ),
+            (
+                problemes,
+                Msg::VoirBas(Bas::Problemes),
+                bas == Bas::Problemes,
+            ),
+            (
+                "Débogueur".into(),
+                Msg::VoirBas(Bas::Debogueur),
+                bas == Bas::Debogueur,
+            ),
         ];
         let entete = ligne(vec![
             onglets(noms),
@@ -673,7 +856,12 @@ impl Ide {
                     lignes.extend(o.fautes.iter().map(|f| {
                         let ou = petit(format!("{}, ligne {}", o.nom(), f.place.0 + 1));
                         let vers = Msg::Aller(o.chemin.clone(), f.place, f.longueur);
-                        rang(vec![texte(&f.message).grandir(), ou], vers, &f.message, false)
+                        rang(
+                            vec![texte(&f.message).grandir(), ou],
+                            vers,
+                            &f.message,
+                            false,
+                        )
                     }));
                 }
                 if lignes.is_empty() {
@@ -688,22 +876,40 @@ impl Ide {
                 true => ("Calculer", "Écrivez une expression, puis Entrée"),
                 false => ("Répondre au programme", "Écrivez une réponse, puis Entrée"),
             };
-            b.push(colonne(vec![champ(nom, &self.clavier, aide, Msg::Clavier).cle("clavier")]).s(|s| s.interieur = [6.0, 8.0, 6.0, 8.0]));
+            b.push(
+                colonne(vec![
+                    champ(nom, &self.clavier, aide, Msg::Clavier).cle("clavier")
+                ])
+                .s(|s| s.interieur = [6.0, 8.0, 6.0, 8.0]),
+            );
         }
         let hauteur = (self.fenetre.1 * 0.32).clamp(150.0, 420.0);
-        colonne(b).cle("bas").s(|s| s.hauteur = Taille::Points(hauteur))
+        colonne(b)
+            .cle("bas")
+            .s(|s| s.hauteur = Taille::Points(hauteur))
     }
 
     fn sortie_du_programme(&self) -> V {
-        let mut v = V::nouveau(Genre::Editeur, Vec::new()).cle("sortie").nom("Sortie").sur(Msg::Sortie, CURSEUR);
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle("sortie")
+            .nom("Sortie")
+            .sur(Msg::Sortie, CURSEUR);
         v.n.valeur = Valeur::Texte(self.sortie.clone());
-        v.n.editeur = Some(Rc::new(Editeur { colorer: Some(couleurs::sortie), lecture: true, ..Editeur::default() }));
-        v.s(|s| (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille - 1.0)))
+        v.n.editeur = Some(Rc::new(Editeur {
+            colorer: Some(couleurs::sortie),
+            lecture: true,
+            ..Editeur::default()
+        }));
+        v.s(|s| {
+            (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille - 1.0))
+        })
     }
 
     fn debogueur(&self) -> V {
         let Some(s) = &self.seance else {
-            return vide("Cliquez sur un numéro de ligne pour poser un point d'arrêt, puis lancez avec F6.");
+            return vide(
+                "Cliquez sur un numéro de ligne pour poser un point d'arrêt, puis lancez avec F6.",
+            );
         };
         if !s.arrete {
             return vide("Le programme s'exécute.");
@@ -711,16 +917,29 @@ impl Ide {
         let cadres = s.cadres.iter().enumerate().map(|(i, c)| {
             let ou = c.chemin.as_deref().map(nom_de).unwrap_or_default();
             let ou = petit(format!("{ou}, ligne {}", c.ligne + 1));
-            rang(vec![court(&c.nom).grandir(), ou], Msg::Cadre(i), &c.nom, i == s.choisi)
+            rang(
+                vec![court(&c.nom).grandir(), ou],
+                Msg::Cadre(i),
+                &c.nom,
+                i == s.choisi,
+            )
         });
-        let mut pile = vec![texte(&s.raison).s(|s| (s.gras, s.interieur) = (true, [2.0, 8.0, 6.0, 8.0]))];
+        let mut pile =
+            vec![texte(&s.raison).s(|s| (s.gras, s.interieur) = (true, [2.0, 8.0, 6.0, 8.0]))];
         pile.extend(cadres);
         let mut lignes = Vec::new();
         montrer_les_variables(&s.variables, &mut Vec::new(), &mut lignes);
-        V::nouveau(Genre::Ligne, vec![
-            defilant(pile).cle("pile").s(|s| (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 2.0)),
-            defilant(lignes).cle("variables").s(|s| (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 3.0)),
-        ])
+        V::nouveau(
+            Genre::Ligne,
+            vec![
+                defilant(pile).cle("pile").s(|s| {
+                    (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 2.0)
+                }),
+                defilant(lignes).cle("variables").s(|s| {
+                    (s.largeur, s.hauteur, s.grandir) = (Taille::Points(0.0), Taille::Auto, 3.0)
+                }),
+            ],
+        )
         .s(|s| {
             (s.grandir, s.hauteur, s.aligner) = (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
             (s.espace, s.interieur) = (12.0, [0.0, 8.0, 0.0, 8.0]);
@@ -747,7 +966,9 @@ impl Ide {
             (s.grandir, s.hauteur_min) = (1.0, 200.0);
             s.fond = s.fond.take().or(Some("fond".into()));
         });
-        let page = defilant(vec![page]).cle("page").s(|s| s.interieur = [12.0; 4]);
+        let page = defilant(vec![page])
+            .cle("page")
+            .s(|s| s.interieur = [12.0; 4]);
         let reglages = self.reglages_de_la_piece(o, d);
         let ensemble = match o.mode {
             // À côté du code, la place manque : les réglages passent dessous.
@@ -758,31 +979,47 @@ impl Ide {
                 reglages.s(|s| s.hauteur = Taille::Points((self.fenetre.1 * 0.3).max(170.0))),
             ])
             .grandir(),
-            _ => V::nouveau(Genre::Ligne, vec![
-                colonne(vec![palette, page]).s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
-                reglages.s(|s| (s.largeur, s.bordure, s.rayon) = (Taille::Points(270.0), true, Some(0.0))),
-            ])
+            _ => V::nouveau(
+                Genre::Ligne,
+                vec![
+                    colonne(vec![palette, page])
+                        .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                    reglages.s(|s| {
+                        (s.largeur, s.bordure, s.rayon) = (Taille::Points(270.0), true, Some(0.0))
+                    }),
+                ],
+            )
             .s(|s| s.aligner = Some(Aligner::Etirer)),
         };
-        ensemble.cle("dessin").s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
+        ensemble
+            .cle("dessin")
+            .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
     }
 
     fn sans_dessin(&self, o: &Onglet, refus: &Refus) -> V {
         let sans_vue = !o.texte.contains("fonction vue(");
-        let mut b = vec![
-            texte(if sans_vue { "Ce programme n'a pas encore d'interface" } else { "Cette interface ne peut pas être dessinée" })
-                .s(|s| (s.taille, s.gras) = (Some(18.0), true)),
-        ];
+        let mut b = vec![texte(if sans_vue {
+            "Ce programme n'a pas encore d'interface"
+        } else {
+            "Cette interface ne peut pas être dessinée"
+        })
+        .s(|s| (s.taille, s.gras) = (Some(18.0), true))];
         if !sans_vue {
             b.push(texte(&refus.raison));
         }
         let mut actions = Vec::new();
         if sans_vue {
-            actions.push(variante(bouton("Ajouter une interface", Msg::AjouterVue), "principal"));
+            actions.push(variante(
+                bouton("Ajouter une interface", Msg::AjouterVue),
+                "principal",
+            ));
         }
         if let Some(l) = refus.ligne.filter(|_| !sans_vue) {
             let l = l.saturating_sub(1);
-            actions.push(bouton(&format!("Voir la ligne {}", l + 1), Msg::Aller(o.chemin.clone(), (l, 0), 0)));
+            actions.push(bouton(
+                &format!("Voir la ligne {}", l + 1),
+                Msg::Aller(o.chemin.clone(), (l, 0), 0),
+            ));
         }
         b.push(ligne(actions).s(|s| s.espace = 8.0));
         colonne(b).cle("dessin").s(|s| {
@@ -806,15 +1043,26 @@ impl Ide {
                     .s(|s| (s.espace, s.retour) = (2.0, true)),
                 );
             }
-            b.extend(reglages(p).into_iter().map(|(option, nom)| reglage(o, p, option, nom)));
+            b.extend(
+                reglages(p)
+                    .into_iter()
+                    .map(|(option, nom)| reglage(o, p, option, nom)),
+            );
         }
         b.push(texte("Structure").s(|s| (s.gras, s.interieur) = (true, [10.0, 0.0, 0.0, 0.0])));
         b.extend(d.racine.parcourir().into_iter().map(|(chemin, p)| {
-            let marge = colonne(Vec::new()).s(|s| s.largeur = Taille::Points(chemin.len() as f32 * 12.0));
-            let v = ligne(vec![marge, court(p.modele.genre), petit(p.nom()).s(|s| (s.abreger, s.grandir) = (true, 1.0))])
-                .cle(format!("s{}", chemin_ecrit(&chemin)))
-                .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [3.0, 6.0, 3.0, 6.0], Some(6.0)))
-                .si(chemin == o.choisi, |v| v.s(|s| s.fond = Some("relief".into())));
+            let marge =
+                colonne(Vec::new()).s(|s| s.largeur = Taille::Points(chemin.len() as f32 * 12.0));
+            let v = ligne(vec![
+                marge,
+                court(p.modele.genre),
+                petit(p.nom()).s(|s| (s.abreger, s.grandir) = (true, 1.0)),
+            ])
+            .cle(format!("s{}", chemin_ecrit(&chemin)))
+            .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [3.0, 6.0, 3.0, 6.0], Some(6.0)))
+            .si(chemin == o.choisi, |v| {
+                v.s(|s| s.fond = Some("relief".into()))
+            });
             saisissable(v, p, &chemin)
         }));
         defilant(b).cle("reglages").s(|s| {
@@ -847,12 +1095,19 @@ impl Ide {
                     14 => "mot-clé",
                     _ => "nom",
                 };
-                rang(vec![court(&p.mot).grandir(), petit(sorte)], Msg::Proposition(i), &p.mot, i == c.rang)
+                rang(
+                    vec![court(&p.mot).grandir(), petit(sorte)],
+                    Msg::Proposition(i),
+                    &p.mot,
+                    i == c.rang,
+                )
             })
             .collect();
         let mut hauteur = lignes.len() as f32 * 27.0 + 10.0;
         if let Some(p) = c.choix.get(c.rang) {
-            let aide = [p.detail.as_str(), p.aide.as_str()].into_iter().filter(|t| !t.is_empty());
+            let aide = [p.detail.as_str(), p.aide.as_str()]
+                .into_iter()
+                .filter(|t| !t.is_empty());
             let aide = aide.collect::<Vec<_>>().join("\n");
             if !aide.is_empty() {
                 hauteur += 30.0 + aide.len() as f32 / 50.0 * 17.0;
@@ -866,7 +1121,8 @@ impl Ide {
 
     fn explication(&self) -> Option<V> {
         let b = self.bulle.as_ref()?;
-        let lignes = b.texte.chars().filter(|c| *c == '\n').count() as f32 + b.texte.chars().count() as f32 / 70.0;
+        let lignes = b.texte.chars().filter(|c| *c == '\n').count() as f32
+            + b.texte.chars().count() as f32 / 70.0;
         let (x, y) = self.place_libre(500.0, 60.0 + lignes * 19.0);
         let contenu = vec![
             texte(&b.texte).s(|s| s.interieur = [8.0, 10.0, 4.0, 10.0]),
@@ -902,10 +1158,16 @@ impl Ide {
         };
         let mut largeur = 440.0;
         let (nom, b) = match d {
-            Dialogue::Saisie { quoi, texte: ecrit, erreur } => {
+            Dialogue::Saisie {
+                quoi,
+                texte: ecrit,
+                erreur,
+            } => {
                 let (nom, aide, bouton) = match quoi {
                     Saisie::Fichier(_, false) => ("Nouveau fichier", "essai.fe", "Créer"),
-                    Saisie::Fichier(_, true) => ("Nouveau dessin d'interface", "fenêtre.fe", "Créer"),
+                    Saisie::Fichier(_, true) => {
+                        ("Nouveau dessin d'interface", "fenêtre.fe", "Créer")
+                    }
                     Saisie::Dossier(_) => ("Nouveau dossier", "Nom du dossier", "Créer"),
                     Saisie::Projet(_) => ("Nouveau projet", "Nom du projet", "Créer"),
                     Saisie::Nom(_) => ("Renommer", "Nouveau nom", "Renommer"),
@@ -921,54 +1183,115 @@ impl Ide {
                 b.push(boutons(vec![renoncer(), oui(bouton)]));
                 (nom, b)
             }
-            Dialogue::Choix { fichiers, texte: ecrit, rang: choisi } => {
+            Dialogue::Choix {
+                fichiers,
+                texte: ecrit,
+                rang: choisi,
+            } => {
                 const VUES: usize = 12;
                 largeur = 620.0;
-                let nom = if fichiers.is_some() { "Ouvrir un fichier du projet" } else { "Toutes les commandes" };
+                let nom = if fichiers.is_some() {
+                    "Ouvrir un fichier du projet"
+                } else {
+                    "Toutes les commandes"
+                };
                 let mut c = champ(nom, ecrit, nom, Msg::Champ).cle("dialogue");
-                c.n.editeur = Some(Rc::new(Editeur { liste: true, ..Editeur::default() }));
+                c.n.editeur = Some(Rc::new(Editeur {
+                    liste: true,
+                    ..Editeur::default()
+                }));
                 let choix = self.choix();
                 let premier = (choisi + 1).saturating_sub(VUES);
                 let mut b = vec![c];
-                b.extend(choix.iter().enumerate().skip(premier).take(VUES).map(|(i, (nom, detail, _))| {
-                    rang(vec![court(nom).grandir(), petit(detail)], Msg::Choix(i), nom, i == *choisi)
-                }));
+                b.extend(choix.iter().enumerate().skip(premier).take(VUES).map(
+                    |(i, (nom, detail, _))| {
+                        rang(
+                            vec![court(nom).grandir(), petit(detail)],
+                            Msg::Choix(i),
+                            nom,
+                            i == *choisi,
+                        )
+                    },
+                ));
                 if choix.is_empty() {
                     b.push(vide("Aucun résultat"));
                 }
                 (nom, b)
             }
-            Dialogue::Dossier { ici, texte: ecrit, erreur } => {
+            Dialogue::Dossier {
+                ici,
+                texte: ecrit,
+                erreur,
+            } => {
                 largeur = 560.0;
-                let mut b = vec![titre("Ouvrir un dossier"), champ("Dossier", ecrit, "Chemin du dossier", Msg::Champ).cle("dialogue")];
+                let mut b = vec![
+                    titre("Ouvrir un dossier"),
+                    champ("Dossier", ecrit, "Chemin du dossier", Msg::Champ).cle("dialogue"),
+                ];
                 faute(&mut b, erreur);
                 let mut lignes = Vec::new();
                 match ici.parent() {
-                    Some(p) => lignes.push(rang(vec![texte("Dossier parent")], Msg::Descendre(p.into()), "Dossier parent", false)),
+                    Some(p) => lignes.push(rang(
+                        vec![texte("Dossier parent")],
+                        Msg::Descendre(p.into()),
+                        "Dossier parent",
+                        false,
+                    )),
                     // À la racine d'un disque : proposer les autres.
-                    None => lignes.extend(('C'..='Z').map(|l| format!("{l}:\\")).filter(|d| Path::new(d).is_dir()).map(|d| {
-                        rang(vec![texte(format!("Disque {d}"))], Msg::Descendre(d.clone().into()), &d, false)
-                    })),
+                    None => lignes.extend(
+                        ('C'..='Z')
+                            .map(|l| format!("{l}:\\"))
+                            .filter(|d| Path::new(d).is_dir())
+                            .map(|d| {
+                                rang(
+                                    vec![texte(format!("Disque {d}"))],
+                                    Msg::Descendre(d.clone().into()),
+                                    &d,
+                                    false,
+                                )
+                            }),
+                    ),
                 }
-                lignes.extend(contenu(ici).into_iter().filter(|e| e.2).take(500).map(|(chemin, nom, _)| {
-                    rang(vec![court(&nom).grandir()], Msg::Descendre(chemin), &nom, false).cle(&nom)
-                }));
-                b.push(defilant(lignes).cle("dossiers").s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(300.0))));
+                lignes.extend(contenu(ici).into_iter().filter(|e| e.2).take(500).map(
+                    |(chemin, nom, _)| {
+                        rang(
+                            vec![court(&nom).grandir()],
+                            Msg::Descendre(chemin),
+                            &nom,
+                            false,
+                        )
+                        .cle(&nom)
+                    },
+                ));
+                b.push(
+                    defilant(lignes)
+                        .cle("dossiers")
+                        .s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(300.0))),
+                );
                 b.push(boutons(vec![renoncer(), oui("Ouvrir ce dossier")]));
                 ("Ouvrir un dossier", b)
             }
             Dialogue::Supprimer(c) => {
                 let question = format!("Mettre « {} » à la corbeille ?", nom_de(c));
                 let mut b = vec![titre(&question)];
-                if self.onglets.iter().any(|o| o.modifie() && o.chemin.starts_with(c)) {
+                if self
+                    .onglets
+                    .iter()
+                    .any(|o| o.modifie() && o.chemin.starts_with(c))
+                {
                     b.push(texte("Des changements non enregistrés seront perdus."));
                 }
-                b.push(boutons(vec![renoncer(), variante(bouton("Mettre à la corbeille", Msg::Accepter), "danger")]));
+                b.push(boutons(vec![
+                    renoncer(),
+                    variante(bouton("Mettre à la corbeille", Msg::Accepter), "danger"),
+                ]));
                 ("Supprimer", b)
             }
             Dialogue::Fermer(_) | Dialogue::Quitter => {
                 let quoi = match d {
-                    Dialogue::Fermer(i) => self.onglets.get(*i).map(Onglet::nom).unwrap_or_default(),
+                    Dialogue::Fermer(i) => {
+                        self.onglets.get(*i).map(Onglet::nom).unwrap_or_default()
+                    }
                     _ => {
                         let modifies = self.onglets.iter().filter(|o| o.modifie()).map(Onglet::nom);
                         modifies.collect::<Vec<_>>().join(", ")
@@ -977,18 +1300,27 @@ impl Ide {
                 let b = vec![
                     titre("Enregistrer avant de fermer ?"),
                     texte(quoi),
-                    boutons(vec![renoncer(), variante(bouton("Ne pas enregistrer", Msg::Refuser), "danger"), oui("Enregistrer")]),
+                    boutons(vec![
+                        renoncer(),
+                        variante(bouton("Ne pas enregistrer", Msg::Refuser), "danger"),
+                        oui("Enregistrer"),
+                    ]),
                 ];
                 ("Enregistrer avant de fermer ?", b)
             }
             Dialogue::Raccourcis => {
                 largeur = 560.0;
-                let lignes = COMMANDES.iter().filter(|c| !c.2.is_empty()).map(|(_, nom, r)| {
-                    ligne(vec![texte(nom).grandir(), petit(en_touches(r))]).s(|s| s.interieur = [3.0, 8.0, 3.0, 8.0])
-                });
+                let lignes = COMMANDES
+                    .iter()
+                    .filter(|c| !c.2.is_empty())
+                    .map(|(_, nom, r)| {
+                        ligne(vec![texte(nom).grandir(), petit(en_touches(r))])
+                            .s(|s| s.interieur = [3.0, 8.0, 3.0, 8.0])
+                    });
                 let b = vec![
                     titre("Raccourcis du clavier"),
-                    defilant(lignes.collect()).s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(420.0))),
+                    defilant(lignes.collect())
+                        .s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(420.0))),
                     boutons(vec![bouton("Fermer", Msg::Renoncer)]),
                 ];
                 ("Raccourcis du clavier", b)
@@ -1011,7 +1343,8 @@ impl Ide {
 fn montrer_les_variables(variables: &[Variable], chemin: &mut Vec<usize>, lignes: &mut Vec<V>) {
     for (i, v) in variables.iter().enumerate() {
         chemin.push(i);
-        let marge = colonne(Vec::new()).s(|s| s.largeur = Taille::Points((chemin.len() - 1) as f32 * 14.0));
+        let marge =
+            colonne(Vec::new()).s(|s| s.largeur = Taille::Points((chemin.len() - 1) as f32 * 14.0));
         let signe = match (v.numero > 0, v.ouverte) {
             (true, true) => "−",
             (true, false) => "+",
@@ -1021,7 +1354,12 @@ fn montrer_les_variables(variables: &[Variable], chemin: &mut Vec<usize>, lignes
         let nom = texte(&v.nom).s(|s| s.gras = true);
         let valeur = court(&v.valeur).grandir();
         let ecrit = format!("{} {}", v.nom, v.valeur);
-        lignes.push(rang(vec![marge, signe, nom, valeur], Msg::Variable(chemin.clone()), &ecrit, false));
+        lignes.push(rang(
+            vec![marge, signe, nom, valeur],
+            Msg::Variable(chemin.clone()),
+            &ecrit,
+            false,
+        ));
         if v.ouverte {
             montrer_les_variables(&v.enfants, chemin, lignes);
         }
@@ -1035,9 +1373,12 @@ fn reglage(o: &Onglet, p: &Piece, option: &'static str, nom: &str) -> V {
     let cle = format!("{option} {}", chemin_ecrit(&o.choisi));
     let choix = |noms: Vec<(&str, &str)>, choisi: &str| {
         let boutons = noms.into_iter().map(|(t, valeur)| {
-            variante(bouton(t, Msg::Regler(option, valeur.into())), if valeur == choisi { "principal" } else { "" })
-                .nom(format!("{nom} : {t}"))
-                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)))
+            variante(
+                bouton(t, Msg::Regler(option, valeur.into())),
+                if valeur == choisi { "principal" } else { "" },
+            )
+            .nom(format!("{nom} : {t}"))
+            .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)))
         });
         ligne(boutons.collect()).s(|s| (s.espace, s.retour) = (4.0, true))
     };
@@ -1047,18 +1388,33 @@ fn reglage(o: &Onglet, p: &Piece, option: &'static str, nom: &str) -> V {
             tous.extend(noms.iter().map(|n| (*n, *n)));
             choix(tous, &p.texte(option).unwrap_or_default())
         }
-        Nature::Oui => choix(vec![("non", ""), ("oui", "vrai")], if brute == "vrai" { "vrai" } else { "" }),
+        Nature::Oui => choix(
+            vec![("non", ""), ("oui", "vrai")],
+            if brute == "vrai" { "vrai" } else { "" },
+        ),
         n => {
             let texte = matches!(n, Nature::Texte);
-            let actuelle = if texte { p.texte(option).unwrap_or_default() } else { brute.to_string() };
+            let actuelle = if texte {
+                p.texte(option).unwrap_or_default()
+            } else {
+                brute.to_string()
+            };
             let ecrit = match &o.frappe {
                 Some((vise, ecrit)) if *vise == option => ecrit.clone(),
                 _ => actuelle,
             };
-            champ(nom, &ecrit, if texte { "" } else { "auto" }, Msg::Reglage(option)).cle("valeur")
+            champ(
+                nom,
+                &ecrit,
+                if texte { "" } else { "auto" },
+                Msg::Reglage(option),
+            )
+            .cle("valeur")
         }
     };
     let mut etiquette = petit(nom);
     etiquette.n.muet = true;
-    colonne(vec![etiquette, dedans]).cle(cle).s(|s| s.espace = 3.0)
+    colonne(vec![etiquette, dedans])
+        .cle(cle)
+        .s(|s| s.espace = 3.0)
 }

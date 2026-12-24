@@ -148,10 +148,7 @@ fn avec_garanties(corps: Bloc) -> Bloc {
     for instruction in corps {
         match instruction.action {
             Action::Exiger(c) if c.garantie => contrats.push(c),
-            action => suite.push(Instruction {
-                action,
-                etendue: instruction.etendue,
-            }),
+            action => suite.push(Instruction::nouvelle(action, instruction.etendue)),
         }
     }
     // Le texte qui documente la fonction reste sa première instruction.
@@ -166,14 +163,13 @@ fn avec_garanties(corps: Bloc) -> Bloc {
         })
     );
     let mut bloc: Bloc = suite.drain(..usize::from(documentee)).collect();
-    bloc.push(Instruction {
-        action: Action::Garantir(Box::new(Garantie {
-            corps: suite,
-            resultat: Variable::nouvelle("résultat"),
-            contrats,
-        })),
-        etendue,
-    });
+    let garantie = Garantie {
+        corps: suite,
+        resultat: Variable::nouvelle("résultat"),
+        contrats,
+    };
+    let action = Action::Garantir(Box::new(garantie));
+    bloc.push(Instruction::nouvelle(action, etendue));
     bloc
 }
 
@@ -330,7 +326,7 @@ impl<'a> Parser<'a> {
                 action
             }
         };
-        Ok(Instruction { action, etendue })
+        Ok(Instruction::nouvelle(action, etendue))
     }
 
     /// Instruction qui tient sur une ligne.
@@ -458,10 +454,10 @@ impl<'a> Parser<'a> {
             nom: nom.clone(),
             sorte: Sorte::Formule,
             simple: true,
-            corps: vec![Instruction {
-                action: Action::Retourner(Some(formule?)),
-                etendue: ici,
-            }],
+            corps: vec![Instruction::nouvelle(
+                Action::Retourner(Some(formule?)),
+                ici,
+            )],
             ..Definition::default()
         };
         if !membre {
@@ -944,10 +940,10 @@ impl<'a> Parser<'a> {
                 defaut: None,
                 annotation: None,
             }],
-            corps: vec![Instruction {
-                action: Action::Retourner(Some(valeur)),
-                etendue: place,
-            }],
+            corps: vec![Instruction::nouvelle(
+                Action::Retourner(Some(valeur)),
+                place,
+            )],
             ..Definition::default()
         };
         Ok(Action::Fonction(depart, Rc::new(definition)))
@@ -1442,10 +1438,10 @@ impl<'a> Parser<'a> {
             nom: "anonyme".into(),
             simple: sont_simples(&parametres),
             parametres,
-            corps: vec![Instruction {
-                action: Action::Retourner(Some(resultat)),
-                etendue: ici,
-            }],
+            corps: vec![Instruction::nouvelle(
+                Action::Retourner(Some(resultat)),
+                ici,
+            )],
             ..Definition::default()
         };
         noeud(Noeud::Anonyme(Rc::new(definition)), etendue)
@@ -1478,10 +1474,10 @@ impl<'a> Parser<'a> {
             }
         }
         let dictionnaire = seconde.is_some();
-        let mut corps = vec![Instruction {
-            action: Action::Recolter(premiere, seconde),
+        let mut corps = vec![Instruction::nouvelle(
+            Action::Recolter(premiere, seconde),
             etendue,
-        }];
+        )];
         let mut source = None;
         for (rang, (etape, ici)) in etapes.into_iter().enumerate().rev() {
             let action = match etape {
@@ -1495,10 +1491,7 @@ impl<'a> Parser<'a> {
                 }
                 Etape::Pour(cible, collection) => Action::Pour(cible, collection, corps),
             };
-            corps = vec![Instruction {
-                action,
-                etendue: ici,
-            }];
+            corps = vec![Instruction::nouvelle(action, ici)];
         }
         let Some(source) = source else {
             return Err(self.suite_inattendue());

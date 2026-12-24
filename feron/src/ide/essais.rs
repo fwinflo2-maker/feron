@@ -34,7 +34,13 @@ impl Banc {
         let n = NUMERO.fetch_add(1, Ordering::Relaxed);
         let dossier = std::env::temp_dir().join(format!("feron-ide-{}-{n}", std::process::id()));
         std::fs::create_dir_all(&dossier).unwrap();
-        let dossier = PathBuf::from(dossier.canonicalize().unwrap().to_string_lossy().trim_start_matches(r"\\?\"));
+        let dossier = PathBuf::from(
+            dossier
+                .canonicalize()
+                .unwrap()
+                .to_string_lossy()
+                .trim_start_matches(r"\\?\"),
+        );
         for (nom, contenu) in fichiers {
             std::fs::write(dossier.join(nom), contenu).unwrap();
         }
@@ -63,7 +69,11 @@ impl Banc {
     }
 
     fn touche(&mut self, touche: Touche) {
-        self.donner(Entree::Touche { touche, maj: false, ctrl: false });
+        self.donner(Entree::Touche {
+            touche,
+            maj: false,
+            ctrl: false,
+        });
     }
 
     fn ecrire(&mut self, t: &str) {
@@ -81,7 +91,11 @@ impl Banc {
     }
 
     fn trouver(&self, convient: impl Fn(&Element) -> bool) -> usize {
-        self.m.elements.iter().position(convient).expect("cet élément devrait être montré")
+        self.m
+            .elements
+            .iter()
+            .position(convient)
+            .expect("cet élément devrait être montré")
     }
 
     fn centre(&self, i: usize) -> (f32, f32) {
@@ -106,7 +120,10 @@ impl Banc {
         self.m.recevoir(Entree::Souris(x, y));
         self.m.recevoir(Entree::Bas(x, y));
         self.m.recevoir(Entree::Souris(x + 10.0, y + 10.0));
-        let (x, y) = self.m.point_de_depot(vers, lieu).expect("un point où lâcher");
+        let (x, y) = self
+            .m
+            .point_de_depot(vers, lieu)
+            .expect("un point où lâcher");
         self.m.recevoir(Entree::Souris(x, y));
         self.donner(Entree::Haut(x, y));
     }
@@ -129,7 +146,11 @@ impl Banc {
 
     fn ouvrir(&mut self, nom: &str) {
         let chemin = self.dossier.join(nom);
-        assert!(self.ide.ouvrir(&mut self.m, &chemin), "{}", self.ide.message);
+        assert!(
+            self.ide.ouvrir(&mut self.m, &chemin),
+            "{}",
+            self.ide.message
+        );
         self.montrer();
     }
 
@@ -152,7 +173,10 @@ impl Banc {
 fn chaque_commande_a_son_raccourci() {
     let mut vus = BTreeSet::new();
     for (c, nom, raccourci) in &COMMANDES {
-        assert!(raccourci.is_empty() || vus.insert(*raccourci), "{raccourci} sert deux fois");
+        assert!(
+            raccourci.is_empty() || vus.insert(*raccourci),
+            "{raccourci} sert deux fois"
+        );
         let mut b = Ide::nouveau(PathBuf::new(), std::env::temp_dir(), None);
         let mut m = Moteur::nouveau(900, 600, 1.0, THEMES[0].clone()).unwrap();
         // Sans fichier ouvert, aucune commande ne doit tomber.
@@ -204,7 +228,11 @@ fn fermer_un_onglet_modifie_demande_d_abord() {
     b.appuyer("Enregistrer");
     // Le premier bouton de ce nom est dans la barre, sous le dialogue.
     if !b.ide.fini {
-        let i = b.m.elements.iter().rposition(|e| e.noeud.texte == "Enregistrer").unwrap();
+        let i =
+            b.m.elements
+                .iter()
+                .rposition(|e| e.noeud.texte == "Enregistrer")
+                .unwrap();
         b.cliquer(i);
     }
     assert!(b.ide.fini);
@@ -224,7 +252,8 @@ fn creer_et_renommer_un_fichier() {
     b.ecrire("bonjour");
     b.touche(Touche::Entree);
     assert_eq!(b.ide.onglet().unwrap().nom(), "bonjour.fe");
-    b.ide.demander(Saisie::Nom(b.dossier.join("bonjour.fe")), "salut.fe");
+    b.ide
+        .demander(Saisie::Nom(b.dossier.join("bonjour.fe")), "salut.fe");
     b.montrer();
     b.touche(Touche::Entree);
     assert_eq!(b.ide.onglet().unwrap().chemin, b.dossier.join("salut.fe"));
@@ -256,7 +285,10 @@ fn un_fichier_change_ailleurs() {
 
 #[test]
 fn chercher_et_remplacer() {
-    let mut b = Banc::nouveau(&[("a.fe", "un = 1\nafficher(un)\n"), ("b.fe", "deux = 2\nun = 3\n")]);
+    let mut b = Banc::nouveau(&[
+        ("a.fe", "un = 1\nafficher(un)\n"),
+        ("b.fe", "deux = 2\nun = 3\n"),
+    ]);
     b.ouvrir("a.fe");
     b.faire(Cmd::Chercher);
     b.ecrire("un");
@@ -294,14 +326,22 @@ fn erreurs_suites_et_definitions() {
     b.ecrire("(");
     b.attendre("l'erreur", |b| !b.ide.onglet().unwrap().fautes.is_empty());
     b.ecrire("1)");
-    b.attendre("la correction", |b| b.ide.onglet().unwrap().fautes.is_empty());
+    b.attendre("la correction", |b| {
+        b.ide.onglet().unwrap().fautes.is_empty()
+    });
     // La définition, l'explication, les emplois, le nouveau nom.
     b.placer(4, 11);
     b.faire(Cmd::Definition);
     b.attendre("la définition", |b| b.ide.place.0 == 0);
     b.faire(Cmd::Aide);
     b.attendre("l'explication", |b| b.ide.bulle.is_some());
-    assert!(b.ide.bulle.as_ref().unwrap().texte.contains("fonction doubler(x)"));
+    assert!(b
+        .ide
+        .bulle
+        .as_ref()
+        .unwrap()
+        .texte
+        .contains("fonction doubler(x)"));
     b.faire(Cmd::References);
     b.attendre("les emplois", |b| b.ide.projet.trouves.len() == 3);
     b.placer(0, 11);
@@ -309,7 +349,9 @@ fn erreurs_suites_et_definitions() {
     b.ide.ecrire_dans_le_dialogue("double".into());
     b.montrer();
     b.touche(Touche::Entree);
-    b.attendre("le nouveau nom", |b| b.texte().contains("fonction double(x)"));
+    b.attendre("le nouveau nom", |b| {
+        b.texte().contains("fonction double(x)")
+    });
     assert_eq!(b.texte().matches("doubler").count(), 0);
     b.faire(Cmd::Plan);
     b.attendre("le plan", |b| b.ide.plan.len() == 1);
@@ -339,7 +381,11 @@ fn executer_et_repondre_au_programme() {
     b.touche(Touche::Entree);
     b.attendre("la fin", |b| b.ide.seance.is_none());
     assert!(b.ide.sortie.contains("Bonjour Awa"), "{}", b.ide.sortie);
-    assert!(b.ide.sortie.contains("[a.fe : terminé]"), "{}", b.ide.sortie);
+    assert!(
+        b.ide.sortie.contains("[a.fe : terminé]"),
+        "{}",
+        b.ide.sortie
+    );
 }
 
 #[test]
@@ -348,8 +394,16 @@ fn une_erreur_dans_la_sortie_mene_a_sa_ligne() {
     b.ouvrir("a.fe");
     b.faire(Cmd::Executer);
     b.attendre("la fin", |b| b.ide.seance.is_none());
-    let l = b.ide.sortie.lines().position(|l| l.contains("--> ")).expect("une place dans la sortie");
-    b.m.documents.get_mut("sortie").unwrap().choisir((l, 4), (l, 4));
+    let l = b
+        .ide
+        .sortie
+        .lines()
+        .position(|l| l.contains("--> "))
+        .expect("une place dans la sortie");
+    b.m.documents
+        .get_mut("sortie")
+        .unwrap()
+        .choisir((l, 4), (l, 4));
     b.ide.suivre_la_sortie(&mut b.m);
     b.montrer();
     assert_eq!(b.ide.place.0, 2);
@@ -374,7 +428,11 @@ fn deboguer_pas_a_pas() {
     b.placer(1, 0);
     b.faire(Cmd::PointArret);
     b.faire(Cmd::Deboguer);
-    let arrete = |b: &Banc| b.ide.seance.as_ref().is_some_and(|s| s.arrete && !s.variables.is_empty() && !s.variables[0].enfants.is_empty());
+    let arrete = |b: &Banc| {
+        b.ide.seance.as_ref().is_some_and(|s| {
+            s.arrete && !s.variables.is_empty() && !s.variables[0].enfants.is_empty()
+        })
+    };
     b.attendre("l'arrêt", arrete);
     let chemin = b.dossier.join("a.fe");
     assert_eq!(b.ide.arret_dans(&chemin), Some(1));
@@ -390,7 +448,11 @@ fn deboguer_pas_a_pas() {
     b.attendre("le pas", |b| b.ide.arret_dans(&chemin) == Some(2));
     b.faire(Cmd::Deboguer);
     b.attendre("la fin", |b| b.ide.seance.is_none());
-    assert!(b.ide.sortie.contains("49") && b.ide.sortie.contains("fin"), "{}", b.ide.sortie);
+    assert!(
+        b.ide.sortie.contains("49") && b.ide.sortie.contains("fin"),
+        "{}",
+        b.ide.sortie
+    );
 }
 
 #[test]
@@ -398,16 +460,27 @@ fn les_points_d_arret_suivent_leur_ligne() {
     let mut points = BTreeSet::from([0, 2, 4]);
     suivre_les_points(&mut points, "a\nb\nc\nd\ne", "a\nnouvelle\nb\nc\nd\ne");
     assert_eq!(points, BTreeSet::from([0, 3, 5]));
-    suivre_les_points(&mut points, "a\nnouvelle\nb\nc\nd\ne", "a\nnouvelle\nb\nd\ne");
+    suivre_les_points(
+        &mut points,
+        "a\nnouvelle\nb\nc\nd\ne",
+        "a\nnouvelle\nb\nd\ne",
+    );
     assert_eq!(points, BTreeSet::from([0, 4]));
 }
 
 #[test]
 fn les_essais_du_projet() {
-    let mut b = Banc::nouveau(&[("test_calculs.fe", "importer attentes\n\n\nfonction test_juste():\n    attentes.égal(1 + 1, 2)\n")]);
+    let mut b = Banc::nouveau(&[(
+        "test_calculs.fe",
+        "importer attentes\n\n\nfonction test_juste():\n    attentes.égal(1 + 1, 2)\n",
+    )]);
     b.faire(Cmd::Tester);
     b.attendre("les essais", |b| b.ide.commande.is_none());
-    assert!(b.ide.sortie.contains("[Essais du projet : terminé]"), "{}", b.ide.sortie);
+    assert!(
+        b.ide.sortie.contains("[Essais du projet : terminé]"),
+        "{}",
+        b.ide.sortie
+    );
 }
 
 #[test]
@@ -419,8 +492,12 @@ fn dessiner_ecrit_le_programme() {
     let o = b.ide.onglet().unwrap();
     assert_eq!((o.nom().as_str(), o.mode), ("fenêtre.fe", Mode::Dessin));
     // De la palette vers la page.
-    let page = |b: &Banc| b.trouver(|e| e.noeud.nom == "Colonne" && e.noeud.actions & ecran::arbre::DEPOT != 0);
-    let outil = |b: &Banc, nom: &str| b.trouver(|e| e.noeud.cle.as_deref() == Some(nom) && e.noeud.genre == Genre::Bouton);
+    let page = |b: &Banc| {
+        b.trouver(|e| e.noeud.nom == "Colonne" && e.noeud.actions & ecran::arbre::DEPOT != 0)
+    };
+    let outil = |b: &Banc, nom: &str| {
+        b.trouver(|e| e.noeud.cle.as_deref() == Some(nom) && e.noeud.genre == Genre::Bouton)
+    };
     let (de, vers) = (outil(&b, "Titre"), page(&b));
     b.tirer(de, vers, Lieu::Dans);
     assert!(b.texte().contains("Titre(\"Titre\")"), "{}", b.texte());
@@ -428,13 +505,19 @@ fn dessiner_ecrit_le_programme() {
     let titre = b.trouver(|e| e.noeud.nom == "Titre Titre");
     let de = outil(&b, "Bouton");
     b.tirer(de, titre, Lieu::Avant);
-    let (t, n) = (b.texte().find("Titre(").unwrap(), b.texte().find("Bouton(").unwrap());
+    let (t, n) = (
+        b.texte().find("Titre(").unwrap(),
+        b.texte().find("Bouton(").unwrap(),
+    );
     assert!(n < t, "{}", b.texte());
     // Déplacer un élément déjà posé.
     let bouton = b.trouver(|e| e.noeud.nom == "Bouton Bouton");
     let titre = b.trouver(|e| e.noeud.nom == "Titre Titre");
     b.tirer(bouton, titre, Lieu::Apres);
-    let (t, n) = (b.texte().find("Titre(").unwrap(), b.texte().find("Bouton(").unwrap());
+    let (t, n) = (
+        b.texte().find("Titre(").unwrap(),
+        b.texte().find("Bouton(").unwrap(),
+    );
     assert!(t < n, "{}", b.texte());
     // Régler le texte du bouton choisi.
     assert_eq!(b.ide.onglet().unwrap().choisi, vec![1]);
@@ -442,14 +525,27 @@ fn dessiner_ecrit_le_programme() {
     b.cliquer(i);
     b.touche(Touche::Fin);
     b.ecrire(" vert");
-    assert!(b.texte().contains("Bouton(\"Bouton vert\", gestes.obtenir(\"Bouton vert\"))"), "{}", b.texte());
+    assert!(
+        b.texte()
+            .contains("Bouton(\"Bouton vert\", gestes.obtenir(\"Bouton vert\"))"),
+        "{}",
+        b.texte()
+    );
     b.appuyer("Apparence : principal");
-    assert!(b.texte().contains("variante=\"principal\""), "{}", b.texte());
+    assert!(
+        b.texte().contains("variante=\"principal\""),
+        "{}",
+        b.texte()
+    );
     // Retirer, puis annuler.
     b.appuyer("Retirer");
     assert!(!b.texte().contains("Bouton("), "{}", b.texte());
     b.faire(Cmd::Annuler);
-    assert!(b.texte().contains("Bouton(\"Bouton vert\""), "{}", b.texte());
+    assert!(
+        b.texte().contains("Bouton(\"Bouton vert\""),
+        "{}",
+        b.texte()
+    );
     // Le programme obtenu ne contient pas d'erreur.
     b.faire(Cmd::Verifier);
     b.attendre("la vérification", |b| b.ide.commande.is_none());
@@ -471,7 +567,12 @@ fn le_code_et_le_dessin_restent_d_accord() {
     // Dessiner ne touche pas au reste du programme.
     b.ide.cliquer(&mut b.m, Msg::Palette("Séparateur"));
     b.montrer();
-    assert!(b.texte().contains("# à garder\nfonction calcul():\n    renvoyer 3\n"), "{}", b.texte());
+    assert!(
+        b.texte()
+            .contains("# à garder\nfonction calcul():\n    renvoyer 3\n"),
+        "{}",
+        b.texte()
+    );
     assert!(b.texte().contains("Séparateur()"), "{}", b.texte());
 }
 
@@ -481,7 +582,11 @@ fn ajouter_une_interface_a_un_programme() {
     b.ouvrir("a.fe");
     b.faire(Cmd::ModeSuivant);
     b.appuyer("Ajouter une interface");
-    assert!(b.texte().starts_with("afficher(1)\n") || b.texte().contains("\nafficher(1)\n"), "{}", b.texte());
+    assert!(
+        b.texte().starts_with("afficher(1)\n") || b.texte().contains("\nafficher(1)\n"),
+        "{}",
+        b.texte()
+    );
     assert!(b.ide.onglet().unwrap().dessin.is_ok(), "{}", b.texte());
 }
 
@@ -534,7 +639,11 @@ fn images() {
     };
     let source = "# Une facture, au centime près.\nfonction total(prix, nombre):\n    renvoyer prix * nombre\n\n\npour chaque n dans intervalle(1, 4):\n    afficher(f\"{n} : {total(12.5, n)}\")\n";
     let vue = "depuis écran importer Bouton, Carte, Champ, Colonne, Ligne, Titre\n\n\nfonction vue(valeurs, gestes):\n    renvoyer Colonne(\n        Titre(\"Nouveau client\"),\n        Carte(\n            Champ(\"Nom\", valeurs.obtenir(\"Nom\", \"\"), gestes.obtenir(\"Nom\")),\n            Ligne(\n                Bouton(\"Enregistrer\", gestes.obtenir(\"Enregistrer\"), variante=\"principal\"),\n                Bouton(\"Annuler\", gestes.obtenir(\"Annuler\")),\n                espace=12,\n            ),\n        ),\n        espace=12,\n        intérieur=24,\n    )\n";
-    let mut b = Banc::nouveau(&[("facture.fe", source), ("client.fe", vue), ("lisez-moi.txt", "Bonjour\n")]);
+    let mut b = Banc::nouveau(&[
+        ("facture.fe", source),
+        ("client.fe", vue),
+        ("lisez-moi.txt", "Bonjour\n"),
+    ]);
     let mut heure = 1e7;
     let mut garder = |b: &mut Banc, nom: &str| {
         for _ in 0..2 {
@@ -543,7 +652,11 @@ fn images() {
             b.montrer();
         }
         b.m.peindre();
-        std::fs::write(sortie.join(format!("{nom}.png")), ecran::png::encoder(&b.m.toile)).unwrap();
+        std::fs::write(
+            sortie.join(format!("{nom}.png")),
+            ecran::png::encoder(&b.m.toile),
+        )
+        .unwrap();
     };
     garder(&mut b, "1-accueil");
     b.ouvrir("facture.fe");
@@ -558,7 +671,11 @@ fn images() {
     b.placer(2, 0);
     b.faire(Cmd::PointArret);
     b.faire(Cmd::Deboguer);
-    b.attendre("l'arrêt", |b| b.ide.seance.as_ref().is_some_and(|s| s.arrete && !s.variables.is_empty() && !s.variables[0].enfants.is_empty()));
+    b.attendre("l'arrêt", |b| {
+        b.ide.seance.as_ref().is_some_and(|s| {
+            s.arrete && !s.variables.is_empty() && !s.variables[0].enfants.is_empty()
+        })
+    });
     garder(&mut b, "3-debogueur");
     b.faire(Cmd::Arreter);
     b.attendre("la fin", |b| b.ide.seance.is_none());

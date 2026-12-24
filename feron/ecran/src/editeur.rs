@@ -41,11 +41,23 @@ pub struct Editeur {
     pub liste: bool,
 }
 
-type Resume<'a> = (&'a Vec<(Place, usize)>, &'a Vec<usize>, Option<usize>, bool, bool);
+type Resume<'a> = (
+    &'a Vec<(Place, usize)>,
+    &'a Vec<usize>,
+    Option<usize>,
+    bool,
+    bool,
+);
 
 impl Editeur {
     fn resume(&self) -> Resume<'_> {
-        (&self.fautes, &self.points, self.arret, self.lecture, self.liste)
+        (
+            &self.fautes,
+            &self.points,
+            self.arret,
+            self.lecture,
+            self.liste,
+        )
     }
 }
 
@@ -149,10 +161,7 @@ impl Document {
     }
 
     pub fn choix(&self) -> (Place, Place) {
-        (
-            self.curseur.min(self.ancre),
-            self.curseur.max(self.ancre),
-        )
+        (self.curseur.min(self.ancre), self.curseur.max(self.ancre))
     }
 
     pub fn extrait(&self, a: Place, b: Place) -> String {
@@ -350,8 +359,9 @@ impl Document {
         self.echanger_les_lignes((a, b), &neuves);
         let suivre = |d: &Self, (l, c): Place| {
             let ecart = match (a..=b).contains(&l) {
-                true => neuves[l - a].chars().count() as isize
-                    - lignes[l - a].chars().count() as isize,
+                true => {
+                    neuves[l - a].chars().count() as isize - lignes[l - a].chars().count() as isize
+                }
                 false => 0,
             };
             d.borner((l, c.saturating_add_signed(ecart)))
@@ -692,7 +702,9 @@ impl Moteur {
         let bas = (y + 2.0 * m.ligne - m.zone.h).max(0.0);
         d.haut = d.haut.clamp(bas.min(y), (y - m.ligne).max(0.0).max(bas));
         let droite = (x + 4.0 * m.case - m.zone.l + BARRE).max(0.0);
-        d.gauche = d.gauche.clamp(droite.min(x), (x - 2.0 * m.case).max(0.0).max(droite));
+        d.gauche = d
+            .gauche
+            .clamp(droite.min(x), (x - 2.0 * m.case).max(0.0).max(droite));
     }
 
     /// Montre une place et y met le curseur, par exemple celle d'une erreur.
@@ -842,7 +854,8 @@ impl Moteur {
         };
         let r = self.elements[i].montre;
         let m = self.mesure(&self.elements[i], d);
-        let haut = Self::haut_max(&m, d) * ((y - r.y - 12.0) / (r.h - 24.0).max(1.0)).clamp(0.0, 1.0);
+        let haut =
+            Self::haut_max(&m, d) * ((y - r.y - 12.0) / (r.h - 24.0).max(1.0)).clamp(0.0, 1.0);
         self.agir(i, sorties, |d| match d.barre {
             true => d.haut = haut.round(),
             // Le second clic d'un double ne défait pas le mot choisi.
@@ -885,7 +898,14 @@ impl Moteur {
         let (a, b) = d.choix();
         let sortir = d.sortir;
         let lecture = Self::lecture(&self.elements[i]);
-        if self.elements[i].noeud.editeur.as_ref().is_some_and(|e| e.liste) && !ctrl && !maj {
+        if self.elements[i]
+            .noeud
+            .editeur
+            .as_ref()
+            .is_some_and(|e| e.liste)
+            && !ctrl
+            && !maj
+        {
             let nom = match t {
                 Touche::Haut => "haut",
                 Touche::Bas => "bas",
@@ -1049,14 +1069,21 @@ impl Moteur {
         let (a, b) = d.choix();
         if a == b && !plus.lecture {
             let ici = Rect::new(r.x, y(d.curseur.0), r.l, m.ligne);
-            self.toile
-                .rectangle(ici, 0.0, t.relief.opacite(if actif { o * 0.6 } else { o * 0.3 }));
+            self.toile.rectangle(
+                ici,
+                0.0,
+                t.relief.opacite(if actif { o * 0.6 } else { o * 0.3 }),
+            );
         }
         if let Some(l) = plus.arret.filter(|l| (premiere..derniere).contains(l)) {
             let ici = Rect::new(r.x, y(l), r.l, m.ligne);
             self.toile.rectangle(ici, 0.0, t.alerte.opacite(o * 0.22));
         }
-        for l in plus.points.iter().filter(|l| (premiere..derniere).contains(l)) {
+        for l in plus
+            .points
+            .iter()
+            .filter(|l| (premiere..derniere).contains(l))
+        {
             let g = 5.0;
             let rond = Rect::new(r.x + 6.0, y(*l) + m.ligne / 2.0 - g, 2.0 * g, 2.0 * g);
             self.toile.rectangle(rond, g, t.danger.opacite(o));
@@ -1194,7 +1221,7 @@ mod tests {
                 let l = hasard(&mut g) % d.lignes.len();
                 let p = d.borner((l, hasard(&mut g) % 9));
                 d.curseur = p;
-                if hasard(&mut g) % 2 == 0 {
+                if hasard(&mut g).is_multiple_of(2) {
                     d.ancre = p;
                 } else {
                     d.ancre = d.borner(d.ancre);

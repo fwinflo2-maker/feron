@@ -86,6 +86,7 @@ noms! {
         EcrireCsv = "données.écrire_csv",
         Horloge = "dates.horloge",
         Secondes = "dates.secondes",
+        EcartFuseau = "dates.écart_du_fuseau",
         Nombre = "hasard.nombre",
         Fraction = "hasard.fraction",
         Graine = "hasard.graine",
@@ -112,8 +113,19 @@ noms! {
         Reperer = "motifs.repérer",
         Moteur = "écran.moteur",
         LireLot = "fichiers.lire_lot",
+        LireOctets = "fichiers.lire_octets",
+        EcrireOctets = "fichiers.écrire_octets",
+        AjouterOctets = "fichiers.ajouter_octets",
         DiviserExact = "métier.diviser",
         Mesurer = "métier.mesurer",
+        AppliquerATous = "parallèle.appliquer",
+        Coeurs = "parallèle.nombre_de_cœurs",
+        Echanger = "réseau.échanger",
+        Coder = "réseau.coder",
+        OuvrirPort = "réseau.ouvrir_port",
+        Recevoir = "réseau.recevoir",
+        Repondre = "réseau.répondre",
+        FermerPort = "réseau.fermer_port",
     }
 }
 
@@ -161,9 +173,13 @@ impl Interne {
             | Self::EcrireFichier
             | Self::AjouterFichier
             | Self::RemplacerFichier
+            | Self::EcrireOctets
+            | Self::EcartFuseau
+            | Self::AjouterOctets
             | Self::CopierFichier
             | Self::Renommer
             | Self::Nombre
+            | Self::AppliquerATous
             | Self::Pgcd => (2, 2),
             Self::Horloge
             | Self::Secondes
@@ -171,14 +187,19 @@ impl Interne {
             | Self::Arguments
             | Self::Liberer
             | Self::Systeme
+            | Self::Coeurs
             | Self::DossierCourant => (0, 0),
             Self::Variable => (1, 2),
             Self::Reperer => (5, 5),
             Self::Logarithme => (1, 2),
-            Self::Intervalle => (1, 3),
+            Self::Intervalle | Self::LireOctets => (1, 3),
             Self::Arrondir => (1, 3),
             Self::DiviserExact => (3, 4),
             Self::LireLot => (3, 3),
+            Self::Recevoir => (3, 3),
+            Self::Repondre => (4, 4),
+            Self::OuvrirPort => (2, 2),
+            Self::Echanger => (8, 8),
             _ => (1, 1),
         }
     }
@@ -215,6 +236,7 @@ impl Interne {
             Self::Trier => &["clé", "inverse"],
             Self::Minimum | Self::Maximum => &["clé"],
             Self::EcrireJson => &["retrait"],
+            Self::AppliquerATous => &["cœurs"],
             Self::LireCsv | Self::EcrireCsv => &["séparateur"],
             _ => &[],
         }

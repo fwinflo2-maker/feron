@@ -10,7 +10,14 @@ use std::time::SystemTime;
 const POIDS_MAX: u64 = 2 << 20;
 /// Dossiers que l'on n'écrit pas à la main.
 const PASSES: [&str; 8] = [
-    ".git", ".venv", "__pycache__", "node_modules", "target", ".next", ".vs", "$RECYCLE.BIN",
+    ".git",
+    ".venv",
+    "__pycache__",
+    "node_modules",
+    "target",
+    ".next",
+    ".vs",
+    "$RECYCLE.BIN",
 ];
 const TROUVES_MAX: usize = 500;
 
@@ -29,13 +36,17 @@ pub fn date(chemin: &Path) -> Option<SystemTime> {
 
 pub fn lire(chemin: &Path) -> Result<Lu, String> {
     let nom = chemin.display();
-    let fiche = std::fs::metadata(chemin).map_err(|e| format!("impossible de lire « {nom} » ({e})"))?;
+    let fiche =
+        std::fs::metadata(chemin).map_err(|e| format!("impossible de lire « {nom} » ({e})"))?;
     if fiche.len() > POIDS_MAX {
         return Err(format!("« {nom} » dépasse 2 Mo : il n'est pas ouvert"));
     }
-    let octets = std::fs::read(chemin).map_err(|e| format!("impossible de lire « {nom} » ({e})"))?;
+    let octets =
+        std::fs::read(chemin).map_err(|e| format!("impossible de lire « {nom} » ({e})"))?;
     let texte = String::from_utf8(octets).ok().filter(|t| !t.contains('\0'));
-    let texte = texte.ok_or(format!("« {nom} » n'est pas un texte en UTF-8 : l'ouvrir l'abîmerait"))?;
+    let texte = texte.ok_or(format!(
+        "« {nom} » n'est pas un texte en UTF-8 : l'ouvrir l'abîmerait"
+    ))?;
     let (bom, texte) = match texte.strip_prefix('\u{feff}') {
         Some(suite) => (true, suite.to_string()),
         None => (false, texte),
@@ -49,13 +60,19 @@ pub fn lire(chemin: &Path) -> Result<Lu, String> {
     })
 }
 
-pub fn ecrire(chemin: &Path, texte: &str, crlf: bool, bom: bool) -> Result<Option<SystemTime>, String> {
+pub fn ecrire(
+    chemin: &Path,
+    texte: &str,
+    crlf: bool,
+    bom: bool,
+) -> Result<Option<SystemTime>, String> {
     let mut entier = String::from(if bom { "\u{feff}" } else { "" });
     match crlf {
         true => entier.push_str(&texte.replace('\n', "\r\n")),
         false => entier.push_str(texte),
     }
-    remplacer(chemin, &entier).map_err(|e| format!("impossible d'enregistrer « {} » ({e})", chemin.display()))?;
+    remplacer(chemin, &entier)
+        .map_err(|e| format!("impossible d'enregistrer « {} » ({e})", chemin.display()))?;
     Ok(date(chemin))
 }
 
@@ -72,7 +89,13 @@ pub struct Entree {
 pub fn contenu(dossier: &Path) -> Vec<(PathBuf, String, bool)> {
     let entrees = std::fs::read_dir(dossier).into_iter().flatten().flatten();
     let mut tous: Vec<_> = entrees
-        .map(|e| (e.path(), e.file_name().to_string_lossy().into_owned(), e.path().is_dir()))
+        .map(|e| {
+            (
+                e.path(),
+                e.file_name().to_string_lossy().into_owned(),
+                e.path().is_dir(),
+            )
+        })
         .filter(|(_, nom, _)| !PASSES.contains(&nom.as_str()))
         .collect();
     tous.sort_by_cached_key(|(_, nom, dossier)| (!dossier, nom.to_lowercase()));
@@ -86,7 +109,13 @@ pub fn arbre(racine: &Path, deplies: &BTreeSet<PathBuf>) -> Vec<Entree> {
                 return;
             }
             let ouvert = dossier && deplies.contains(&chemin);
-            tous.push(Entree { chemin: chemin.clone(), nom, profondeur, dossier, ouvert });
+            tous.push(Entree {
+                chemin: chemin.clone(),
+                nom,
+                profondeur,
+                dossier,
+                ouvert,
+            });
             if ouvert && profondeur < 24 {
                 suivre(&chemin, deplies, profondeur + 1, tous);
             }
@@ -104,7 +133,9 @@ pub fn tous(racine: &Path, max: usize) -> Vec<PathBuf> {
     while let Some(ici) = attente.pop() {
         for (chemin, _, dossier) in contenu(&ici) {
             // Un raccourci vers un dossier pourrait tourner en rond.
-            let lien = chemin.symlink_metadata().is_ok_and(|m| m.file_type().is_symlink());
+            let lien = chemin
+                .symlink_metadata()
+                .is_ok_and(|m| m.file_type().is_symlink());
             match dossier {
                 true if !lien => attente.push(chemin),
                 true => {}
@@ -161,11 +192,15 @@ pub fn nom_valable(nom: &str) -> Result<(), String> {
     let interdit = |c: char| c.is_control() || "<>:\"/\\|?*".contains(c);
     let base = nom.split('.').next().unwrap_or("").to_uppercase();
     let reserve = matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (base.len() == 4 && (base.starts_with("COM") || base.starts_with("LPT")) && base.ends_with(|c: char| c.is_ascii_digit()));
+        || (base.len() == 4
+            && (base.starts_with("COM") || base.starts_with("LPT"))
+            && base.ends_with(|c: char| c.is_ascii_digit()));
     match () {
         () if nom.trim().is_empty() => Err("donnez un nom".into()),
         () if nom.contains(interdit) => Err("un nom ne contient pas < > : \" / \\ | ? *".into()),
-        () if reserve || nom.ends_with(['.', ' ']) => Err(format!("Windows refuse le nom « {nom} »")),
+        () if reserve || nom.ends_with(['.', ' ']) => {
+            Err(format!("Windows refuse le nom « {nom} »"))
+        }
         () => Ok(()),
     }
 }

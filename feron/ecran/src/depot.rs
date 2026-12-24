@@ -58,10 +58,12 @@ impl Marque {
 impl Moteur {
     pub(crate) fn prendre(&mut self, x: f32, y: f32) {
         // Glisser dans un champ choisit du texte, sur un curseur le règle.
-        let retenu = self
-            .presse
-            .and_then(|id| self.rang(id))
-            .is_some_and(|i| matches!(self.elements[i].noeud.genre, Genre::Champ | Genre::Editeur | Genre::Curseur));
+        let retenu = self.presse.and_then(|id| self.rang(id)).is_some_and(|i| {
+            matches!(
+                self.elements[i].noeud.genre,
+                Genre::Champ | Genre::Editeur | Genre::Curseur
+            )
+        });
         self.prise = match self.sous(x, y, |e| e.noeud.deplacable.is_some()) {
             Some(i) if !retenu && !self.elements[i].noeud.desactive => Some(Prise {
                 id: self.elements[i].id,

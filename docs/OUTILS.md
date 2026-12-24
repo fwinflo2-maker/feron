@@ -16,7 +16,7 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, sans registre central |
 | Débogueur | `feron deboguer`, F5 dans VS Code | expérimental |
 | Profileur | `feron profiler` | expérimental |
-| [Feron IDE](IDE.md) | `feron ide` | expérimentale, non publiée, Windows |
+| [Feron IDE](IDE.md) | `feron ide` | expérimental, arrive avec la 0.6.0, Windows |
 
 ## Mise en page
 

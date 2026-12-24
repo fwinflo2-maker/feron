@@ -8,8 +8,8 @@ Cette page garde les preuves et l'ordre du travail.
 | Génération | État | Pourquoi |
 | --- | --- | --- |
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
-| 2. Autonomie | partiellement réalisé | modules courants sans Python ; pas de réseau natif |
-| 3. Innovation | partiellement réalisé | trois capacités publiées ; ni compilation ni parallélisme |
+| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau pas encore publié |
+| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs en développement, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
@@ -40,7 +40,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0, la 0.4.0 et la 0.5.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
-| Archives macOS | partiel | fabrications `macos-*` annulées avant de commencer | 0.3.0 | compléter la 0.5.0 en relançant sa fabrication | machines GitHub |
+| Archives macOS | terminé | `feron-0.5.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
 | Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | 0.5.0 | refaire à chaque version | |
 | **2. Autonomie** | | | | | |
@@ -50,17 +50,19 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | en recherche | aucun code | | décider du chiffrement | règle « noyau sans dépendance » |
-| Date avec heure, chemins, ensembles, accents, statistiques | en cours | `tests/fournis.rs` | 0.5.0 | fuseaux horaires | |
+| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
+| Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
+| Fuseaux horaires | en développement | `tests/fournis.rs`, `src/zoneinfo.rs` | branche | navigateur | |
+| Fichiers en octets | en développement | `tests/fournis.rs` | branche | l'employer sur de vrais formats | |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
 | Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
 | Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
-| Code intermédiaire, machine virtuelle | en recherche | aucun code ; étude dans `PERFORMANCES.md` | | prototype | |
+| Code intermédiaire, machine virtuelle | en développement | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | branche `phase-14` | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
-| Tâches natives, plusieurs cœurs | en recherche | évaluateur sur un seul fil ; `asynchrone` passe par `asyncio` | | modèle de mémoire | code intermédiaire |
+| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | branche `phase-14` | tâches qui dialoguent ; l'employer sur de vrais programmes | |
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
@@ -69,14 +71,14 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
-| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | branche `feron-ide` | l'essayer sur de vrais projets ; macOS et Linux | |
+| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0, en préparation | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
 | Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | 0.5.0 | trois programmes d'auteurs différents | |
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |
 | Contributeurs extérieurs | à venir | un seul auteur dans l'historique Git | | | version 1 |
 | **5. Compétition** | | | | | |
 | Relevé face à Python et JavaScript | terminé pour un ordinateur | `site/public/mesures` | 0.4.0 | | |
-| Autres systèmes et ordinateurs | à venir | | | refaire le relevé | archives macOS |
+| Autres systèmes et ordinateurs | à venir | | | refaire le relevé | un Mac et un ordinateur sous Linux |
 | Relevé à chaque version | à venir | `outils/comparer_mesures.py` aide | | l'ajouter à la publication | |
 | Domaine établi | en recherche | priorité à l'automatisation, `ETAT.md` | | programmes réels | version 1 |
 | Langages compilés | à venir | | | les classer à part | |
@@ -120,13 +122,13 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 1. Liste des derniers changements incompatibles, puis gel de la syntaxe.
 2. Essai de l'extension et du débogueur dans un vrai VS Code ; renommage dans plusieurs fichiers.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Décision sur le chiffrement, puis réseau sans Python.
+4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 
 ### Plus tard, si les mesures le justifient
 
-7. Forme intermédiaire compacte à la place du parcours d'arbre.
+7. Accélérer encore les appels de fonction dans la forme intermédiaire.
 8. Registre de paquets : seulement quand il y aura assez de paquets.
 9. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
 

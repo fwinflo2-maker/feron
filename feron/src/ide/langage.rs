@@ -74,10 +74,16 @@ impl Langage {
     fn accorder(&mut self, chemin: &Path, contenu: &str, version: usize) {
         if self.ouverts.iter().any(|c| c == chemin) {
             let changement = J::Objet(vec![("text", texte(contenu))]);
-            let vise = J::Objet(vec![("uri", texte(vers_uri(chemin))), ("version", J::Nombre(version))]);
+            let vise = J::Objet(vec![
+                ("uri", texte(vers_uri(chemin))),
+                ("version", J::Nombre(version)),
+            ]);
             self.dire(
                 "textDocument/didChange",
-                vec![("textDocument", vise), ("contentChanges", J::Liste(vec![changement]))],
+                vec![
+                    ("textDocument", vise),
+                    ("contentChanges", J::Liste(vec![changement])),
+                ],
             );
         } else {
             self.ouverts.push(chemin.into());
@@ -93,7 +99,10 @@ impl Langage {
 }
 
 fn document(chemin: &Path) -> (&'static str, J) {
-    ("textDocument", J::Objet(vec![("uri", texte(vers_uri(chemin)))]))
+    (
+        "textDocument",
+        J::Objet(vec![("uri", texte(vers_uri(chemin)))]),
+    )
 }
 
 /// Le protocole compte en unités UTF-16, l'éditeur en caractères.
@@ -114,13 +123,20 @@ fn vers_place(d: &Document, v: &Valeur, chemin: &str) -> Option<Place> {
 
 fn position(d: &Document, (l, c): Place) -> J {
     let unites = d.ligne(l).chars().take(c).map(char::len_utf16).sum();
-    J::Objet(vec![("line", J::Nombre(l)), ("character", J::Nombre(unites))])
+    J::Objet(vec![
+        ("line", J::Nombre(l)),
+        ("character", J::Nombre(unites)),
+    ])
 }
 
 /// Les changements demandés, du dernier au premier.
 fn changer(d: &mut Document, changements: &[Valeur]) {
     let lire = |c: &Valeur| {
-        Some((vers_place(d, c, "range.start")?, vers_place(d, c, "range.end")?, champ_texte(c, "newText")?))
+        Some((
+            vers_place(d, c, "range.start")?,
+            vers_place(d, c, "range.end")?,
+            champ_texte(c, "newText")?,
+        ))
     };
     let mut tous: Vec<_> = changements.iter().filter_map(lire).collect();
     tous.sort_by_key(|(debut, ..)| std::cmp::Reverse(*debut));
@@ -139,7 +155,10 @@ impl Ide {
     fn preparer_le_langage(&mut self) -> bool {
         if self.langage.service.as_ref().is_some_and(|s| !s.vivant) {
             let chutes = self.langage.chutes + 1;
-            self.langage = Langage { chutes, ..Langage::default() };
+            self.langage = Langage {
+                chutes,
+                ..Langage::default()
+            };
             self.onglets.iter_mut().for_each(|o| o.a_dire = o.feron);
         }
         let voulu = self.onglets.iter().any(|o| o.feron);
@@ -147,7 +166,8 @@ impl Ide {
             match Service::lancer(&self.feron, "serveur", &self.dossier) {
                 Ok(s) => {
                     self.langage.service = Some(s);
-                    self.langage.demander("initialize", vec![("capabilities", J::Objet(Vec::new()))]);
+                    self.langage
+                        .demander("initialize", vec![("capabilities", J::Objet(Vec::new()))]);
                     self.langage.dire("initialized", Vec::new());
                 }
                 Err(e) => {
@@ -175,7 +195,12 @@ impl Ide {
         if dits {
             self.demander_le_plan();
         }
-        let recus = self.langage.service.as_mut().map(Service::recevoir).unwrap_or_default();
+        let recus = self
+            .langage
+            .service
+            .as_mut()
+            .map(Service::recevoir)
+            .unwrap_or_default();
         let mut change = false;
         for v in &recus {
             change |= match champ_texte(v, "method").as_deref() {
@@ -189,7 +214,11 @@ impl Ide {
 
     fn ranger_les_fautes(&mut self, v: &Valeur) -> bool {
         let chemin = champ_texte(v, "params.uri").and_then(|u| vers_chemin(&u));
-        let Some(o) = self.onglets.iter_mut().find(|o| Some(&o.chemin) == chemin.as_ref()) else {
+        let Some(o) = self
+            .onglets
+            .iter_mut()
+            .find(|o| Some(&o.chemin) == chemin.as_ref())
+        else {
             return false;
         };
         let d = Document::nouveau(&o.texte);
@@ -198,8 +227,16 @@ impl Ide {
             .filter_map(|e| {
                 let place = vers_place(&d, e, "range.start")?;
                 let fin = vers_place(&d, e, "range.end")?;
-                let longueur = if fin.0 == place.0 { fin.1.saturating_sub(place.1) } else { 1 };
-                Some(Faute { place, longueur: longueur.max(1), message: champ_texte(e, "message")? })
+                let longueur = if fin.0 == place.0 {
+                    fin.1.saturating_sub(place.1)
+                } else {
+                    1
+                };
+                Some(Faute {
+                    place,
+                    longueur: longueur.max(1),
+                    message: champ_texte(e, "message")?,
+                })
             })
             .collect();
         fautes.sort_by_key(|f| f.place);
@@ -209,16 +246,24 @@ impl Ide {
     }
 
     pub(super) fn demander_le_plan(&mut self) {
-        let Some(o) = self.onglets.get(self.actif).filter(|o| o.feron && !o.a_dire) else {
+        let Some(o) = self
+            .onglets
+            .get(self.actif)
+            .filter(|o| o.feron && !o.a_dire)
+        else {
             return;
         };
         if self.cote != Some(Cote::Plan) {
             return;
         }
         let (cle, version) = (o.cle.clone(), o.version);
-        let id = self.langage.demander("textDocument/documentSymbol", vec![document(&o.chemin)]);
+        let id = self
+            .langage
+            .demander("textDocument/documentSymbol", vec![document(&o.chemin)]);
         if id > 0 {
-            self.langage.demandes.insert(id, (Demande::Plan, cle, version));
+            self.langage
+                .demandes
+                .insert(id, (Demande::Plan, cle, version));
         }
     }
 
@@ -242,7 +287,11 @@ impl Ide {
         let (methode, demande) = match commande {
             Cmd::Completer => {
                 let avant: Vec<char> = d.ligne(l).chars().take(c).collect();
-                let mot = avant.iter().rev().take_while(|c| c.is_alphanumeric() || **c == '_').count();
+                let mot = avant
+                    .iter()
+                    .rev()
+                    .take_while(|c| c.is_alphanumeric() || **c == '_')
+                    .count();
                 ("completion", Demande::Completer((l, c - mot.min(c))))
             }
             Cmd::Aide => ("hover", Demande::Aide),
@@ -250,18 +299,27 @@ impl Ide {
             Cmd::References => ("references", Demande::References),
             _ => ("formatting", Demande::Formater),
         };
-        params.push(("context", J::Objet(vec![("includeDeclaration", J::Oui(true))])));
+        params.push((
+            "context",
+            J::Objet(vec![("includeDeclaration", J::Oui(true))]),
+        ));
         let (cle, version) = (o.cle.clone(), o.version);
-        let id = self.langage.demander(&format!("textDocument/{methode}"), params);
+        let id = self
+            .langage
+            .demander(&format!("textDocument/{methode}"), params);
         if matches!(demande, Demande::Completer(_)) {
             // Une seule liste à la fois.
-            self.langage.demandes.retain(|_, (d, ..)| !matches!(d, Demande::Completer(_)));
+            self.langage
+                .demandes
+                .retain(|_, (d, ..)| !matches!(d, Demande::Completer(_)));
         }
         self.langage.demandes.insert(id, (demande, cle, version));
     }
 
     pub(super) fn demander_le_renommage(&mut self, nouveau: &str) {
-        let Some(o) = self.onglets.get(self.actif) else { return };
+        let Some(o) = self.onglets.get(self.actif) else {
+            return;
+        };
         let d = Document::nouveau(&o.texte);
         let params = vec![
             document(&o.chemin),
@@ -270,11 +328,15 @@ impl Ide {
         ];
         let (cle, version) = (o.cle.clone(), o.version);
         let id = self.langage.demander("textDocument/rename", params);
-        self.langage.demandes.insert(id, (Demande::Renommer, cle, version));
+        self.langage
+            .demandes
+            .insert(id, (Demande::Renommer, cle, version));
     }
 
     fn repondre(&mut self, m: &mut Moteur, v: &Valeur) -> bool {
-        let Some((demande, cle, version)) = champ_nombre(v, "id").and_then(|id| self.langage.demandes.remove(&id)) else {
+        let Some((demande, cle, version)) =
+            champ_nombre(v, "id").and_then(|id| self.langage.demandes.remove(&id))
+        else {
             return false;
         };
         let Some(i) = self.onglets.iter().position(|o| o.cle == cle) else {
@@ -295,7 +357,9 @@ impl Ide {
             Demande::Aide => {
                 self.bulle = champ_texte(v, "result.contents.value")
                     .or_else(|| champ_texte(v, "result.contents"))
-                    .map(|t| Bulle { texte: sans_marques(&t) });
+                    .map(|t| Bulle {
+                        texte: sans_marques(&t),
+                    });
                 if self.bulle.is_none() {
                     self.dire("Rien à expliquer ici");
                 }
@@ -327,7 +391,12 @@ impl Ide {
                 match trouves.first() {
                     None => self.dire("Aucun emploi trouvé"),
                     Some(t) => {
-                        let mot: String = d.ligne(t.place.0).chars().skip(t.place.1).take(t.longueur).collect();
+                        let mot: String = d
+                            .ligne(t.place.0)
+                            .chars()
+                            .skip(t.place.1)
+                            .take(t.longueur)
+                            .collect();
                         self.projet.mot = mot;
                         self.projet.flux = None;
                         self.projet.trouves = trouves;
@@ -353,17 +422,25 @@ impl Ide {
             Demande::Renommer => {
                 let uri = vers_uri(&self.onglets[i].chemin);
                 let changements = match champ(v, "result.changes") {
-                    Some(Valeur::Dictionnaire(d)) => d.0.borrow().paires().find_map(|(c, v)| match (c, v) {
-                        (Valeur::Texte(c), Valeur::Liste(l)) if c.as_str() == uri => Some(l.0.borrow().clone()),
-                        _ => None,
-                    }),
+                    Some(Valeur::Dictionnaire(d)) => {
+                        d.0.borrow().paires().find_map(|(c, v)| match (c, v) {
+                            (Valeur::Texte(c), Valeur::Liste(l)) if c.as_str() == uri => {
+                                Some(l.0.borrow().clone())
+                            }
+                            _ => None,
+                        })
+                    }
                     _ => None,
                 };
                 let changements = changements.unwrap_or_default();
                 self.ecrire(m, i, |d| changer(d, &changements));
                 self.dire(match changements.len() {
                     0 => "Rien à renommer".into(),
-                    n => format!("{n} place{} renommée{}", if n > 1 { "s" } else { "" }, if n > 1 { "s" } else { "" }),
+                    n => format!(
+                        "{n} place{} renommée{}",
+                        if n > 1 { "s" } else { "" },
+                        if n > 1 { "s" } else { "" }
+                    ),
                 });
             }
         }
@@ -371,27 +448,46 @@ impl Ide {
     }
 
     fn aller_a_la_zone(&mut self, m: &mut Moteur, chemin: &Path, v: &Valeur) {
-        let ouvert = self.onglets.iter().find(|o| o.chemin == chemin).map(|o| o.texte.clone());
-        let contenu = ouvert.map(Ok).unwrap_or_else(|| fichiers::lire(chemin).map(|lu| lu.texte));
+        let ouvert = self
+            .onglets
+            .iter()
+            .find(|o| o.chemin == chemin)
+            .map(|o| o.texte.clone());
+        let contenu = ouvert
+            .map(Ok)
+            .unwrap_or_else(|| fichiers::lire(chemin).map(|lu| lu.texte));
         let Ok(contenu) = contenu else {
             return self.dire(format!("« {} » ne s'ouvre pas", nom_de(chemin)));
         };
         let d = Document::nouveau(&contenu);
         let debut = vers_place(&d, v, "result.range.start").unwrap_or((0, 0));
         let fin = vers_place(&d, v, "result.range.end").unwrap_or(debut);
-        let longueur = if fin.0 == debut.0 { fin.1.saturating_sub(debut.1) } else { 0 };
+        let longueur = if fin.0 == debut.0 {
+            fin.1.saturating_sub(debut.1)
+        } else {
+            0
+        };
         self.aller(m, chemin, debut, longueur);
     }
 
     fn proposer(&mut self, m: &Moteur, debut: Place, v: &Valeur) -> bool {
-        let Some(d) = self.onglets.get(self.actif).and_then(|o| m.documents.get(&o.cle)) else {
+        let Some(d) = self
+            .onglets
+            .get(self.actif)
+            .and_then(|o| m.documents.get(&o.cle))
+        else {
             return false;
         };
         // Le curseur est parti ailleurs entre-temps.
         if d.curseur.0 != debut.0 || d.curseur.1 < debut.1 {
             return false;
         }
-        let mot: String = d.ligne(debut.0).chars().take(d.curseur.1).skip(debut.1).collect();
+        let mot: String = d
+            .ligne(debut.0)
+            .chars()
+            .take(d.curseur.1)
+            .skip(debut.1)
+            .collect();
         if !mot.chars().all(|c| c.is_alphanumeric() || c == '_') {
             return false;
         }
@@ -409,7 +505,12 @@ impl Ide {
         tous.sort_by(|a, b| a.mot.cmp(&b.mot));
         tous.dedup_by(|a, b| a.mot == b.mot);
         // Le mot en cours de frappe est déjà, à lui seul, un nom du fichier.
-        let mut c = Completion { debut, tous, choix: Vec::new(), rang: 0 };
+        let mut c = Completion {
+            debut,
+            tous,
+            choix: Vec::new(),
+            rang: 0,
+        };
         c.filtrer(&mot);
         self.completion = (!c.choix.is_empty()).then_some(c);
         self.apres.retain(|a| !matches!(a, Apres::Champ(_)));
@@ -417,9 +518,17 @@ impl Ide {
     }
 }
 
-fn lire_le_plan(d: &Document, symboles: &[Valeur], profondeur: usize, plan: &mut Vec<(String, usize, usize, bool)>) {
+fn lire_le_plan(
+    d: &Document,
+    symboles: &[Valeur],
+    profondeur: usize,
+    plan: &mut Vec<(String, usize, usize, bool)>,
+) {
     for s in symboles {
-        let (Some(nom), Some(place)) = (champ_texte(s, "name"), vers_place(d, s, "selectionRange.start")) else {
+        let (Some(nom), Some(place)) = (
+            champ_texte(s, "name"),
+            vers_place(d, s, "selectionRange.start"),
+        ) else {
             continue;
         };
         plan.push((nom, profondeur, place.0, champ_nombre(s, "kind") == Some(5)));

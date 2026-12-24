@@ -272,3 +272,35 @@ fonction lire_moment(écrit):
         échouer(ErreurValeur(f"« {écrit} » n'est pas un moment : écrivez 2026-12-23 14:05"))
     date = lire(jour)
     retourner Moment(date.année, date.mois, date.jour, heure, minute, seconde)
+
+
+# Les fuseaux portent leur nom international, « Africa/Douala » ou « Europe/Paris ».
+# Leurs règles viennent du système de l'ordinateur.
+
+# L'écart entre un fuseau et l'heure universelle, à un moment universel.
+fonction décalage(fuseau, universel):
+    retourner Durée(secondes=écart_du_fuseau(fuseau, universel.rang))
+
+
+# Un moment universel, à l'heure d'un fuseau.
+fonction vers_fuseau(universel, fuseau):
+    retourner universel + décalage(fuseau, universel)
+
+
+# Le moment universel d'une heure locale. Quand on recule les montres, la même heure
+# passe deux fois : la première est choisie, sauf avec `seconde_fois=vrai`. Quand on
+# les avance, une heure n'existe pas : c'est une erreur.
+fonction depuis_fuseau(local, fuseau, seconde_fois=faux):
+    trouvés = []
+    pour jours dans [-1, 1]:
+        universel = local - décalage(fuseau, local.plus(jours=jours))
+        si universel pas dans trouvés et vers_fuseau(universel, fuseau) == local:
+            trouvés.ajouter(universel)
+    si non trouvés:
+        échouer(ErreurValeur(f"« {local} » n'existe pas dans le fuseau {fuseau} : l'heure y change"))
+    retourner maximum(trouvés) si seconde_fois sinon minimum(trouvés)
+
+
+# L'heure qu'il est dans un fuseau.
+fonction maintenant_dans(fuseau):
+    retourner vers_fuseau(maintenant_universel(), fuseau)
