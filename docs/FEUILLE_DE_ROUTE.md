@@ -33,7 +33,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Erreurs situées | terminé | `src/erreurs.rs`, `tests/langage.rs` | 0.1.0 | mesurer l'aide apportée | |
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
 | Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer à chaque version | |
-| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | lister et finir les changements incompatibles, puis geler | |
+| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | décider des quatre points de la [liste](COMPATIBILITE.md), puis geler | |
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
@@ -120,7 +120,7 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 
 ### Ensuite
 
-1. Liste des derniers changements incompatibles, puis gel de la syntaxe.
+1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
 2. Essai de l'extension et du débogueur dans un vrai VS Code ; renommage dans plusieurs fichiers.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
 4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
