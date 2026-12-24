@@ -1,0 +1,20 @@
+# demande : numpy
+importer numpy comme np
+x = np.array([1, 2, 3])
+afficher(np.mean(x))
+afficher(x * 2 + 1, x.shape, x[1:], x > 1)
+y = np.arange(12).reshape(3, 4)
+afficher(y[1, 2], y[:, 1], y.sum(axis=0))
+y[0, 0] = 99
+afficher(y)
+v = y[0]
+v[1] = 7
+afficher(y[0].tolist(), type(y) si faux sinon longueur(y))
+pour ligne dans y:
+    afficher(ligne.max())
+essayer:
+    x + np.array([1, 2])
+sauf ErreurValeur comme e:
+    afficher("attrapée :", e)
+afficher(np.float64(2.5) + 1, np.pi, somme(x), maximum(x), trier(np.array([3, 1, 2])))
+afficher(2 ** 100, entier("123456789012345678901234567890") + 1)

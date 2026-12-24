@@ -29,7 +29,7 @@ const CRITERES = [
   ["Lisibilité", "Temps pour comprendre un programme inconnu", "À mesurer avec des lecteurs"],
   ["Productivité", "Temps pour écrire un programme juste", "À mesurer avec des utilisateurs"],
   ["Maintenance", "Programmes anciens qui fonctionnent encore", "Commence à la version 1"],
-  ["Tâches simultanées", "Gain obtenu avec plusieurs cœurs", "Pas encore possible"],
+  ["Tâches simultanées", "Gain obtenu avec plusieurs cœurs", "Possible depuis la 0.6.0, à titre expérimental ; pas encore dans le relevé"],
   ["Écosystème", "Bibliothèques propres à Feron utilisées par d'autres", "Aucune aujourd'hui"],
 ];
 

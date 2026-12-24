@@ -39,7 +39,8 @@ export default function Nouveautes() {
         </li>
       </ul>
       <p className="note">
-        L'IDE et les trois modules sont expérimentaux. Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé.
+        L'IDE et les trois modules sont expérimentaux. Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé. La
+        conversation de l'IDE n'a pas encore été essayée avec le vrai Claude Code, seulement avec un programme de remplacement.
       </p>
 
       <h2>Feron 0.5.0, décembre 2026</h2>

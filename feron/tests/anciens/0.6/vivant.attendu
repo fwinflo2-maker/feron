@@ -1,0 +1,13 @@
+fait : 30
+annulé : solde insuffisant pour Awa
+fait : 60
+10 140 150
+["Awa vers Koffi : 30", "Awa vers Koffi : 60"]
+Awa à découvert ? vrai
+awa.à_découvert vaut vrai, ligne 17 : toujours à_découvert = soi.solde < 20
+└─ soi.solde valait 10, ligne 15 : soi.solde -= montant (2 fois)
+   ├─ au départ, soi.solde valait 100, ligne 7 : soi.solde = solde
+   │  └─ solde valait 100, valeur donnée, ligne 19 : awa = Compte("Awa", 100)
+   └─ la dernière fois, montant valait 60, valeur donnée, ligne 29 : de.retirer(montant)
+      └─ montant valait 60, valeur donnée, ligne 33 : transférer(awa, koffi, montant)
+         └─ montant valait 60, 3e tour, ligne 31 : pour montant dans [30, 500, 60]:
