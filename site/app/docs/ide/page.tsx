@@ -18,6 +18,34 @@ export default function Ide() {
         <Link href="/telecharger">version 0.6.0</Link> : rien d'autre à installer.
       </p>
 
+      <h2>Dessiner une interface</h2>
+      <figure className="capture">
+        <img src="/ecran/ide-dessin.webp" width={1280} height={800} alt="Feron IDE : à gauche le programme, à droite la fenêtre dessinée et la liste des actions du bouton choisi." />
+        <figcaption>Le code à gauche, le dessin à droite. Chaque geste dans l'un change l'autre.</figcaption>
+      </figure>
+      <ol>
+        <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin.</li>
+        <li>Glissez un élément de la palette vers la page : le code s'écrit à mesure.</li>
+        <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
+        <li>Ctrl+Z annule un geste, comme une frappe.</li>
+      </ol>
+      <h3>Dire ce que fait un bouton</h3>
+      <p>
+        Cliquez sur un bouton du dessin. Une liste propose des actions d'après les éléments présents : vider le champ « Nom »,
+        montrer « Nom » dans un texte, faire avancer une barre. Votre choix s'écrit aussitôt dans le programme :
+      </p>
+      <Code langue="feron">{`fonction au_clic_envoyer():
+    valeurs["Message"] = "Bonjour " + valeurs.obtenir("Nom", "")
+    valeurs["Nom"] = ""`}</Code>
+      <p>
+        Dans une phrase, <code>{"{Nom}"}</code> est remplacé par ce que contient le champ. Un curseur, une case ou un champ peut agir
+        aussi, quand sa valeur change. Ce que vous ajoutez à la main dans une de ces fonctions est gardé.
+      </p>
+      <p>
+        Le code reste la seule source : le dessin ne touche qu'à la fonction <code>vue</code> et à ces actions. Voyez aussi{" "}
+        <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
+      </p>
+
       <h2>L'ouvrir</h2>
       <p>
         Après l'installation, choisissez <strong>Feron IDE</strong> dans le menu Démarrer. Dans un terminal, donnez un dossier ou
@@ -36,28 +64,22 @@ feron ide essai.fe`}</Code>
         <li>Quatre thèmes : sombre, papier, contraste et clair.</li>
       </ul>
 
-      <h2>Dessiner une interface</h2>
-      <ol>
-        <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin.</li>
-        <li>Glissez un élément de la palette vers la page : le code s'écrit à mesure.</li>
-        <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
-        <li>Ctrl+Z annule un geste, comme une frappe.</li>
-      </ol>
-      <p>
-        Le code reste la seule source : le dessin ne touche qu'à la fonction <code>vue</code>. Voyez aussi{" "}
-        <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
-      </p>
-
       <h2>Installer des extensions</h2>
       <p>
-        Une extension ajoute des commandes à l'IDE. Ouvrez le panneau Extensions, à gauche, puis cliquez sur{" "}
+        Une extension ajoute des commandes à l'IDE, ou un assistant avec qui parler. Ouvrez le panneau Extensions, à gauche, puis cliquez sur{" "}
         <strong>Installer</strong>. Trois sont livrées : Claude Code, Trier les lignes et Compter les mots.
       </p>
       <h3>Claude Code</h3>
       <ol>
         <li>Installez l'extension. Si Claude Code n'est pas sur l'ordinateur, l'IDE montre la commande qui l'installe et attend votre accord.</li>
-        <li>Choisissez <strong>Ouvrir Claude Code</strong> et connectez-vous avec votre compte Anthropic.</li>
-        <li>Posez une question sur votre projet, ou demandez un changement. La réponse s'écrit en bas.</li>
+        <li>La première fois, ouvrez-le dans un terminal, par le bouton du panneau, et connectez-vous avec votre compte Anthropic.</li>
+        <li>
+          La conversation s'ouvre à droite du code. Écrivez, puis Entrée. La réponse s'affiche à mesure, avec les fichiers lus ou
+          changés ; un programme proposé se copie ou s'écrit dans votre fichier.
+        </li>
+        <li>
+          Au départ, il ne fait que lire. Choisissez <strong>Modifier</strong> pour qu'il change vos fichiers.
+        </li>
       </ol>
       <p className="note">
         <strong>Ce qui est envoyé.</strong> Vos questions et les fichiers que Claude Code lit partent chez Anthropic. Un changement
@@ -78,6 +100,7 @@ feron ide essai.fe`}</Code>
           ["F12", "Aller à la définition d'un nom"],
           ["Ctrl+Maj+P", "Montrer toutes les commandes"],
           ["Ctrl+Maj+X", "Montrer les extensions"],
+          ["Ctrl+Maj+L", "Parler avec l'assistant"],
         ]}
       />
 
@@ -87,6 +110,7 @@ feron ide essai.fe`}</Code>
         <li>Pas de terminal. De Git, seule la branche est montrée.</li>
         <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
+        <li>Les actions du dessin changent des valeurs. Cacher un élément ou ouvrir une autre fenêtre s'écrit dans le code.</li>
         <li>Changer un nom agit dans un seul fichier.</li>
         <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>
       </ul>

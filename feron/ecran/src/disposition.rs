@@ -143,6 +143,10 @@ impl Disposition<'_> {
                 };
                 (l, 36.0)
             }
+            Genre::Champ if n.plusieurs => {
+                let etat = self.etats.get(&self.elements[i].id);
+                (place, crate::champ::hauteur(self.polices, etat, n, place))
+            }
             Genre::Champ => (place.min(240.0), 36.0),
             Genre::Editeur => (place, 240.0),
             Genre::Case => (

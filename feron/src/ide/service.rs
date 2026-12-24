@@ -4,7 +4,7 @@
 
 use feron::dialogue::{comprendre, ecrire_message, lire_message, J};
 use feron::valeurs::Valeur;
-use std::io::{self, BufReader, Read};
+use std::io::{self, BufReader, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{channel, Receiver, Sender, TryRecvError};
@@ -114,6 +114,8 @@ impl Drop for Service {
 pub struct Commande {
     enfant: Child,
     ecrits: Receiver<String>,
+    /// Ses messages d'erreur, quand ils ne vont pas avec le reste.
+    fautes: Option<Receiver<String>>,
 }
 
 impl Commande {
@@ -131,7 +133,46 @@ impl Commande {
         if let Some(f) = enfant.stderr.take() {
             std::thread::spawn(move || recopier(f, &envoi));
         }
-        Ok(Self { enfant, ecrits })
+        Ok(Self {
+            enfant,
+            ecrits,
+            fautes: None,
+        })
+    }
+
+    /// Lance un programme qui lit une demande et y répond. Ses erreurs restent
+    /// à part : mêlées à sa réponse, elles couperaient une ligne en deux.
+    pub fn demander(
+        programme: &Path,
+        arguments: &[&str],
+        dossier: &Path,
+        demande: String,
+    ) -> io::Result<Self> {
+        let mut enfant = preparer(programme, dossier)
+            .args(arguments)
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(mut f) = enfant.stdin.take() {
+            // Dans un fil : un programme qui ne lit pas ne bloque pas l'IDE.
+            std::thread::spawn(move || f.write_all(demande.as_bytes()));
+        }
+        let ((envoi, ecrits), (envoi_fautes, fautes)) = (channel(), channel());
+        if let Some(f) = enfant.stdout.take() {
+            std::thread::spawn(move || recopier(f, &envoi));
+        }
+        if let Some(f) = enfant.stderr.take() {
+            std::thread::spawn(move || recopier(f, &envoi_fautes));
+        }
+        Ok(Self {
+            enfant,
+            ecrits,
+            fautes: Some(fautes),
+        })
+    }
+
+    /// Les messages d'erreur arrivés depuis la dernière fois.
+    pub fn fautes(&self) -> String {
+        self.fautes.iter().flat_map(|f| f.try_iter()).collect()
     }
 
     /// Ce qui est arrivé, et le code de fin quand tout est lu.
@@ -149,14 +190,27 @@ impl Commande {
         }
     }
 
+    /// Arrête le programme et ceux qu'il a lancés : un logiciel d'extension
+    /// est parfois un script, dont l'arrêt seul laisserait finir le travail.
     pub fn arreter(&mut self) {
+        #[cfg(windows)]
+        if matches!(self.enfant.try_wait(), Ok(None)) {
+            use std::os::windows::process::CommandExt;
+            let _ = Command::new("taskkill")
+                .args(["/T", "/F", "/PID", &self.enfant.id().to_string()])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(0x0800_0000)
+                .status();
+        }
         let _ = self.enfant.kill();
     }
 }
 
 impl Drop for Commande {
     fn drop(&mut self) {
-        let _ = self.enfant.kill();
+        self.arreter();
         let _ = self.enfant.wait();
     }
 }

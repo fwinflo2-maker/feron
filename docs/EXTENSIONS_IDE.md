@@ -1,6 +1,6 @@
 # Extensions de Feron IDE
 
-Une extension ajoute des commandes à [Feron IDE](IDE.md). C'est un dossier : une
+Une extension ajoute des commandes à [Feron IDE](IDE.md), ou un assistant avec qui parler. C'est un dossier : une
 description et, si besoin, des programmes Feron.
 
 **Expérimental**, depuis la 0.6.0. Le format peut changer.
@@ -12,7 +12,7 @@ livrées avec l'IDE et s'installent d'un clic :
 
 | Extension | Ce qu'elle ajoute |
 | --- | --- |
-| Claude Code | ouvrir l'assistant d'Anthropic, lui poser une question, lui demander un changement |
+| Claude Code | parler de votre projet avec l'assistant d'Anthropic, dans un panneau à droite du code |
 | Trier les lignes | range les lignes choisies dans l'ordre du dictionnaire |
 | Compter les mots | lignes, mots et lettres du texte choisi |
 
@@ -27,18 +27,26 @@ Les extensions de VS Code ne fonctionnent pas ici : elles sont écrites pour son
 L'extension ne contient pas Claude Code : elle lance le programme d'Anthropic. S'il
 manque, l'IDE montre la commande qui l'installe,
 `winget install --id Anthropic.ClaudeCode --exact`, et ne la lance qu'après votre accord.
-Il faut un compte chez Anthropic ; la connexion se fait dans la fenêtre de Claude Code.
-Installé ainsi, il ne se met pas à jour seul : `winget upgrade Anthropic.ClaudeCode`.
+Il faut un compte chez Anthropic : la première fois, ouvrez Claude Code dans un terminal,
+par le bouton du panneau, et connectez-vous. Installé ainsi, il ne se met pas à jour seul :
+`winget upgrade Anthropic.ClaudeCode`.
 
-| Commande | Ce que Claude Code peut faire |
+**La conversation** s'ouvre à droite du code, par le bouton du haut ou Ctrl+Maj+L. Entrée
+envoie, Maj+Entrée va à la ligne. La réponse s'écrit à mesure ; chaque fichier lu ou changé
+est nommé, et un clic l'ouvre. Un programme proposé se copie, ou s'écrit à la place du curseur.
+
+| Choix | Ce que Claude Code peut faire |
 | --- | --- |
-| Ouvrir Claude Code | tout ce que vous acceptez, dans sa propre fenêtre |
-| Poser une question à Claude Code | lire les fichiers du projet, sans les changer |
-| Demander un changement à Claude Code | lire et changer les fichiers du projet, sans demander à chaque fois |
+| Lire, au départ | lire les fichiers du projet, sans les changer |
+| Modifier | lire et changer les fichiers du projet, sans demander à chaque fois |
+| Dans un terminal | tout ce que vous acceptez, dans sa propre fenêtre |
 
-La réponse s'écrit dans la sortie. Un fichier ouvert et changé se recharge ; s'il avait des
-changements non enregistrés, l'IDE les enregistre avant de lancer la commande. Gardez votre
-travail dans Git pour pouvoir comparer et revenir en arrière.
+Le nom du fichier ouvert et les lignes choisies partent avec la question ; décochez-les pour
+ne pas les indiquer. L'IDE enregistre les fichiers avant d'envoyer, et recharge ceux qui
+changent. Gardez votre travail dans Git pour pouvoir comparer et revenir en arrière.
+
+La conversation dure tant que l'IDE est ouvert sur ce dossier. Lancer autre chose que ces
+outils, une commande par exemple, demande votre accord : passez par le terminal.
 
 Vos questions et les fichiers lus sont envoyés à Anthropic. Sans cette extension, l'IDE
 n'envoie rien.
@@ -68,7 +76,7 @@ trier-les-lignes/
 }
 ```
 
-`nom` et `commandes` sont obligatoires. `programme` est un fichier `.fe` du dossier, ou le
+`nom` est obligatoire, avec `commandes`, `conversation` ou les deux. `programme` est un fichier `.fe` du dossier, ou le
 nom d'un logiciel installé ; jamais un chemin.
 
 | Dans `arguments` | Devient |
@@ -85,6 +93,16 @@ nom d'un logiciel installé ; jamais un chemin.
 | `remplacer` | à la place du texte choisi ; rien ne change si le programme échoue |
 | `terminal` | dans une fenêtre à part, qui se ferme avec le programme |
 
+Le fichier provisoire est effacé à la fin de la commande, ou à la fermeture de l'IDE pour une
+commande en `terminal`. Dans ce dernier cas, un script `.cmd` ou `.bat` ne reçoit pas les signes
+`&`, `|`, `<`, `>`, `^`, `%`, `!` et `"`, que Windows pourrait prendre pour des ordres : la commande
+est refusée.
+
+`conversation` décrit un assistant : `programme`, `arguments`, `reprise` (ajoutés à partir du
+deuxième message, avec `{session}`) et `modes`, chacun avec `nom`, `aide` et `arguments`. Le
+programme lit la demande sur son entrée et répond par des lignes JSON, celles de
+`claude -p --output-format stream-json`.
+
 `logiciel` annonce un logiciel nécessaire : `nom`, `programme`, `installer` (la commande,
 mot par mot), `site` et `avertissement`. Le modèle est
 [celui de Claude Code](../feron/src/ide/catalogue/claude-code/extension.json).
@@ -97,6 +115,6 @@ celles dont vous connaissez l'auteur.
 
 ## Limites
 
-- Une extension ajoute des commandes : ni panneau, ni couleurs, ni langage.
+- Une extension ajoute des commandes ou un assistant : ni panneau à elle, ni couleurs, ni langage.
 - Pas de catalogue en ligne ni de mise à jour : retirez l'ancienne, installez la nouvelle.
 - Une seule commande à la fois, sauf dans une fenêtre à part.

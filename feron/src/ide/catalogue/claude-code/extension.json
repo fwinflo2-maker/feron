@@ -2,7 +2,7 @@
   "nom": "Claude Code",
   "version": "1.0.0",
   "auteur": "Feron",
-  "description": "Interroger l'assistant d'Anthropic sur votre projet, ou lui demander un changement.",
+  "description": "Parler de votre projet avec l'assistant d'Anthropic, et lui confier des changements.",
   "logiciel": {
     "nom": "Claude Code",
     "programme": "claude",
@@ -10,23 +10,28 @@
     "site": "https://code.claude.com",
     "avertissement": "Claude Code est un logiciel d'Anthropic et demande un compte. Vos questions et les fichiers qu'il lit sont envoyés à Anthropic."
   },
+  "conversation": {
+    "programme": "claude",
+    "arguments": ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
+    "reprise": ["--resume", "{session}"],
+    "modes": [
+      {
+        "nom": "Lire",
+        "aide": "Il lit vos fichiers et répond, sans rien changer",
+        "arguments": ["--tools", "Read,Grep,Glob"]
+      },
+      {
+        "nom": "Modifier",
+        "aide": "Il peut aussi changer les fichiers de votre projet",
+        "arguments": ["--permission-mode", "acceptEdits"]
+      }
+    ]
+  },
   "commandes": [
     {
-      "nom": "Ouvrir Claude Code",
+      "nom": "Claude Code dans un terminal",
       "programme": "claude",
       "résultat": "terminal"
-    },
-    {
-      "nom": "Poser une question à Claude Code",
-      "programme": "claude",
-      "arguments": ["-p", "Demande : {question} (fichier ouvert dans l'éditeur : {fichier})", "--tools", "Read,Grep,Glob"],
-      "demande": "Votre question"
-    },
-    {
-      "nom": "Demander un changement à Claude Code",
-      "programme": "claude",
-      "arguments": ["-p", "Demande : {question} (fichier ouvert dans l'éditeur : {fichier})", "--permission-mode", "acceptEdits"],
-      "demande": "Le changement à faire dans vos fichiers"
     }
   ]
 }

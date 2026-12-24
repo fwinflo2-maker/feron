@@ -582,7 +582,7 @@ impl Moteur {
                 self.presse = self.focus;
                 if let Some(i) = vise {
                     if self.elements[i].noeud.genre == Genre::Champ {
-                        let place = self.lettre_sous(i, x);
+                        let place = self.lettre_sous(i, x, y);
                         let etat = self.etat(i);
                         (etat.curseur, etat.ancre) = (place, place);
                     }
@@ -638,9 +638,17 @@ impl Moteur {
                     self.saisir(i, &t, &mut sorties);
                     return sorties;
                 }
+                let lignes = self
+                    .champ_actif()
+                    .is_some_and(|i| self.elements[i].noeud.plusieurs);
                 let propre: String = t
+                    .replace("\r\n", "\n")
                     .chars()
-                    .map(|c| if c.is_control() { ' ' } else { c })
+                    .map(|c| match c {
+                        '\n' if lignes => c,
+                        c if c.is_control() => ' ',
+                        c => c,
+                    })
                     .collect();
                 self.ecrire(&propre, &mut sorties);
             }
@@ -779,8 +787,9 @@ impl Moteur {
     fn glisser(&mut self, i: usize, x: f32, y: f32, sorties: &mut Vec<Sortie>) {
         match self.elements[i].noeud.genre {
             Genre::Champ => {
-                let place = self.lettre_sous(i, x);
+                let place = self.lettre_sous(i, x, y);
                 self.etat(i).curseur = place;
+                self.suivre_curseur(i);
             }
             Genre::Editeur => self.etirer(i, x, y, sorties),
             Genre::Curseur => {
@@ -821,8 +830,11 @@ impl Moteur {
         }
     }
 
-    fn lettre_sous(&self, i: usize, x: f32) -> usize {
+    fn lettre_sous(&self, i: usize, x: f32, y: f32) -> usize {
         let e = &self.elements[i];
+        if e.noeud.plusieurs {
+            return self.lettre_du_champ(i, x, y);
+        }
         let taille = crate::disposition::corps(&e.noeud.style);
         let glisse = self.etats.get(&e.id).map_or(0.0, |s| s.glisse);
         let mut reste = x - e.montre.x - 10.0 + glisse;
@@ -855,6 +867,9 @@ impl Moteur {
         s.texte = avant + ajout + &apres;
         s.curseur = a + ajout.chars().count();
         s.ancre = s.curseur;
+        if self.elements[i].noeud.plusieurs {
+            self.disposer();
+        }
         self.suivre_curseur(i);
         let texte = self.etat(i).texte.clone();
         self.demander(i, Action::Changement, Valeur::Texte(texte), sorties);
@@ -862,6 +877,9 @@ impl Moteur {
 
     /// Fait glisser le texte d'un champ pour garder le curseur visible.
     fn suivre_curseur(&mut self, i: usize) {
+        if self.elements[i].noeud.plusieurs {
+            return self.suivre_la_ligne(i);
+        }
         let taille = crate::disposition::corps(&self.elements[i].noeud.style);
         let texte = self.texte_montre(i);
         let place = (self.elements[i].rect.l - 20.0).max(0.0);
@@ -1016,6 +1034,28 @@ impl Moteur {
         self.amener(i);
     }
 
+    /// La zone qui défile et porte cette clé.
+    fn zone(&self, cle: &str) -> Option<usize> {
+        let ici = |e: &Element| e.noeud.style.defiler && e.noeud.cle.as_deref() == Some(cle);
+        self.elements.iter().position(ici)
+    }
+
+    /// Vrai si la fin de cette zone est visible, ou presque.
+    pub fn a_la_fin(&self, cle: &str) -> bool {
+        self.zone(cle).is_none_or(|i| {
+            let e = &self.elements[i];
+            let haut = self.etats.get(&e.id).map_or(0.0, |s| s.defilement);
+            haut + e.rect.h + 40.0 >= e.contenu
+        })
+    }
+
+    pub fn defiler_a_la_fin(&mut self, cle: &str) {
+        if let Some(i) = self.zone(cle) {
+            self.etat(i).defilement = 1e9;
+            self.disposer();
+        }
+    }
+
     /// Fait défiler chaque zone autour d'un élément jusqu'à le montrer.
     pub fn amener(&mut self, i: usize) {
         let mut parent = self.elements[i].parent;
@@ -1041,6 +1081,17 @@ impl Moteur {
         sorties: &mut Vec<Sortie>,
     ) -> bool {
         let secret = self.elements[i].noeud.secret;
+        let vers = match (self.elements[i].noeud.plusieurs, t) {
+            (true, Touche::Entree) if maj => {
+                self.ecrire("\n", sorties);
+                return true;
+            }
+            (true, Touche::Haut) => Some(self.lettre_voisine(i, -1)),
+            (true, Touche::Bas) => Some(self.lettre_voisine(i, 1)),
+            (true, Touche::Debut) if !ctrl => Some(self.bout_de_ligne(i, false)),
+            (true, Touche::Fin) if !ctrl => Some(self.bout_de_ligne(i, true)),
+            _ => None,
+        };
         let s = self.etat(i);
         let lettres: Vec<char> = s.texte.chars().collect();
         let choisi = s.curseur != s.ancre;
@@ -1066,6 +1117,7 @@ impl Moteur {
             k
         };
         let place = match t {
+            _ if vers.is_some() => vers.unwrap_or(0),
             Touche::Gauche if ctrl => mot(-1),
             Touche::Droite if ctrl => mot(1),
             Touche::Gauche if choisi && !maj => a,

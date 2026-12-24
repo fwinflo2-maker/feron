@@ -26,6 +26,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         &n.variante,
         n.desactive,
         n.secret,
+        n.plusieurs,
         n.icone,
     )
         .hash(&mut h);
@@ -425,6 +426,12 @@ impl Moteur {
         };
         self.toile
             .contour(r, rayon, if actif { 2.0 } else { 1.0 }, bord.opacite(o));
+        if n.plusieurs {
+            let dedans = Rect::new(r.x + 2.0, r.y + 4.0, r.l - 4.0, r.h - 8.0);
+            self.toile.couper(visible.commun(&dedans));
+            self.peindre_le_champ(i, r, o, etat, actif);
+            return self.toile.couper(visible);
+        }
         let taille = corps(&n.style);
         let ligne = self.polices.ligne(taille, false).1;
         let y = r.y + (r.h - ligne) / 2.0;

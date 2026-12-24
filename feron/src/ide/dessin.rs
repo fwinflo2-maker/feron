@@ -5,6 +5,8 @@
 //! renvoie un cadre. Une option que le dessin ne comprend pas est gardée telle
 //! quelle ; un élément qu'il ne comprend pas fait refuser le dessin.
 
+use super::actions::{obtenir, Actions, Proposition};
+
 /// Chemin d'une pièce : le rang à suivre dans chaque cadre.
 pub type Chemin = Vec<usize>;
 
@@ -91,6 +93,9 @@ pub struct Piece {
     pub modele: &'static Modele,
     /// Options dans l'ordre, chacune écrite comme dans le programme.
     pub options: Vec<(String, String)>,
+    /// Pour un texte qu'une action change : ce qu'il montre au départ, écrit
+    /// comme dans le programme. « écrit » est alors son nom.
+    pub vivant: Option<String>,
     pub enfants: Vec<Piece>,
 }
 
@@ -98,12 +103,13 @@ impl PartialEq for Piece {
     fn eq(&self, a: &Self) -> bool {
         self.modele.genre == a.modele.genre
             && self.options == a.options
+            && self.vivant == a.vivant
             && self.enfants == a.enfants
     }
 }
 
 /// Un texte simple entre guillemets, sans ses guillemets.
-fn en_clair(ecrit: &str) -> Option<String> {
+pub fn en_clair(ecrit: &str) -> Option<String> {
     let dedans = ecrit.strip_prefix('"')?.strip_suffix('"')?;
     let mut lu = String::new();
     let mut lettres = dedans.chars();
@@ -122,7 +128,7 @@ fn en_clair(ecrit: &str) -> Option<String> {
     Some(lu)
 }
 
-fn en_litteral(t: &str) -> String {
+pub fn en_litteral(t: &str) -> String {
     let protege = t.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{}\"", protege.replace('\n', "\\n").replace('\t', "\\t"))
 }
@@ -136,11 +142,15 @@ impl Piece {
             options: depart
                 .map(|(n, v)| (n.to_string(), v.to_string()))
                 .collect(),
+            vivant: None,
             enfants: Vec::new(),
         })
     }
 
     pub fn brute(&self, option: &str) -> Option<&str> {
+        if option == "départ" {
+            return self.vivant.as_deref();
+        }
         self.options
             .iter()
             .find(|(n, _)| n == option)
@@ -161,8 +171,44 @@ impl Piece {
         self.texte(option).unwrap_or_default()
     }
 
+    /// Vrai si l'élément peut déclencher une action.
+    pub fn agit(&self) -> bool {
+        self.modele.lien != Lien::Aucun && self.modele.genre != "Progression"
+    }
+
+    /// Vrai si le programme retrouve l'élément par son nom.
+    pub fn compte(&self) -> bool {
+        self.modele.lien != Lien::Aucun || self.vivant.is_some()
+    }
+
+    /// Sa valeur de départ, écrite comme dans le programme.
+    pub fn depart(&self) -> Option<String> {
+        match self.modele.lien {
+            Lien::Valeur(d) => Some(d.into()),
+            _ => self.vivant.clone(),
+        }
+    }
+
+    /// Ce qu'on lit à l'écran avant toute action.
+    pub fn montre(&self) -> String {
+        let depart = self.vivant.as_deref().and_then(en_clair);
+        depart
+            .filter(|d| !d.trim().is_empty())
+            .unwrap_or_else(|| self.nom())
+    }
+
+    /// L'élément de ce nom dont on peut lire la valeur.
+    pub fn nommee(&self, nom: &str) -> Option<&Piece> {
+        let mut toutes = self.parcourir().into_iter().map(|(_, p)| p);
+        toutes.find(|p| p.depart().is_some() && p.nom() == nom)
+    }
+
     /// Écrit une option ; `None` la retire.
     pub fn regler(&mut self, option: &str, valeur: Option<String>) {
+        if option == "départ" {
+            self.vivant = Some(valeur.unwrap_or_else(|| "\"\"".into()));
+            return;
+        }
         let place = self.options.iter().position(|(n, _)| n == option);
         match (place, valeur) {
             (Some(i), Some(v)) => self.options[i].1 = v,
@@ -259,7 +305,11 @@ impl Piece {
         let marge = " ".repeat(retrait);
         let mut morceaux = Vec::new();
         if self.modele.ecrit {
-            morceaux.push(self.brute("écrit").unwrap_or("\"\"").to_string());
+            let ecrit = self.brute("écrit").unwrap_or("\"\"");
+            morceaux.push(match &self.vivant {
+                Some(depart) => format!("valeurs.obtenir({ecrit}, {depart})"),
+                None => ecrit.into(),
+            });
         }
         let nom = en_litteral(&self.nom());
         match self.modele.lien {
@@ -307,6 +357,8 @@ pub struct Dessin {
     pub racine: Piece,
     /// Place de la description dans le programme, en octets.
     zone: (usize, usize),
+    /// Ce que font les éléments, ou pourquoi l'IDE ne peut pas le relire.
+    pub actions: Result<Actions, Refus>,
 }
 
 const SIGNATURE: &str = "fonction vue(valeurs, gestes):";
@@ -394,6 +446,7 @@ impl Dessin {
         Ok(Self {
             racine,
             zone: (debut, fin),
+            actions: Actions::lire(source),
         })
     }
 
@@ -404,7 +457,138 @@ impl Dessin {
         self.racine.ecrire(4, &mut corps);
         let (avant, apres) = (&source[..debut], &source[fin..]);
         let sans = format!("{avant}\0{apres}");
-        importer(&sans, &self.racine).replacen('\0', corps.trim_start(), 1)
+        let neuf = importer(&sans, &self.racine).replacen('\0', corps.trim_start(), 1);
+        match &self.actions {
+            Ok(a) => a.poser(&neuf, &self.racine),
+            Err(_) => neuf,
+        }
+    }
+
+    /// Un nom que personne ne porte : « Champ », puis « Champ 2 ».
+    fn nom_libre(&self, voulu: &str) -> String {
+        let pris: Vec<String> = self
+            .racine
+            .parcourir()
+            .iter()
+            .map(|(_, p)| p.nom())
+            .collect();
+        if !pris.iter().any(|n| n == voulu) {
+            return voulu.into();
+        }
+        let base = voulu.trim_end_matches(|c: char| c.is_ascii_digit());
+        let base = match base.ends_with(' ') && base.len() < voulu.len() {
+            true => base.trim_end(),
+            false => voulu,
+        };
+        let mut n = 2;
+        while pris.contains(&format!("{base} {n}")) {
+            n += 1;
+        }
+        format!("{base} {n}")
+    }
+
+    /// Pose un nouvel élément. Deux éléments de même nom se confondraient dans
+    /// le programme : le second en reçoit un autre.
+    pub fn poser_un_neuf(&mut self, vers: &[usize], neuf: Piece, copie: bool) -> Option<Chemin> {
+        let mut neuf = neuf;
+        let chemins: Vec<Chemin> = neuf.parcourir().into_iter().map(|(c, _)| c).collect();
+        for c in chemins {
+            let p = neuf.sous_mut(&c)?;
+            if p.compte() || p.modele.ecrit && !copie {
+                let option = if p.modele.ecrit { "écrit" } else { "nom" };
+                let nom = self.nom_libre(&p.nom());
+                p.regler_texte(option, &nom);
+            }
+        }
+        self.racine.inserer(vers, neuf).then(|| vers.to_vec())
+    }
+
+    /// Change le nom d'un élément. Faux si un autre le porte déjà.
+    pub fn nommer(&mut self, chemin: &[usize], option: &str, nom: &str) -> bool {
+        let Some(p) = self.racine.sous(chemin) else {
+            return false;
+        };
+        let (avant, compte) = (p.nom(), p.compte());
+        let porte = |n: &str| {
+            let toutes = self.racine.parcourir();
+            toutes
+                .iter()
+                .any(|(c, p)| c != chemin && p.compte() && p.nom() == n)
+        };
+        if compte && (nom.trim().is_empty() || porte(nom)) {
+            return false;
+        }
+        if let (true, false, Ok(a)) = (compte, porte(&avant), &mut self.actions) {
+            a.renommer(&avant, nom);
+        }
+        if let Some(p) = self.racine.sous_mut(chemin) {
+            p.regler_texte(option, nom);
+        }
+        true
+    }
+
+    pub fn retirer(&mut self, chemin: &[usize]) -> Option<Piece> {
+        let retiree = self.racine.retirer(chemin)?;
+        let restent = |n: &String| {
+            let toutes = self.racine.parcourir();
+            toutes.iter().any(|(_, p)| p.compte() && p.nom() == *n)
+        };
+        let partis = retiree.parcourir().into_iter().filter(|(_, p)| p.compte());
+        let partis: Vec<String> = partis.map(|(_, p)| p.nom()).collect();
+        let partis: Vec<String> = partis.into_iter().filter(|n| !restent(n)).collect();
+        if let Ok(a) = &mut self.actions {
+            a.oublier(&partis);
+        }
+        self.accorder();
+        Some(retiree)
+    }
+
+    /// Donne une action à un élément.
+    pub fn agir(&mut self, chemin: &[usize], choix: Proposition) -> Option<()> {
+        let mut effet = choix.effet;
+        let cible = self.racine.sous(&choix.cible)?;
+        if !cible.compte() {
+            // Un texte devient un élément que le programme retrouve. Il garde ce
+            // qu'il montre ; son nom est court, et à lui seul.
+            let ecrit = cible.nom();
+            let mut nom = String::new();
+            for mot in ecrit.split_whitespace() {
+                if !nom.is_empty() && nom.chars().count() + mot.chars().count() > 24 {
+                    break;
+                }
+                nom = format!("{nom} {mot}").trim().into();
+            }
+            let toutes = self.racine.parcourir();
+            let seul = !toutes
+                .iter()
+                .any(|(c, p)| *c != choix.cible && p.nom() == nom);
+            let nom = match (nom.is_empty(), seul) {
+                (true, _) => self.nom_libre("Texte"),
+                (_, true) => nom,
+                _ => self.nom_libre(&nom),
+            };
+            effet.viser(&nom);
+            let p = self.racine.sous_mut(&choix.cible)?;
+            p.regler_texte("écrit", &nom);
+            p.vivant = Some(en_litteral(&ecrit));
+        }
+        let depuis = self.racine.sous(chemin)?;
+        self.actions.as_mut().ok()?.ajouter(depuis, effet);
+        Some(())
+    }
+
+    /// Un texte qu'aucune action ne change redevient un simple texte.
+    pub fn accorder(&mut self) {
+        let Ok(a) = &self.actions else { return };
+        let toutes = self.racine.parcourir().into_iter();
+        let libres = toutes.filter(|(_, p)| p.vivant.is_some() && !a.emploie(&p.nom()));
+        let libres: Vec<Chemin> = libres.map(|(c, _)| c).collect();
+        for c in libres {
+            if let Some(p) = self.racine.sous_mut(&c) {
+                let depart = p.vivant.take();
+                p.regler("écrit", depart);
+            }
+        }
     }
 }
 
@@ -561,6 +745,7 @@ impl Lecteur<'_> {
         let mut p = Piece {
             modele,
             options: Vec::new(),
+            vivant: None,
             enfants: Vec::new(),
         };
         let mut liens = Vec::new();
@@ -621,6 +806,14 @@ impl Lecteur<'_> {
             return Ok(());
         }
         let valeur = self.valeur()?;
+        if p.modele.ecrit && p.modele.lien == Lien::Aucun && p.brute("écrit").is_none() {
+            // Un texte qu'une action change.
+            if let Some((nom, d, "")) = obtenir(&valeur).filter(|(_, d, _)| en_clair(d).is_some()) {
+                p.options.insert(0, ("écrit".into(), en_litteral(&nom)));
+                p.vivant = Some(d);
+                return Ok(());
+            }
+        }
         if valeur.starts_with("gestes.obtenir(") || valeur.starts_with("valeurs.obtenir(") {
             liens.push(valeur);
             return Ok(());

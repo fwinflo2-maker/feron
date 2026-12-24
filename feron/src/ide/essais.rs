@@ -783,16 +783,35 @@ fn images() {
     }
     b.ide.bas = None;
     b.ide.greffes = Some(b.dossier.join(".extensions"));
+    b.ide.theme = SOMBRE;
     b.faire(Cmd::Extensions);
     b.appuyer("Installer l'extension Compter les mots");
     garder(&mut b, "9-extensions");
     b.appuyer("Installer l'extension Claude Code");
     garder(&mut b, "9-installer");
-    b.ide.dialogue = None;
     b.ide.absents.clear();
-    b.montrer();
-    b.appuyer("Poser une question à Claude Code");
-    garder(&mut b, "9-question");
+    garder(&mut b, "9-converser");
+    use conversation::Propos;
+    let c = b.ide.causerie.as_mut().unwrap();
+    c.fil = vec![
+        Propos::Moi("Ajoute la TVA à ce programme.".into()),
+        Propos::Geste("Lit facture.fe".into(), Some("facture.fe".into())),
+        Propos::Lui("La fonction `total` donne un prix **sans taxe**. En voici une qui l'ajoute :\n\n```feron\nfonction ttc(prix, nombre, taux=0.2):\n    renvoyer total(prix, nombre) * (1 + taux)\n```\n\nTrois choses à savoir :\n\n- le taux se change à l'appel ;\n- `total` reste comme avant ;\n- la boucle peut appeler `ttc`.".into()),
+        Propos::Moi("Vas-y".into()),
+        Propos::Geste("Modifie facture.fe".into(), Some("facture.fe".into())),
+    ];
+    c.mode = 1;
+    c.saisie = "Puis montre le total de la facture,\nsur une dernière ligne.".into();
+    garder(&mut b, "9-conversation");
+    b.ide.causerie_visible = false;
+    b.ide.cote = Some(Cote::Fichiers);
+    b.ouvrir("client.fe");
+    b.appuyer("Bouton Annuler");
+    garder(&mut b, "7-proposer");
+    b.appuyer("Vider « Nom »");
+    b.appuyer("Bouton Enregistrer");
+    b.appuyer("Montrer « Nom » dans « Nouveau client »");
+    garder(&mut b, "7-agir");
 }
 
 // -------------------------------------------------------------- Extensions
@@ -814,6 +833,19 @@ impl Banc {
         std::fs::write(d.join("p.fe"), programme).unwrap();
         d
     }
+
+    /// Clique sur une commande d'extension : son titre porte parfois son nom.
+    fn lancer(&mut self, nom: &str) {
+        let i = self.trouver(|e| e.noeud.nom == nom && e.noeud.actions != 0);
+        self.cliquer(i);
+    }
+
+    /// Donne l'accord que demande une question.
+    fn accorder(&mut self) {
+        let accord = |e: &Element| e.noeud.variante == "principal" && e.noeud.nom != "Exécuter";
+        let i = self.m.elements.iter().rposition(accord).unwrap();
+        self.cliquer(i);
+    }
 }
 
 #[test]
@@ -831,10 +863,11 @@ fn le_catalogue_se_lit_et_ses_programmes_existent() {
     assert_eq!((bonnes.len(), refus.len()), (3, 0), "{refus:?}");
     let claude = &bonnes[0];
     assert_eq!(claude.nom, "Claude Code");
-    // Une question ne peut pas passer pour une option du programme.
-    for o in claude.ordres.iter().filter(|o| o.demande.is_some()) {
-        assert!(o.arguments.iter().all(|a| !a.starts_with("{question}")));
-    }
+    // On lui parle dans un panneau ; au départ, il ne fait que lire.
+    let c = claude.conversation.as_ref().unwrap();
+    assert_eq!((c.modes.len(), c.modes[0].nom.as_str()), (2, "Lire"));
+    assert_eq!(c.modes[0].arguments, ["--tools", "Read,Grep,Glob"]);
+    assert!(claude.ordres.iter().all(|o| o.demande.is_none()));
 }
 
 #[test]
@@ -844,8 +877,12 @@ fn une_extension_remplace_le_texte_choisi() {
     b.appuyer("Installer l'extension Trier les lignes");
     let cle = b.ide.onglets[0].cle.clone();
     b.m.modifier(&cle, |d| d.choisir((1, 0), (3, 4)));
-    b.appuyer("Trier les lignes");
+    b.lancer("Trier les lignes");
+    let prete = b.ide.deposes[0].0 .0.clone();
     b.attendre("le tri", |b| b.ide.commande.is_none());
+    // Le texte prêté à l'extension ne reste pas sur le disque.
+    b.ide.vivre(&mut b.m);
+    assert!(b.ide.deposes.is_empty() && !prete.exists());
     assert_eq!(b.texte(), "titre\nabri\nécole\npomme\nfin\n");
     // Le geste s'annule comme une frappe.
     b.faire(Cmd::Annuler);
@@ -882,9 +919,9 @@ fn une_extension_demande_puis_transmet_sans_rien_interpreter() {
     b.montrer();
     // Rien n'est copié avant l'accord.
     assert!(b.ide.extensions.is_empty());
-    b.appuyer("Installer");
+    b.accorder();
     assert_eq!(b.ide.extensions[0].id, "echo");
-    b.appuyer("Répéter");
+    b.lancer("Répéter");
     // Une demande vide ne part pas.
     b.touche(Touche::Entree);
     assert!(b.ide.commande.is_none() && b.ide.dialogue.is_some());
@@ -902,6 +939,21 @@ fn une_extension_demande_puis_transmet_sans_rien_interpreter() {
 }
 
 #[test]
+fn un_script_en_fenetre_ne_recoit_aucun_ordre_cache() {
+    let essayer = |programme: &str, argument: &str| {
+        extensions::sans_danger_pour_un_script(Path::new(programme), &[argument.into()])
+    };
+    for signe in ["&", "|", "<", ">", "^", "%", "!", "\"", "\n"] {
+        let nom = format!("a{signe}calc.fe");
+        assert!(essayer("outil.cmd", &nom).is_err(), "{nom}");
+        assert!(essayer("OUTIL.BAT", &nom).is_err(), "{nom}");
+        // Un vrai programme reçoit ses arguments tels quels.
+        assert!(essayer("outil.exe", &nom).is_ok(), "{nom}");
+    }
+    assert!(essayer("outil.cmd", "D:\\Mes Projets\\été.fe").is_ok());
+}
+
+#[test]
 fn un_echec_ne_touche_pas_au_texte() {
     let mut b = Banc::avec_extensions(&[("a.txt", "un\n")]);
     let d = b.poser_une_extension(
@@ -914,7 +966,7 @@ fn un_echec_ne_touche_pas_au_texte() {
     extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
     b.ide.relire_les_extensions();
     b.montrer();
-    b.appuyer("Casser");
+    b.lancer("Casser");
     b.attendre("l'échec", |b| b.ide.commande.is_none());
     assert_eq!(b.texte(), "un\n");
     assert!(b.ide.sortie.contains("division"), "{}", b.ide.sortie);
@@ -951,7 +1003,7 @@ fn un_logiciel_absent_se_propose_avec_sa_commande() {
     let mut b = Banc::avec_extensions(&[("a.fe", "a = 1\n")]);
     let d = b.poser_une_extension(
         "robot",
-        r#"{"nom": "Robot", "commandes": [{"nom": "Parler", "programme": "feron-robot-absent"}],
+        r#"{"nom": "Robot", "commandes": [{"nom": "Appeler le robot", "programme": "feron-robot-absent"}],
             "logiciel": {"nom": "Robot", "programme": "feron-robot-absent",
                 "installer": ["winget", "install", "Robot"], "avertissement": "Un compte est demandé."}}"#,
         "",
@@ -962,7 +1014,7 @@ fn un_logiciel_absent_se_propose_avec_sa_commande() {
     assert_eq!(b.ide.absents, ["robot"]);
     // Depuis la palette aussi, la commande mène à la même question.
     b.faire(Cmd::Palette);
-    b.ecrire("parler");
+    b.ecrire("appeler le robot");
     b.touche(Touche::Entree);
     let Some(Dialogue::Promettre { commande, .. }) = &b.ide.dialogue else {
         panic!("{:?}", b.ide.dialogue);
@@ -970,4 +1022,369 @@ fn un_logiciel_absent_se_propose_avec_sa_commande() {
     assert_eq!(commande, "winget install Robot");
     b.touche(Touche::Echap);
     assert!(b.ide.dialogue.is_none() && b.ide.commande.is_none());
+}
+
+/// Un script lance un autre programme : arrêter le premier arrête les deux.
+#[cfg(windows)]
+#[test]
+fn arreter_une_commande_arrete_ce_qu_elle_a_lance() {
+    let b = Banc::avec_extensions(&[(
+        "p.fe",
+        "importer fichiers\npour chaque n dans intervalle(1000000):\n    fichiers.écrire(\"compte\", texte(n))\n",
+    )]);
+    let script = b.dossier.join("s.cmd");
+    std::fs::write(&script, format!("@\"{}\" p.fe\r\n", feron().display())).unwrap();
+    let mut c = Commande::lancer(&script, &[], &b.dossier).unwrap();
+    let limite = Instant::now() + Duration::from_secs(30);
+    while !b.dossier.join("compte").exists() {
+        assert!(Instant::now() < limite, "le programme n'a pas commencé");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    c.arreter();
+    let compte = b.lire("compte");
+    assert_ne!(compte, "999999");
+    std::thread::sleep(Duration::from_millis(1500));
+    assert_eq!(b.lire("compte"), compte);
+}
+
+// ------------------------------------------------------------- Actions du dessin
+
+#[test]
+fn un_bouton_agit_sur_ce_que_le_dessin_contient() {
+    let mut b = Banc::nouveau(&[]);
+    b.faire(Cmd::NouveauDessin);
+    b.ecrire("bonjour");
+    b.touche(Touche::Entree);
+    let poser = |b: &mut Banc, genre: &'static str| {
+        b.ide.cliquer(&mut b.m, Msg::Palette(genre));
+        b.montrer();
+    };
+    // Un bouton seul n'a rien à changer.
+    poser(&mut b, "Bouton");
+    b.trouver(|e| e.noeud.texte.starts_with("Ajoutez un champ"));
+    poser(&mut b, "Champ");
+    poser(&mut b, "Curseur");
+    poser(&mut b, "Progression");
+    poser(&mut b, "Texte");
+    // Un second élément reçoit un autre nom : ils ne se confondent pas.
+    poser(&mut b, "Champ");
+    assert!(b.texte().contains("Champ(\"Champ 2\""), "{}", b.texte());
+    // Cliquer sur le bouton montre la liste, faite des éléments présents.
+    b.appuyer("Bouton Bouton");
+    for n in [
+        "Vider « Champ »",
+        "Vider « Champ 2 »",
+        "Augmenter « Progression »",
+    ] {
+        let i = b.trouver(|e| e.noeud.nom == n);
+        let h = b.m.elements[i].rect.h;
+        assert!(
+            (20.0..40.0).contains(&h),
+            "« {n} » prend {h} points de haut"
+        );
+    }
+    b.appuyer("Montrer « Champ » dans « Texte »");
+    let attendu =
+        "fonction au_clic_bouton():\n    valeurs[\"Texte\"] = valeurs.obtenir(\"Champ\", \"\")\n";
+    assert!(b.texte().contains(attendu), "{}", b.texte());
+    assert!(b
+        .texte()
+        .contains("Texte(valeurs.obtenir(\"Texte\", \"Texte\"))"));
+    assert!(b
+        .texte()
+        .contains("lancer(fonction(): vue(valeurs, gestes)"));
+    // Compléter la phrase.
+    let i = b.trouver(|e| e.noeud.genre == Genre::Champ && e.noeud.nom == "Écrire dans « Texte »");
+    b.cliquer(i);
+    b.touche(Touche::Debut);
+    b.ecrire("Bonjour ");
+    assert!(
+        b.texte()
+            .contains("valeurs[\"Texte\"] = \"Bonjour \" + valeurs.obtenir(\"Champ\", \"\")\n"),
+        "{}",
+        b.texte()
+    );
+    // Une seconde action, sur le même clic.
+    b.appuyer("Ajouter une action");
+    b.appuyer("Vider « Champ »");
+    // Renommer un élément renomme ce qui parle de lui.
+    b.appuyer("Champ Champ");
+    let i = b.trouver(|e| e.noeud.genre == Genre::Champ && e.noeud.nom == "Étiquette et nom");
+    b.cliquer(i);
+    b.touche(Touche::Fin);
+    b.ecrire(" libre");
+    assert!(b
+        .texte()
+        .contains("\"Bonjour \" + valeurs.obtenir(\"Champ libre\", \"\")"));
+    assert!(b.texte().contains("    valeurs[\"Champ libre\"] = \"\"\n"));
+    // Le curseur fait avancer la progression.
+    b.appuyer("Curseur Curseur");
+    b.appuyer("Ajouter une action");
+    b.appuyer("Donner à « Progression » la valeur de « Curseur »");
+    // Le programme obtenu fait vraiment ce qui a été choisi.
+    let (haut, _) = b.texte().split_once("si __name__").unwrap();
+    let essai = format!(
+        "{haut}
+importer Essai depuis écran
+
+e = Essai(fonction(): vue(valeurs, gestes))
+e.remplir(\"Champ libre\", \"Awa\")
+e.cliquer(\"Bouton\")
+afficher(e.contient(\"Bonjour Awa\"), valeurs[\"Champ libre\"] == \"\")
+e.cliquer(\"Curseur\")
+e.toucher(\"droite\")
+afficher(valeurs[\"Progression\"] == valeurs[\"Curseur\"], valeurs[\"Curseur\"] > 0)
+"
+    );
+    std::fs::write(b.dossier.join("essai.fe"), essai).unwrap();
+    let s = std::process::Command::new(feron())
+        .arg(b.dossier.join("essai.fe"))
+        .output()
+        .unwrap();
+    assert_eq!(
+        String::from_utf8_lossy(&s.stdout).replace('\r', ""),
+        "vrai vrai\nvrai vrai\n",
+        "{}\n{}",
+        String::from_utf8_lossy(&s.stderr),
+        b.texte()
+    );
+    // Retirer les deux effets rend au texte sa forme simple.
+    b.appuyer("Bouton Bouton");
+    b.appuyer("Retirer : Écrire dans « Texte »");
+    b.appuyer("Retirer : Vider « Champ libre »");
+    assert!(b.texte().contains("Texte(\"Texte\")"), "{}", b.texte());
+    assert!(!b.texte().contains("au_clic_bouton"));
+    b.faire(Cmd::Annuler);
+    assert!(b.texte().contains("au_clic_bouton"));
+}
+
+#[test]
+fn une_action_ecrite_a_la_main_reste_a_sa_place() {
+    let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
+    b.ouvrir("a.fe");
+    b.faire(Cmd::ModeSuivant);
+    b.appuyer("Ajouter une interface");
+    // Une interface ajoutée s'ouvre avec le programme.
+    assert!(
+        b.texte().contains("    lancer(fonction(): vue({}, {})"),
+        "{}",
+        b.texte()
+    );
+    assert!(b
+        .texte()
+        .contains("depuis écran importer Colonne, lancer\n"));
+    for genre in ["Champ", "Bouton"] {
+        b.ide.cliquer(&mut b.m, Msg::Palette(genre));
+        b.montrer();
+    }
+    b.appuyer("Vider « Champ »");
+    let neuf = b.texte().replace(
+        "    valeurs[\"Champ\"] = \"\"\n",
+        "    valeurs[\"Champ\"] = \"\"\n    si x == 1:\n        afficher(\"à moi\")\n",
+    );
+    let i = b.ide.actif;
+    b.ide.ecrire(&mut b.m, i, |d| {
+        d.recevoir(&neuf);
+    });
+    b.ide.changer_mode(Mode::Deux);
+    b.donner(Entree::Souris(1.0, 1.0));
+    assert!(b.ide.onglet().unwrap().texte.contains("à moi"));
+    b.appuyer("Bouton Bouton");
+    b.trouver(|e| e.noeud.texte == "Écrit à la main");
+    b.appuyer("Ajouter une action");
+    b.appuyer("Écrire un texte dans « Champ »");
+    assert!(
+        b.texte().contains(
+            "    si x == 1:\n        afficher(\"à moi\")\n    valeurs[\"Champ\"] = \"Bonjour\"\n"
+        ),
+        "{}",
+        b.texte()
+    );
+}
+
+// ---------------------------------------------------------------- Conversation
+
+/// Un assistant d'essai : il dit ce qu'il a reçu, avec les lignes que Claude
+/// Code écrit.
+const ASSISTANT: &str = r#"importer programme
+
+reçu = programme.arguments()
+demande = demander()
+afficher('{"type": "system", "subtype": "init", "session_id": "s-1"}')
+afficher("une ligne qui n'est pas du JSON")
+
+fonction morceau(dit):
+    afficher('{"type": "stream_event", "event": {"delta": {"type": "text_delta", "text": "' + dit + '"}}}')
+
+fonction message(contenu, autour=""):
+    afficher('{"type": "assistant", ' + autour + '"message": {"content": [' + contenu + ']}}')
+
+si demande == "échoue":
+    afficher('{"type": "result", "is_error": true, "result": "Compte à relier", "session_id": "s-1"}')
+sinon si demande == "tombe":
+    afficher(1 / 0)
+sinon si demande == "attends":
+    morceau("Un début")
+    # Demander vide aussi ce qui attend d'être écrit.
+    essayer:
+        demander()
+    sauf Erreur:
+        rien
+    pour chaque i dans intervalle(1000000000):
+        i
+sinon:
+    morceau("Je li")
+    message('{"type": "text", "text": "Je lis."}')
+    message('{"type": "tool_use", "name": "Read", "input": {"file_path": "a.fe"}}')
+    message('{"type": "text", "text": "à part"}', '"parent_tool_use_id": "t", ')
+    réponse = "Reçu **" + demande + "** avec " + " ".joindre(reçu) + "\\n\\n```feron\\nafficher(2)\\n```\\n- `a ** b`"
+    message('{"type": "text", "text": "' + réponse + '"}')
+    afficher('{"type": "result", "is_error": false, "result": "' + réponse + '", "session_id": "s-1", "permission_denials": [{"tool_name": "Bash"}]}')
+"#;
+
+impl Banc {
+    fn avec_un_assistant() -> Self {
+        let mut b = Self::avec_extensions(&[("a.fe", "a = 1\nb = 2\n")]);
+        let d = b.poser_une_extension(
+            "copain",
+            r#"{"nom": "Copain", "conversation": {"programme": "p.fe", "arguments": ["-p"],
+                "reprise": ["--resume", "{session}"], "modes": [
+                    {"nom": "Lire", "arguments": ["--lire"]},
+                    {"nom": "Modifier", "aide": "Il change vos fichiers", "arguments": ["--modifier"]}]}}"#,
+            ASSISTANT,
+        );
+        extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
+        b.ide.relire_les_extensions();
+        b.montrer();
+        b
+    }
+
+    fn parler(&mut self, t: &str) {
+        let i = self.trouver(|e| e.noeud.cle.as_deref() == Some("demande"));
+        self.cliquer(i);
+        self.ecrire(t);
+        self.touche(Touche::Entree);
+    }
+
+    fn fil(&self) -> &[conversation::Propos] {
+        &self.ide.causerie.as_ref().unwrap().fil
+    }
+
+    fn attendre_la_reponse(&mut self) {
+        self.attendre("la réponse", |b| {
+            !b.ide.causerie.as_ref().unwrap().attend()
+        });
+    }
+}
+
+#[test]
+fn parler_avec_un_assistant() {
+    use conversation::Propos;
+    let mut b = Banc::avec_un_assistant();
+    b.ouvrir("a.fe");
+    b.appuyer("Ouvrir la conversation");
+    assert!(b.ide.causerie_visible && b.ide.dialogue.is_none());
+    // Le champ a déjà le clavier : on écrit tout de suite.
+    b.ecrire("salut");
+    b.donner(Entree::Touche {
+        touche: Touche::Entree,
+        maj: true,
+        ctrl: false,
+    });
+    assert_eq!(b.ide.causerie.as_ref().unwrap().saisie, "salut\n");
+    b.touche(Touche::Entree);
+    assert_eq!(b.fil(), [Propos::Moi("salut".into())]);
+    b.attendre_la_reponse();
+    let fil = b.fil().to_vec();
+    assert_eq!(fil[1], Propos::Lui("Je lis.".into()));
+    assert_eq!(
+        fil[2],
+        Propos::Geste("Lit a.fe".into(), Some("a.fe".into()))
+    );
+    let Propos::Lui(t) = &fil[3] else {
+        panic!("{fil:?}")
+    };
+    assert!(t.starts_with("Reçu **salut** avec -p --lire\n"), "{t}");
+    assert!(
+        matches!(&fil[4], Propos::Note(t) if t.contains("Bash")),
+        "{fil:?}"
+    );
+    assert_eq!(fil.len(), 5, "{fil:?}");
+    // Le second message reprend la conversation, avec d'autres droits.
+    b.montrer();
+    b.appuyer("Modifier : Il change vos fichiers");
+    b.parler("encore");
+    b.attendre_la_reponse();
+    let dit = |b: &Banc, t: &str| {
+        b.fil()
+            .iter()
+            .any(|p| matches!(p, Propos::Lui(l) if l.contains(t)))
+    };
+    assert!(dit(&b, "-p --modifier --resume s-1"), "{:?}", b.fil());
+    // Écrire dans le fichier le programme proposé.
+    let i =
+        b.m.elements
+            .iter()
+            .rposition(|e| e.noeud.nom == "Écrire à la place du curseur");
+    b.cliquer(i.unwrap());
+    assert!(b.texte().contains("afficher(2)"), "{}", b.texte());
+    // Repartir de rien.
+    b.appuyer("Commencer une autre conversation");
+    assert!(b.fil().is_empty());
+}
+
+#[test]
+fn un_assistant_qui_echoue_le_dit() {
+    use conversation::Propos;
+    let mut b = Banc::avec_un_assistant();
+    b.faire(Cmd::Conversation);
+    b.parler("échoue");
+    b.attendre_la_reponse();
+    assert_eq!(
+        b.fil().last(),
+        Some(&Propos::Faute("Compte à relier".into()))
+    );
+    b.parler("tombe");
+    b.attendre_la_reponse();
+    assert!(
+        matches!(b.fil().last(), Some(Propos::Faute(t)) if t.contains("division")),
+        "{:?}",
+        b.fil()
+    );
+    b.parler("attends");
+    b.attendre("le début", |b| {
+        !b.ide.causerie.as_ref().unwrap().en_cours.is_empty()
+    });
+    b.appuyer("Arrêter la réponse");
+    let fin = &b.fil()[b.fil().len() - 2..];
+    assert_eq!(
+        fin,
+        [
+            Propos::Lui("Un début".into()),
+            Propos::Note("Arrêté".into())
+        ]
+    );
+    assert!(!b.ide.causerie.as_ref().unwrap().attend());
+}
+
+#[test]
+fn une_reponse_se_met_en_page() {
+    use conversation::{morceaux, Morceau};
+    let t = "# Titre\nUn **mot** et `a ** b`\nsuite\n\n- un\n  - deux\n1. trois\n| a | b |\n|---|---|\n```fe\nx = 1\n\ny = 2";
+    let m = morceaux(t);
+    assert_eq!(m.len(), 7, "{m:?}");
+    assert_eq!(m[0], Morceau::Titre("Titre".into()));
+    assert_eq!(m[1], Morceau::Texte("Un mot et a ** b\nsuite".into()));
+    assert_eq!(m[3], Morceau::Puce(1, "•".into(), "deux".into()));
+    assert_eq!(m[4], Morceau::Puce(0, "1.".into(), "trois".into()));
+    assert_eq!(
+        m[5],
+        Morceau::Code("|".into(), "| a | b |\n|---|---|".into())
+    );
+    // Un programme encore en train de s'écrire se lit déjà.
+    assert_eq!(m[6], Morceau::Code("fe".into(), "x = 1\n\ny = 2".into()));
+    assert_eq!(
+        morceaux("un ` seul **"),
+        [Morceau::Texte("un ` seul **".into())]
+    );
 }

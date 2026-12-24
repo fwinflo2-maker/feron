@@ -200,6 +200,57 @@ fn un_champ_se_remplit_au_clavier() {
 }
 
 #[test]
+fn un_champ_de_plusieurs_lignes_grandit_et_valide() {
+    let mut m = moteur(300, 400);
+    let page = |t: &str| {
+        let mut c = champ(t);
+        c.plusieurs = true;
+        c.actions |= arbre::VALIDATION;
+        Noeud::nouveau(Genre::Colonne).avec(vec![c])
+    };
+    m.montrer(page(""));
+    let basse = m.elements[1].rect.h;
+    cliquer(&mut m, 1);
+    for c in "un".chars() {
+        m.recevoir(Entree::Lettre(c));
+    }
+    let maj = |t| Entree::Touche {
+        touche: t,
+        maj: true,
+        ctrl: false,
+    };
+    m.recevoir(maj(Touche::Entree));
+    for c in "deux".chars() {
+        m.recevoir(Entree::Lettre(c));
+    }
+    assert_eq!(m.texte_montre(1), "un\ndeux");
+    assert!(m.elements[1].rect.h > basse);
+    // Les flèches changent de ligne, les bouts sont ceux de la ligne.
+    touche(&mut m, Touche::Debut);
+    m.recevoir(Entree::Lettre('à'));
+    touche(&mut m, Touche::Haut);
+    touche(&mut m, Touche::Fin);
+    m.recevoir(Entree::Lettre('!'));
+    assert_eq!(m.texte_montre(1), "un!\nàdeux");
+    m.peindre();
+    // Un long texte collé garde ses lignes, sans grandir sans fin.
+    let long = "mot ".repeat(400) + "\r\nfin";
+    m.recevoir(Entree::Coller(long));
+    assert!(m.texte_montre(1).contains("\nfin"));
+    assert!(m.elements[1].rect.h < 200.0);
+    m.peindre();
+    // Un clic tout en bas vise la dernière ligne visible, pas la première.
+    let r = m.elements[1].montre;
+    m.recevoir(Entree::Bas(r.x + 12.0, r.y + r.h - 12.0));
+    m.recevoir(Entree::Haut(r.x + 12.0, r.y + r.h - 12.0));
+    m.recevoir(Entree::Lettre('#'));
+    let place = m.texte_montre(1).find('#').unwrap();
+    assert!(place > 1000, "{place}");
+    let s = touche(&mut m, Touche::Entree);
+    assert!(s.iter().any(|s| s.action == Action::Validation));
+}
+
+#[test]
 fn un_secret_ne_se_copie_pas() {
     let mut m = moteur(300, 100);
     let mut n = champ("motdepasse");
@@ -576,8 +627,8 @@ fn un_bouton_sans_texte_dit_son_nom() {
     let mut b = Noeud::bouton("");
     (b.icone, b.nom) = (Some("exécuter"), "Exécuter".into());
     let page = Noeud::nouveau(Genre::Colonne)
-        .avec(vec![b])
-        .style(|s| s.aligner = Some(Aligner::Debut));
+        .avec(vec![b.clone()])
+        .style(|s| (s.aligner, s.interieur) = (Some(Aligner::Debut), [12.0; 4]));
     m.montrer(page);
     assert_eq!(m.accessibilite()[0].2, "Exécuter");
     // L'icône se voit.
@@ -605,6 +656,22 @@ fn un_bouton_sans_texte_dit_son_nom() {
     m.recevoir(Entree::Parti);
     m.peindre();
     assert!(sous(&m) == sans);
+    // Contre le bord gauche, il se met à droite, sans cacher ce qui suit.
+    let mut m = moteur(200, 120);
+    let page = Noeud::nouveau(Genre::Colonne)
+        .avec(vec![b])
+        .style(|s| s.aligner = Some(Aligner::Debut));
+    m.montrer(page);
+    m.recevoir(Entree::Souris(5.0, 5.0));
+    m.avancer(200.0);
+    m.peindre();
+    let avant = m.toile.pixels.clone();
+    m.avancer(600.0);
+    m.peindre();
+    let (l, h) = (m.elements[1].rect.l as usize, m.elements[1].rect.h as usize);
+    let change = |x: usize, y: usize| m.toile.pixels[y * 200 + x] != avant[y * 200 + x];
+    assert!((l + 6..200).any(|x| change(x, h / 2)));
+    assert!((0..200).all(|x| (h + 6..120).all(|y| !change(x, y))));
 }
 
 #[test]

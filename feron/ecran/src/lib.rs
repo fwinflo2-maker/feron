@@ -14,6 +14,7 @@
 #[allow(unsafe_code)]
 mod acces;
 pub mod arbre;
+mod champ;
 pub mod depot;
 mod disposition;
 pub mod editeur;

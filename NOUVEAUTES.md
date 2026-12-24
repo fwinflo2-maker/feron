@@ -7,10 +7,11 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 - `feron ide` (expérimental, Windows) : une fenêtre pour écrire, dessiner, exécuter et
   déboguer. Une interface s'y dessine en glissant ses éléments, et le programme s'écrit à
-  mesure. L'installateur l'ajoute au menu Démarrer. Voir [Feron IDE](docs/IDE.md).
+  mesure. Un clic sur un bouton du dessin propose ce qu'il peut faire aux autres éléments.
+  L'installateur l'ajoute au menu Démarrer. Voir [Feron IDE](docs/IDE.md).
 - Extensions de Feron IDE : un dossier ajoute des commandes à l'IDE. Trois sont livrées,
-  dont une pour Claude Code, l'assistant d'Anthropic, qui s'installe à part et demande un
-  compte. Voir [Extensions](docs/EXTENSIONS_IDE.md).
+  dont une pour parler avec Claude Code, l'assistant d'Anthropic, à côté du code. Il
+  s'installe à part et demande un compte. Voir [Extensions](docs/EXTENSIONS_IDE.md).
 - Module `parallèle` (expérimental) : répartit un calcul sur plusieurs cœurs. Chaque
   tâche travaille sur une copie de ses données et n'emploie pas Python.
 - Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit

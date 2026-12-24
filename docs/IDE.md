@@ -22,8 +22,8 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois, nouveau nom, plan |
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
-| Extensions | commandes ajoutées à l'IDE, dont [Claude Code](EXTENSIONS_IDE.md) |
-| Dessin | éléments glissés sur la page, réglages, structure, code et dessin côte à côte |
+| Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
+| Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) |
 
 ## La fenêtre
 
@@ -34,6 +34,7 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 | En haut | projet ouvert, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
 | Bord gauche | fichiers, recherche, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
 | Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
+| À droite | conversation avec un assistant, si une extension en ajoute un |
 | En bas | sortie du programme, problèmes |
 | Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
 
@@ -50,6 +51,25 @@ déplace dans la page ou dans la liste de sa structure.
 Le programme reste la seule source : le dessin est lu dans
 `fonction vue(valeurs, gestes):` et récrit à cette place. Le reste du fichier
 n'est pas touché. Chaque geste s'annule avec Ctrl+Z, comme une frappe.
+
+### Dire ce que fait un bouton
+
+Cliquez sur un bouton du dessin : une liste propose des actions, d'après les éléments
+présents. Avec un champ « Nom » et un texte « Message », elle propose de vider « Nom »,
+ou de montrer « Nom » dans « Message ». Le choix s'écrit aussitôt dans le programme :
+
+```feron
+fonction au_clic_envoyer():
+    valeurs["Message"] = "Bonjour " + valeurs.obtenir("Nom", "")
+    valeurs["Nom"] = ""
+```
+
+- Dans une phrase, `{Nom}` est remplacé par la valeur de l'élément « Nom ».
+- Un champ, une case ou un curseur agit aussi, quand sa valeur change.
+- Changer le nom d'un élément change les actions qui parlent de lui.
+- Ce que vous écrivez à la main dans une de ces fonctions est gardé, à sa place.
+
+Deux éléments ne peuvent pas porter le même nom : le second devient « Nom 2 ».
 
 Une option que le dessin ne connaît pas est gardée telle quelle. S'il rencontre
 un élément qu'il ne comprend pas, une boucle par exemple, il refuse de dessiner
@@ -72,7 +92,8 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `mod.rs` | état, commandes et gestes |
 | `vue.rs` | description de la fenêtre |
 | `langage.rs`, `seance.rs` | conversation avec le serveur et le débogueur |
-| `dessin.rs` | lecture et écriture d'une vue |
+| `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
+| `conversation.rs` | échanges avec l'assistant d'une extension |
 | `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
@@ -88,9 +109,10 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
 - Pas de terminal. De Git, seule la branche est montrée.
-- Pas d'assistant intégré : [une extension](EXTENSIONS_IDE.md) lance Claude Code. Sans
-  elle, l'IDE n'envoie rien.
+- L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
+- Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre
+  fenêtre ou lire un fichier s'écrit dans le code.
 - Renommer agit dans un seul fichier.

@@ -7,6 +7,8 @@
 //! `Ide` ne connaît ni la fenêtre ni l'écran : il reçoit des gestes, donne une
 //! description, et se laisse essayer sans souris.
 
+mod actions;
+mod conversation;
 mod couleurs;
 mod dessin;
 #[cfg(test)]
@@ -18,6 +20,8 @@ mod seance;
 mod service;
 mod vue;
 
+use actions::Effet;
+use conversation::Conversation;
 use dessin::{Chemin, Dessin, Piece, Refus};
 use ecran::editeur::{Document, Encre, Place};
 use ecran::moteur::Action;
@@ -40,6 +44,7 @@ const SOMBRE: usize = 1;
 /// Bornes des panneaux qui se règlent à la souris.
 const LARGEUR: (f32, f32) = (180.0, 640.0);
 const HAUTEUR_MIN: f32 = 110.0;
+const LARGEUR_CAUSERIE: (f32, f32) = (300.0, 900.0);
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cmd {
@@ -85,6 +90,7 @@ pub enum Cmd {
     Bas,
     Plan,
     Extensions,
+    Conversation,
     Agrandir,
     Reduire,
     Theme,
@@ -93,7 +99,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 48] = [
+pub const COMMANDES: [(Cmd, &str, &str); 49] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -148,6 +154,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 48] = [
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
+    (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
     (Cmd::Reduire, "Réduire le texte", "ctrl+maj+r"),
     (Cmd::Theme, "Changer de thème", "ctrl+maj+t"),
@@ -227,6 +234,21 @@ pub enum Msg {
     RetirerExtension(String),
     ChercherExtension,
     Ordre(String, usize),
+    // Conversation avec l'assistant d'une extension.
+    Causer(String),
+    LargeurCauserie,
+    Demande,
+    Envoyer,
+    SeTaire,
+    NouvelleConversation,
+    FermerCauserie,
+    Permis(usize),
+    Joindre,
+    /// Un début de demande, à compléter.
+    Amorce(&'static str),
+    Copier(String),
+    Inserer(String),
+    Ouvrir(PathBuf),
     // Dessin.
     Piece(Chemin),
     Palette(&'static str),
@@ -234,6 +256,11 @@ pub enum Msg {
     Regler(&'static str, String),
     MonterPiece(bool),
     RetirerPiece,
+    /// Montrer les actions que l'élément choisi peut recevoir.
+    Proposer,
+    Agir(usize),
+    Effet(usize),
+    OterEffet(usize),
     AjouterVue,
 }
 
@@ -312,7 +339,7 @@ pub struct Onglet {
     pub dessin: Result<Dessin, Refus>,
     pub choisi: Chemin,
     /// Réglage en cours de frappe, peut-être pas encore valable.
-    pub frappe: Option<(&'static str, String)>,
+    pub frappe: Option<(String, String)>,
 }
 
 impl Onglet {
@@ -379,6 +406,7 @@ enum Apres {
     Viser(String),
     Champ(&'static str),
     Fin,
+    FinDuFil,
 }
 
 /// Une explication posée près du curseur.
@@ -434,6 +462,15 @@ pub struct Ide {
     /// Extensions dont le logiciel n'est pas installé.
     pub absents: Vec<String>,
     remplacement: Option<Remplacement>,
+    /// Textes prêtés aux extensions ; vrai s'ils servent jusqu'à la fermeture.
+    deposes: Vec<(extensions::Depose, bool)>,
+    /// Élément du dessin dont la liste d'actions est ouverte.
+    pub proposer: Option<Chemin>,
+    pub causerie: Option<Conversation>,
+    pub causerie_visible: bool,
+    pub largeur_causerie: f32,
+    /// Première et dernière lignes choisies dans le code, à partir de 1.
+    pub choisies: Option<(usize, usize)>,
     langage: Langage,
     apres: Vec<Apres>,
     messages: Vec<Option<Msg>>,
@@ -483,6 +520,12 @@ impl Ide {
             refusees: Vec::new(),
             absents: Vec::new(),
             remplacement: None,
+            deposes: Vec::new(),
+            proposer: None,
+            causerie: None,
+            causerie_visible: false,
+            largeur_causerie: 380.0,
+            choisies: None,
             langage: Langage::default(),
             apres: Vec::new(),
             messages: Vec::new(),
@@ -499,6 +542,8 @@ impl Ide {
         self.deplies.clear();
         self.visee = None;
         self.projet = ChercheProjet::default();
+        // Une conversation porte sur un projet : la suivante repart de rien.
+        self.nouvelle_conversation();
         // Le serveur travaille depuis le dossier du projet.
         self.langage = Langage::default();
         for o in &mut self.onglets {
@@ -528,6 +573,7 @@ impl Ide {
     pub fn travaille(&self) -> bool {
         self.seance.is_some()
             || self.commande.is_some()
+            || self.causerie.as_ref().is_some_and(Conversation::attend)
             || self.projet.flux.is_some()
             || self.langage.attend()
     }
@@ -741,11 +787,14 @@ impl Ide {
     }
 
     fn relever_le_curseur(&mut self, m: &Moteur) {
+        self.choisies = None;
         let Some(o) = self.onglets.get(self.actif) else {
             return;
         };
         if let Some(d) = m.documents.get(&o.cle) {
             self.place = d.curseur;
+            let (a, b) = d.choix();
+            self.choisies = (a != b).then_some((a.0 + 1, b.0 + 1));
         }
         if let Some(p) = m.place_du_curseur(&o.cle) {
             self.curseur = p;
@@ -872,6 +921,17 @@ impl Ide {
                     self.largeur = v;
                 }
             }
+            (Msg::LargeurCauserie, Action::Changement) => {
+                if let Valeur::Nombre(v) = valeur {
+                    self.largeur_causerie = v;
+                }
+            }
+            (Msg::Demande, Action::Changement) => {
+                if let Some(c) = &mut self.causerie {
+                    c.saisie = ecrit;
+                }
+            }
+            (Msg::Demande, Action::Validation) => self.envoyer(),
             (Msg::Hauteur, Action::Changement) => {
                 if let Valeur::Nombre(v) = valeur {
                     self.hauteur = Some(v);
@@ -883,6 +943,7 @@ impl Ide {
             (Msg::Champ, Action::Changement) => self.ecrire_dans_le_dialogue(ecrit),
             (Msg::Champ, Action::Validation) => self.valider(m),
             (Msg::Reglage(option), Action::Changement) => self.regler_en_tapant(m, option, ecrit),
+            (Msg::Effet(n), Action::Changement) => self.regler_l_effet(m, n, &ecrit),
             (Msg::Piece(chemin), Action::Depot(place)) => self.deposer(m, &chemin, &ecrit, place),
             (Msg::Renoncer, _) => self.dialogue = None,
             (message, Action::Clic) => self.cliquer(m, message),
@@ -972,6 +1033,36 @@ impl Ide {
             Msg::InstallerLogiciel(id) => self.proposer_le_logiciel(&id),
             Msg::RetirerExtension(id) => self.proposer_de_retirer(&id),
             Msg::Ordre(id, n) => self.choisir_l_ordre(m, &id, n),
+            Msg::Causer(id) => self.causer(Some(&id)),
+            Msg::Envoyer => self.envoyer(),
+            Msg::SeTaire => self.se_taire(),
+            Msg::NouvelleConversation => self.nouvelle_conversation(),
+            Msg::FermerCauserie => self.causerie_visible = false,
+            Msg::Permis(n) => {
+                if let Some(c) = &mut self.causerie {
+                    c.mode = n;
+                }
+            }
+            Msg::Joindre => {
+                if let Some(c) = &mut self.causerie {
+                    c.joindre = !c.joindre;
+                }
+            }
+            Msg::Amorce(t) => {
+                if let Some(c) = &mut self.causerie {
+                    c.saisie = t.into();
+                    self.apres.push(Apres::Champ("demande"));
+                }
+            }
+            Msg::Copier(t) => {
+                m.copie = Some(t);
+                self.dire("Copié");
+            }
+            Msg::Inserer(t) => {
+                self.ecrire(m, self.actif, |d| d.ecrire(&t));
+                self.revenir_au_code();
+            }
+            Msg::Ouvrir(c) => drop(self.ouvrir(m, &c)),
             Msg::Accepter => self.valider(m),
             Msg::Refuser => self.refuser(m),
             Msg::Proposition(i) => self.accepter(m, i),
@@ -986,6 +1077,9 @@ impl Ide {
             Msg::Regler(option, valeur) => self.regler(m, option, valeur),
             Msg::MonterPiece(haut) => self.monter_piece(m, haut),
             Msg::RetirerPiece => self.retirer_piece(m),
+            Msg::Proposer => self.proposer = self.onglet().map(|o| o.choisi.clone()),
+            Msg::Agir(n) => self.agir(m, n),
+            Msg::OterEffet(n) => self.oter_l_effet(m, n),
             Msg::AjouterVue => self.ajouter_vue(m),
             _ => {}
         }
@@ -1025,8 +1119,7 @@ impl Ide {
                 })
             }
             Cmd::OuvrirDossier => {
-                self.dialogue =
-                    { self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false)) }
+                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false));
             }
             Cmd::Raccourcis => self.dialogue = Some(Dialogue::Raccourcis),
             Cmd::Enregistrer => drop(self.enregistrer(self.actif)),
@@ -1127,6 +1220,8 @@ impl Ide {
             }
             Cmd::Plan => self.voir_cote(Cote::Plan),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
+            Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
+            Cmd::Conversation => self.causer(None),
             Cmd::Agrandir => self.taille = (self.taille + 1.0).min(28.0),
             Cmd::Reduire => self.taille = (self.taille - 1.0).max(10.0),
             Cmd::Theme => self.theme = (self.theme + 1) % THEMES.len(),
@@ -1589,13 +1684,13 @@ impl Ide {
     fn dessiner(
         &mut self,
         m: &mut Moteur,
-        geste: impl FnOnce(&mut Piece, &Chemin) -> Option<Chemin>,
+        geste: impl FnOnce(&mut Dessin, &Chemin) -> Option<Chemin>,
     ) {
         let i = self.actif;
         let Some(o) = self.onglets.get(i) else { return };
         let Ok(d) = &o.dessin else { return };
         let mut d = d.clone();
-        let Some(choisi) = geste(&mut d.racine, &o.choisi) else {
+        let Some(choisi) = geste(&mut d, &o.choisi) else {
             return;
         };
         let texte = d.poser(&o.texte);
@@ -1609,52 +1704,52 @@ impl Ide {
 
     /// Dans le cadre choisi, ou juste après l'élément choisi.
     fn ajouter_piece(&mut self, m: &mut Moteur, genre: &str) {
-        self.dessiner(m, |racine, choisi| {
-            let cadre = racine.sous(choisi)?.modele.cadre;
+        self.dessiner(m, |d, choisi| {
+            let cadre = d.racine.sous(choisi)?.modele.cadre;
             let place = if cadre {
                 ecran::depot::Place::Dans
             } else {
                 ecran::depot::Place::Apres
             };
-            let vers = racine.arrivee(choisi, place)?;
-            racine.inserer(&vers, Piece::creer(genre)?).then_some(vers)
+            let vers = d.racine.arrivee(choisi, place)?;
+            d.poser_un_neuf(&vers, Piece::creer(genre)?, false)
         });
     }
 
     /// Ce qui est lâché vient de la palette (« nouveau Titre ») ou de la page
     /// (« pièce 0/2 »).
     fn deposer(&mut self, m: &mut Moteur, cible: &Chemin, quoi: &str, place: ecran::depot::Place) {
-        self.dessiner(m, |racine, _| {
-            let vers = racine.arrivee(cible, place)?;
+        self.dessiner(m, |d, _| {
+            let vers = d.racine.arrivee(cible, place)?;
             if let Some(genre) = quoi.strip_prefix("nouveau ") {
-                return racine.inserer(&vers, Piece::creer(genre)?).then_some(vers);
+                return d.poser_un_neuf(&vers, Piece::creer(genre)?, false);
             }
             let de: Option<Chemin> = quoi
                 .strip_prefix("pièce ")?
                 .split('/')
                 .map(|n| n.parse().ok())
                 .collect();
-            racine.deplacer(&de?, &vers)
+            d.racine.deplacer(&de?, &vers)
         });
     }
 
     fn retirer_piece(&mut self, m: &mut Moteur) {
-        self.dessiner(m, |racine, choisi| {
-            racine.retirer(choisi)?;
+        self.dessiner(m, |d, choisi| {
+            d.retirer(choisi)?;
             Some(choisi[..choisi.len() - 1].to_vec())
         });
     }
 
     fn dupliquer_piece(&mut self, m: &mut Moteur) {
-        self.dessiner(m, |racine, choisi| {
-            let copie = racine.sous(choisi)?.clone();
-            let vers = racine.arrivee(choisi, ecran::depot::Place::Apres)?;
-            racine.inserer(&vers, copie).then_some(vers)
+        self.dessiner(m, |d, choisi| {
+            let copie = d.racine.sous(choisi)?.clone();
+            let vers = d.racine.arrivee(choisi, ecran::depot::Place::Apres)?;
+            d.poser_un_neuf(&vers, copie, true)
         });
     }
 
     fn monter_piece(&mut self, m: &mut Moteur, haut: bool) {
-        self.dessiner(m, |racine, choisi| {
+        self.dessiner(m, |d, choisi| {
             let mut vers = choisi.clone();
             let rang = vers.last_mut()?;
             *rang = if haut {
@@ -1662,13 +1757,75 @@ impl Ide {
             } else {
                 *rang + 2
             };
-            racine.deplacer(choisi, &vers)
+            d.racine.deplacer(choisi, &vers)
+        });
+    }
+
+    /// Donne à l'élément choisi une des actions proposées.
+    fn agir(&mut self, m: &mut Moteur, n: usize) {
+        if let Some(o) = self.onglets.get_mut(self.actif) {
+            o.frappe = None;
+        }
+        self.dessiner(m, |d, choisi| {
+            let depuis = d.racine.sous(choisi)?;
+            let choix = actions::propositions(&d.racine, depuis)
+                .into_iter()
+                .nth(n)?;
+            d.agir(choisi, choix)?;
+            Some(choisi.clone())
+        });
+        self.proposer = None;
+        // À côté du dessin, le code montre ce qui vient de s'écrire.
+        let Some(o) = self.onglet().filter(|o| o.mode == Mode::Deux) else {
+            return;
+        };
+        let ligne = o.dessin.as_ref().ok().and_then(|d| {
+            let nom = d.racine.sous(&o.choisi)?.nom();
+            d.actions.as_ref().ok()?.ligne(&o.texte, &nom)
+        });
+        if let Some(l) = ligne {
+            let cle = o.cle.clone();
+            self.apres.push(Apres::Aller(cle, (l, 0), 0));
+        }
+    }
+
+    fn oter_l_effet(&mut self, m: &mut Moteur, n: usize) {
+        if let Some(o) = self.onglets.get_mut(self.actif) {
+            o.frappe = None;
+        }
+        self.dessiner(m, |d, choisi| {
+            let nom = d.racine.sous(choisi)?.nom();
+            d.actions.as_mut().ok()?.oter(&nom, n);
+            d.accorder();
+            Some(choisi.clone())
+        });
+    }
+
+    /// Change ce qu'une action écrit, ou de combien elle change une valeur.
+    fn regler_l_effet(&mut self, m: &mut Moteur, n: usize, ecrit: &str) {
+        if let Some(o) = self.onglets.get_mut(self.actif) {
+            o.frappe = Some((format!("effet {n}"), ecrit.into()));
+        }
+        self.dessiner(m, |d, choisi| {
+            let nom = d.racine.sous(choisi)?.nom();
+            let nombre = ecrit.trim().replace(',', ".");
+            match d.actions.as_mut().ok()?.effet_mut(&nom, n)? {
+                Effet::Ecrire(_, bouts) => *bouts = actions::depuis_une_phrase(ecrit, &d.racine),
+                Effet::Augmenter(_, v, _) | Effet::Diminuer(_, v, _) | Effet::Mettre(_, v)
+                    if actions::est_un_nombre(&nombre) =>
+                {
+                    *v = nombre;
+                }
+                // Pas encore un nombre : le programme garde l'ancien.
+                _ => return None,
+            }
+            Some(choisi.clone())
         });
     }
 
     fn regler_en_tapant(&mut self, m: &mut Moteur, option: &'static str, ecrit: String) {
         if let Some(o) = self.onglets.get_mut(self.actif) {
-            o.frappe = Some((option, ecrit.clone()));
+            o.frappe = Some((option.into(), ecrit.clone()));
         }
         self.regler(m, option, ecrit);
     }
@@ -1676,14 +1833,23 @@ impl Ide {
     fn regler(&mut self, m: &mut Moteur, option: &'static str, ecrit: String) {
         let ecrite = match vue::nature(option) {
             vue::Nature::Texte => {
-                return self.dessiner(m, |racine, choisi| {
-                    let p = racine.sous_mut(choisi)?;
-                    match ecrit.is_empty() && option != "écrit" && option != "nom" {
+                let mut pris = false;
+                self.dessiner(m, |d, choisi| {
+                    if matches!(option, "écrit" | "nom") {
+                        pris = !d.nommer(choisi, option, &ecrit);
+                        return (!pris).then(|| choisi.clone());
+                    }
+                    let p = d.racine.sous_mut(choisi)?;
+                    match ecrit.is_empty() {
                         true => p.regler(option, None),
                         false => p.regler_texte(option, &ecrit),
                     }
                     Some(choisi.clone())
                 });
+                if pris && !ecrit.trim().is_empty() {
+                    self.dire(format!("Un autre élément s'appelle déjà « {ecrit} »"));
+                }
+                return;
             }
             vue::Nature::Nombre(min, max) => match ecrit.trim().replace(',', ".") {
                 t if t.is_empty() => None,
@@ -1703,8 +1869,8 @@ impl Ide {
             vue::Nature::Parmi(_) => Some(format!("\"{ecrit}\"")),
             vue::Nature::Oui => (ecrit == "vrai").then_some(ecrit),
         };
-        self.dessiner(m, |racine, choisi| {
-            racine.sous_mut(choisi)?.regler(option, ecrite);
+        self.dessiner(m, |d, choisi| {
+            d.racine.sous_mut(choisi)?.regler(option, ecrite);
             Some(choisi.clone())
         });
     }
@@ -1716,11 +1882,21 @@ impl Ide {
             "" => dessin::modele_de_fichier(),
             ecrit => {
                 let vue = "fonction vue(valeurs, gestes):\n    renvoyer Colonne(espace=12, intérieur=24)\n";
-                let entier = format!("{ecrit}\n\n\n{vue}");
-                match Dessin::lire(&entier) {
-                    Ok(d) => d.poser(&entier),
-                    Err(_) => return,
-                }
+                // Un programme qui n'ouvre pas encore de fenêtre ouvrira celle-ci.
+                let sans_fenetre = !ecrit.contains("lancer");
+                let fin = match sans_fenetre {
+                    true => "\n\nsi __name__ == \"__main__\":\n    lancer(fonction(): vue({}, {}), titre=\"Aperçu\")\n",
+                    false => "",
+                };
+                let entier = format!("{ecrit}\n\n\n{vue}{fin}");
+                let poser = |t: &str| Some(Dessin::lire(t).ok()?.poser(t));
+                let importe = "depuis écran importer ";
+                let neuf = poser(&entier).and_then(|t| match sans_fenetre {
+                    true => poser(&t.replacen(importe, &format!("{importe}lancer, "), 1)),
+                    false => Some(t),
+                });
+                let Some(neuf) = neuf else { return };
+                neuf
             }
         };
         self.ecrire(m, self.actif, |d| d.recevoir(&neuf));
@@ -1882,6 +2058,10 @@ impl Ide {
         self.fenetre = (f.l, f.h);
         change |= self.vivre_avec_le_langage(m);
         change |= self.vivre_avec_le_programme(m);
+        change |= self.vivre_avec_l_assistant(m);
+        if self.commande.is_none() {
+            self.deposes.retain(|(_, dure)| *dure);
+        }
         if let Some((c, titre)) = &mut self.commande {
             let (ecrit, code) = c.recevoir();
             if !ecrit.is_empty() || code.is_some() {
@@ -1924,7 +2104,7 @@ impl Ide {
             change |= self.relire_le_dossier();
             change |= self.regarder_le_disque(m);
             // Un logiciel vient peut-être d'être installé.
-            if self.cote == Some(Cote::Extensions) {
+            if self.cote == Some(Cote::Extensions) || self.causerie_visible {
                 change |= self.relire_les_extensions();
             }
         }
@@ -1963,6 +2143,7 @@ impl Ide {
                 Apres::Aller(cle, place, longueur) => m.aller_a(&cle, place, longueur),
                 Apres::Viser(cle) => m.viser_editeur(&cle),
                 Apres::Fin => m.montrer_la_fin("sortie"),
+                Apres::FinDuFil => m.defiler_a_la_fin("fil"),
                 Apres::Champ(cle) => {
                     let vise = |e: &ecran::moteur::Element| {
                         e.noeud.genre == Genre::Champ && e.noeud.cle.as_deref() == Some(cle)
@@ -1985,7 +2166,11 @@ impl Ide {
             format!("theme={}", THEMES[self.theme].nom),
             format!("taille={}", self.taille),
             format!("largeur={}", self.largeur),
+            format!("largeur_conversation={}", self.largeur_causerie),
         ];
+        if self.causerie_visible {
+            lignes.push("conversation=ouverte".into());
+        }
         lignes.extend(self.hauteur.map(|h| format!("hauteur={h}")));
         lignes.extend(
             self.onglets
@@ -2016,6 +2201,12 @@ impl Ide {
         let mesure = |nom: &str| lire(nom).and_then(|t| t.parse::<f32>().ok());
         if let Some(l) = mesure("largeur") {
             self.largeur = l.clamp(LARGEUR.0, LARGEUR.1);
+        }
+        if let Some(l) = mesure("largeur_conversation") {
+            self.largeur_causerie = l.clamp(LARGEUR_CAUSERIE.0, LARGEUR_CAUSERIE.1);
+        }
+        if lire("conversation") == Some("ouverte") && self.peut_causer() {
+            self.causer(None);
         }
         self.hauteur = mesure("hauteur").filter(|h| *h >= HAUTEUR_MIN);
         if lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {

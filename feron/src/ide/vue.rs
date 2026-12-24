@@ -1,6 +1,8 @@
 //! Ce que montre la fenêtre. Chaque élément porte le message que son geste
 //! envoie ; `Ide::vue` les range dans l'ordre où le moteur les numérote.
 
+use super::actions::{en_phrase, propositions, Effet};
+use super::conversation::{morceaux, Morceau, Propos};
 use super::dessin::{Chemin, Piece};
 use super::fichiers::contenu;
 use super::seance::Variable;
@@ -301,6 +303,13 @@ pub fn nature(option: &str) -> Nature {
 /// Les réglages proposés pour un élément, avec leur nom à l'écran.
 fn reglages(p: &Piece) -> Vec<(&'static str, &'static str)> {
     let propres: &[(&str, &str)] = match p.modele.genre {
+        "Titre" | "Texte" if p.vivant.is_some() => &[
+            ("départ", "Texte au départ"),
+            ("écrit", "Nom"),
+            ("taille", "Taille"),
+            ("gras", "Gras"),
+            ("couleur", "Couleur"),
+        ],
         "Titre" | "Texte" => &[
             ("écrit", "Texte"),
             ("taille", "Taille"),
@@ -448,7 +457,7 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
     }
     let nom = p.nom();
     let dedans = match p.modele.genre {
-        "Titre" => texte(&nom).s(|s| (s.taille, s.gras) = (Some(24.0), true)),
+        "Titre" => texte(p.montre()).s(|s| (s.taille, s.gras) = (Some(24.0), true)),
         "Bouton" => {
             let v = V::nouveau(Genre::Bouton, Vec::new());
             let mut v = variante(v, &p.texte("variante").unwrap_or_default());
@@ -487,7 +496,7 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
         }
         "Séparateur" => separateur(),
         "Ressort" => petit("↔ Ressort"),
-        _ => texte(&nom).s(|s| s.taille = None),
+        _ => texte(p.montre()).s(|s| s.taille = None),
     };
     let dedans = dedans.s(|s| habiller(p, s)).s(|s| s.grandir = 0.0);
     let mut v = colonne(vec![dedans]).s(|s| {
@@ -523,6 +532,25 @@ impl Ide {
             );
         }
         corps.push(self.centre());
+        if self.causerie_visible {
+            let pris = self.cote.map_or(48.0, |_| 48.0 + self.largeur);
+            let reste = (self.fenetre.0 - pris - 320.0).max(LARGEUR_CAUSERIE.0);
+            let bornes = (LARGEUR_CAUSERIE.0, reste.min(LARGEUR_CAUSERIE.1));
+            let l = self.largeur_causerie.clamp(bornes.0, bornes.1);
+            corps.push(
+                variante(
+                    poignee(
+                        "Largeur de la conversation",
+                        Msg::LargeurCauserie,
+                        l,
+                        bornes,
+                    ),
+                    "inverse",
+                )
+                .s(|s| s.largeur = Taille::Points(1.0)),
+            );
+            corps.push(self.conversation(l));
+        }
         let corps = V::nouveau(Genre::Ligne, corps).cle("corps").s(|s| {
             (s.grandir, s.hauteur, s.aligner) = (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
         });
@@ -576,6 +604,12 @@ impl Ide {
         });
         let mut droite = self.lancements();
         droite.push(filet(Some(18.0)));
+        if self.peut_causer() {
+            droite.push(allume(
+                outil_de("conversation", Cmd::Conversation),
+                self.causerie_visible,
+            ));
+        }
         droite.push(allume(
             outil_de("panneau_gauche", Cmd::Cote),
             self.cote.is_some(),
@@ -819,7 +853,7 @@ impl Ide {
             let logiciel = e.logiciel.as_ref().filter(|_| self.absents.contains(&e.id));
             match logiciel {
                 Some(l) => {
-                    suite.push(petit(format!("{} n'est pas installé.", l.nom)));
+                    suite.push(petit(format!("Il manque le logiciel {}.", l.nom)));
                     suite.push(variante(
                         bouton(
                             &format!("Installer {}", l.nom),
@@ -828,7 +862,23 @@ impl Ide {
                         "principal",
                     ));
                 }
-                None => suite.extend(e.ordres.iter().enumerate().map(|(n, o)| {
+                None if e.conversation.is_some() => {
+                    suite.push(rang(
+                        vec![
+                            icone("conversation", 13.0, "accent"),
+                            court("Ouvrir la conversation").s(|s| {
+                                (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+                            }),
+                        ],
+                        Msg::Causer(e.id.clone()),
+                        &format!("Parler avec {}", e.nom),
+                        false,
+                    ));
+                }
+                None => {}
+            }
+            if logiciel.is_none() {
+                suite.extend(e.ordres.iter().enumerate().map(|(n, o)| {
                     rang(
                         vec![
                             icone("exécuter", 13.0, "accent"),
@@ -840,7 +890,7 @@ impl Ide {
                         &o.nom,
                         false,
                     )
-                })),
+                }));
             }
             b.push(carte(e, Some(retirer), suite));
         }
@@ -1260,6 +1310,275 @@ impl Ide {
         v.s(|s| (s.grandir, s.largeur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille)))
     }
 
+    // ------------------------------------------------------------ Conversation
+
+    fn conversation(&self, l: f32) -> V {
+        let Some((c, (e, echange))) = self.causerie.as_ref().zip(self.interlocuteur()) else {
+            return colonne(vec![vide("Cette extension n'est plus installée.")])
+                .s(|s| s.largeur = Taille::Points(l));
+        };
+        let mut entete = vec![
+            icone("conversation", 15.0, "accent"),
+            court(&e.nom).s(|s| {
+                (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
+            }),
+            outil(
+                "plus",
+                "Commencer une autre conversation",
+                Msg::NouvelleConversation,
+            ),
+        ];
+        let absent = self.absents.contains(&e.id);
+        let terminal = self.terminal_de_l_assistant().filter(|_| !absent);
+        if let Some((id, n)) = &terminal {
+            entete.push(outil(
+                "commandes",
+                "Ouvrir dans un terminal",
+                Msg::Ordre(id.clone(), *n),
+            ));
+        }
+        entete.push(outil(
+            "fermer",
+            "Fermer la conversation",
+            Msg::FermerCauserie,
+        ));
+        let mut b = vec![ligne(entete).s(|s| {
+            (s.hauteur, s.espace) = (Taille::Points(36.0), 4.0);
+            s.interieur = [0.0, 6.0, 0.0, 12.0];
+        })];
+        let mut fil = Vec::new();
+        if c.fil.is_empty() {
+            fil.push(self.debut_de_conversation(e));
+        }
+        for (i, p) in c.fil.iter().enumerate() {
+            fil.push(self.propos(i, p, terminal.as_ref()));
+        }
+        if c.attend() {
+            match c.en_cours.trim().is_empty() {
+                true => fil.push(petit("Réfléchit…").cle("attente")),
+                false => fil.push(self.reponse("en-cours", &c.en_cours)),
+            }
+        }
+        b.push(defilant(fil).cle("fil").s(|s| {
+            (s.espace, s.interieur) = (12.0, [8.0, 14.0, 12.0, 14.0]);
+        }));
+        if let Some(logiciel) = e.logiciel.as_ref().filter(|_| absent) {
+            b.push(
+                colonne(vec![
+                    texte(format!("Il manque le logiciel {}.", logiciel.nom)),
+                    variante(
+                        bouton(
+                            &format!("Installer {}", logiciel.nom),
+                            Msg::InstallerLogiciel(e.id.clone()),
+                        ),
+                        "principal",
+                    ),
+                ])
+                .s(|s| (s.espace, s.interieur) = (8.0, [10.0, 14.0, 14.0, 14.0])),
+            );
+        } else {
+            b.push(self.redaction(c, echange, &e.nom));
+        }
+        colonne(b)
+            .cle("conversation")
+            .s(|s| s.largeur = Taille::Points(l))
+    }
+
+    /// Ce qu'on voit avant le premier message.
+    fn debut_de_conversation(&self, e: &Extension) -> V {
+        let mut b = vec![
+            texte("Parlez de votre projet").s(|s| (s.taille, s.gras) = (Some(17.0), true)),
+            petit("Posez une question, ou demandez un changement. Le fichier ouvert et les lignes choisies sont indiqués à l'assistant."),
+        ];
+        let amorces = [
+            "Explique-moi ce programme.",
+            "Cherche les erreurs dans ce programme.",
+            "Écris les essais de ce programme.",
+        ];
+        b.extend(amorces.map(|t| {
+            rang(
+                vec![icone("envoyer", 13.0, "accent"), texte(t).grandir()],
+                Msg::Amorce(t),
+                t,
+                false,
+            )
+            .s(|s| (s.bordure, s.espace) = (true, 8.0))
+        }));
+        if let Some(l) = &e.logiciel {
+            b.push(petit(&l.avertissement));
+        }
+        colonne(b)
+            .cle("debut")
+            .s(|s| (s.espace, s.interieur) = (10.0, [14.0, 0.0, 0.0, 0.0]))
+    }
+
+    fn propos(&self, i: usize, p: &Propos, terminal: Option<&(String, usize)>) -> V {
+        let cle = format!("propos-{i}");
+        match p {
+            Propos::Moi(t) => colonne(vec![texte(t)]).cle(cle).s(|s| {
+                (s.fond, s.rayon) = (Some("relief".into()), Some(8.0));
+                s.interieur = [9.0, 12.0, 9.0, 12.0];
+            }),
+            Propos::Lui(t) => self.reponse(&cle, t),
+            Propos::Geste(t, chemin) => {
+                let suite = vec![
+                    icone("valide", 13.0, "discret"),
+                    petit(t).s(|s| {
+                        (s.abreger, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
+                    }),
+                ];
+                let v = match chemin {
+                    Some(c) => rang(suite, Msg::Ouvrir(c.clone()), t, false),
+                    None => ligne(suite).s(|s| s.espace = 6.0),
+                };
+                v.cle(cle).s(|s| s.interieur = [2.0, 4.0, 2.0, 0.0])
+            }
+            Propos::Note(t) => petit(t).cle(cle),
+            Propos::Faute(t) => {
+                let mut b = vec![texte(t).s(|s| s.couleur = Some("danger".into()))];
+                // Un compte à relier, un accord à donner : cela se fait là-bas.
+                if let Some((id, n)) = terminal {
+                    b.push(ligne(vec![bouton(
+                        "Ouvrir dans un terminal",
+                        Msg::Ordre(id.clone(), *n),
+                    )]));
+                }
+                colonne(b).cle(cle).s(|s| s.espace = 8.0)
+            }
+        }
+    }
+
+    /// Une réponse mise en page : titres, listes et programmes.
+    fn reponse(&self, cle: &str, t: &str) -> V {
+        let mut b = Vec::new();
+        for (k, m) in morceaux(t).into_iter().enumerate() {
+            b.push(match m {
+                Morceau::Texte(t) => texte(t),
+                Morceau::Titre(t) => texte(t).s(|s| (s.taille, s.gras) = (Some(14.0), true)),
+                Morceau::Puce(retrait, signe, t) => {
+                    let signe = texte(signe).s(|s| {
+                        s.largeur = Taille::Points(20.0);
+                        s.couleur = Some("accent".into());
+                    });
+                    let mot = texte(t).grandir();
+                    ligne(vec![signe, mot]).s(|s| {
+                        s.aligner = Some(Aligner::Debut);
+                        s.interieur = [0.0, 0.0, 0.0, 4.0 + 16.0 * retrait.min(4) as f32];
+                    })
+                }
+                Morceau::Code(langue, code) => self.extrait(format!("{cle}-{k}"), &langue, code),
+            });
+        }
+        if cle != "en-cours" {
+            b.push(ligne(vec![outil(
+                "copier",
+                "Copier la réponse",
+                Msg::Copier(t.trim().into()),
+            )]));
+        }
+        colonne(b).cle(cle).s(|s| s.espace = 8.0)
+    }
+
+    fn extrait(&self, cle: String, langue: &str, code: String) -> V {
+        let taille = 12.0_f32;
+        // L'éditeur garde une demi-ligne sous la dernière.
+        let hauteur = (code.lines().count().max(1) as f32 + 0.5) * (taille * 1.55).round();
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle(&cle)
+            .nom("Programme proposé");
+        v.n.valeur = Valeur::Texte(code.clone());
+        v.n.editeur = Some(Rc::new(Editeur {
+            colorer: matches!(langue, "feron" | "fe")
+                .then_some(couleurs::programme as fn(&str) -> ecran::editeur::Couleurs),
+            lecture: true,
+            ..Editeur::default()
+        }));
+        let v = v.s(|s| (s.hauteur, s.taille) = (Taille::Points(hauteur), Some(taille)));
+        let titre = match langue {
+            "" | "|" => String::new(),
+            "fe" => "feron".into(),
+            l => l.into(),
+        };
+        let mut tete = vec![petit(titre).grandir()];
+        tete.push(outil(
+            "copier",
+            "Copier ce texte",
+            Msg::Copier(code.clone()),
+        ));
+        if langue != "|" && self.code_visible() {
+            let dans = "Écrire à la place du curseur";
+            tete.push(outil("entrer", dans, Msg::Inserer(code)));
+        }
+        colonne(vec![
+            ligne(tete)
+                .s(|s| (s.hauteur, s.interieur) = (Taille::Points(28.0), [0.0, 4.0, 0.0, 12.0])),
+            separateur(),
+            colonne(vec![v]).s(|s| s.interieur = [8.0, 4.0, 0.0, 0.0]),
+        ])
+        .s(|s| (s.bordure, s.rayon) = (true, Some(8.0)))
+    }
+
+    /// Le champ où l'on écrit, et ce que l'assistant recevra avec.
+    fn redaction(&self, c: &Conversation, echange: &extensions::Echange, nom: &str) -> V {
+        let mut saisie = champ(
+            &format!("Message à {nom}"),
+            &c.saisie,
+            "Écrivez à l'assistant",
+            Msg::Demande,
+        )
+        .cle("demande")
+        .s(|s| (s.hauteur, s.rayon) = (Taille::Auto, Some(8.0)));
+        saisie.n.plusieurs = true;
+        let mut bas: Vec<V> = Vec::new();
+        for (n, p) in echange.modes.iter().enumerate() {
+            let nom = match p.aide.is_empty() {
+                true => p.nom.clone(),
+                false => format!("{} : {}", p.nom, p.aide),
+            };
+            bas.push(
+                allume(discret(&p.nom, Msg::Permis(n)), n == c.mode)
+                    .nom(nom)
+                    .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(26.0))),
+            );
+        }
+        bas.push(ressort());
+        bas.push(match c.attend() {
+            true => outil("arrêter", "Arrêter la réponse", Msg::SeTaire)
+                .s(|s| s.couleur = Some("danger".into())),
+            false => variante(
+                outil("envoyer", "Envoyer (Entrée)", Msg::Envoyer)
+                    .s(|s| s.couleur = Some("sur_accent".into())),
+                "principal",
+            ),
+        });
+        let mut b = Vec::new();
+        if let Some((chemin, lignes)) = self.piece_jointe() {
+            let fichier = nom_de(&chemin);
+            let quoi = match lignes {
+                Some((a, b)) if a != b => format!("{fichier}, lignes {a} à {b}"),
+                Some((a, _)) => format!("{fichier}, ligne {a}"),
+                None => fichier,
+            };
+            let mut v = V::nouveau(Genre::Case, Vec::new())
+                .sur(Msg::Joindre, CHANGEMENT)
+                .cle("joindre")
+                .nom(format!("Indiquer {quoi}"));
+            v.n.texte = quoi;
+            v.n.valeur = Valeur::Oui(c.joindre);
+            b.push(v.s(|s| (s.taille, s.couleur) = (Some(12.0), Some("discret".into()))));
+        }
+        b.push(saisie);
+        // Ce que le mode permet se lit sans survoler le bouton.
+        if let Some(p) = echange.modes.get(c.mode).filter(|p| !p.aide.is_empty()) {
+            b.push(petit(&p.aide));
+        }
+        b.push(ligne(bas).s(|s| s.espace = 4.0));
+        colonne(vec![
+            separateur(),
+            colonne(b).s(|s| (s.espace, s.interieur) = (7.0, [8.0, 12.0, 10.0, 12.0])),
+        ])
+    }
+
     // ------------------------------------------------------------- Panneau bas
 
     fn panneau_du_bas(&self, bas: Bas, hauteur: f32) -> V {
@@ -1439,7 +1758,7 @@ impl Ide {
                 palette,
                 page,
                 separateur(),
-                reglages.s(|s| s.hauteur = Taille::Points((self.fenetre.1 * 0.3).max(170.0))),
+                reglages.s(|s| s.hauteur = Taille::Points((self.fenetre.1 * 0.4).max(170.0))),
             ])
             .grandir(),
             _ => V::nouveau(
@@ -1512,6 +1831,7 @@ impl Ide {
                     .s(|s| s.espace = 2.0),
                 );
             }
+            b.extend(self.actions_de_la_piece(o, d, p));
             b.extend(
                 reglages(p)
                     .into_iter()
@@ -1539,6 +1859,123 @@ impl Ide {
             (s.espace, s.interieur) = (8.0, [10.0; 4]);
             (s.grandir, s.hauteur) = (0.0, Taille::Auto);
         })
+    }
+
+    /// Ce que l'élément choisi fait aux autres, et ce qu'il pourrait faire.
+    fn actions_de_la_piece(&self, o: &Onglet, d: &Dessin, p: &Piece) -> Vec<V> {
+        if !p.agit() {
+            return Vec::new();
+        }
+        let bouton_choisi = p.modele.genre == "Bouton";
+        let titre = match bouton_choisi {
+            true => "Quand on clique",
+            false => "Quand sa valeur change",
+        };
+        let mut b = vec![texte(titre).s(|s| (s.gras, s.interieur) = (true, [6.0, 0.0, 0.0, 0.0]))];
+        let nom = p.nom();
+        let voir = |l: usize| {
+            ligne(vec![discret(
+                "Voir le code",
+                Msg::Aller(o.chemin.clone(), (l, 0), 0),
+            )])
+        };
+        let ecrites = match &d.actions {
+            Ok(a) => a,
+            Err(refus) => {
+                b.push(petit(&refus.raison));
+                b.extend(refus.ligne.map(|l| voir(l.saturating_sub(1))));
+                return b;
+            }
+        };
+        if ecrites.autres.iter().any(|(n, _)| *n == nom) {
+            b.push(petit("Son geste est écrit à la main dans le code."));
+            return b;
+        }
+        let effets = ecrites.de(&nom).map_or(&[][..], |a| &a.effets);
+        for (n, e) in effets.iter().enumerate() {
+            b.push(self.effet(o, d, n, e));
+        }
+        let ouverte = self.proposer.as_ref() == Some(&o.choisi);
+        if !ouverte && !(bouton_choisi && effets.is_empty()) {
+            b.push(
+                ligne(vec![
+                    bouton("Ajouter une action", Msg::Proposer).icone("plus"),
+                    ressort(),
+                ])
+                .s(|s| s.espace = 4.0),
+            );
+            b.extend(ecrites.ligne(&o.texte, &nom).map(voir));
+            return b;
+        }
+        let choix = propositions(&d.racine, p);
+        b.push(petit(match choix.is_empty() {
+            true => "Ajoutez un champ, une case ou un texte au dessin : ce que le bouton peut en faire s'affichera ici.",
+            false => "Choisissez une action, elle s'écrit dans le code :",
+        }));
+        let lignes = choix.iter().enumerate().map(|(n, c)| {
+            rang(
+                vec![icone(c.icone, 14.0, "accent"), texte(&c.phrase).grandir()],
+                Msg::Agir(n),
+                &c.phrase,
+                false,
+            )
+        });
+        if !choix.is_empty() {
+            b.push(
+                colonne(lignes.collect())
+                    .cle("propositions d'actions")
+                    .s(|s| {
+                        (s.bordure, s.rayon, s.interieur) = (true, Some(6.0), [3.0; 4]);
+                    }),
+            );
+        }
+        b
+    }
+
+    fn effet(&self, o: &Onglet, d: &Dessin, n: usize, e: &Effet) -> V {
+        let cle = format!("effet {n}");
+        let frappe = o.frappe.as_ref().filter(|(vise, _)| *vise == cle);
+        let mut aide = String::new();
+        let (phrase, valeur) = match e {
+            Effet::Ecrire(v, bouts) if bouts.is_empty() && frappe.is_none() => {
+                (format!("Vider « {v} »"), None)
+            }
+            Effet::Ecrire(v, bouts) => {
+                let mut toutes = d.racine.parcourir().into_iter();
+                let source = toutes.find(|(_, p)| p.modele.genre == "Champ");
+                if let Some((_, p)) = source {
+                    aide = format!("{{{}}} est remplacé par sa valeur", p.nom());
+                }
+                (format!("Écrire dans « {v} »"), Some(en_phrase(bouts)))
+            }
+            Effet::Mettre(v, t) if t == "vrai" => (format!("Cocher « {v} »"), None),
+            Effet::Mettre(v, t) if t == "faux" => (format!("Décocher « {v} »"), None),
+            Effet::Mettre(v, t) => (format!("Mettre « {v} » à"), Some(t.clone())),
+            Effet::Augmenter(v, t, _) => (format!("Augmenter « {v} » de"), Some(t.clone())),
+            Effet::Diminuer(v, t, _) => (format!("Diminuer « {v} » de"), Some(t.clone())),
+            Effet::Inverser(v) => (format!("Cocher ou décocher « {v} »"), None),
+            Effet::Copier(v, de, _) => (format!("Donner à « {v} » la valeur de « {de} »"), None),
+            Effet::Libre(t) => {
+                aide = t.lines().map(str::trim).collect::<Vec<_>>().join("\n");
+                ("Écrit à la main".into(), None)
+            }
+        };
+        let tete = ligne(vec![
+            icone("valide", 14.0, "accent"),
+            texte(&phrase).grandir(),
+            outil("fermer", format!("Retirer : {phrase}"), Msg::OterEffet(n)),
+        ]);
+        let mut b = vec![tete.s(|s| s.espace = 6.0)];
+        if let Some(v) = valeur {
+            let ecrit = frappe.map_or(v, |(_, t)| t.clone());
+            b.push(champ(&phrase, &ecrit, "", Msg::Effet(n)).cle("valeur"));
+        }
+        if !aide.is_empty() {
+            b.push(petit(&aide));
+        }
+        colonne(b)
+            .cle(format!("{cle} {}", chemin_ecrit(&o.choisi)))
+            .s(|s| s.espace = 4.0)
     }
 
     // -------------------------------------------------------- Au-dessus du reste

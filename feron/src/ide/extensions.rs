@@ -12,6 +12,7 @@ use feron::valeurs::Valeur;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DESCRIPTION: &str = "extension.json";
 /// Au-delà, ce n'est sans doute pas le bon dossier.
@@ -84,6 +85,24 @@ impl Ordre {
     }
 }
 
+/// Un assistant avec qui l'on parle dans l'IDE.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Echange {
+    pub programme: String,
+    pub arguments: Vec<String>,
+    /// Ajoutés à partir du deuxième message, avec `{session}`.
+    pub reprise: Vec<String>,
+    pub modes: Vec<Permis>,
+}
+
+/// Ce que l'assistant a le droit de faire, au choix.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Permis {
+    pub nom: String,
+    pub aide: String,
+    pub arguments: Vec<String>,
+}
+
 /// Un logiciel dont l'extension se sert, et la commande qui l'installe.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Logiciel {
@@ -105,6 +124,7 @@ pub struct Extension {
     pub auteur: String,
     pub description: String,
     pub logiciel: Option<Logiciel>,
+    pub conversation: Option<Echange>,
     pub ordres: Vec<Ordre>,
 }
 
@@ -123,7 +143,11 @@ impl Extension {
             .iter()
             .map(lire_un_ordre)
             .collect::<Result<Vec<_>, _>>()?;
-        if ordres.is_empty() {
+        let conversation = match champ(&v, "conversation") {
+            Some(c) => Some(lire_un_echange(&c)?),
+            None => None,
+        };
+        if ordres.is_empty() && conversation.is_none() {
             return Err(format!("« commandes » manque dans {DESCRIPTION}"));
         }
         let installer = champ(&v, "logiciel").map(|l| textes(&l, "installer"));
@@ -150,6 +174,7 @@ impl Extension {
             auteur: ecrit("auteur"),
             description: ecrit("description"),
             logiciel,
+            conversation,
             ordres,
         })
     }
@@ -159,17 +184,22 @@ impl Extension {
             .map_err(|_| format!("{DESCRIPTION} manque dans ce dossier"))?;
         let id = nom_de(dossier).to_lowercase().replace(' ', "-");
         let e = Self::comprendre(&id, dossier, texte.trim_start_matches('\u{feff}'))?;
-        for o in &e.ordres {
-            if est_un_programme(Path::new(&o.programme)) && !dossier.join(&o.programme).is_file() {
-                return Err(format!("« {} » manque dans ce dossier", o.programme));
+        for p in e.lances() {
+            if est_un_programme(Path::new(p)) && !dossier.join(p).is_file() {
+                return Err(format!("« {p} » manque dans ce dossier"));
             }
         }
         Ok(e)
     }
 
+    fn lances(&self) -> impl Iterator<Item = &str> {
+        let ordres = self.ordres.iter().map(|o| o.programme.as_str());
+        ordres.chain(self.conversation.iter().map(|c| c.programme.as_str()))
+    }
+
     /// Les programmes qu'elle lance, pour le dire avant de l'installer.
     pub fn programmes(&self) -> String {
-        let mut noms: Vec<&str> = self.ordres.iter().map(|o| o.programme.as_str()).collect();
+        let mut noms: Vec<&str> = self.lances().collect();
         noms.sort_unstable();
         noms.dedup();
         noms.join(", ")
@@ -191,19 +221,44 @@ fn textes(v: &Valeur, nom: &str) -> Vec<String> {
     champ_liste(v, nom).iter().filter_map(texte).collect()
 }
 
-fn lire_un_ordre(v: &Valeur) -> Result<Ordre, String> {
-    let nom = champ_texte(v, "nom").ok_or("une commande n'a pas de « nom »")?;
-    let programme =
-        champ_texte(v, "programme").ok_or(format!("« {nom} » n'a pas de « programme »"))?;
-    // Un seul nom : ni un chemin, ni un fichier d'un autre dossier.
-    let mut morceaux = Path::new(&programme).components();
+/// Un seul nom : ni un chemin, ni un fichier d'un autre dossier.
+fn nom_simple(programme: &str) -> Result<(), String> {
+    let mut morceaux = Path::new(programme).components();
     let simple = matches!(
         (morceaux.next(), morceaux.next()),
         (Some(Component::Normal(_)), None)
     );
-    if !simple || programme.contains(['/', '\\', ':']) {
-        return Err(format!("« {programme} » doit être un nom sans dossier"));
+    match simple && !programme.contains(['/', '\\', ':']) {
+        true => Ok(()),
+        false => Err(format!("« {programme} » doit être un nom sans dossier")),
     }
+}
+
+fn lire_un_echange(v: &Valeur) -> Result<Echange, String> {
+    let programme =
+        champ_texte(v, "programme").ok_or("la conversation n'a pas de « programme »")?;
+    nom_simple(&programme)?;
+    let modes = champ_liste(v, "modes");
+    let modes = modes.iter().filter_map(|m| {
+        Some(Permis {
+            nom: champ_texte(m, "nom")?,
+            aide: champ_texte(m, "aide").unwrap_or_default(),
+            arguments: textes(m, "arguments"),
+        })
+    });
+    Ok(Echange {
+        programme,
+        arguments: textes(v, "arguments"),
+        reprise: textes(v, "reprise"),
+        modes: modes.collect(),
+    })
+}
+
+fn lire_un_ordre(v: &Valeur) -> Result<Ordre, String> {
+    let nom = champ_texte(v, "nom").ok_or("une commande n'a pas de « nom »")?;
+    let programme =
+        champ_texte(v, "programme").ok_or(format!("« {nom} » n'a pas de « programme »"))?;
+    nom_simple(&programme)?;
     let resultat = match champ_texte(v, "résultat").as_deref() {
         None | Some("sortie") => Resultat::Sortie,
         Some("remplacer") => Resultat::Remplacer,
@@ -371,12 +426,38 @@ pub fn ouvrir_un_terminal(
     programme: &Path,
     arguments: &[String],
     dossier: &Path,
-) -> io::Result<()> {
+) -> Result<(), String> {
+    sans_danger_pour_un_script(programme, arguments)?;
     // `conhost` ouvre une fenêtre et y branche le programme. Une console
     // neuve ne suffit pas : lancé d'un terminal, l'IDE lui donnerait le sien.
     let mut c = Command::new("conhost.exe");
     c.arg(programme).args(arguments);
-    detacher(c, dossier)
+    detacher(c, dossier).map_err(|e| format!("impossible d'ouvrir la fenêtre ({e})"))
+}
+
+/// Un script `.cmd` est lu par l'interpréteur de Windows, pour qui « & » ou
+/// « % » sont des ordres. Rust protège les arguments d'un script qu'il lance,
+/// pas ceux d'un script lancé par `conhost` : ces signes sont donc refusés.
+pub(super) fn sans_danger_pour_un_script(
+    programme: &Path,
+    arguments: &[String],
+) -> Result<(), String> {
+    let script = programme.extension().is_some_and(|e| {
+        let e = e.to_string_lossy();
+        e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat")
+    });
+    let chemin = programme.display().to_string();
+    let signe = std::iter::once(&chemin)
+        .chain(arguments)
+        .flat_map(|a| a.chars())
+        .find(|c| "&|<>^%!\"\r\n".contains(*c));
+    match signe.filter(|_| script) {
+        Some('\r' | '\n') => Err("Ce programme ne peut pas recevoir plusieurs lignes".into()),
+        Some(c) => Err(format!(
+            "Ce programme ne peut pas recevoir « {c} », présent dans la demande ou dans un nom de fichier"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// Lance l'installateur d'un logiciel, tel qu'il a été montré, dans une
@@ -447,8 +528,14 @@ impl Ide {
             Ok(()) => {
                 self.relire_les_extensions();
                 let nom = self.extension(id).map(|e| e.nom.clone());
-                self.dire(format!("« {} » est installée", nom.unwrap_or_default()));
-                if self.absents.iter().any(|a| a == id) {
+                self.dire(format!(
+                    "L'extension « {} » est installée",
+                    nom.unwrap_or_default()
+                ));
+                // Le panneau de conversation dit lui-même ce qui manque.
+                if self.extension(id).is_some_and(|e| e.conversation.is_some()) {
+                    self.causer(Some(id));
+                } else if self.absents.iter().any(|a| a == id) {
                     self.proposer_le_logiciel(id);
                 }
             }
@@ -517,11 +604,11 @@ impl Ide {
         };
         let fait = match quoi {
             Promesse::Copier(depuis) => {
-                copier(&depuis, &racine).map(|e| format!("« {} » est installée", e.nom))
+                copier(&depuis, &racine).map(|e| format!("L'extension « {} » est installée", e.nom))
             }
             Promesse::Retirer(id) => match self.extension(&id).cloned() {
                 Some(e) => ecran::windows::corbeille(&e.dossier)
-                    .map(|()| format!("« {} » est retirée", e.nom)),
+                    .map(|()| format!("L'extension « {} » est retirée", e.nom)),
                 None => return,
             },
             Promesse::Logiciel(id) => {
@@ -586,7 +673,7 @@ impl Ide {
         }
         let choisi = self.texte_vise(m);
         let extrait = match ordre.veut("{texte}") {
-            true => Some(self.deposer(choisi.as_ref().map_or("", |c| &c.recu))?),
+            true => Some(deposer_le_texte(choisi.as_ref().map_or("", |c| &c.recu))?),
             false => None,
         };
         let ecrit = |c: Option<&Path>| c.map(|c| c.display().to_string()).unwrap_or_default();
@@ -598,7 +685,7 @@ impl Ide {
                     ("fichier", &ecrit(vise.as_deref())),
                     ("dossier", &ecrit(Some(&self.dossier))),
                     ("extension", &ecrit(Some(&dossier))),
-                    ("texte", &ecrit(extrait.as_deref())),
+                    ("texte", &ecrit(extrait.as_ref().map(|d| d.0.as_path()))),
                 ],
             )
         });
@@ -612,8 +699,10 @@ impl Ide {
                 .ok_or(format!("« {} » n'est pas installé", ordre.programme))?,
         };
         if en_fenetre {
-            return ouvrir_un_terminal(&programme, &arguments, &self.dossier)
-                .map_err(|e| format!("impossible d'ouvrir la fenêtre ({e})"));
+            ouvrir_un_terminal(&programme, &arguments, &self.dossier)?;
+            // Sa fenêtre vit sans l'IDE : le texte reste jusqu'à la fermeture.
+            self.deposes.extend(extrait.map(|f| (f, true)));
+            return Ok(());
         }
         let titre = match question.is_empty() {
             true => ordre.nom.clone(),
@@ -631,6 +720,7 @@ impl Ide {
         } else {
             self.preparer_la_sortie(&titre);
         }
+        self.deposes.extend(extrait.map(|f| (f, false)));
         self.commande = Some((c, ordre.nom));
         Ok(())
     }
@@ -651,13 +741,6 @@ impl Ide {
             fin,
             recu: d.extrait(debut, fin),
         })
-    }
-
-    /// Met un texte dans un fichier provisoire, que le programme lira.
-    fn deposer(&self, texte: &str) -> Result<PathBuf, String> {
-        let f = std::env::temp_dir().join(format!("feron-ide-texte-{}.txt", std::process::id()));
-        std::fs::write(&f, texte).map_err(|e| format!("texte impossible à transmettre ({e})"))?;
-        Ok(f)
     }
 
     /// Reçoit ce qu'écrit une commande dont le résultat remplace le texte.
@@ -729,4 +812,23 @@ fn remplir(modele: &str, valeurs: &[(&str, &str)]) -> String {
         }
     }
     ecrit + reste
+}
+
+/// Un fichier provisoire, effacé dès qu'il ne sert plus.
+pub(super) struct Depose(pub(super) PathBuf);
+
+impl Drop for Depose {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Met un texte dans un fichier provisoire, que le programme lira.
+fn deposer_le_texte(texte: &str) -> Result<Depose, String> {
+    static NUMERO: AtomicUsize = AtomicUsize::new(0);
+    let n = NUMERO.fetch_add(1, Ordering::Relaxed);
+    let nom = format!("feron-ide-texte-{}-{n}.txt", std::process::id());
+    let f = Depose(std::env::temp_dir().join(nom));
+    std::fs::write(&f.0, texte).map_err(|e| format!("texte impossible à transmettre ({e})"))?;
+    Ok(f)
 }

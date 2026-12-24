@@ -173,6 +173,8 @@ pub struct Noeud {
     pub(crate) inerte: bool,
     /// Le champ cache ce qu'on y écrit.
     pub secret: bool,
+    /// Le champ va à la ligne, et sa hauteur suit son texte.
+    pub plusieurs: bool,
     /// Nom d'une icône, seule ou devant le texte d'un bouton. Un bouton sans
     /// texte montre son nom quand la souris s'y arrête.
     pub icone: Option<&'static str>,
