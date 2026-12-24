@@ -61,7 +61,7 @@ export const DOCS = [
 ];
 
 /** Version de l'archive pour les puces Apple : elle peut suivre avec un peu de retard. */
-export const VERSION_MAC: string = "0.3.0";
+export const VERSION_MAC: string = "0.5.0";
 const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
 
 /** Fichiers de la version publiée ; `poids` est arrondi, en mégaoctets. */

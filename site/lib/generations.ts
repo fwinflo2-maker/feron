@@ -66,7 +66,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "La liste des derniers changements incompatibles, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
     ],
-    difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants. L'archive de la 0.5.0 pour les puces Apple manque encore.",
+    difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants.",
     criteres: [
       { texte: "La grammaire fondamentale est stable et ses règles sont documentées", etat: "partie", constat: "La grammaire est publiée ; elle peut encore changer." },
       { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "Leur liste n'est pas arrêtée." },
@@ -76,7 +76,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Des tests de non-régression comparent chaque version à la précédente", etat: "partie", constat: "Les programmes de la 0.3.0 et de la 0.4.0 sont relancés tels quels depuis la 0.5.0." },
       { texte: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage", etat: "partie", constat: "La politique est écrite et des programmes anciens la vérifient. La version 1 n'existe pas encore." },
       { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
-      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et Mac Intel sont prêts ; l'archive des puces Apple et les signatures manquent." },
+      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et macOS ont leurs fichiers en 0.5.0 ; les signatures manquent." },
       { texte: "Chacun peut vérifier une version publiée", etat: "rempli", constat: "Sommes de contrôle et liste des composants accompagnent chaque version depuis la 0.5.0." },
       { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public ; un seul ordinateur a été mesuré, sous Windows." },
       { texte: "Les limites connues sont écrites", etat: "rempli", constat: "Voir « Venir de Python » et « Échanges et limites »." },
@@ -249,7 +249,7 @@ export const COMPATIBILITE = {
 /** Trois exigences qui valent pour chaque génération, plutôt qu'une sixième. */
 export const EXIGENCES = [
   ["Fiabilité et sûreté", "Code « unsafe » interdit dans le noyau, tailles et profondeurs limitées, 90 000 programmes tirés au hasard", "Signer les paquets ; libérer un cercle qui passe par Python"],
-  ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Compléter l'archive des puces Apple, signer les programmes"],
+  ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Signer les programmes"],
   ["Qualité et reproductibilité", "Fabrication automatique, exemples du site exécutés, mesures publiées avec leurs données", "Mesurer ailleurs que sous Windows"],
 ];
 
