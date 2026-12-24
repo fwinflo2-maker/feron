@@ -27,7 +27,7 @@ un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raiso
 `avec f():` est accepté.
 
 Mots arrivés avec la 0.5, expérimentaux : `renvoyer`, `rattraper`, `enfin`, `chaque`, `pas dans`,
-`est`, `n'est pas`, `est un`, `est une`, `constante`, `interface`, `hérite de`, `respecte`,
+`est`, `n'est pas`, `est un`, `est une`, `constante`, `modifie`, `interface`, `hérite de`, `respecte`,
 `attribut`, `constructeur`, `propriété`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
 des noms ailleurs qu'à leur place. Liste et choix : [Vocabulaire](../../docs/VOCABULAIRE.md).
 
@@ -51,6 +51,7 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
 | Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]` |
 | Fixer | `constante TVA = 0.2` : le nom ne reçoit pas d'autre valeur |
+| Changer une variable du dehors | `modifie total`, `modifie a, b` : au début d'une fonction ; ensuite `total = …` change la variable du programme ou de la fonction qui entoure |
 | Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)`, `importer a, b comme c depuis outils` |
 
 ### `toujours`
@@ -401,7 +402,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 ### Ce qui n'existe pas
 
 - `yield` et les générateurs, ainsi que `__next__`.
-- `global` et `nonlocal`. Pour partager une valeur, utilisez une liste, un dictionnaire ou un objet.
+- `global` et `nonlocal`. Pour changer une variable du dehors, écrivez `modifie` ; un objet convient souvent mieux.
 - `assert`, `match`, `:=`, et `else` après une boucle ou un `essayer`.
 - L'écriture `{1, 2}` d'un ensemble : le module `ensembles` donne `en_ensemble([1, 2])`.
 - `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.

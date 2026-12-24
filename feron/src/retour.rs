@@ -1,10 +1,10 @@
 //! `tout ou rien` : si le bloc échoue, la mémoire redevient ce qu'elle était.
 //!
-//! Les variables de l'appel en cours sont copiées à l'entrée du bloc : une
-//! fonction ne peut pas changer celles des autres. Une collection ou un objet
-//! n'est copié que juste avant sa première modification.
+//! Les variables de l'appel en cours sont copiées à l'entrée du bloc. Celles
+//! qu'une autre fonction peut changer le sont à son `modifie`. Une collection
+//! ou un objet n'est copié que juste avant sa première modification.
 
-use crate::ast::Bloc;
+use crate::ast::{Adresse, Bloc, Variable};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Flux};
 use crate::monde::Module;
@@ -20,7 +20,9 @@ enum Contenu {
     Dictionnaire(Rc<Dictionnaire>, Dico),
     Objet(Rc<Objet>, Table),
     Classe(Rc<Classe>, Table),
-    Module(Rc<Module>, Vec<Option<Valeur>>),
+    Module(Rc<Module>, Vec<Option<Valeur>>, Vec<Option<Rc<Raison>>>),
+    /// Variable d'une fonction, partagée avec celles qu'elle contient.
+    Case(Case, Option<Valeur>, Option<Rc<Raison>>),
     /// Liste ou dictionnaire de Python, puis sa copie.
     Python(Valeur, Valeur),
 }
@@ -70,8 +72,10 @@ impl Evaluateur {
                 Ok(flux)
             }
             Err(erreur) => {
+                // La photo est plus ancienne que les gardes : elle passe après.
+                let retablies = self.tout_retablir(gardes, e);
                 self.developper(*photo);
-                self.tout_retablir(gardes, e)?;
+                retablies?;
                 Err(erreur)
             }
         }
@@ -113,10 +117,10 @@ impl Evaluateur {
     }
 
     fn photographier(&self) -> Photo {
-        // Seul le code d'un module, hors de toute fonction, change ses
-        // variables. Tout appel en cours prend de la place ; `locales`, lui,
-        // sert aussi aux calculs d'une boucle du module.
-        let module = self.place == 0;
+        // Sans `modifie`, seul le code d'un module, hors de toute fonction,
+        // change ses variables. Tout appel en cours prend de la place ;
+        // `locales`, lui, sert aussi aux calculs d'une boucle du module.
+        let module = self.place == 0 || self.monde.emprunts.get();
         let raisons = self.suivi.as_ref().map(|s| {
             let histoires = self.monde.histoires.borrow();
             Raisons {
@@ -162,6 +166,30 @@ impl Evaluateur {
         if let Some(valeurs) = photo.globales {
             remettre(&self.module, valeurs);
         }
+    }
+
+    /// Garde une variable qu'une fonction annonce changer. Le module est gardé
+    /// en entier, une seule fois par bloc.
+    pub(crate) fn garder_variable(&mut self, variable: &Variable, e: Etendue) -> Resultat<()> {
+        if self.monde.niveau.get() == 0 {
+            return Ok(());
+        }
+        let Adresse::Partagee(rang) = variable.adresse else {
+            let module = Valeur::Module(self.module.clone());
+            return self.garder_contenu(&module, e).map(drop);
+        };
+        let case = self.cases[rang].clone();
+        if let Some(sauvegarde) = self.monde.sauvegardes.borrow_mut().last_mut() {
+            if let Entry::Vacant(place) = sauvegarde.entry(Rc::as_ptr(&case).cast()) {
+                let valeur = case.borrow().clone();
+                let raison = self.monde.histoires.borrow().case(&case);
+                place.insert(Garde {
+                    contenu: Contenu::Case(case, valeur, raison),
+                    histoire: None,
+                });
+            }
+        }
+        Ok(())
     }
 
     /// À appeler avant de modifier le contenu de `v`.
@@ -240,7 +268,8 @@ impl Evaluateur {
             (Valeur::Objet(o), ..) => Contenu::Objet(o.clone(), o.attributs.borrow().clone()),
             (Valeur::Classe(c), ..) => Contenu::Classe(c.clone(), c.membres.borrow().clone()),
             (Valeur::Module(m), ..) => {
-                Contenu::Module(m.clone(), m.globales.borrow().valeurs.clone())
+                let raisons = self.monde.histoires.borrow().globales(m);
+                Contenu::Module(m.clone(), m.globales.borrow().valeurs.clone(), raisons)
             }
             _ => return Ok(true),
         };
@@ -277,7 +306,23 @@ impl Evaluateur {
                 _ => drop(o.attributs.replace(avant)),
             },
             Contenu::Classe(c, avant) => drop(c.membres.replace(avant)),
-            Contenu::Module(m, avant) => remettre(&m, avant),
+            Contenu::Module(m, avant, raisons) => {
+                if self.suivi.is_some() {
+                    let mut histoires = self.monde.histoires.borrow_mut();
+                    histoires.changer_globales(&m, raisons);
+                }
+                remettre(&m, avant);
+            }
+            Contenu::Case(case, avant, raison) => {
+                if self.suivi.is_some() {
+                    self.monde
+                        .histoires
+                        .borrow_mut()
+                        .changer_case(&case, raison);
+                }
+                let ancienne = case.replace(avant);
+                drop(ancienne);
+            }
             Contenu::Python(x, avant) => self.remplir(&x, avant, e)?,
         }
         Ok(())

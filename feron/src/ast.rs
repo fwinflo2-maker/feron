@@ -38,6 +38,8 @@ pub enum Action {
     /// `nom: type` ou `nom: type = valeur`
     Annotation(Variable, Expression, Option<Expression>),
     Supprimer(Vec<Cible>),
+    /// `modifie x` : dans cette fonction, `x` est la variable du dehors.
+    Emprunter(Vec<Variable>),
     /// Conditions testées dans l'ordre, puis le bloc `sinon`.
     Si(Vec<(Expression, Bloc)>, Option<Bloc>),
     TantQue(Expression, Bloc),
@@ -766,6 +768,10 @@ impl Instruction {
             ),
             Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
             Action::Pourquoi(e) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Emprunter(variables) => {
+                let noms: Vec<&str> = variables.iter().map(|v| &*v.nom).collect();
+                Arbre::nouveau(format!("modifie {}", noms.join(", ")), Vec::new())
+            }
             Action::Exiger(c) => c.arbre(),
             Action::Garantir(g) => {
                 let mut arbre = bloc("corps", &g.corps);

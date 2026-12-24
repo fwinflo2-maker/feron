@@ -119,7 +119,7 @@
       }
     },
     {
-      "match": "^\\s*(avec|supprimer|toujours|pourquoi|exige|garantit)(?=\\s+[\\p{L}_\\p{N}\\\"'])(?!\\s+(?:dans|et|ou|si)(?![\\p{L}\\p{N}_]))",
+      "match": "^\\s*(avec|supprimer|toujours|pourquoi|exige|garantit|modifie)(?=\\s+[\\p{L}_\\p{N}\\\"'])(?!\\s+(?:dans|et|ou|si)(?![\\p{L}\\p{N}_]))",
       "captures": {
         "1": {
           "name": "keyword.control.feron"

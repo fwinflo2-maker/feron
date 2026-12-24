@@ -331,6 +331,7 @@ impl Evaluateur {
             Action::Avec(ressources, corps) => return self.avec(ressources, corps),
             Action::Recolter(a, b) => self.recolter(a, b.as_ref())?,
             Action::Exiger(c) => self.exiger(c)?,
+            Action::Emprunter(variables) => self.emprunter(variables, i.etendue)?,
             Action::Garantir(g) => return self.garantir(g, i.etendue),
             autre => self.definir(autre, i.etendue)?,
         }
@@ -868,6 +869,30 @@ impl Evaluateur {
             }
             Adresse::Inconnue => unreachable!("la portée donne une adresse à chaque variable"),
         }
+    }
+
+    /// `modifie x` : la variable existe autour de la fonction. Si un bloc
+    /// `tout ou rien` est ouvert, sa valeur est gardée maintenant.
+    #[inline(never)]
+    fn emprunter(&mut self, variables: &[Variable], e: Etendue) -> Resultat<()> {
+        for variable in variables {
+            self.lire(variable, e)?;
+            let nom = &variable.nom;
+            if matches!(variable.adresse, Adresse::Globale(_))
+                && self.module.globales.borrow().propre(nom).is_none()
+            {
+                return Err(Erreur::nouvelle(
+                    Genre::Nom,
+                    format!("« {nom} » est fourni par Feron et ne se modifie pas"),
+                    e,
+                )
+                .avec_aide("choisissez un autre nom pour votre variable")
+                .into());
+            }
+            self.monde.emprunts.set(true);
+            self.garder_variable(variable, e)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn lire(&self, variable: &Variable, e: Etendue) -> Resultat<Valeur> {

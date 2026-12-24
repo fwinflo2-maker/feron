@@ -194,6 +194,14 @@ fin
 constante TVA = 0.2
 TVA = 0.3
 !! constante
+§ `modifie total`, `modifie a, b`
+total = 1
+fonction ajouter(n):
+    modifie total
+    total += n
+ajouter(4)
+afficher(total)
+-- 5
 § `importer a, b comme c depuis outils`
 importer pi, racine comme r depuis maths
 depuis maths importer (pi comme p)

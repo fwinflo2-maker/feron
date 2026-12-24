@@ -2,13 +2,15 @@
 //! où l'évaluateur trouvera sa valeur.
 //!
 //! La règle est celle de Python : un nom qui reçoit une valeur dans une
-//! fonction est local à cette fonction. Sinon, il est cherché dans les
-//! fonctions qui l'entourent, puis parmi les variables du programme.
+//! fonction est local à cette fonction, sauf après `modifie`. Sinon, il est
+//! cherché dans les fonctions qui l'entourent, puis parmi les variables du
+//! programme.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Expression, Morceau,
-    Noeud, Sorte, Source, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Expression,
+    Instruction, Morceau, Noeud, Parametre, Sorte, Source, Variable,
 };
+use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::valeurs::Valeur;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -184,12 +186,14 @@ enum Visite<'a> {
     /// Le nom reçoit une valeur.
     Ecrite(&'a mut Variable),
     Lue(&'a mut Variable),
+    /// Le nom suit `modifie`.
+    Empruntee(&'a mut Variable),
     Fonction(&'a mut Definition),
     /// La même, une fois visitée.
     Faite(&'a Rc<Definition>),
 }
 
-fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
+fn bloc(instructions: &mut [Instruction], voir: &mut dyn FnMut(Visite)) {
     for instruction in instructions {
         match &mut instruction.action {
             Action::Expression(e) => expression(e, voir),
@@ -210,6 +214,11 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                 voir(Visite::Ecrite(v));
             }
             Action::Supprimer(cibles) => cibles.iter_mut().for_each(|c| cible(c, voir)),
+            Action::Emprunter(variables) => {
+                variables
+                    .iter_mut()
+                    .for_each(|v| voir(Visite::Empruntee(v)));
+            }
             Action::Si(branches, sinon) => {
                 for (condition, corps) in branches {
                     expression(condition, voir);
@@ -416,16 +425,90 @@ fn expression(e: &mut Expression, voir: &mut dyn FnMut(Visite)) {
     }
 }
 
+/// Vérifie les `modifie` d'une fonction : le nom ne sert pas avant, et n'est
+/// ni un paramètre ni une constante de cette fonction.
+pub(crate) fn verifier_empruntees(
+    parametres: &[Parametre],
+    constantes: &[(Rc<str>, Etendue)],
+    corps: &mut Bloc,
+) -> Result<(), Erreur> {
+    let emprunte = |i: &Instruction| matches!(i.action, Action::Emprunter(_));
+    if !corps.iter().any(emprunte) {
+        return Ok(());
+    }
+    let mut vus: HashSet<Rc<str>> = HashSet::new();
+    for instruction in corps {
+        if let Action::Emprunter(variables) = &instruction.action {
+            for Variable { nom, .. } in variables {
+                let (cause, aide) = if parametres.iter().any(|p| p.nom == *nom) {
+                    (
+                        "est un paramètre de cette fonction",
+                        "donnez un autre nom au paramètre",
+                    )
+                } else if constantes.iter().any(|(c, _)| c == nom) {
+                    (
+                        "est aussi une constante de cette fonction",
+                        "choisissez un autre nom pour la constante",
+                    )
+                } else if vus.contains(nom) {
+                    (
+                        "sert déjà plus haut dans la fonction",
+                        "placez « modifie » au début de la fonction",
+                    )
+                } else {
+                    continue;
+                };
+                let message = format!("« modifie {nom} » : « {nom} » {cause}");
+                let erreur = Erreur::nouvelle(Genre::Syntaxe, message, instruction.etendue);
+                return Err(erreur.avec_aide(aide));
+            }
+        }
+        bloc(std::slice::from_mut(instruction), &mut |noeud| {
+            if let Visite::Ecrite(v) | Visite::Lue(v) = noeud {
+                vus.insert(v.nom.clone());
+            }
+        });
+    }
+    Ok(())
+}
+
+/// Fonction intérieure qui change cette variable du bloc avec `modifie`.
+pub(crate) fn emprunteuse(corps: &mut Bloc, nom: &str) -> Option<Rc<str>> {
+    let mut trouvee = None;
+    bloc(corps, &mut |noeud| {
+        let Visite::Fonction(d) = noeud else { return };
+        if trouvee.is_some() {
+            return;
+        }
+        let mut empruntee = false;
+        bloc(&mut d.corps, &mut |noeud| {
+            empruntee |= matches!(noeud, Visite::Empruntee(v) if *v.nom == *nom);
+        });
+        // Une classe ne cache pas les variables du dehors à ses méthodes.
+        trouvee = if empruntee {
+            Some(d.nom.clone())
+        } else if d.sorte != Sorte::Classe && locales(d).iter().any(|n| **n == *nom) {
+            None
+        } else {
+            emprunteuse(&mut d.corps, nom)
+        };
+    });
+    trouvee
+}
+
 /// Noms locaux d'une fonction, dans l'ordre : paramètres d'abord.
 fn locales(d: &mut Definition) -> Vec<Rc<str>> {
     let mut noms: Vec<Rc<str>> = d.parametres.iter().map(|p| p.nom.clone()).collect();
     let mut vus: HashSet<Rc<str>> = noms.iter().cloned().collect();
-    bloc(&mut d.corps, &mut |noeud| {
-        if let Visite::Ecrite(v) = noeud {
+    bloc(&mut d.corps, &mut |noeud| match noeud {
+        Visite::Ecrite(v) => {
             if vus.insert(v.nom.clone()) {
                 noms.push(v.nom.clone());
             }
         }
+        // `modifie` précède tout emploi du nom : il n'est jamais local.
+        Visite::Empruntee(v) => drop(vus.insert(v.nom.clone())),
+        _ => {}
     });
     noms
 }
@@ -453,7 +536,7 @@ fn preparer(d: &mut Definition) {
         }
     };
     bloc(&mut d.corps, &mut |noeud| match noeud {
-        Visite::Lue(v) => ajouter(&v.nom, false),
+        Visite::Lue(v) | Visite::Empruntee(v) => ajouter(&v.nom, false),
         Visite::Fonction(interieure) => {
             preparer(interieure);
             interieure.libres.iter().for_each(|nom| ajouter(nom, true));
@@ -536,6 +619,7 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::Arreter
             | Action::Continuer
             | Action::Toujours(..)
+            | Action::Emprunter(_)
             | Action::Importer(_)
             | Action::Depuis(..)
             | Action::Retourner(None) => 0,
@@ -574,7 +658,7 @@ struct Portee<'a> {
 impl Portee<'_> {
     fn bloc(&mut self, instructions: &mut Bloc) {
         bloc(instructions, &mut |noeud| match noeud {
-            Visite::Lue(v) | Visite::Ecrite(v) => {
+            Visite::Lue(v) | Visite::Ecrite(v) | Visite::Empruntee(v) => {
                 let connue = self.fonction.as_ref().and_then(|f| f.get(&v.nom)).copied();
                 v.adresse = connue.unwrap_or_else(|| Adresse::Globale(self.globales.rang(&v.nom)));
             }

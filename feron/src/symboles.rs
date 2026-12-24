@@ -37,6 +37,8 @@ pub struct Portee {
     /// Place de la définition dans les occurrences.
     pub definition: Option<usize>,
     pub derniere_ligne: usize,
+    /// Noms du dehors que `modifie` annonce.
+    pub empruntes: Vec<String>,
 }
 
 /// `depuis module importer nom` ou `importer module`.
@@ -94,6 +96,9 @@ impl Symboles {
     }
 
     fn ecrit(&self, nom: &str, portee: usize) -> bool {
+        if self.portees[portee].empruntes.iter().any(|n| n == nom) {
+            return false;
+        }
         self.occurrences
             .iter()
             .any(|o| o.portee == portee && o.ecrite.is_some() && o.nom == nom)
@@ -199,6 +204,7 @@ impl Lecture<'_> {
             classe,
             definition,
             derniere_ligne: 0,
+            empruntes: Vec::new(),
         });
         self.s.portees.len() - 1
     }
@@ -283,6 +289,17 @@ impl Lecture<'_> {
                     self.noter(self.pos, Some(Sorte::Variable));
                     self.pos += 1;
                     self.valeurs(fin);
+                    return None;
+                }
+                "modifie" if nommee => {
+                    for i in self.pos + 1..fin {
+                        if let Some(Nom(nom)) = self.genre(i) {
+                            let nom = nom.to_string();
+                            self.s.portees[self.portee].empruntes.push(nom);
+                            self.noter(i, None);
+                        }
+                    }
+                    self.pos = fin;
                     return None;
                 }
                 "propriété" if nommee && interne => return Some(self.fonction(fin)),
@@ -694,6 +711,13 @@ mod tests {
         assert_eq!(memes(source, 1, 1), [(1, 1), (5, 10)]);
         assert_eq!(memes(source, 3, 5), [(3, 5), (4, 18)]);
         assert_eq!(memes(source, 2, 12), [(2, 12), (3, 9), (4, 22)]);
+    }
+
+    #[test]
+    fn modifie_designe_la_variable_du_dehors() {
+        let source = "x = 1\nfonction f():\n    modifie x\n    x += 1\nf()\nafficher(x)\n";
+        assert_eq!(memes(source, 1, 1), [(1, 1), (3, 13), (4, 5), (6, 10)]);
+        assert_eq!(memes(source, 4, 5), memes(source, 1, 1));
     }
 
     #[test]

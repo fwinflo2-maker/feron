@@ -17,6 +17,8 @@ L'historique jusqu'à la 0.4.0 est sur le
   fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
 - `dates` connaît les fuseaux horaires : `vers_fuseau`, `depuis_fuseau`, `décalage` et
   `maintenant_dans`. Les règles viennent du système de l'ordinateur.
+- `modifie total`, au début d'une fonction : elle change la variable du programme ou de la
+  fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
 - Module `cobol` : lit et écrit les fichiers d'un programme COBOL à partir de sa description
   (*copybook*) : textes EBCDIC, COMP-3, binaire, tableaux fixes. Pas encore essayé sur un
   fichier venu d'un vrai ordinateur IBM. Voir [Feron Métier](docs/METIER.md#module-cobol).

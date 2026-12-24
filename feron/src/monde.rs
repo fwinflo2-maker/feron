@@ -274,6 +274,9 @@ pub struct Monde {
     pub(crate) sauvegardes: RefCell<Vec<Sauvegarde>>,
     /// Nombre de ces blocs.
     pub(crate) niveau: Cell<usize>,
+    /// Vrai dès qu'une fonction a employé `modifie` : les variables d'un module
+    /// peuvent changer hors de son propre code.
+    pub(crate) emprunts: Cell<bool>,
     /// Vrai si un programme emploie `pourquoi`.
     pub(crate) observer: Cell<bool>,
     pub(crate) histoires: RefCell<Histoires>,
@@ -374,6 +377,7 @@ impl Monde {
             hasard: Cell::new(contexte.graine),
             sauvegardes: RefCell::default(),
             niveau: Cell::new(0),
+            emprunts: Cell::new(false),
             // Le pas à pas emploie les crochets de `pourquoi`.
             observer: Cell::new(debogueur.is_some()),
             debogueur,
