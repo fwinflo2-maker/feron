@@ -1,4 +1,4 @@
-import { DEPOT, VERSION } from "./site";
+import { DEPOT } from "./site";
 
 /**
  * Les cinq générations, source unique de l'accueil et de la feuille de route.
@@ -63,13 +63,13 @@ export const GENERATIONS: Generation[] = [
     ],
     developpement: [],
     avenir: [
-      { texte: "La liste des derniers changements incompatibles, puis le gel de la syntaxe" },
+      { texte: "Quatre points du langage à décider, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
     ],
     difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants.",
     criteres: [
       { texte: "La grammaire fondamentale est stable et ses règles sont documentées", etat: "partie", constat: "La grammaire est publiée ; elle peut encore changer." },
-      { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "Leur liste n'est pas arrêtée." },
+      { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "La liste est écrite ; quatre points restent à décider." },
       { texte: "La syntaxe est gelée pendant la préparation finale de la version 1", etat: "manque", constat: "Le gel commence quand la liste précédente est vide." },
       { texte: "Chaque règle du langage a son test de conformité", etat: "partie", constat: "Chaque règle de la page Grammaire a son essai, depuis la 0.5.0. La grammaire peut encore changer." },
       { texte: "Les fonctions de base donnent le bon résultat sur Windows, Linux et macOS", etat: "rempli", constat: "Vérifié sur les trois systèmes, NumPy compris." },
@@ -105,7 +105,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les fichiers en octets et les fuseaux horaires", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers d'un programme COBOL, lus à partir de leur description. Aucun fichier d'un vrai ordinateur IBM n'a été essayé", version: "0.6.0", lien: "/docs/metier" },
     ],
-    developpement: [],
+    developpement: [
+      { texte: "`REDEFINES` dans le module `cobol` : une même zone lue de plusieurs façons" },
+    ],
     avenir: [
       { texte: "Des essais du réseau et des fuseaux par des personnes, sur leur propre Mac" },
     ],
@@ -122,9 +124,9 @@ export const GENERATIONS: Generation[] = [
     id: "innovation",
     nom: "Innovation",
     titre: "Un moteur qui repousse ses limites.",
-    texte: "Feron sait déjà expliquer un résultat, suivre une formule et annuler une opération. Restent les types, la compilation et les tâches simultanées.",
+    texte: "Feron sait déjà expliquer un résultat, suivre une formule et annuler une opération. Le contrôle des types et le calcul sur plusieurs cœurs sont expérimentaux. Reste la compilation.",
     statut: "partiel",
-    raison: "Trois capacités sont publiées. Le contrôle des types et le calcul sur plusieurs cœurs sont expérimentaux ; la compilation n'a pas commencé.",
+    raison: "Trois capacités sont publiées, deux autres sont expérimentales. Produire un exécutable n'a pas commencé.",
     vision: "Rendre un programme plus facile à comprendre et plus sûr, par le langage lui-même et non par un outil ajouté.",
     disponible: [
       { texte: "`pourquoi` explique d'où vient une valeur", version: "0.4.0", lien: "/docs/pourquoi" },
@@ -137,7 +139,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Un code intermédiaire, plus compact que l'arbre parcouru avant lui, pour les fonctions et les boucles", version: "0.6.0" },
     ],
-    developpement: [],
+    developpement: [
+      { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire" },
+    ],
     avenir: [
       { texte: "Des tâches qui dialoguent entre elles. Aujourd'hui, Python orchestre les fonctions asynchrones" },
     ],
@@ -146,7 +150,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "`pourquoi`, `toujours` et `tout ou rien` sont publiés, testés, avec leurs limites écrites", etat: "rempli", constat: "Depuis la 0.4.0." },
       { texte: "Leur écriture fait partie de la syntaxe gelée pour la version 1", etat: "manque", constat: "Le gel n'a pas commencé." },
       { texte: "Un type écrit et faux est signalé avant l'exécution, éléments de liste compris", etat: "partie", constat: "Expérimental depuis la 0.5.0, pour les cas certains." },
-      { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Un prototype va 2,7 fois plus vite sur les boucles, 1,9 sur les nombres premiers et 1,6 sur les appels de fonction. Le seuil n'est pas atteint." },
+      { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Publié dans la 0.6.0 : 2,7 fois plus vite sur les boucles, 1,9 sur les nombres premiers et 1,6 sur les appels de fonction. Le seuil n'est pas atteint ; il a été gardé quand même, pour ce gain." },
       { texte: "Deux calculs avancent sur deux cœurs sans abîmer leurs données", etat: "partie", constat: "Le module est publié depuis la 0.6.0, encore expérimental." },
       { texte: "Chaque nouveauté sert dans trois programmes d'auteurs différents", etat: "manque", constat: "Aucun retour extérieur à ce jour." },
     ],
@@ -172,7 +176,8 @@ export const GENERATIONS: Generation[] = [
       { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments", version: "0.6.0", lien: "/docs/ide" },
     ],
     developpement: [
-      { texte: "Une extension VS Code qui s'en sert. Il reste à l'essayer dans un vrai VS Code" },
+      { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
+      { texte: "Une extension VS Code qui se sert de ces outils. Il reste à l'essayer dans un vrai VS Code" },
     ],
     avenir: [
       { texte: "L'essai de l'extension et du débogueur dans un vrai VS Code, puis leur publication" },
@@ -258,14 +263,25 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
   {
-    version: VERSION,
+    version: "0.6.0",
+    generations: "Autonomie, Innovation, Écosystème",
+    apport: "Feron IDE sous Windows, modules `réseau`, `parallèle` et `cobol`, fuseaux horaires, fichiers en octets, moteur plus rapide",
+    tests: [
+      { titre: "le réseau", href: preuve("0.6.0", "feron/tests/reseau.rs") },
+      { titre: "les calculs parallèles", href: preuve("0.6.0", "feron/tests/parallele.rs") },
+      { titre: "les fichiers COBOL", href: preuve("0.6.0", "feron/tests/cobol.rs") },
+      { titre: "l'IDE", href: preuve("0.6.0", "feron/src/ide/essais.rs") },
+    ],
+  },
+  {
+    version: "0.5.0",
     generations: "Les cinq",
     apport: "Vocabulaire revu, modèle objet, nombres exacts, ramasseur de mémoire, formatage, tests, serveur de langage, débogueur, Feron UI sous Windows",
     tests: [
-      { titre: "les règles de la grammaire", href: preuve(VERSION, "feron/tests/conformite.txt") },
-      { titre: "les objets", href: preuve(VERSION, "feron/tests/objets.rs") },
-      { titre: "la mémoire", href: preuve(VERSION, "feron/tests/memoire.rs") },
-      { titre: "le débogueur", href: preuve(VERSION, "feron/tests/deboguer.rs") },
+      { titre: "les règles de la grammaire", href: preuve("0.5.0", "feron/tests/conformite.txt") },
+      { titre: "les objets", href: preuve("0.5.0", "feron/tests/objets.rs") },
+      { titre: "la mémoire", href: preuve("0.5.0", "feron/tests/memoire.rs") },
+      { titre: "le débogueur", href: preuve("0.5.0", "feron/tests/deboguer.rs") },
     ],
   },
   {

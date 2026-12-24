@@ -45,10 +45,9 @@ export const AXES: Axe[] = [
     id: "compilation",
     nom: "Compilation",
     etat: "etude",
-    present: "Rien n'est compilé : un programme s'exécute dès qu'il est lu, sans attente ni fichier produit.",
+    present: "Aucun exécutable n'est produit : un programme s'exécute dès qu'il est lu. Depuis la 0.6.0, ses fonctions et ses boucles sont d'abord traduites en un code intermédiaire, gardé en mémoire.",
     suite: [
-      { etat: "etude", texte: "Compiler vers le code intermédiaire, première étape indispensable." },
-      { etat: "non-planifie", texte: "Produire un exécutable, ou compiler pendant l'exécution. À reconsidérer après cette étape." },
+      { etat: "non-planifie", texte: "Produire un exécutable, ou compiler pendant l'exécution. À reconsidérer selon les mesures." },
     ],
   },
   {
@@ -56,7 +55,7 @@ export const AXES: Axe[] = [
     nom: "Gestion de la mémoire",
     etat: "operationnel",
     present:
-      "Une valeur est libérée dès que plus rien ne la désigne, La taille d'un texte ou d'une liste est vérifiée avant de les créer. Deux objets qui se désignent l'un l'autre sont retrouvés et libérés pendant l'exécution.",
+      "Une valeur est libérée dès que plus rien ne la désigne. La taille d'un texte ou d'une liste est vérifiée avant de les créer. Deux objets qui se désignent l'un l'autre sont retrouvés et libérés pendant l'exécution.",
     suite: [{ etat: "etude", texte: "Libérer aussi un cercle qui passe par un objet Python." }],
   },
   {
@@ -74,7 +73,7 @@ export const AXES: Axe[] = [
   {
     id: "concurrence",
     nom: "Concurrence et parallélisme",
-    etat: "etude",
+    etat: "developpement",
     present:
       "Un programme exécute une instruction à la fois ; depuis la 0.6.0, le module `parallèle` répartit un calcul sur plusieurs cœurs, à titre expérimental. Les fonctions asynchrones existent, mais c'est Python qui les orchestre.",
     suite: [
@@ -133,6 +132,7 @@ export const OUTILS: Outil[] = [
   { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; l'extension qui l'emploie n'est pas encore publiée" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
   { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
+  { nom: "Feron IDE", etat: "developpement", present: "Écrire, dessiner, exécuter et déboguer dans une fenêtre ; depuis la 0.6.0, expérimental, sous Windows" },
   { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; essayé avec un éditeur simulé" },
 ];
 
@@ -180,8 +180,8 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Déboguer",
-    etat: "etude",
-    raison: "Le chantier le plus long. En attendant, `pourquoi` répond à une partie du besoin.",
+    etat: "developpement",
+    raison: "Le chantier le plus long. Le débogueur est publié et sert dans Feron IDE ; reste à l'essayer dans VS Code.",
     contenu: "Points d'arrêt, pas à pas et valeurs des variables dans l'éditeur, avec le protocole DAP.",
     critere: "Suivre un programme en plusieurs fichiers sans y ajouter un seul `afficher`.",
   },
