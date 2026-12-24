@@ -1,0 +1,13 @@
+{
+  "nom": "Compter les mots",
+  "version": "1.0.0",
+  "auteur": "Feron",
+  "description": "Donne les lignes, les mots et les lettres du texte choisi, ou de tout le fichier.",
+  "commandes": [
+    {
+      "nom": "Compter les mots",
+      "programme": "compter.fe",
+      "arguments": ["{texte}"]
+    }
+  ]
+}

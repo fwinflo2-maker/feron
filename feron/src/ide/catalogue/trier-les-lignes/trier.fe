@@ -1,0 +1,7 @@
+# L'IDE donne le nom d'un fichier qui contient les lignes choisies, et met à
+# leur place ce que ce programme affiche.
+importer fichiers, programme, textes
+
+lignes = fichiers.lignes(programme.arguments()[0])
+pour ligne dans trier(lignes, clé=textes.clé_de_tri):
+    afficher(ligne)

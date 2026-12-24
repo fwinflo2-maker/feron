@@ -18,17 +18,17 @@ chose d'extérieur), **non implémenté**.
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones, éléments ajoutés à une liste après coup |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
-| Fichiers COBOL, module `cobol` | en développement | | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
+| Fichiers COBOL, module `cobol` | expérimental | 0.6.0 | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
 | Nombre décimal exact, module `métier` | expérimental | 0.5.0 | états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
 | Mémoire, ramasseur de cycles | opérationnel | 0.5.0 | un cercle qui passe par Python attend la fin du programme |
 | Limites de ressources (`--tours`, `--mémoire`) | expérimental | 0.5.0 | ce ne sont pas des barrières du système |
 | Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | |
-| Fuseaux horaires, module `dates` | en développement | | essayer sous Linux et macOS ; navigateur |
+| Fuseaux horaires, module `dates` | expérimental | 0.6.0 | essayer sous Linux et macOS ; navigateur |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
-| Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | en développement | | HTTPS à essayer sous Linux et macOS ; plusieurs clients à la fois |
-| Tâches sur plusieurs cœurs, module `parallèle` | en développement | | tâches longues qui dialoguent, bibliothèques Python |
-| Forme intermédiaire | en développement | | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
+| Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | plusieurs clients à la fois |
+| Tâches sur plusieurs cœurs, module `parallèle` | expérimental | 0.6.0 | tâches longues qui dialoguent, bibliothèques Python |
+| Forme intermédiaire | opérationnel | 0.6.0 | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
 | Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
@@ -44,7 +44,7 @@ chose d'extérieur), **non implémenté**.
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
 | Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
 | Débogueur | expérimental | 0.5.0 | essayé par un éditeur factice ; ne modifie pas les variables |
-| [Feron IDE](IDE.md) | expérimental | 0.6.0, en préparation | Windows seulement ; employé par ses seuls essais |
+| [Feron IDE](IDE.md) | expérimental | 0.6.0 | Windows seulement ; employé par ses seuls essais |
 
 ## Domaines d'application
 

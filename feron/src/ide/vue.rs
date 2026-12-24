@@ -644,6 +644,11 @@ impl Ide {
             ),
             (Cote::Plan, "plan", nom_de_commande(Cmd::Plan)),
             (Cote::Debogueur, "débogueur", "Débogueur".to_string()),
+            (
+                Cote::Extensions,
+                "extensions",
+                nom_de_commande(Cmd::Extensions),
+            ),
         ];
         let mut b: Vec<V> = vers
             .into_iter()
@@ -754,6 +759,14 @@ impl Ide {
             Cote::Recherche => ("Recherche", Vec::new()),
             Cote::Plan => ("Plan", Vec::new()),
             Cote::Debogueur => ("Débogueur", Vec::new()),
+            Cote::Extensions => (
+                "Extensions",
+                vec![outil(
+                    "dossier",
+                    "Installer une extension depuis un dossier",
+                    Msg::ChercherExtension,
+                )],
+            ),
         };
         let mut entete = vec![court(titre).s(|s| {
             (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
@@ -768,8 +781,86 @@ impl Ide {
             Cote::Recherche => self.recherche_projet(&mut b),
             Cote::Plan => b.push(self.plan_du_fichier()),
             Cote::Debogueur => b.push(self.debogueur()),
+            Cote::Extensions => b.push(self.panneau_des_extensions()),
         }
         colonne(b).cle("cote").s(|s| s.largeur = Taille::Points(l))
+    }
+
+    fn panneau_des_extensions(&self) -> V {
+        let carte = |e: &Extension, outil: Option<V>, suite: Vec<V>| {
+            let mut tete = vec![
+                icone("extensions", 15.0, "info"),
+                court(&e.nom).s(|s| {
+                    (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
+                }),
+            ];
+            tete.extend(outil);
+            let mut b = vec![
+                ligne(tete).s(|s| (s.espace, s.hauteur) = (8.0, Taille::Points(26.0))),
+                petit(&e.description),
+                petit(format!("{} · {}", e.auteur, e.version)),
+            ];
+            b.extend(suite);
+            colonne(b).cle(format!("extension-{}", e.id)).s(|s| {
+                (s.espace, s.interieur) = (4.0, [6.0, 6.0, 10.0, 10.0]);
+            })
+        };
+        let mut b = Vec::new();
+        if !self.extensions.is_empty() {
+            b.push(titre_de_partie("Installées"));
+        }
+        for e in &self.extensions {
+            let retirer = outil(
+                "corbeille",
+                format!("Retirer « {} »", e.nom),
+                Msg::RetirerExtension(e.id.clone()),
+            );
+            let mut suite = Vec::new();
+            let logiciel = e.logiciel.as_ref().filter(|_| self.absents.contains(&e.id));
+            match logiciel {
+                Some(l) => {
+                    suite.push(petit(format!("{} n'est pas installé.", l.nom)));
+                    suite.push(variante(
+                        bouton(
+                            &format!("Installer {}", l.nom),
+                            Msg::InstallerLogiciel(e.id.clone()),
+                        ),
+                        "principal",
+                    ));
+                }
+                None => suite.extend(e.ordres.iter().enumerate().map(|(n, o)| {
+                    rang(
+                        vec![
+                            icone("exécuter", 13.0, "accent"),
+                            court(&o.nom).s(|s| {
+                                (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+                            }),
+                        ],
+                        Msg::Ordre(e.id.clone(), n),
+                        &o.nom,
+                        false,
+                    )
+                })),
+            }
+            b.push(carte(e, Some(retirer), suite));
+        }
+        for r in &self.refusees {
+            b.push(vide(r).s(|s| s.couleur = Some("danger".into())));
+        }
+        let libres: Vec<Extension> = extensions::catalogue()
+            .into_iter()
+            .filter(|e| self.extensions.iter().all(|i| i.id != e.id))
+            .collect();
+        if !libres.is_empty() {
+            b.push(titre_de_partie("À installer"));
+        }
+        for e in &libres {
+            let installer = bouton("Installer", Msg::InstallerExtension(e.id.clone()))
+                .nom(format!("Installer l'extension {}", e.nom))
+                .s(|s| s.hauteur = Taille::Points(26.0));
+            b.push(carte(e, Some(installer), Vec::new()));
+        }
+        defilant(b).cle("extensions")
     }
 
     fn plan_du_fichier(&self) -> V {
@@ -1552,6 +1643,19 @@ impl Ide {
                     Saisie::Nom(_) => ("Renommer", "Nouveau nom", "Renommer"),
                     Saisie::Ligne => ("Aller à une ligne", "Numéro", "Aller"),
                     Saisie::Symbole(_) => ("Renommer dans ce fichier", "Nouveau nom", "Renommer"),
+                    Saisie::Question(id, n) => {
+                        largeur = 560.0;
+                        let e = self.extensions.iter().find(|e| e.id == *id);
+                        let o = e.and_then(|e| e.ordres.get(*n));
+                        match o {
+                            Some(o) => (
+                                o.nom.as_str(),
+                                o.demande.as_deref().unwrap_or_default(),
+                                "Lancer",
+                            ),
+                            None => ("Extension", "", "Lancer"),
+                        }
+                    }
                 };
                 let mut b = vec![titre(nom)];
                 if let Saisie::Fichier(ou, _) | Saisie::Dossier(ou) | Saisie::Projet(ou) = quoi {
@@ -1603,14 +1707,41 @@ impl Ide {
                 }
                 (nom, b)
             }
+            Dialogue::Promettre {
+                titre: question,
+                detail,
+                commande,
+                oui: mot,
+                quoi,
+            } => {
+                largeur = 480.0;
+                let mut b = vec![titre(question), texte(detail)];
+                if !commande.is_empty() {
+                    b.push(texte(commande).s(|s| {
+                        (s.fond, s.rayon) = (Some("relief".into()), Some(6.0));
+                        s.interieur = [8.0, 10.0, 8.0, 10.0];
+                    }));
+                }
+                let faire = match quoi {
+                    Promesse::Retirer(_) => variante(bouton(mot, Msg::Accepter), "danger"),
+                    _ => oui(mot),
+                };
+                b.push(boutons(vec![renoncer(), faire]));
+                (question.as_str(), b)
+            }
             Dialogue::Dossier {
                 ici,
                 texte: ecrit,
                 erreur,
+                extension,
             } => {
                 largeur = 560.0;
+                let (nom, mot) = match extension {
+                    true => ("Installer depuis un dossier", "Choisir ce dossier"),
+                    false => ("Ouvrir un dossier", "Ouvrir ce dossier"),
+                };
                 let mut b = vec![
-                    titre("Ouvrir un dossier"),
+                    titre(nom),
                     champ("Dossier", ecrit, "Chemin du dossier", Msg::Champ).cle("dialogue"),
                 ];
                 faute(&mut b, erreur);
@@ -1653,8 +1784,8 @@ impl Ide {
                         .cle("dossiers")
                         .s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(300.0))),
                 );
-                b.push(boutons(vec![renoncer(), oui("Ouvrir ce dossier")]));
-                ("Ouvrir un dossier", b)
+                b.push(boutons(vec![renoncer(), oui(mot)]));
+                (nom, b)
             }
             Dialogue::Supprimer(c) => {
                 let question = format!("Mettre « {} » à la corbeille ?", nom_de(c));

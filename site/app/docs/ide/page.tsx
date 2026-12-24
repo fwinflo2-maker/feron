@@ -29,7 +29,7 @@ feron ide essai.fe`}</Code>
 
       <h2>Se repérer</h2>
       <ul>
-        <li>À gauche, les icônes montrent les fichiers, la recherche, le plan du fichier et le débogueur.</li>
+        <li>À gauche, les icônes montrent les fichiers, la recherche, le plan du fichier, le débogueur et les extensions.</li>
         <li>En haut, un champ trouve un fichier ; tapez <code>&gt;</code> pour chercher une commande.</li>
         <li>Au centre, le code, le dessin, ou les deux côte à côte. En bas, la sortie du programme et ses erreurs.</li>
         <li>Une icône dit son nom quand la souris s'y arrête. Tirez le bord d'un panneau pour changer sa taille.</li>
@@ -48,6 +48,26 @@ feron ide essai.fe`}</Code>
         <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
       </p>
 
+      <h2>Installer des extensions</h2>
+      <p>
+        Une extension ajoute des commandes à l'IDE. Ouvrez le panneau Extensions, à gauche, puis cliquez sur{" "}
+        <strong>Installer</strong>. Trois sont livrées : Claude Code, Trier les lignes et Compter les mots.
+      </p>
+      <h3>Claude Code</h3>
+      <ol>
+        <li>Installez l'extension. Si Claude Code n'est pas sur l'ordinateur, l'IDE montre la commande qui l'installe et attend votre accord.</li>
+        <li>Choisissez <strong>Ouvrir Claude Code</strong> et connectez-vous avec votre compte Anthropic.</li>
+        <li>Posez une question sur votre projet, ou demandez un changement. La réponse s'écrit en bas.</li>
+      </ol>
+      <p className="note">
+        <strong>Ce qui est envoyé.</strong> Vos questions et les fichiers que Claude Code lit partent chez Anthropic. Un changement
+        demandé s'écrit directement dans vos fichiers : gardez votre travail dans Git.
+      </p>
+      <p>
+        Vous pouvez aussi écrire la vôtre : un dossier, une description et un programme Feron. Le{" "}
+        <a href="https://github.com/fwinflo2-maker/feron/blob/main/docs/EXTENSIONS_IDE.md">guide</a> donne le format.
+      </p>
+
       <h2>Les touches utiles</h2>
       <Tableau
         titres={["Touches", "Effet"]}
@@ -57,6 +77,7 @@ feron ide essai.fe`}</Code>
           ["F9, F10, F11", "Point d'arrêt, avancer d'une ligne, entrer dans une fonction"],
           ["F12", "Aller à la définition d'un nom"],
           ["Ctrl+Maj+P", "Montrer toutes les commandes"],
+          ["Ctrl+Maj+X", "Montrer les extensions"],
         ]}
       />
 
@@ -64,7 +85,7 @@ feron ide essai.fe`}</Code>
       <ul>
         <li>Windows seulement.</li>
         <li>Pas de terminal. De Git, seule la branche est montrée.</li>
-        <li>Pas d'assistant : l'IDE n'écrit pas le code à votre place et n'envoie rien.</li>
+        <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
         <li>Changer un nom agit dans un seul fichier.</li>
         <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>

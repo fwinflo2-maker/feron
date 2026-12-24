@@ -8,8 +8,8 @@ Cette page garde les preuves et l'ordre du travail.
 | Génération | État | Pourquoi |
 | --- | --- | --- |
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
-| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau pas encore publié |
-| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs en développement, pas de compilation |
+| 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau encore expérimental |
+| 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs à titre expérimental, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
@@ -50,20 +50,20 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
+| Réseau natif | expérimental | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | 0.6.0 | essayer HTTPS sous Linux et macOS | |
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
-| Fuseaux horaires | en développement | `tests/fournis.rs`, `src/zoneinfo.rs` | branche | navigateur | |
-| Fichiers en octets | en développement | `tests/fournis.rs` | branche | | |
-| Fichiers COBOL | en développement | `src/cobol.rs`, `tests/cobol.rs` | branche | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
+| Fuseaux horaires | expérimental | `tests/fournis.rs`, `src/zoneinfo.rs` | 0.6.0 | navigateur | |
+| Fichiers en octets | réalisé | `tests/fournis.rs` | 0.6.0 | | |
+| Fichiers COBOL | expérimental | `src/cobol.rs`, `tests/cobol.rs` | 0.6.0 | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
 | Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
 | Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
-| Code intermédiaire, machine virtuelle | en développement | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | branche `phase-14` | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
+| Code intermédiaire, machine virtuelle | réalisé | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | 0.6.0 | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
-| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | branche `phase-14` | tâches qui dialoguent ; l'employer sur de vrais programmes | |
+| Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | 0.6.0 | tâches qui dialoguent ; l'employer sur de vrais programmes | |
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
@@ -72,7 +72,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
-| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0, en préparation | l'essayer sur de vrais projets ; macOS et Linux | |
+| Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0 | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
 | Bibliothèques officielles | en cours, expérimental | `bibliotheques/tests` | 0.5.0 | trois programmes d'auteurs différents | |
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |

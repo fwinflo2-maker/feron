@@ -91,7 +91,7 @@ La 1 et la 2 sont en bonne voie ; la 3 et la 4 ne sont pas commencées.
 | --- | --- | --- |
 | Texte | recherche, remplacement, découpage, casse Unicode, expressions régulières (`motifs`), accents et tri à la française (`textes`) | règles de tri d'autres langues |
 | Collections | listes, tuples, dictionnaires ordonnés, `ensembles` | files, tas |
-| Dates | jours, mois, moments, durées, heure locale et universelle ; fuseaux horaires (en développement) | règles des fuseaux dans le navigateur |
+| Dates | jours, mois, moments, durées, heure locale et universelle ; fuseaux horaires | règles des fuseaux dans le navigateur |
 | Fichiers | texte, dossiers, parcours, copie, remplacement sûr, date de modification, `chemins` | octets |
 | Maths | usuelles, moyenne, médiane, écart type | corrélation, quartiles |
 | Tests | attentes, résultats, délai | tests de propriétés, préparation commune |

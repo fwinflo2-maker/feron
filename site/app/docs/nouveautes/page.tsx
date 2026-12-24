@@ -18,7 +18,7 @@ export default function Nouveautes() {
       <ul>
         <li>
           <Link href="/docs/ide">Feron IDE</Link>, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en
-          glissant ses éléments.
+          glissant ses éléments. Des extensions s'y installent, dont une pour Claude Code.
         </li>
         <li>
           Le module <code>réseau</code> : demandes et téléchargements en HTTP et HTTPS, petit serveur.

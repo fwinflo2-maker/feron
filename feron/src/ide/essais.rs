@@ -661,7 +661,13 @@ fn chaque_icone_demandee_existe() {
     let mut b = Banc::nouveau(&[("a.fe", "fonction f():\n    renvoyer 1\n")]);
     b.ouvrir("a.fe");
     b.ide.bas = Some(Bas::Sortie);
-    for c in [Cote::Fichiers, Cote::Recherche, Cote::Plan, Cote::Debogueur] {
+    for c in [
+        Cote::Fichiers,
+        Cote::Recherche,
+        Cote::Plan,
+        Cote::Debogueur,
+        Cote::Extensions,
+    ] {
         b.ide.cote = Some(c);
         b.montrer();
         for e in &b.m.elements {
@@ -775,4 +781,193 @@ fn images() {
         b.ide.theme = i;
         garder(&mut b, &format!("8-{}", t.nom));
     }
+    b.ide.bas = None;
+    b.ide.greffes = Some(b.dossier.join(".extensions"));
+    b.faire(Cmd::Extensions);
+    b.appuyer("Installer l'extension Compter les mots");
+    garder(&mut b, "9-extensions");
+    b.appuyer("Installer l'extension Claude Code");
+    garder(&mut b, "9-installer");
+    b.ide.dialogue = None;
+    b.ide.absents.clear();
+    b.montrer();
+    b.appuyer("Poser une question à Claude Code");
+    garder(&mut b, "9-question");
+}
+
+// -------------------------------------------------------------- Extensions
+
+impl Banc {
+    /// Un banc dont l'IDE garde ses extensions dans son dossier d'essai.
+    fn avec_extensions(fichiers: &[(&str, &str)]) -> Self {
+        let mut b = Self::nouveau(fichiers);
+        b.ide.greffes = Some(b.dossier.join("mes-extensions"));
+        b.faire(Cmd::Extensions);
+        b
+    }
+
+    /// Écrit une extension dont le programme Feron est donné.
+    fn poser_une_extension(&self, nom: &str, description: &str, programme: &str) -> PathBuf {
+        let d = self.dossier.join(nom);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("extension.json"), description).unwrap();
+        std::fs::write(d.join("p.fe"), programme).unwrap();
+        d
+    }
+}
+
+#[test]
+fn le_catalogue_se_lit_et_ses_programmes_existent() {
+    let c = extensions::catalogue();
+    assert_eq!(c.len(), 3);
+    let b = Banc::avec_extensions(&[]);
+    let racine = b.ide.greffes.clone().unwrap();
+    for e in &c {
+        extensions::installer(&e.id, &racine).unwrap();
+        // Une seconde fois : déjà là, et rien n'est écrasé.
+        assert!(extensions::installer(&e.id, &racine).is_err());
+    }
+    let (bonnes, refus) = extensions::installees(&racine);
+    assert_eq!((bonnes.len(), refus.len()), (3, 0), "{refus:?}");
+    let claude = &bonnes[0];
+    assert_eq!(claude.nom, "Claude Code");
+    // Une question ne peut pas passer pour une option du programme.
+    for o in claude.ordres.iter().filter(|o| o.demande.is_some()) {
+        assert!(o.arguments.iter().all(|a| !a.starts_with("{question}")));
+    }
+}
+
+#[test]
+fn une_extension_remplace_le_texte_choisi() {
+    let mut b = Banc::avec_extensions(&[("a.txt", "titre\npomme\nécole\nabri\nfin\n")]);
+    b.ouvrir("a.txt");
+    b.appuyer("Installer l'extension Trier les lignes");
+    let cle = b.ide.onglets[0].cle.clone();
+    b.m.modifier(&cle, |d| d.choisir((1, 0), (3, 4)));
+    b.appuyer("Trier les lignes");
+    b.attendre("le tri", |b| b.ide.commande.is_none());
+    assert_eq!(b.texte(), "titre\nabri\nécole\npomme\nfin\n");
+    // Le geste s'annule comme une frappe.
+    b.faire(Cmd::Annuler);
+    assert_eq!(b.texte(), "titre\npomme\nécole\nabri\nfin\n");
+}
+
+#[test]
+fn une_extension_ecrit_dans_la_sortie() {
+    let mut b = Banc::avec_extensions(&[("a.txt", "un deux\ntrois\n")]);
+    b.ouvrir("a.txt");
+    b.appuyer("Installer l'extension Compter les mots");
+    // Ses commandes sont aussi dans la palette, après celles de l'IDE.
+    b.faire(Cmd::Palette);
+    b.ecrire("compter les mots");
+    assert_eq!(b.ide.choix().len(), 1);
+    b.touche(Touche::Entree);
+    b.attendre("le compte", |b| b.ide.commande.is_none());
+    for t in ["Lignes : 2", "Mots : 3", "Lettres : 11"] {
+        assert!(b.ide.sortie.contains(t), "{}", b.ide.sortie);
+    }
+}
+
+#[test]
+fn une_extension_demande_puis_transmet_sans_rien_interpreter() {
+    let mut b = Banc::avec_extensions(&[("a.fe", "a = 1\n")]);
+    let d = b.poser_une_extension(
+        "Echo",
+        r#"{"nom": "Écho", "commandes": [{"nom": "Répéter", "programme": "p.fe",
+            "arguments": ["Demande : {question}", "{dossier}"], "demande": "Quoi ?"}]}"#,
+        "importer programme\npour a dans programme.arguments():\n    afficher(\"<\" + a + \">\")\n",
+    );
+    b.ouvrir("a.fe");
+    b.ide.proposer_le_dossier(&d).unwrap();
+    b.montrer();
+    // Rien n'est copié avant l'accord.
+    assert!(b.ide.extensions.is_empty());
+    b.appuyer("Installer");
+    assert_eq!(b.ide.extensions[0].id, "echo");
+    b.appuyer("Répéter");
+    // Une demande vide ne part pas.
+    b.touche(Touche::Entree);
+    assert!(b.ide.commande.is_none() && b.ide.dialogue.is_some());
+    b.ecrire("\"x\" & {dossier} --aide");
+    b.touche(Touche::Entree);
+    b.attendre("la réponse", |b| b.ide.commande.is_none());
+    assert!(
+        b.ide
+            .sortie
+            .contains("<Demande : \"x\" & {dossier} --aide>"),
+        "{}",
+        b.ide.sortie
+    );
+    assert!(b.ide.sortie.contains(&format!("<{}>", b.dossier.display())));
+}
+
+#[test]
+fn un_echec_ne_touche_pas_au_texte() {
+    let mut b = Banc::avec_extensions(&[("a.txt", "un\n")]);
+    let d = b.poser_une_extension(
+        "casse",
+        r#"{"nom": "Casse", "commandes": [{"nom": "Casser", "programme": "p.fe",
+            "arguments": ["{texte}"], "résultat": "remplacer"}]}"#,
+        "afficher(\"à moitié\")\nafficher(1 / 0)\n",
+    );
+    b.ouvrir("a.txt");
+    extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
+    b.ide.relire_les_extensions();
+    b.montrer();
+    b.appuyer("Casser");
+    b.attendre("l'échec", |b| b.ide.commande.is_none());
+    assert_eq!(b.texte(), "un\n");
+    assert!(b.ide.sortie.contains("division"), "{}", b.ide.sortie);
+}
+
+#[test]
+fn une_extension_incomplete_est_refusee() {
+    let b = Banc::avec_extensions(&[]);
+    let racine = b.ide.greffes.clone().unwrap();
+    let refus = |nom: &str, texte: &str| {
+        let d = b.poser_une_extension(nom, texte, "");
+        extensions::copier(&d, &racine).unwrap_err()
+    };
+    let avec = |programme: &str| {
+        format!(r#"{{"nom": "X", "commandes": [{{"nom": "a", "programme": "{programme}"}}]}}"#)
+    };
+    assert!(refus("a", "pas du JSON").contains("JSON"));
+    assert!(refus("b", "{}").contains("nom"));
+    assert!(refus("c", r#"{"nom": "X"}"#).contains("commandes"));
+    assert!(refus("d", &avec("absent.fe")).contains("absent.fe"));
+    // Une extension ne lance rien hors de son dossier.
+    for p in ["../p.fe", "C:/p.fe", "sous/p.fe", ".."] {
+        assert!(refus("e", &avec(p)).contains("sans dossier"), "{p}");
+    }
+    // Ces mots passeraient par l'invite de commandes.
+    let piege = r#"{"nom": "X", "commandes": [{"nom": "a", "programme": "p.fe"}],
+        "logiciel": {"nom": "Y", "programme": "y", "installer": ["y", "&", "del"]}}"#;
+    assert!(refus("f", piege).contains("interdit"));
+    assert!(!racine.join("a").exists());
+}
+
+#[test]
+fn un_logiciel_absent_se_propose_avec_sa_commande() {
+    let mut b = Banc::avec_extensions(&[("a.fe", "a = 1\n")]);
+    let d = b.poser_une_extension(
+        "robot",
+        r#"{"nom": "Robot", "commandes": [{"nom": "Parler", "programme": "feron-robot-absent"}],
+            "logiciel": {"nom": "Robot", "programme": "feron-robot-absent",
+                "installer": ["winget", "install", "Robot"], "avertissement": "Un compte est demandé."}}"#,
+        "",
+    );
+    extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
+    b.ide.relire_les_extensions();
+    b.montrer();
+    assert_eq!(b.ide.absents, ["robot"]);
+    // Depuis la palette aussi, la commande mène à la même question.
+    b.faire(Cmd::Palette);
+    b.ecrire("parler");
+    b.touche(Touche::Entree);
+    let Some(Dialogue::Promettre { commande, .. }) = &b.ide.dialogue else {
+        panic!("{:?}", b.ide.dialogue);
+    };
+    assert_eq!(commande, "winget install Robot");
+    b.touche(Touche::Echap);
+    assert!(b.ide.dialogue.is_none() && b.ide.commande.is_none());
 }

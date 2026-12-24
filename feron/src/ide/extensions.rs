@@ -1,0 +1,732 @@
+//! Les extensions : des dossiers qui ajoutent des commandes à l'IDE.
+//!
+//! Une extension décrit ses commandes dans `extension.json`. Chacune lance un
+//! programme Feron du dossier, ou un logiciel déjà installé. L'IDE n'exécute
+//! rien au moment d'installer : il copie des fichiers.
+
+use super::{est_un_programme, nom_de, Commande, Dialogue, Ide, Saisie};
+use ecran::editeur::Place;
+use ecran::Moteur;
+use feron::dialogue::{champ, champ_liste, champ_texte, comprendre};
+use feron::valeurs::Valeur;
+use std::io;
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
+
+const DESCRIPTION: &str = "extension.json";
+/// Au-delà, ce n'est sans doute pas le bon dossier.
+const FICHIERS_MAX: usize = 300;
+const POIDS_MAX: u64 = 20_000_000;
+
+type Fournie = (&'static str, &'static [(&'static str, &'static str)]);
+
+/// Les extensions livrées avec l'IDE, à installer d'un clic.
+const CATALOGUE: [Fournie; 3] = [
+    (
+        "claude-code",
+        &[(
+            DESCRIPTION,
+            include_str!("catalogue/claude-code/extension.json"),
+        )],
+    ),
+    (
+        "compter-les-mots",
+        &[
+            (
+                DESCRIPTION,
+                include_str!("catalogue/compter-les-mots/extension.json"),
+            ),
+            (
+                "compter.fe",
+                include_str!("catalogue/compter-les-mots/compter.fe"),
+            ),
+        ],
+    ),
+    (
+        "trier-les-lignes",
+        &[
+            (
+                DESCRIPTION,
+                include_str!("catalogue/trier-les-lignes/extension.json"),
+            ),
+            (
+                "trier.fe",
+                include_str!("catalogue/trier-les-lignes/trier.fe"),
+            ),
+        ],
+    ),
+];
+
+/// Où va ce qu'une commande écrit.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Resultat {
+    Sortie,
+    /// À la place du texte choisi, ou de tout le fichier.
+    Remplacer,
+    /// Dans une fenêtre à part, où l'on peut répondre.
+    Terminal,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Ordre {
+    pub nom: String,
+    pub programme: String,
+    pub arguments: Vec<String>,
+    pub resultat: Resultat,
+    /// Ce que l'IDE demande avant de lancer, pour `{question}`.
+    pub demande: Option<String>,
+}
+
+impl Ordre {
+    /// Vrai si la commande a besoin d'un fichier ouvert.
+    pub fn veut(&self, mot: &str) -> bool {
+        self.arguments.iter().any(|a| a.contains(mot))
+    }
+}
+
+/// Un logiciel dont l'extension se sert, et la commande qui l'installe.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Logiciel {
+    pub nom: String,
+    pub programme: String,
+    pub installer: Vec<String>,
+    pub site: String,
+    pub avertissement: String,
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Extension {
+    /// Nom de son dossier.
+    pub id: String,
+    /// Son dossier, quand elle est installée.
+    pub dossier: PathBuf,
+    pub nom: String,
+    pub version: String,
+    pub auteur: String,
+    pub description: String,
+    pub logiciel: Option<Logiciel>,
+    pub ordres: Vec<Ordre>,
+}
+
+impl Extension {
+    /// Lit une description, et refuse celle qui ne se comprend pas.
+    pub fn comprendre(id: &str, dossier: &Path, texte: &str) -> Result<Self, String> {
+        let v = comprendre(texte)
+            .filter(|v| matches!(v, Valeur::Dictionnaire(_)))
+            .ok_or(format!("{DESCRIPTION} n'est pas un objet JSON"))?;
+        let ecrit = |nom: &str| champ_texte(&v, nom).unwrap_or_default();
+        let nom = ecrit("nom");
+        if nom.trim().is_empty() {
+            return Err(format!("« nom » manque dans {DESCRIPTION}"));
+        }
+        let ordres = champ_liste(&v, "commandes")
+            .iter()
+            .map(lire_un_ordre)
+            .collect::<Result<Vec<_>, _>>()?;
+        if ordres.is_empty() {
+            return Err(format!("« commandes » manque dans {DESCRIPTION}"));
+        }
+        let installer = champ(&v, "logiciel").map(|l| textes(&l, "installer"));
+        // Ces mots passent par l'invite de commandes, qui lit certains signes.
+        let sur = |c: char| c.is_alphanumeric() || "-_./:@=+".contains(c);
+        if !installer.iter().flatten().all(|m| m.chars().all(sur)) {
+            return Err("« installer » contient un signe interdit".into());
+        }
+        let logiciel = champ(&v, "logiciel").and_then(|l| {
+            let ecrit = |nom: &str| champ_texte(&l, nom).unwrap_or_default();
+            Some(Logiciel {
+                nom: champ_texte(&l, "nom")?,
+                programme: champ_texte(&l, "programme")?,
+                installer: textes(&l, "installer"),
+                site: ecrit("site"),
+                avertissement: ecrit("avertissement"),
+            })
+        });
+        Ok(Self {
+            id: id.into(),
+            dossier: dossier.into(),
+            nom,
+            version: ecrit("version"),
+            auteur: ecrit("auteur"),
+            description: ecrit("description"),
+            logiciel,
+            ordres,
+        })
+    }
+
+    pub fn lire(dossier: &Path) -> Result<Self, String> {
+        let texte = std::fs::read_to_string(dossier.join(DESCRIPTION))
+            .map_err(|_| format!("{DESCRIPTION} manque dans ce dossier"))?;
+        let id = nom_de(dossier).to_lowercase().replace(' ', "-");
+        let e = Self::comprendre(&id, dossier, texte.trim_start_matches('\u{feff}'))?;
+        for o in &e.ordres {
+            if est_un_programme(Path::new(&o.programme)) && !dossier.join(&o.programme).is_file() {
+                return Err(format!("« {} » manque dans ce dossier", o.programme));
+            }
+        }
+        Ok(e)
+    }
+
+    /// Les programmes qu'elle lance, pour le dire avant de l'installer.
+    pub fn programmes(&self) -> String {
+        let mut noms: Vec<&str> = self.ordres.iter().map(|o| o.programme.as_str()).collect();
+        noms.sort_unstable();
+        noms.dedup();
+        noms.join(", ")
+    }
+
+    /// Le logiciel dont elle a besoin et qui n'est pas là.
+    pub fn manque(&self) -> Option<&Logiciel> {
+        self.logiciel
+            .as_ref()
+            .filter(|l| trouver(&l.programme).is_none())
+    }
+}
+
+fn textes(v: &Valeur, nom: &str) -> Vec<String> {
+    let texte = |v: &Valeur| match v {
+        Valeur::Texte(t) => Some(t.to_string()),
+        _ => None,
+    };
+    champ_liste(v, nom).iter().filter_map(texte).collect()
+}
+
+fn lire_un_ordre(v: &Valeur) -> Result<Ordre, String> {
+    let nom = champ_texte(v, "nom").ok_or("une commande n'a pas de « nom »")?;
+    let programme =
+        champ_texte(v, "programme").ok_or(format!("« {nom} » n'a pas de « programme »"))?;
+    // Un seul nom : ni un chemin, ni un fichier d'un autre dossier.
+    let mut morceaux = Path::new(&programme).components();
+    let simple = matches!(
+        (morceaux.next(), morceaux.next()),
+        (Some(Component::Normal(_)), None)
+    );
+    if !simple || programme.contains(['/', '\\', ':']) {
+        return Err(format!("« {programme} » doit être un nom sans dossier"));
+    }
+    let resultat = match champ_texte(v, "résultat").as_deref() {
+        None | Some("sortie") => Resultat::Sortie,
+        Some("remplacer") => Resultat::Remplacer,
+        Some("terminal") => Resultat::Terminal,
+        Some(r) => return Err(format!("résultat inconnu : « {r} »")),
+    };
+    let arguments = textes(v, "arguments");
+    let question = arguments.iter().any(|a| a.contains("{question}"));
+    Ok(Ordre {
+        demande: question.then(|| champ_texte(v, "demande").unwrap_or("Votre réponse".into())),
+        nom,
+        programme,
+        arguments,
+        resultat,
+    })
+}
+
+/// Les extensions livrées, installées ou non.
+pub fn catalogue() -> Vec<Extension> {
+    let lire = |(id, fichiers): &Fournie| {
+        let texte = fichiers.iter().find(|f| f.0 == DESCRIPTION)?.1;
+        Extension::comprendre(id, Path::new(""), texte).ok()
+    };
+    CATALOGUE.iter().filter_map(lire).collect()
+}
+
+/// Les extensions installées, puis les dossiers illisibles et leur raison.
+pub fn installees(racine: &Path) -> (Vec<Extension>, Vec<String>) {
+    let (mut bonnes, mut refus) = (Vec::new(), Vec::new());
+    let entrees = std::fs::read_dir(racine).into_iter().flatten().flatten();
+    for d in entrees.map(|e| e.path()).filter(|d| d.is_dir()) {
+        match Extension::lire(&d) {
+            // Le nom du dossier, tel quel : c'est lui qu'il faudra retirer.
+            Ok(e) => bonnes.push(Extension {
+                id: nom_de(&d),
+                ..e
+            }),
+            Err(raison) => refus.push(format!("{} : {raison}", nom_de(&d))),
+        }
+    }
+    bonnes.sort_by_cached_key(|e| super::plat(&e.nom));
+    (bonnes, refus)
+}
+
+/// Écrit une extension du catalogue.
+pub fn installer(id: &str, racine: &Path) -> Result<(), String> {
+    let (_, fichiers) = CATALOGUE
+        .iter()
+        .find(|c| c.0 == id)
+        .ok_or("extension inconnue")?;
+    placer(id, racine, |vers| {
+        fichiers
+            .iter()
+            .try_for_each(|(nom, contenu)| std::fs::write(vers.join(nom), contenu))
+    })
+}
+
+/// Copie une extension depuis un dossier de l'ordinateur.
+pub fn copier(depuis: &Path, racine: &Path) -> Result<Extension, String> {
+    let e = Extension::lire(depuis)?;
+    let mut fichiers = Vec::new();
+    let mut poids = 0;
+    relever(depuis, Path::new(""), &mut fichiers, &mut poids)?;
+    placer(&e.id, racine, |vers| {
+        for f in &fichiers {
+            let cible = vers.join(f);
+            if let Some(parent) = cible.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::copy(depuis.join(f), cible)?;
+        }
+        Ok(())
+    })?;
+    Ok(e)
+}
+
+/// Les fichiers d'un dossier, sans suivre les liens.
+fn relever(
+    racine: &Path,
+    ici: &Path,
+    trouves: &mut Vec<PathBuf>,
+    poids: &mut u64,
+) -> Result<(), String> {
+    let illisible = |e: io::Error| format!("dossier illisible ({e})");
+    for entree in std::fs::read_dir(racine.join(ici)).map_err(illisible)? {
+        let entree = entree.map_err(illisible)?;
+        let (nom, sorte) = (entree.file_name(), entree.file_type().map_err(illisible)?);
+        if nom.to_string_lossy().starts_with('.') {
+            continue;
+        }
+        let chemin = ici.join(&nom);
+        if sorte.is_dir() {
+            relever(racine, &chemin, trouves, poids)?;
+        } else if sorte.is_file() {
+            *poids += entree.metadata().map_err(illisible)?.len();
+            trouves.push(chemin);
+        }
+        if trouves.len() > FICHIERS_MAX || *poids > POIDS_MAX {
+            return Err("ce dossier est trop gros pour une extension".into());
+        }
+    }
+    Ok(())
+}
+
+/// Remplit un dossier provisoire, puis lui donne son nom : une extension est
+/// entière ou absente.
+fn placer(
+    id: &str,
+    racine: &Path,
+    remplir: impl FnOnce(&Path) -> io::Result<()>,
+) -> Result<(), String> {
+    let vers = racine.join(id);
+    if vers.exists() {
+        return Err(format!("« {id} » est déjà installée"));
+    }
+    let provisoire = racine.join(format!(".{id}-{}", std::process::id()));
+    let fait = std::fs::create_dir_all(&provisoire)
+        .and_then(|()| remplir(&provisoire))
+        .and_then(|()| std::fs::rename(&provisoire, &vers));
+    fait.map_err(|e| {
+        let _ = std::fs::remove_dir_all(&provisoire);
+        format!("impossible d'installer « {id} » ({e})")
+    })
+}
+
+/// Cherche un logiciel là où Windows cherche, puis là où les installateurs
+/// posent les leurs avant que l'IDE ne soit relancé.
+pub fn trouver(programme: &str) -> Option<PathBuf> {
+    let chemins = std::env::var_os("PATH").unwrap_or_default();
+    let sous = |variable: &str, suite: &str| {
+        std::env::var_os(variable).map(|d| PathBuf::from(d).join(suite))
+    };
+    let connus = [
+        sous("USERPROFILE", r".local\bin"),
+        sous("LOCALAPPDATA", r"Microsoft\WinGet\Links"),
+        sous("APPDATA", "npm"),
+    ];
+    // Sans droit de créer un lien, WinGet laisse le programme dans son paquet.
+    let paquets = sous("LOCALAPPDATA", r"Microsoft\WinGet\Packages")
+        .and_then(|d| std::fs::read_dir(d).ok())
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path());
+    let suffixes: &[&str] = if cfg!(windows) {
+        &["exe", "cmd", "bat"]
+    } else {
+        &[""]
+    };
+    std::env::split_paths(&chemins)
+        .chain(connus.into_iter().flatten())
+        .chain(paquets)
+        .filter(|d| d.is_absolute())
+        .flat_map(|d| suffixes.iter().map(move |s| (d.clone(), s)))
+        .map(|(d, s)| match s.is_empty() {
+            true => d.join(programme),
+            false => d.join(format!("{programme}.{s}")),
+        })
+        // Les raccourcis du Microsoft Store ne se laissent pas suivre.
+        .find(|f| f.symlink_metadata().is_ok_and(|m| !m.is_dir()))
+}
+
+/// Lance un programme dans une fenêtre à lui, que l'IDE ne ferme pas.
+pub fn ouvrir_un_terminal(
+    programme: &Path,
+    arguments: &[String],
+    dossier: &Path,
+) -> io::Result<()> {
+    // `conhost` ouvre une fenêtre et y branche le programme. Une console
+    // neuve ne suffit pas : lancé d'un terminal, l'IDE lui donnerait le sien.
+    let mut c = Command::new("conhost.exe");
+    c.arg(programme).args(arguments);
+    detacher(c, dossier)
+}
+
+/// Lance l'installateur d'un logiciel, tel qu'il a été montré, dans une
+/// fenêtre qui reste ouverte pour lire ce qu'il a dit.
+fn ouvrir_l_installateur(mots: &[String], dossier: &Path) -> io::Result<()> {
+    let mut c = Command::new("conhost.exe");
+    c.args(["cmd.exe", "/k"]).args(mots);
+    detacher(c, dossier)
+}
+
+fn detacher(mut c: Command, dossier: &Path) -> io::Result<()> {
+    c.current_dir(dossier)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(drop)
+}
+
+// ------------------------------------------------------------- Dans l'IDE
+
+/// Ce qu'une question propose de faire.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Promesse {
+    /// Copier une extension venue d'un dossier.
+    Copier(PathBuf),
+    /// Lancer l'installateur du logiciel d'une extension.
+    Logiciel(String),
+    Retirer(String),
+}
+
+/// Un texte attendu d'une extension, et la place où il ira.
+pub(super) struct Remplacement {
+    cle: String,
+    version: usize,
+    debut: Place,
+    fin: Place,
+    recu: String,
+}
+
+impl Ide {
+    /// Relit les extensions installées et l'état de leurs logiciels.
+    pub(super) fn relire_les_extensions(&mut self) -> bool {
+        let Some(racine) = &self.greffes else {
+            return false;
+        };
+        let (extensions, refus) = installees(racine);
+        let absents: Vec<String> = extensions
+            .iter()
+            .filter(|e| e.manque().is_some())
+            .map(|e| e.id.clone())
+            .collect();
+        let change =
+            extensions != self.extensions || refus != self.refusees || absents != self.absents;
+        (self.extensions, self.refusees, self.absents) = (extensions, refus, absents);
+        change
+    }
+
+    fn extension(&self, id: &str) -> Option<&Extension> {
+        self.extensions.iter().find(|e| e.id == id)
+    }
+
+    pub(super) fn installer_l_extension(&mut self, id: &str) {
+        let Some(racine) = self.greffes.clone() else {
+            return self.dire("Aucun dossier où garder les extensions");
+        };
+        match installer(id, &racine) {
+            Ok(()) => {
+                self.relire_les_extensions();
+                let nom = self.extension(id).map(|e| e.nom.clone());
+                self.dire(format!("« {} » est installée", nom.unwrap_or_default()));
+                if self.absents.iter().any(|a| a == id) {
+                    self.proposer_le_logiciel(id);
+                }
+            }
+            Err(raison) => self.dire(raison),
+        }
+    }
+
+    /// Demande avant de copier une extension que l'IDE ne connaît pas.
+    pub(super) fn proposer_le_dossier(&mut self, dossier: &Path) -> Result<(), String> {
+        let e = Extension::lire(dossier)?;
+        let detail = format!(
+            "Ses commandes lancent : {}. Une extension peut lire et changer vos fichiers : n'installez que celles dont vous connaissez l'auteur.",
+            e.programmes()
+        );
+        self.dialogue = Some(Dialogue::Promettre {
+            titre: format!("Installer « {} » ?", e.nom),
+            detail,
+            commande: String::new(),
+            oui: "Installer".into(),
+            quoi: Promesse::Copier(dossier.into()),
+        });
+        Ok(())
+    }
+
+    pub(super) fn proposer_le_logiciel(&mut self, id: &str) {
+        let Some(l) = self.extension(id).and_then(|e| e.logiciel.clone()) else {
+            return;
+        };
+        let detail = match l.installer.is_empty() {
+            true => format!("Installez-le depuis {}, puis revenez ici.", l.site),
+            false => format!(
+                "{} L'installation se fait dans une fenêtre à part, avec cette commande :",
+                l.avertissement
+            ),
+        };
+        self.dialogue = Some(Dialogue::Promettre {
+            titre: format!("Installer {} ?", l.nom),
+            detail,
+            commande: l.installer.join(" "),
+            oui: match l.installer.is_empty() {
+                true => "Compris".into(),
+                false => "Installer".into(),
+            },
+            quoi: Promesse::Logiciel(id.into()),
+        });
+    }
+
+    pub(super) fn proposer_de_retirer(&mut self, id: &str) {
+        let Some(e) = self.extension(id) else { return };
+        let detail = match &e.logiciel {
+            Some(l) => format!("Le logiciel {} reste sur l'ordinateur.", l.nom),
+            None => "Son dossier ira à la corbeille.".into(),
+        };
+        self.dialogue = Some(Dialogue::Promettre {
+            titre: format!("Retirer « {} » ?", e.nom),
+            detail,
+            commande: String::new(),
+            oui: "Retirer".into(),
+            quoi: Promesse::Retirer(id.into()),
+        });
+    }
+
+    pub(super) fn tenir(&mut self, quoi: Promesse) {
+        let Some(racine) = self.greffes.clone() else {
+            return;
+        };
+        let fait = match quoi {
+            Promesse::Copier(depuis) => {
+                copier(&depuis, &racine).map(|e| format!("« {} » est installée", e.nom))
+            }
+            Promesse::Retirer(id) => match self.extension(&id).cloned() {
+                Some(e) => ecran::windows::corbeille(&e.dossier)
+                    .map(|()| format!("« {} » est retirée", e.nom)),
+                None => return,
+            },
+            Promesse::Logiciel(id) => {
+                let l = self.extension(&id).and_then(|e| e.logiciel.clone());
+                match l.filter(|l| !l.installer.is_empty()) {
+                    Some(l) => ouvrir_l_installateur(&l.installer, &self.dossier)
+                        .map(|()| "Suivez l'installation dans la fenêtre ouverte".into())
+                        .map_err(|e| format!("impossible d'ouvrir la fenêtre ({e})")),
+                    None => return,
+                }
+            }
+        };
+        self.relire_les_extensions();
+        match fait {
+            Ok(t) | Err(t) => self.dire(t),
+        }
+    }
+
+    /// Une commande d'extension a été choisie : il manque peut-être une réponse.
+    pub(super) fn choisir_l_ordre(&mut self, m: &mut Moteur, id: &str, n: usize) {
+        let Some(e) = self.extension(id) else { return };
+        if e.manque().is_some() {
+            return self.proposer_le_logiciel(id);
+        }
+        match e.ordres.get(n).map(|o| o.demande.is_some()) {
+            Some(true) => self.demander(Saisie::Question(id.into(), n), ""),
+            Some(false) => {
+                if let Err(raison) = self.lancer_l_ordre(m, id, n, "") {
+                    self.dire(raison);
+                }
+            }
+            None => {}
+        }
+    }
+
+    pub(super) fn lancer_l_ordre(
+        &mut self,
+        m: &mut Moteur,
+        id: &str,
+        n: usize,
+        question: &str,
+    ) -> Result<(), String> {
+        let (dossier, ordre) = self
+            .extension(id)
+            .and_then(|e| Some((e.dossier.clone(), e.ordres.get(n)?.clone())))
+            .ok_or("cette extension n'est plus là")?;
+        if ordre.demande.is_some() && question.trim().is_empty() {
+            return Err("Écrivez d'abord votre demande".into());
+        }
+        let en_fenetre = ordre.resultat == Resultat::Terminal;
+        if self.occupe() && !en_fenetre {
+            return Err("Arrêtez d'abord ce qui est en cours".into());
+        }
+        let vise = self.onglet().map(|o| o.chemin.clone());
+        let remplace = ordre.resultat == Resultat::Remplacer;
+        if vise.is_none() && (ordre.veut("{texte}") || remplace) {
+            return Err("Ouvrez d'abord un fichier".into());
+        }
+        // Les programmes lisent les fichiers sur le disque.
+        if !self.enregistrer_tout() {
+            return Err("Un fichier ne s'enregistre pas".into());
+        }
+        let choisi = self.texte_vise(m);
+        let extrait = match ordre.veut("{texte}") {
+            true => Some(self.deposer(choisi.as_ref().map_or("", |c| &c.recu))?),
+            false => None,
+        };
+        let ecrit = |c: Option<&Path>| c.map(|c| c.display().to_string()).unwrap_or_default();
+        let arguments = ordre.arguments.iter().map(|a| {
+            remplir(
+                a,
+                &[
+                    ("question", question),
+                    ("fichier", &ecrit(vise.as_deref())),
+                    ("dossier", &ecrit(Some(&self.dossier))),
+                    ("extension", &ecrit(Some(&dossier))),
+                    ("texte", &ecrit(extrait.as_deref())),
+                ],
+            )
+        });
+        let mut arguments: Vec<String> = arguments.collect();
+        let programme = match est_un_programme(Path::new(&ordre.programme)) {
+            true => {
+                arguments.insert(0, dossier.join(&ordre.programme).display().to_string());
+                self.feron.clone()
+            }
+            false => trouver(&ordre.programme)
+                .ok_or(format!("« {} » n'est pas installé", ordre.programme))?,
+        };
+        if en_fenetre {
+            return ouvrir_un_terminal(&programme, &arguments, &self.dossier)
+                .map_err(|e| format!("impossible d'ouvrir la fenêtre ({e})"));
+        }
+        let titre = match question.is_empty() {
+            true => ordre.nom.clone(),
+            false => format!("{} : {question}", ordre.nom),
+        };
+        let mots: Vec<&str> = arguments.iter().map(String::as_str).collect();
+        let c = Commande::lancer(&programme, &mots, &self.dossier)
+            .map_err(|e| format!("impossible de lancer « {} » ({e})", ordre.programme))?;
+        if remplace {
+            self.remplacement = choisi.map(|c| Remplacement {
+                recu: String::new(),
+                ..c
+            });
+            self.dire(format!("{}…", ordre.nom));
+        } else {
+            self.preparer_la_sortie(&titre);
+        }
+        self.commande = Some((c, ordre.nom));
+        Ok(())
+    }
+
+    /// Le texte choisi, ou tout le fichier, et sa place.
+    fn texte_vise(&self, m: &Moteur) -> Option<Remplacement> {
+        let o = self.onglet()?;
+        let d = m.documents.get(&o.cle)?;
+        let (mut debut, mut fin) = d.choix();
+        if debut == fin {
+            let l = d.nombre_de_lignes() - 1;
+            (debut, fin) = ((0, 0), (l, d.ligne(l).chars().count()));
+        }
+        Some(Remplacement {
+            cle: o.cle.clone(),
+            version: o.version,
+            debut,
+            fin,
+            recu: d.extrait(debut, fin),
+        })
+    }
+
+    /// Met un texte dans un fichier provisoire, que le programme lira.
+    fn deposer(&self, texte: &str) -> Result<PathBuf, String> {
+        let f = std::env::temp_dir().join(format!("feron-ide-texte-{}.txt", std::process::id()));
+        std::fs::write(&f, texte).map_err(|e| format!("texte impossible à transmettre ({e})"))?;
+        Ok(f)
+    }
+
+    /// Reçoit ce qu'écrit une commande dont le résultat remplace le texte.
+    /// Faux si la commande en cours écrit dans la sortie.
+    pub(super) fn recevoir_le_remplacement(
+        &mut self,
+        m: &mut Moteur,
+        ecrit: &str,
+        code: Option<i32>,
+    ) -> bool {
+        let Some(r) = &mut self.remplacement else {
+            return false;
+        };
+        r.recu.push_str(ecrit);
+        let Some(code) = code else { return true };
+        let Some(r) = self.remplacement.take() else {
+            return true;
+        };
+        let nom = self.commande.take().map(|c| c.1).unwrap_or_default();
+        if code != 0 {
+            self.preparer_la_sortie(&nom);
+            self.noter(&r.recu);
+            self.noter(&format!("\n[{nom} : terminé, code {code}]\n"));
+            return true;
+        }
+        let vise = self.onglets.iter().position(|o| o.cle == r.cle);
+        match vise.filter(|i| self.onglets[*i].version == r.version) {
+            Some(i) => {
+                let mut neuf = r.recu.replace("\r\n", "\n");
+                // `afficher` finit la dernière ligne ; le texte choisi, peut-être pas.
+                if !(r.fin.1 == 0 && r.fin.0 > r.debut.0) && neuf.ends_with('\n') {
+                    neuf.pop();
+                }
+                self.ecrire(m, i, |d| {
+                    d.choisir(r.debut, r.fin);
+                    d.ecrire(&neuf);
+                });
+                self.dire(format!("{nom} : terminé"));
+            }
+            None => self.dire(format!(
+                "{nom} : le texte a changé entre-temps, rien n'est remplacé"
+            )),
+        }
+        true
+    }
+}
+
+/// Met chaque valeur à la place de son nom entre accolades, en une lecture :
+/// une question qui contient « {fichier} » reste telle quelle.
+fn remplir(modele: &str, valeurs: &[(&str, &str)]) -> String {
+    let mut ecrit = String::new();
+    let mut reste = modele;
+    while let Some(i) = reste.find('{') {
+        ecrit.push_str(&reste[..i]);
+        reste = &reste[i..];
+        let trouve = valeurs.iter().find_map(|(nom, valeur)| {
+            let suite = reste.strip_prefix('{')?.strip_prefix(nom)?;
+            Some((*valeur, suite.strip_prefix('}')?))
+        });
+        match trouve {
+            Some((valeur, suite)) => {
+                ecrit.push_str(valeur);
+                reste = suite;
+            }
+            None => {
+                ecrit.push('{');
+                reste = &reste[1..];
+            }
+        }
+    }
+    ecrit + reste
+}

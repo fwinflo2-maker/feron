@@ -16,7 +16,7 @@ Tout ce qui suit marche avec Feron seul, sans Python ni compilateur COBOL.
 | Lecture par lots, reprise après arrêt | expérimental | reprise au lot interrompu |
 | Tri de fichiers plus grands que la mémoire, ruptures | expérimental | ordre, stabilité, fichiers provisoires effacés |
 | Données avec règles | prototype | `fiche`, voir [Langue](LANGUE.md) |
-| Fichiers COBOL : *copybooks*, COMP-3, binaire, EBCDIC | en développement, pas encore publié | exemples de la documentation d'IBM, enregistrement écrit par un autre programme ; **aucun fichier venu d'un vrai ordinateur IBM** |
+| Fichiers COBOL : *copybooks*, COMP-3, binaire, EBCDIC | expérimental, depuis la 0.6.0 | exemples de la documentation d'IBM, enregistrement écrit par un autre programme ; **aucun fichier venu d'un vrai ordinateur IBM** |
 | Fichiers indexés ou relatifs, enregistrements de longueur variable | non implémenté | |
 | États imprimables, totaux de pages | non implémenté | |
 | Piste d'audit, règles versionnées | non implémenté | |
@@ -102,7 +102,7 @@ lignes et l'octet où continuer.
 
 ## Module `cobol`
 
-En développement, pas encore publié. La description est celle du programme COBOL, copiée
+Expérimental, depuis la 0.6.0. La description est celle du programme COBOL, copiée
 telle quelle, numéros de lignes et commentaires compris.
 
 ```feron

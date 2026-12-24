@@ -137,7 +137,7 @@ afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
       <h2>réseau</h2>
       <p>
         Interroger un service web, télécharger un fichier ou servir une page, sans démarrer Python. Le module est
-        expérimental ; HTTPS n'est essayé que sous Windows.
+        expérimental ; HTTPS est essayé sous Windows, Linux et macOS.
       </p>
       <Code titre="reponse.fe">{`importer réseau
 

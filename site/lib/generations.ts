@@ -101,7 +101,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les dates avec l'heure, les durées, les chemins de fichiers, les ensembles et le tri des mots accentués, sans Python", version: "0.5.0", lien: "/docs/version-0-5" },
       { texte: "Les arguments et les variables d'environnement, lus sans Python", version: "0.5.0" },
       { texte: "Un fichier de verrou, pour retrouver partout les mêmes paquets", version: "0.5.0" },
-      { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS n'est essayé que sous Windows", version: "0.6.0", lien: "/docs/bibliotheque" },
+      { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS est essayé sous Windows, Linux et macOS", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers en octets et les fuseaux horaires", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers d'un programme COBOL, lus à partir de leur description. Aucun fichier d'un vrai ordinateur IBM n'a été essayé", version: "0.6.0", lien: "/docs/metier" },
     ],

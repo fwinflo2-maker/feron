@@ -4,7 +4,7 @@
 programme Feron. Il est écrit en Rust, avec le moteur de [Feron UI](ECRAN.md) :
 ni navigateur, ni bibliothèque extérieure.
 
-**Expérimental.** Il arrive avec la 0.6.0, en préparation, et demande Windows, le
+**Expérimental.** Depuis la 0.6.0. Il demande Windows, le
 seul système où Feron UI ouvre une fenêtre. Pour la compiler : l'option `bureau`.
 
 ```
@@ -22,6 +22,7 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois, nouveau nom, plan |
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
+| Extensions | commandes ajoutées à l'IDE, dont [Claude Code](EXTENSIONS_IDE.md) |
 | Dessin | éléments glissés sur la page, réglages, structure, code et dessin côte à côte |
 
 ## La fenêtre
@@ -31,7 +32,7 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 | Zone | Ce qu'on y trouve |
 | --- | --- |
 | En haut | projet ouvert, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
-| Bord gauche | fichiers, recherche, plan, débogueur ; commandes, raccourcis et thème en bas |
+| Bord gauche | fichiers, recherche, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
 | Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
 | En bas | sortie du programme, problèmes |
 | Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
@@ -72,6 +73,7 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `vue.rs` | description de la fenêtre |
 | `langage.rs`, `seance.rs` | conversation avec le serveur et le débogueur |
 | `dessin.rs` | lecture et écriture d'une vue |
+| `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
 
@@ -86,7 +88,9 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
 - Pas de terminal. De Git, seule la branche est montrée.
-- Pas d'assistant : l'IDE n'écrit pas le code à votre place et n'envoie rien.
+- Pas d'assistant intégré : [une extension](EXTENSIONS_IDE.md) lance Claude Code. Sans
+  elle, l'IDE n'envoie rien.
+- Les extensions de VS Code ne fonctionnent pas ici.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
 - Renommer agit dans un seul fichier.

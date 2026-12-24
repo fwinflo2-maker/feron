@@ -11,6 +11,7 @@ mod couleurs;
 mod dessin;
 #[cfg(test)]
 mod essais;
+mod extensions;
 mod fichiers;
 mod langage;
 mod seance;
@@ -22,6 +23,7 @@ use ecran::editeur::{Document, Encre, Place};
 use ecran::moteur::Action;
 use ecran::theme::THEMES;
 use ecran::{windows, Genre, Moteur, Sortie, Valeur};
+use extensions::{Extension, Promesse, Remplacement};
 use feron::monde::est_un_programme;
 use fichiers::{Entree, Trouve};
 use langage::Langage;
@@ -82,6 +84,7 @@ pub enum Cmd {
     Cote,
     Bas,
     Plan,
+    Extensions,
     Agrandir,
     Reduire,
     Theme,
@@ -90,7 +93,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 47] = [
+pub const COMMANDES: [(Cmd, &str, &str); 48] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -144,6 +147,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 47] = [
     ),
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
+    (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
     (Cmd::Reduire, "Réduire le texte", "ctrl+maj+r"),
     (Cmd::Theme, "Changer de thème", "ctrl+maj+t"),
@@ -158,6 +162,7 @@ pub enum Cote {
     Recherche,
     Plan,
     Debogueur,
+    Extensions,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -216,6 +221,12 @@ pub enum Msg {
     Renoncer,
     Proposition(usize),
     FermerAide,
+    // Extensions, par le nom de leur dossier.
+    InstallerExtension(String),
+    InstallerLogiciel(String),
+    RetirerExtension(String),
+    ChercherExtension,
+    Ordre(String, usize),
     // Dessin.
     Piece(Chemin),
     Palette(&'static str),
@@ -234,6 +245,8 @@ pub enum Saisie {
     Nom(PathBuf),
     Ligne,
     Symbole(String),
+    /// Ce que demande une commande d'extension.
+    Question(String, usize),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -253,6 +266,16 @@ pub enum Dialogue {
         ici: PathBuf,
         texte: String,
         erreur: String,
+        /// Pour installer une extension, et non pour changer de projet.
+        extension: bool,
+    },
+    /// Une action à confirmer, avec la commande exacte qu'elle lancera.
+    Promettre {
+        titre: String,
+        detail: String,
+        commande: String,
+        oui: String,
+        quoi: Promesse,
     },
     Supprimer(PathBuf),
     /// Fermer cet onglet perdrait ses changements.
@@ -403,6 +426,14 @@ pub struct Ide {
     pub commande: Option<(Commande, String)>,
     /// Dossier à ouvrir quand la commande en cours aura réussi.
     ensuite: Option<PathBuf>,
+    /// Dossier des extensions installées.
+    greffes: Option<PathBuf>,
+    pub extensions: Vec<Extension>,
+    /// Dossiers qui ne sont pas des extensions, et pourquoi.
+    pub refusees: Vec<String>,
+    /// Extensions dont le logiciel n'est pas installé.
+    pub absents: Vec<String>,
+    remplacement: Option<Remplacement>,
     langage: Langage,
     apres: Vec<Apres>,
     messages: Vec<Option<Msg>>,
@@ -412,6 +443,7 @@ pub struct Ide {
 
 impl Ide {
     pub fn nouveau(feron: PathBuf, dossier: PathBuf, memoire: Option<PathBuf>) -> Self {
+        let greffes = memoire.as_ref().map(|m| m.with_file_name("extensions"));
         let mut ide = Self {
             feron,
             memoire,
@@ -446,6 +478,11 @@ impl Ide {
             seance: None,
             commande: None,
             ensuite: None,
+            greffes,
+            extensions: Vec::new(),
+            refusees: Vec::new(),
+            absents: Vec::new(),
+            remplacement: None,
             langage: Langage::default(),
             apres: Vec::new(),
             messages: Vec::new(),
@@ -453,6 +490,7 @@ impl Ide {
             fini: false,
         };
         ide.changer_dossier(dossier);
+        ide.relire_les_extensions();
         ide
     }
 
@@ -917,7 +955,23 @@ impl Ide {
                 }
                 self.valider(m);
             }
-            Msg::Descendre(vers) => self.dialogue = Some(dialogue_de_dossier(vers)),
+            Msg::Descendre(vers) => {
+                let extension = matches!(
+                    self.dialogue,
+                    Some(Dialogue::Dossier {
+                        extension: true,
+                        ..
+                    })
+                );
+                self.dialogue = Some(dialogue_de_dossier(vers, extension));
+            }
+            Msg::ChercherExtension => {
+                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), true))
+            }
+            Msg::InstallerExtension(id) => self.installer_l_extension(&id),
+            Msg::InstallerLogiciel(id) => self.proposer_le_logiciel(&id),
+            Msg::RetirerExtension(id) => self.proposer_de_retirer(&id),
+            Msg::Ordre(id, n) => self.choisir_l_ordre(m, &id, n),
             Msg::Accepter => self.valider(m),
             Msg::Refuser => self.refuser(m),
             Msg::Proposition(i) => self.accepter(m, i),
@@ -942,6 +996,7 @@ impl Ide {
         match c {
             Cote::Recherche => self.apres.push(Apres::Champ("mot-projet")),
             Cote::Plan => self.demander_le_plan(),
+            Cote::Extensions => drop(self.relire_les_extensions()),
             Cote::Fichiers | Cote::Debogueur => {}
         }
     }
@@ -969,7 +1024,10 @@ impl Ide {
                     rang: 0,
                 })
             }
-            Cmd::OuvrirDossier => self.dialogue = Some(dialogue_de_dossier(self.dossier.clone())),
+            Cmd::OuvrirDossier => {
+                self.dialogue =
+                    { self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false)) }
+            }
             Cmd::Raccourcis => self.dialogue = Some(Dialogue::Raccourcis),
             Cmd::Enregistrer => drop(self.enregistrer(self.actif)),
             Cmd::EnregistrerTout => drop(self.enregistrer_tout()),
@@ -1068,6 +1126,7 @@ impl Ide {
                 }
             }
             Cmd::Plan => self.voir_cote(Cote::Plan),
+            Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Agrandir => self.taille = (self.taille + 1.0).min(28.0),
             Cmd::Reduire => self.taille = (self.taille - 1.0).max(10.0),
             Cmd::Theme => self.theme = (self.theme + 1) % THEMES.len(),
@@ -1229,7 +1288,9 @@ impl Ide {
                     None => *texte = ecrit,
                 }
             }
-            Some(Dialogue::Dossier { ici, texte, erreur }) => {
+            Some(Dialogue::Dossier {
+                ici, texte, erreur, ..
+            }) => {
                 let vise = PathBuf::from(&ecrit);
                 if vise.is_absolute() && vise.is_dir() {
                     *ici = vise;
@@ -1255,10 +1316,13 @@ impl Ide {
             mots.iter().all(|m| t.contains(m.as_str()))
         };
         let lignes: Vec<(String, String, usize)> = match fichiers {
+            // Celles des extensions suivent celles de l'IDE.
             None => COMMANDES
                 .iter()
+                .map(|(_, nom, raccourci)| (nom.to_string(), en_touches(raccourci)))
+                .chain(self.ordres().map(|(_, _, nom)| (nom, String::new())))
                 .enumerate()
-                .map(|(i, (_, nom, raccourci))| (nom.to_string(), en_touches(raccourci), i))
+                .map(|(i, (nom, raccourci))| (nom, raccourci, i))
                 .filter(|l| convient(&l.0))
                 .collect(),
             Some(f) => {
@@ -1283,6 +1347,14 @@ impl Ide {
         lignes.into_iter().take(200).collect()
     }
 
+    /// Les commandes des extensions : leur dossier, leur rang et leur nom.
+    fn ordres(&self) -> impl Iterator<Item = (&str, usize, String)> {
+        self.extensions.iter().flat_map(|e| {
+            let noms = e.ordres.iter().enumerate();
+            noms.map(|(n, o)| (e.id.as_str(), n, o.nom.clone()))
+        })
+    }
+
     fn valider(&mut self, m: &mut Moteur) {
         let choix = self.choix();
         match self.dialogue.take() {
@@ -1292,7 +1364,16 @@ impl Ide {
                 };
                 match fichiers {
                     Some(f) => drop(self.ouvrir(m, &f[*i])),
-                    None => self.faire(m, COMMANDES[*i].0),
+                    None => match COMMANDES.get(*i) {
+                        Some(c) => self.faire(m, c.0),
+                        None => {
+                            let ordre = self.ordres().nth(i - COMMANDES.len());
+                            if let Some((id, n, _)) = ordre {
+                                let id = id.to_string();
+                                self.choisir_l_ordre(m, &id, n);
+                            }
+                        }
+                    },
                 }
             }
             Some(Dialogue::Saisie { quoi, texte, .. }) => {
@@ -1304,9 +1385,25 @@ impl Ide {
                     });
                 }
             }
-            Some(Dialogue::Dossier { ici, texte, .. }) => {
+            Some(Dialogue::Promettre { quoi, .. }) => self.tenir(quoi),
+            Some(Dialogue::Dossier {
+                ici,
+                texte,
+                extension,
+                ..
+            }) => {
                 let vise = PathBuf::from(texte.trim());
                 match vise.is_absolute() && vise.is_dir() {
+                    true if extension => {
+                        if let Err(erreur) = self.proposer_le_dossier(&vise) {
+                            self.dialogue = Some(Dialogue::Dossier {
+                                ici,
+                                texte,
+                                erreur,
+                                extension,
+                            });
+                        }
+                    }
                     true => {
                         self.changer_dossier(vise);
                         self.cote = Some(Cote::Fichiers);
@@ -1314,7 +1411,12 @@ impl Ide {
                     }
                     false => {
                         let erreur = "Ce dossier n'existe pas".into();
-                        self.dialogue = Some(Dialogue::Dossier { ici, texte, erreur });
+                        self.dialogue = Some(Dialogue::Dossier {
+                            ici,
+                            texte,
+                            erreur,
+                            extension,
+                        });
                     }
                 }
             }
@@ -1424,6 +1526,7 @@ impl Ide {
                 }
             }
             Saisie::Symbole(_) => self.demander_le_renommage(texte),
+            Saisie::Question(id, n) => self.lancer_l_ordre(m, id, *n, texte)?,
         }
         Ok(())
     }
@@ -1784,6 +1887,9 @@ impl Ide {
             if !ecrit.is_empty() || code.is_some() {
                 change = true;
                 let titre = titre.clone();
+                if self.recevoir_le_remplacement(m, &ecrit, code) {
+                    return true;
+                }
                 self.noter(&ecrit);
                 if let Some(code) = code {
                     self.commande = None;
@@ -1817,6 +1923,10 @@ impl Ide {
             self.controle = Instant::now();
             change |= self.relire_le_dossier();
             change |= self.regarder_le_disque(m);
+            // Un logiciel vient peut-être d'être installé.
+            if self.cote == Some(Cote::Extensions) {
+                change |= self.relire_les_extensions();
+            }
         }
         change
     }
@@ -2035,11 +2145,12 @@ fn creer(chemin: &Path, faire: impl FnOnce(&Path) -> std::io::Result<()>) -> Res
     })
 }
 
-fn dialogue_de_dossier(ici: PathBuf) -> Dialogue {
+fn dialogue_de_dossier(ici: PathBuf, extension: bool) -> Dialogue {
     Dialogue::Dossier {
         texte: ici.display().to_string(),
         ici,
         erreur: String::new(),
+        extension,
     }
 }
 
