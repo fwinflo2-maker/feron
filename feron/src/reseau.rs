@@ -1364,6 +1364,44 @@ mod tests {
         }
     }
 
+    /// Fait passer une connexion ordinaire pour une connexion protégée.
+    struct Fausse;
+
+    impl Protection for Fausse {
+        fn proteger(&self, _hote: &str, flux: TcpStream) -> io::Result<Box<dyn Flux>> {
+            Ok(Box::new(flux))
+        }
+    }
+
+    #[test]
+    fn redirection_non_protegee() {
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let hote = port.local_addr().unwrap();
+        let serveur = std::thread::spawn(move || {
+            let (mut flux, _) = port.accept().unwrap();
+            let reponse = "HTTP/1.1 302 Found\r\nLocation: http://ex.org/\r\n\r\n";
+            let _ = flux.read(&mut [0; 1024]);
+            flux.write_all(reponse.as_bytes()).unwrap();
+        });
+        let demande = Demande {
+            methode: "GET",
+            adresse: &format!("https://{hote}/"),
+            entetes: Vec::new(),
+            corps: None,
+            delai: Duration::from_secs(20),
+            maximum: 1000,
+            redirections: 5,
+        };
+        let mut client = Client {
+            protection: Some(&Fausse),
+            gardees: &mut Vec::new(),
+        };
+        let refus = client.demander(demande, Vers::Memoire).err();
+        let attendu = format!("https://{hote}/ renvoie vers une adresse non protégée");
+        assert_eq!(refus, Some(Panne::Reseau(attendu)));
+        serveur.join().unwrap();
+    }
+
     fn corps(message: &str, longueur: Longueur, maximum: u64) -> io::Result<String> {
         let mut vers = Vec::new();
         lire_corps(&mut message.as_bytes(), longueur, maximum, &mut vers)?;

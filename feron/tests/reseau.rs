@@ -292,6 +292,28 @@ fn delai_total() {
     assert!(debut.elapsed() < Duration::from_secs(10));
 }
 
+/// Une réponse plus longue que le délai arrive entière si elle avance.
+#[test]
+fn reponse_lente_mais_reguliere() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let adresse = format!("http://{}", port.local_addr().unwrap());
+    thread::spawn(move || {
+        let (mut flux, _) = port.accept().unwrap();
+        message(&mut flux);
+        let _ = flux.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\n\r\n");
+        for _ in 0..6 {
+            thread::sleep(Duration::from_millis(500));
+            let _ = flux.write_all(b"a");
+        }
+    });
+    let debut = Instant::now();
+    let affiche = sortie(&format!(
+        "importer réseau\nafficher(réseau.obtenir(\"{adresse}\", délai=2).texte())\n"
+    ));
+    assert_eq!(affiche, "aaaaaa\n");
+    assert!(debut.elapsed() > Duration::from_secs(2));
+}
+
 #[test]
 fn valeurs_refusees() {
     for (appel, cause) in [

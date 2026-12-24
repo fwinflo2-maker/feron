@@ -652,6 +652,24 @@ afficher(f"{0.256:.1%}", f"{255:x} {255:X} {5:b} {8:o} {3:d} {1500.0:.1e} {'a':s
 >> import_circulaire
 § Ordre de recherche : le dossier du programme
 >> un_module_du_projet_passe_avant les_paquets
+§ Une tâche travaille sur des copies.
+>> une_tache_ne_modifie_que_sa_copie
+§ Le résultat ne dépend pas du nombre de cœurs.
+>> le_nombre_de_coeurs_ne_change_rien la_premiere_erreur_l_emporte_et_arrete_les_autres
+§ Une tâche reçoit et renvoie des nombres
+>> les_objets_reviennent_avec_leur_classe la_premiere_erreur_l_emporte_et_arrete_les_autres
+§ Les fichiers écrits par une tâche sont bien écrits
+>> les_fichiers_d_une_tache_restent
+§ Une machine absente, un délai dépassé
+>> delai_et_serveur_absent vérifier_et_corps_binaire
+§ `délai` borne chaque étape, pas l'échange entier
+>> delai_total reponse_lente_mais_reguliere
+§ Une réponse en mémoire a 16 millions d'octets au plus
+>> reponses_refusees telechargement
+§ Une redirection de `https` vers `http` est refusée
+>> redirection_non_protegee redirections
+§ Une demande `POST` n'est jamais envoyée deux fois
+>> connexion_gardee_puis_fermee_en_face
 § `motifs.chercher(motif, texte)` donne le premier passage ou `rien`
 >> les_motifs
 § | `.` `[a-z]` `[^a-z]` |

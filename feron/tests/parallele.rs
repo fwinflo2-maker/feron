@@ -139,6 +139,20 @@ afficher(longueur(appliquer(fonction(l): l, [profond])[0]))
 }
 
 #[test]
+fn les_fichiers_d_une_tache_restent() {
+    affiche(
+        "fichiers",
+        r#"importer fichiers
+fonction garder(n):
+    fichiers.écrire(f"{n}.txt", f"tâche {n}")
+appliquer(garder, intervalle(3))
+afficher([fichiers.lire(f"{n}.txt") pour n dans intervalle(3)])
+"#,
+        "[\"tâche 0\", \"tâche 1\", \"tâche 2\"]\n",
+    );
+}
+
+#[test]
 fn le_nombre_de_coeurs_ne_change_rien() {
     affiche(
         "hasard",
@@ -182,6 +196,11 @@ noter("b", fonction(): appliquer(longueur, [1], cœurs="deux"))
 noter("c", fonction(): appliquer(3, [1]))
 noter("d", fonction(): appliquer(longueur, 3))
 noter("e", fonction(): appliquer(fonction(n): (fonction(): n), [1]))
+fonction classe_neuve(n):
+    classe Neuve:
+        rien
+    retourner Neuve
+noter("g", fonction(): appliquer(classe_neuve, [1]))
 noter("f", fonction(): appliquer(fonction(n): appliquer(fonction(k): 1 / k, [n]), [1, 0]))
 "#,
         "vu 0\nvu 1\nnon Refus 7
@@ -190,6 +209,7 @@ b ErreurType parallèle.appliquer() attend un nombre de cœurs, pas un texte
 c ErreurType parallèle.appliquer() attend une fonction de Feron, pas un entier
 d ErreurType parallèle.appliquer() attend une collection, pas un entier
 e ErreurType une tâche ne peut pas renvoyer une fonction créée dans la tâche
+g ErreurType une tâche ne peut pas renvoyer la classe Neuve, créée dans la tâche
 f ErreurCalcul division par zéro
 ",
     );

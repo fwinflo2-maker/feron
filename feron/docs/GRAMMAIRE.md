@@ -278,7 +278,8 @@ nombre de calculs menés de front ; `nombre_de_cœurs()` dit combien l'ordinateu
 - Une tâche reçoit et renvoie des nombres, des textes, des collections et des objets. Elle ne peut pas
   renvoyer une fonction ou une classe créée pendant la tâche, ni employer une bibliothèque Python.
 - Les fichiers écrits par une tâche sont bien écrits : donnez-leur des noms différents.
-- Copier a un prix. Le gain vient quand chaque tâche calcule longtemps, pas quand il y en a beaucoup.
+
+Copier a un prix. Le gain vient quand chaque tâche calcule longtemps, pas quand il y en a beaucoup.
 
 Avec `--enregistrer`, `--rejouer` et dans le navigateur, les tâches passent l'une après l'autre.
 
