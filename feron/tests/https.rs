@@ -38,7 +38,14 @@ fn les_mauvais_certificats_sont_refuses() {
         ("untrusted-root.badssl.com", "autorité reconnue"),
         ("tls-v1-0.badssl.com:1010", "refuse la connexion protégée"),
     ] {
-        let recu = demander(&format!("https://{site}/"));
+        let adresse = format!("https://{site}/");
+        let mut recu = demander(&adresse);
+        // Un site muet ne dit rien du certificat : seule cette panne se redemande.
+        for _ in 0..2 {
+            if recu.contains("n'a pas répondu") {
+                recu = demander(&adresse);
+            }
+        }
         assert!(
             recu.starts_with("ErreurRéseau : ") && recu.contains(cause),
             "{site} : {recu}"

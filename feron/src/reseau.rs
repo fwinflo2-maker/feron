@@ -752,11 +752,16 @@ impl Client<'_> {
                     };
                     return Ok(BufReader::new(flux));
                 }
-                Err(refus) => cause = Some(refus),
+                // Le système a renoncé de lui-même, avant le délai demandé.
+                Err(refus) if lent(&refus) && refus.raw_os_error().is_some() => {
+                    let phrase = format!("{} n'a pas répondu", adresse.nu());
+                    cause = Some(Panne::Reseau(phrase));
+                }
+                Err(refus) => cause = Some(echec(adresse, delai, &refus)),
             }
         }
         match cause {
-            Some(cause) => Err(echec(adresse, delai, &cause)),
+            Some(panne) => Err(panne),
             None => reseau(format!("le serveur {hote} est introuvable")),
         }
     }
