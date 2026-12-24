@@ -76,8 +76,11 @@ export const AXES: Axe[] = [
     nom: "Concurrence et parallélisme",
     etat: "etude",
     present:
-      "Le moteur exécute une instruction à la fois, sur un seul cœur. Les fonctions asynchrones existent, mais c'est Python qui les orchestre.",
-    suite: [{ etat: "etude", texte: "Des tâches propres à Feron, puis une répartition sur plusieurs cœurs." }],
+      "Dans la version à télécharger, le moteur exécute une instruction à la fois, sur un seul cœur. Les fonctions asynchrones existent, mais c'est Python qui les orchestre.",
+    suite: [
+      { etat: "developpement", texte: "Répartir un calcul sur plusieurs cœurs. Écrit et testé, pas encore dans la version à télécharger." },
+      { etat: "etude", texte: "Des tâches propres à Feron qui dialoguent entre elles." },
+    ],
     lien: { href: "/docs/asynchrone", titre: "Les programmes asynchrones" },
   },
   {
@@ -100,7 +103,7 @@ export const AXES: Axe[] = [
       "Des modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, ensembles, textes, hasard, maths et d'autres. Aucun ne démarre Python.",
     suite: [
       { etat: "developpement", texte: "Huit bibliothèques expérimentales, dont un client et un service web. Ces deux-là emploient encore Python." },
-      { etat: "etude", texte: "Un module réseau qui ne démarre pas Python." },
+      { etat: "developpement", texte: "Un module réseau qui ne démarre pas Python. Écrit et testé, pas encore dans la version à télécharger." },
     ],
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
   },
@@ -124,7 +127,7 @@ export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
   { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier ou un dépôt Git ; aucun catalogue" },
-  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; le réseau natif manque" },
+  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; le réseau natif est écrit, pas encore publié" },
   { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
   { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
   { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },

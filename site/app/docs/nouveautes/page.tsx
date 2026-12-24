@@ -19,7 +19,7 @@ export default function Nouveautes() {
         <Link href="/docs/version-0-5">version 0.5 en détail</Link> montre chaque nouveauté avec un programme.
       </p>
 {VERSION_MAC !== VERSION && (
-        <p className="note">Pour Mac, la version à télécharger est encore la {VERSION_MAC} ; la {VERSION} suivra.</p>
+        <p className="note">Pour un Mac à puce Apple, la version à télécharger est encore la {VERSION_MAC} ; la {VERSION} suivra.</p>
       )}
       <h3>Langage</h3>
       <ul>

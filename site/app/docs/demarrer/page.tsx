@@ -47,7 +47,7 @@ export default function Demarrer() {
               {VERSION_MAC !== VERSION && (
                 <>
                   {" "}
-                  Pour l'instant, ces deux fichiers sont dans la{" "}
+                  Pour l'instant, le fichier des puces Apple est dans la{" "}
                   <a href={`${DEPOT}/releases/tag/v${VERSION_MAC}`}>version {VERSION_MAC}</a>.
                 </>
               )}

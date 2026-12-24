@@ -66,7 +66,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "La liste des derniers changements incompatibles, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
     ],
-    difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants. Les archives Mac manquent encore.",
+    difficultes: "Un seul mainteneur porte le projet. La signature des programmes Windows et macOS est bloquée : elle demande des certificats payants. L'archive de la 0.5.0 pour les puces Apple manque encore.",
     criteres: [
       { texte: "La grammaire fondamentale est stable et ses règles sont documentées", etat: "partie", constat: "La grammaire est publiée ; elle peut encore changer." },
       { texte: "Les changements incompatibles prévus sont terminés", etat: "manque", constat: "Leur liste n'est pas arrêtée." },
@@ -76,7 +76,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Des tests de non-régression comparent chaque version à la précédente", etat: "partie", constat: "Les programmes de la 0.3.0 et de la 0.4.0 sont relancés tels quels depuis la 0.5.0." },
       { texte: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage", etat: "partie", constat: "La politique est écrite et des programmes anciens la vérifient. La version 1 n'existe pas encore." },
       { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
-      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows et Linux sont prêts ; archives Mac et signatures manquent." },
+      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et Mac Intel sont prêts ; l'archive des puces Apple et les signatures manquent." },
       { texte: "Chacun peut vérifier une version publiée", etat: "rempli", constat: "Sommes de contrôle et liste des composants accompagnent chaque version depuis la 0.5.0." },
       { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public ; un seul ordinateur a été mesuré, sous Windows." },
       { texte: "Les limites connues sont écrites", etat: "rempli", constat: "Voir « Venir de Python » et « Échanges et limites »." },
@@ -86,9 +86,9 @@ export const GENERATIONS: Generation[] = [
     id: "autonomie",
     nom: "Autonomie",
     titre: "Moins de dépendances, plus de maîtrise.",
-    texte: "Fichiers, données et dates se passent déjà de Python. Le réseau est le prochain besoin essentiel à couvrir.",
+    texte: "Fichiers, données et dates se passent déjà de Python. Le réseau est écrit et testé ; il sera dans une prochaine version.",
     statut: "partiel",
-    raison: "Les modules fournis fonctionnent sans Python. Le réseau, les programmes asynchrones et les bases de données en ont encore besoin.",
+    raison: "Les modules fournis fonctionnent sans Python. Dans la version à télécharger, le réseau, les programmes asynchrones et les bases de données en ont encore besoin.",
     vision: "Feron doit répondre seul aux besoins courants. Les bibliothèques Python restent un choix, jamais une obligation.",
     disponible: [
       { texte: "Fichiers, JSON, CSV, dates, hasard et maths, sans Python", version: "0.4.0", lien: "/docs/bibliotheque" },
@@ -102,16 +102,17 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les arguments et les variables d'environnement, lus sans Python", version: "0.5.0" },
       { texte: "Un fichier de verrou, pour retrouver partout les mêmes paquets", version: "0.5.0" },
     ],
-    developpement: [],
+    developpement: [
+      { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS n'est essayé que sous Windows" },
+    ],
     avenir: [
-      { texte: "Un module réseau qui ne démarre pas Python" },
       { texte: "Les fuseaux horaires" },
       { texte: "La lecture et l'écriture de fichiers en octets" },
     ],
-    difficultes: "Une adresse en https demande du chiffrement, et le noyau de Feron n'a aucune dépendance. Il faudra s'appuyer sur le système ou admettre une exception : ce choix n'est pas fait.",
+    difficultes: "Une adresse en https demande du chiffrement, et le noyau de Feron n'a aucune dépendance. HTTPS vit donc dans un paquet séparé, qui emploie le chiffrement du système.",
     criteres: [
       { texte: "Fichiers, JSON, CSV, dates, hasard et maths marchent sans Python", etat: "rempli", constat: "Publié et testé dans la 0.4.0." },
-      { texte: "Un programme interroge un service web sans démarrer Python", etat: "manque", constat: "Le client web expérimental passe par Python." },
+      { texte: "Un programme interroge un service web sans démarrer Python", etat: "manque", constat: "Écrit et testé, pas encore publié. Le client de la 0.5.0 passe par Python." },
       { texte: "Textes, dates et fichiers couvrent les besoins courants", etat: "partie", constat: "L'heure, les chemins et les ensembles sont là depuis la 0.5.0. Il manque les fuseaux horaires." },
       { texte: "Un projet s'installe à l'identique sur deux ordinateurs", etat: "partie", constat: "Le verrou est publié depuis la 0.5.0 ; personne d'autre ne l'a encore essayé." },
       { texte: "Chaque recours à Python est annoncé", etat: "rempli", constat: "La liste est dans la page Technologie." },
@@ -123,7 +124,7 @@ export const GENERATIONS: Generation[] = [
     titre: "Un moteur qui repousse ses limites.",
     texte: "Feron sait déjà expliquer un résultat, suivre une formule et annuler une opération. Restent les types, la compilation et les tâches simultanées.",
     statut: "partiel",
-    raison: "Trois capacités sont publiées. Le contrôle des types est expérimental ; la compilation et le parallélisme n'ont pas commencé.",
+    raison: "Trois capacités sont publiées. Le contrôle des types est expérimental ; le calcul sur plusieurs cœurs est écrit, pas encore publié ; la compilation n'a pas commencé.",
     vision: "Rendre un programme plus facile à comprendre et plus sûr, par le langage lui-même et non par un outil ajouté.",
     disponible: [
       { texte: "`pourquoi` explique d'où vient une valeur", version: "0.4.0", lien: "/docs/pourquoi" },
@@ -134,18 +135,20 @@ export const GENERATIONS: Generation[] = [
       { texte: "L'enregistrement d'une exécution, pour la rejouer à l'identique", version: "0.5.0" },
       { texte: "Une exécution limitée en nombre de tours et en mémoire. Ce n'est pas une protection contre un programme malveillant", version: "0.5.0" },
     ],
-    developpement: [],
-    avenir: [
-      { texte: "Un code intermédiaire, plus compact que l'arbre parcouru aujourd'hui" },
-      { texte: "Des tâches propres à Feron, puis plusieurs cœurs. Aujourd'hui, Python orchestre les fonctions asynchrones" },
+    developpement: [
+      { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python" },
     ],
-    difficultes: "Le moteur parcourt un arbre et partage ses valeurs sur un seul fil. Un code intermédiaire oblige à reprendre l'évaluateur et `pourquoi` ; plusieurs cœurs obligent à revoir la mémoire.",
+    avenir: [
+      { texte: "Un code intermédiaire, plus compact que l'arbre parcouru aujourd'hui. Un prototype est mesuré ; il reste à décider de le garder" },
+      { texte: "Des tâches qui dialoguent entre elles. Aujourd'hui, Python orchestre les fonctions asynchrones" },
+    ],
+    difficultes: "Le moteur partage ses valeurs sur un seul fil : une tâche reçoit donc une copie, ce qui a un prix pour les grandes listes. Un code intermédiaire doit donner exactement les mêmes résultats que l'arbre, erreurs comprises.",
     criteres: [
       { texte: "`pourquoi`, `toujours` et `tout ou rien` sont publiés, testés, avec leurs limites écrites", etat: "rempli", constat: "Depuis la 0.4.0." },
       { texte: "Leur écriture fait partie de la syntaxe gelée pour la version 1", etat: "manque", constat: "Le gel n'a pas commencé." },
       { texte: "Un type écrit et faux est signalé avant l'exécution, éléments de liste compris", etat: "partie", constat: "Expérimental depuis la 0.5.0, pour les cas certains." },
-      { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Aucun prototype." },
-      { texte: "Deux calculs avancent sur deux cœurs sans abîmer leurs données", etat: "manque", constat: "Le moteur exécute une instruction à la fois." },
+      { texte: "Le code intermédiaire divise par deux le temps de trois programmes, ou il est abandonné", etat: "manque", constat: "Un prototype va 2,7 fois plus vite sur les boucles, 1,9 sur les nombres premiers et 1,6 sur les appels de fonction. Le seuil n'est pas atteint." },
+      { texte: "Deux calculs avancent sur deux cœurs sans abîmer leurs données", etat: "partie", constat: "Écrit et testé, pas encore publié." },
       { texte: "Chaque nouveauté sert dans trois programmes d'auteurs différents", etat: "manque", constat: "Aucun retour extérieur à ce jour." },
     ],
   },
@@ -246,7 +249,7 @@ export const COMPATIBILITE = {
 /** Trois exigences qui valent pour chaque génération, plutôt qu'une sixième. */
 export const EXIGENCES = [
   ["Fiabilité et sûreté", "Code « unsafe » interdit dans le noyau, tailles et profondeurs limitées, 90 000 programmes tirés au hasard", "Signer les paquets ; libérer un cercle qui passe par Python"],
-  ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Compléter les archives Mac, signer les programmes"],
+  ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Compléter l'archive des puces Apple, signer les programmes"],
   ["Qualité et reproductibilité", "Fabrication automatique, exemples du site exécutés, mesures publiées avec leurs données", "Mesurer ailleurs que sous Windows"],
 ];
 
