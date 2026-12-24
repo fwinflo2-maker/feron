@@ -45,11 +45,12 @@ fois à l'autre. Quatre thèmes : sombre au départ, papier, contraste et clair.
 
 ## Dessiner
 
-F4 passe du code au dessin. Un élément se glisse depuis la palette, puis se
-déplace dans la page ou dans la liste de sa structure.
+F4 passe du code au dessin, puis aux deux côte à côte. Un élément se glisse depuis
+la palette, puis se déplace dans la page ou dans la liste de sa structure.
 
 Le programme reste la seule source : le dessin est lu dans
-`fonction vue(valeurs, gestes):` et récrit à cette place. Le reste du fichier
+`fonction vue(valeurs, gestes):` et récrit à cette place. L'IDE récrit aussi les
+actions, la ligne qui importe `écran` et celle qui lance la vue. Le reste du fichier
 n'est pas touché. Chaque geste s'annule avec Ctrl+Z, comme une frappe.
 
 ### Dire ce que fait un bouton
@@ -66,10 +67,14 @@ fonction au_clic_envoyer():
 
 - Dans une phrase, `{Nom}` est remplacé par la valeur de l'élément « Nom ».
 - Un champ, une case ou un curseur agit aussi, quand sa valeur change.
-- Changer le nom d'un élément change les actions qui parlent de lui.
+- Changer le nom d'un élément change les actions qui parlent de lui et sa valeur de
+  départ, mais pas les lignes écrites à la main.
 - Ce que vous écrivez à la main dans une de ces fonctions est gardé, à sa place.
+- Retirer un élément retire aussi sa fonction, sauf si elle contient des lignes écrites à
+  la main ou sert à un autre élément.
 
-Deux éléments ne peuvent pas porter le même nom : le second devient « Nom 2 ».
+Deux éléments qui agissent ou se remplissent ne portent pas le même nom. Un élément
+ajouté devient « Nom 2 » ; un nom déjà pris est refusé.
 
 Une option que le dessin ne connaît pas est gardée telle quelle. S'il rencontre
 un élément qu'il ne comprend pas, une boucle par exemple, il refuse de dessiner
@@ -77,13 +82,13 @@ et montre la ligne, plutôt que de perdre du code.
 
 ## Comment c'est fait
 
-L'IDE ne comprend pas le langage. Il lance deux programmes et leur parle :
+L'IDE ne comprend pas le langage. Il lance la commande `feron` et lui parle :
 
 | Besoin | Programme | Protocole |
 | --- | --- | --- |
 | Erreurs, suites, définitions | `feron serveur` | LSP |
 | Exécution et débogage | `feron deboguer` | DAP |
-| Essais, vérification, projet neuf | la commande du même nom | sa sortie |
+| Essais, vérification, projet neuf | `feron tester`, `feron verifier`, `feron nouveau` | leur sortie |
 
 Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 

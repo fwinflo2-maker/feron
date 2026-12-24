@@ -1288,7 +1288,7 @@ impl Ide {
         let mut v = V::nouveau(Genre::Editeur, Vec::new())
             .cle(&o.cle)
             .nom(format!("Programme {}", o.nom()))
-            .sur(Msg::Editeur, CHANGEMENT | CURSEUR | MARGE);
+            .sur(Msg::Editeur(o.cle.clone()), CHANGEMENT | CURSEUR | MARGE);
         v.n.valeur = Valeur::Texte(o.texte.clone());
         v.n.editeur = Some(Rc::new(Editeur {
             colorer: o
@@ -1732,8 +1732,11 @@ impl Ide {
             Ok(d) => d,
             Err(refus) => return self.sans_dessin(o, refus),
         };
+        // Avec un autre panneau ouvert à côté du code, les dessins suffisent.
+        let serre = o.mode == Mode::Deux && (self.causerie_visible || self.bas.is_some());
         let palette = dessin::MODELES.iter().map(|m| {
-            let mut v = discret(m.genre, Msg::Palette(m.genre))
+            let mot = if serre { "" } else { m.genre };
+            let mut v = discret(mot, Msg::Palette(m.genre))
                 .icone(m.genre)
                 .cle(m.genre)
                 .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
@@ -1758,7 +1761,7 @@ impl Ide {
                 palette,
                 page,
                 separateur(),
-                reglages.s(|s| s.hauteur = Taille::Points((self.fenetre.1 * 0.4).max(170.0))),
+                reglages.s(|s| (s.grandir, s.hauteur) = (1.1, Taille::Points(0.0))),
             ])
             .grandir(),
             _ => V::nouveau(

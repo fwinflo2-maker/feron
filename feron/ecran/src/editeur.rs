@@ -1143,14 +1143,18 @@ impl Moteur {
         let e = &self.elements[i];
         let cle = Self::cle(e).to_string();
         // Sorti le temps de peindre : la toile et les polices restent libres.
-        let Some(d) = self.documents.remove(&cle) else {
+        let Some(mut d) = self.documents.remove(&cle) else {
             return;
         };
         let m = self.mesure(e, &d);
+        // Le texte a pu raccourcir depuis le dernier défilement.
+        d.haut = d.haut.min(Self::haut_max(&m, &d));
         let actif = self.focus == Some(e.id);
         let fautes = e.noeud.editeur.as_ref().map(|e| e.fautes.clone());
         let fautes = fautes.unwrap_or_default();
         let plus = e.noeud.editeur.clone().unwrap_or_default();
+        // Une ligne à moitié défilée ne sort pas du cadre, son numéro non plus.
+        self.toile.couper(visible.commun(&r));
         self.toile.rectangle(r, 0.0, t.surface.opacite(o));
         let haut = d.haut.round();
         let premiere = (haut / m.ligne) as usize;

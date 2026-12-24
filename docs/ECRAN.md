@@ -120,12 +120,13 @@ ajouter, au milieu la page, à droite sa structure et les réglages de l'éléme
 - **Au clavier** : Monter, Descendre, Ctrl+Z, Ctrl+S.
 
 Il écrit une fonction `vue(valeurs, gestes)`, du Feron ordinaire, et sait la relire. Il refuse
-un fichier qu'il ne comprend pas en entier et ne l'écrase jamais.
+un fichier qu'il ne comprend pas en entier, ou auquel du code a été ajouté, et ne l'écrase jamais.
 
 Pas encore : les formes calculées (listes, conditions), les couleurs, les composants du
 programme, le choix de plusieurs éléments.
 
-[Feron IDE](IDE.md) reprend ce concepteur en Rust, à côté du code, avec les couleurs.
+[Feron IDE](IDE.md) reprend ce concepteur en Rust, à côté du code, avec les couleurs et les actions
+des boutons. Ce concepteur-ci ne rouvre pas un fichier où l'IDE a écrit une action.
 
 ## Glisser-déposer
 

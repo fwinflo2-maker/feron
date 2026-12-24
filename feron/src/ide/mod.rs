@@ -145,7 +145,11 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
     (Cmd::Pause, "Mettre en pause", ""),
     (Cmd::Tester, "Lancer les essais du projet", "f7"),
     (Cmd::Verifier, "Vérifier tout le projet", "maj+f7"),
-    (Cmd::ModeSuivant, "Passer du code au dessin", "f4"),
+    (
+        Cmd::ModeSuivant,
+        "Passer du code au dessin, puis aux deux",
+        "f4",
+    ),
     (
         Cmd::Cote,
         "Montrer ou cacher le panneau de gauche",
@@ -194,7 +198,8 @@ pub enum Msg {
     SupprimerEntree,
     Onglet(usize),
     FermerOnglet(usize),
-    Editeur,
+    /// Ce qui arrive au texte d'un fichier, désigné par sa clé.
+    Editeur(String),
     VoirCote(Cote),
     VoirBas(Bas),
     CacherBas,
@@ -360,6 +365,20 @@ impl Onglet {
 fn meme(a: &Path, b: &Path) -> bool {
     a == b
         || cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+}
+
+/// Vrai si le clavier va au dessin, ou à rien : ailleurs, « Suppr » n'a pas à
+/// retirer l'élément choisi.
+fn dans_le_dessin(m: &Moteur) -> bool {
+    let Some(vise) = m.focus else { return true };
+    let mut ici = m.elements.iter().position(|e| e.id == vise);
+    while let Some(e) = ici.map(|i| &m.elements[i]) {
+        if e.noeud.cle.as_deref() == Some("dessin") {
+            return true;
+        }
+        ici = e.parent;
+    }
+    false
 }
 
 pub fn nom_de(chemin: &Path) -> String {
@@ -850,7 +869,7 @@ impl Ide {
             return;
         }
         if nom == "suppr" {
-            if self.onglet().is_some_and(|o| o.mode != Mode::Code) {
+            if self.onglet().is_some_and(|o| o.mode != Mode::Code) && dans_le_dessin(m) {
                 self.retirer_piece(m);
             }
             return;
@@ -873,12 +892,20 @@ impl Ide {
             _ => String::new(),
         };
         match (message, action) {
-            (Msg::Editeur, Action::Changement) => {
+            // Le message dit de quel fichier il vient : l'onglet montré a pu
+            // changer entre la frappe et maintenant.
+            (Msg::Editeur(cle), Action::Changement) => {
                 self.bulle = None;
-                self.texte_change(self.actif, ecrit);
-                self.apres_la_frappe(m);
+                let Some(i) = self.onglets.iter().position(|o| o.cle == cle) else {
+                    return;
+                };
+                let texte = m.documents.get(&cle).map_or(ecrit, |d| d.texte());
+                self.texte_change(i, texte);
+                if i == self.actif {
+                    self.apres_la_frappe(m);
+                }
             }
-            (Msg::Editeur, Action::Curseur) => {
+            (Msg::Editeur(_), Action::Curseur) => {
                 if let (Some(c), Some(o)) = (&self.completion, self.onglets.get(self.actif)) {
                     let ici = m.documents.get(&o.cle).map(|d| d.curseur);
                     if ici.is_none_or(|p| p.0 != c.debut.0 || p.1 < c.debut.1) {
@@ -887,8 +914,9 @@ impl Ide {
                 }
                 self.bulle = None;
             }
-            (Msg::Editeur, Action::Marge) => {
-                if let Valeur::Nombre(l) = valeur {
+            (Msg::Editeur(cle), Action::Marge) => {
+                let montre = self.onglet().is_some_and(|o| o.cle == cle);
+                if let (Valeur::Nombre(l), true) = (valeur, montre) {
                     self.changer_point(l as usize);
                 }
             }
@@ -1970,7 +1998,13 @@ impl Ide {
 
     fn arreter(&mut self) {
         if let Some((c, _)) = &mut self.commande {
-            c.arreter();
+            // Finie, mais un programme qu'elle a laissé retient sa sortie : on
+            // ne l'attend plus.
+            if !c.arreter() {
+                self.commande = None;
+                self.remplacement = None;
+                self.noter("\n[Arrêté]\n");
+            }
         }
         if let Some(s) = &mut self.seance {
             // Une seconde demande n'attend plus rien.

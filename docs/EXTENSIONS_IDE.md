@@ -13,8 +13,8 @@ livrées avec l'IDE et s'installent d'un clic :
 | Extension | Ce qu'elle ajoute |
 | --- | --- |
 | Claude Code | parler de votre projet avec l'assistant d'Anthropic, dans un panneau à droite du code |
-| Trier les lignes | range les lignes choisies dans l'ordre du dictionnaire |
-| Compter les mots | lignes, mots et lettres du texte choisi |
+| Trier les lignes | range les lignes choisies, ou tout le fichier, dans l'ordre du dictionnaire |
+| Compter les mots | lignes, mots et signes du texte choisi, ou de tout le fichier |
 
 L'icône de dossier, en haut du panneau, en installe une autre depuis l'ordinateur. Les
 commandes installées sont dans le panneau et dans la palette (Ctrl+Maj+P). Retirer une
@@ -38,15 +38,16 @@ est nommé, et un clic l'ouvre. Un programme proposé se copie, ou s'écrit à l
 | Choix | Ce que Claude Code peut faire |
 | --- | --- |
 | Lire, au départ | lire les fichiers du projet, sans les changer |
-| Modifier | lire et changer les fichiers du projet, sans demander à chaque fois |
+| Modifier | lire, changer, déplacer et effacer les fichiers du projet, sans demander à chaque fois |
 | Dans un terminal | tout ce que vous acceptez, dans sa propre fenêtre |
 
 Le nom du fichier ouvert et les lignes choisies partent avec la question ; décochez-les pour
 ne pas les indiquer. L'IDE enregistre les fichiers avant d'envoyer, et recharge ceux qui
 changent. Gardez votre travail dans Git pour pouvoir comparer et revenir en arrière.
 
-La conversation dure tant que l'IDE est ouvert sur ce dossier. Lancer autre chose que ces
-outils, une commande par exemple, demande votre accord : passez par le terminal.
+La conversation dure tant que l'IDE est ouvert sur ce dossier. Une commande non
+permise n'est pas lancée, et la conversation le dit : passez par le terminal. Ce que vous avez
+permis dans vos propres réglages de Claude Code l'est aussi ici.
 
 Vos questions et les fichiers lus sont envoyés à Anthropic. Sans cette extension, l'IDE
 n'envoie rien.
@@ -76,8 +77,12 @@ trier-les-lignes/
 }
 ```
 
-`nom` est obligatoire, avec `commandes`, `conversation` ou les deux. `programme` est un fichier `.fe` du dossier, ou le
-nom d'un logiciel installé ; jamais un chemin.
+`nom` est obligatoire, avec `commandes`, `conversation` ou les deux. Chaque commande a un `nom`
+et un `programme` : un fichier `.fe` du dossier, ou le nom d'un logiciel installé ; jamais un
+chemin.
+
+Une extension a au plus 300 fichiers et 20 Mo. Ce dont le nom commence par un point n'est pas
+copié.
 
 | Dans `arguments` | Devient |
 | --- | --- |
@@ -87,6 +92,8 @@ nom d'un logiciel installé ; jamais un chemin.
 | `{texte}` | chemin d'un fichier provisoire qui contient le texte choisi, ou tout le fichier |
 | `{question}` | ce que répond l'utilisateur ; `demande` est le texte montré dans le champ |
 
+Ces mots valent pour les `commandes`, pas pour `conversation`.
+
 | `résultat` | Où va ce que le programme écrit |
 | --- | --- |
 | `sortie` | dans la sortie de l'IDE ; c'est le choix par défaut |
@@ -95,8 +102,8 @@ nom d'un logiciel installé ; jamais un chemin.
 
 Le fichier provisoire est effacé à la fin de la commande, ou à la fermeture de l'IDE pour une
 commande en `terminal`. Dans ce dernier cas, un script `.cmd` ou `.bat` ne reçoit pas les signes
-`&`, `|`, `<`, `>`, `^`, `%`, `!` et `"`, que Windows pourrait prendre pour des ordres : la commande
-est refusée.
+`&`, `|`, `<`, `>`, `^`, `%`, `!` et `"`, que Windows pourrait prendre pour des ordres, ni un texte
+de plusieurs lignes : la commande est refusée.
 
 `conversation` décrit un assistant : `programme`, `arguments`, `reprise` (ajoutés à partir du
 deuxième message, avec `{session}`) et `modes`, chacun avec `nom`, `aide` et `arguments`. Le
@@ -112,6 +119,11 @@ mot par mot), `site` et `avertissement`. Le modèle est
 Installer copie des fichiers et ne lance rien. Mais une commande d'extension a les mêmes
 droits que vous : elle peut lire et changer vos fichiers. Rien ne l'isole. N'installez que
 celles dont vous connaissez l'auteur.
+
+Un projet reçu d'un autre peut contenir des réglages qui lancent des programmes. Dans la
+conversation, Claude Code n'est lancé qu'avec vos réglages à vous : ni les réglages du projet
+(`.claude/settings.json`) ni ses serveurs (`.mcp.json`) ne sont chargés. Ouvert dans un terminal, il
+suit ses propres règles.
 
 ## Limites
 

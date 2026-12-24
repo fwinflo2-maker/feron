@@ -57,6 +57,8 @@ pub struct Actions {
     pub actions: Vec<Action>,
     /// Gestes reliés à la main : nom de l'élément, expression.
     pub autres: Vec<(String, String)>,
+    /// Le reste du programme, sans la vue.
+    ailleurs: String,
 }
 
 /// Une action que l'on peut choisir, et l'élément qu'elle change.
@@ -337,6 +339,14 @@ fn est_defini(source: &str, nom: &str) -> bool {
     })
 }
 
+/// Vrai si une instruction commence à cette ligne, au bord du programme : un
+/// `sinon` ou une parenthèse fermante appartient à celle d'avant.
+fn commence(ligne: &str) -> bool {
+    let mot: String = ligne.chars().take_while(|c| c.is_alphabetic()).collect();
+    !ligne.starts_with([' ', '\t', '\n', '\r', ')', ']', '}'])
+        && !matches!(mot.as_str(), "sinon" | "sauf")
+}
+
 /// La partie des actions, en octets : du commentaire à la fin de `gestes`.
 fn zone(source: &str) -> Option<(usize, usize)> {
     let mut place = 0;
@@ -361,6 +371,7 @@ impl Actions {
             depart: DEPART.into(),
             actions: Vec::new(),
             autres: Vec::new(),
+            ailleurs: String::new(),
         };
         let Some((debut, fin)) = zone(source) else {
             let pris = ["valeurs", "gestes", "retenir"];
@@ -485,6 +496,15 @@ impl Actions {
         parties.join("\n\n\n")
     }
 
+    /// Garde ce que le programme contient hors des actions et de la vue.
+    pub fn hors_du_dessin(&mut self, source: &str, vue: (usize, usize)) {
+        let (debut, fin) = zone(source).unwrap_or((source.len(), source.len()));
+        let garde =
+            |(i, _): &(usize, char)| !(vue.0..vue.1).contains(i) && !(debut..fin).contains(i);
+        let reste = source.char_indices().filter(garde);
+        self.ailleurs = reste.map(|(_, c)| c).collect();
+    }
+
     /// Le programme avec ces actions. Sans action, il ne change pas.
     pub fn poser(&self, source: &str, racine: &Piece) -> String {
         if let Some((debut, fin)) = zone(source) {
@@ -502,7 +522,7 @@ impl Actions {
         let mut place = 0;
         let mut debut = 0;
         for ligne in source[..appel].split_inclusive('\n') {
-            if !ligne.starts_with([' ', '\n', '\r']) {
+            if commence(ligne) {
                 debut = place;
             }
             place += ligne.len();
@@ -547,7 +567,8 @@ impl Actions {
         self.actions.retain(|a| !a.effets.is_empty());
     }
 
-    fn nom_de_fonction(&self, nom: &str, recoit: bool) -> String {
+    /// Le nom que l'IDE donne à la fonction d'un élément, avant tout numéro.
+    fn base_de_fonction(nom: &str, recoit: bool) -> String {
         let mot: String = nom
             .to_lowercase()
             .chars()
@@ -555,11 +576,17 @@ impl Actions {
             .collect();
         let mot = mot.split_whitespace().collect::<Vec<_>>().join("_");
         let debut = if recoit { "au_changement" } else { "au_clic" };
-        let base = match mot.is_empty() {
+        match mot.is_empty() {
             true => debut.to_string(),
             false => format!("{debut}_{mot}"),
+        }
+    }
+
+    fn nom_de_fonction(&self, nom: &str, recoit: bool) -> String {
+        let base = Self::base_de_fonction(nom, recoit);
+        let pris = |n: &String| {
+            self.actions.iter().any(|a| a.fonction == *n) || est_defini(&self.ailleurs, n)
         };
-        let pris = |n: &String| self.actions.iter().any(|a| a.fonction == *n);
         let mut essai = base.clone();
         let mut k = 2;
         while pris(&essai) {
@@ -576,11 +603,20 @@ impl Actions {
                 let recoit = self.actions[i].recoit;
                 let ancienne = std::mem::take(&mut self.actions[i].fonction);
                 // Une fonction nommée à la main garde son nom.
-                let suivait = ancienne.starts_with(&self.nom_de_fonction(avant, recoit));
-                self.actions[i].fonction = match suivait {
+                let suite = ancienne.strip_prefix(&Self::base_de_fonction(avant, recoit));
+                let suivait = suite.is_some_and(|s| {
+                    let numero = s.strip_prefix('_');
+                    s.is_empty() || numero.is_some_and(|n| n.parse::<usize>().is_ok())
+                });
+                let nouvelle = match suivait {
                     true => self.nom_de_fonction(apres, recoit),
-                    false => ancienne,
+                    false => ancienne.clone(),
                 };
+                // Elle sert peut-être aussi à un autre élément.
+                for (_, e) in self.autres.iter_mut().filter(|(_, e)| *e == ancienne) {
+                    e.clone_from(&nouvelle);
+                }
+                self.actions[i].fonction = nouvelle;
                 self.actions[i].nom = apres.into();
             }
             for e in &mut self.actions[i].effets {
@@ -592,12 +628,21 @@ impl Actions {
         for (n, _) in self.autres.iter_mut().filter(|(n, _)| n == avant) {
             *n = apres.into();
         }
+        // Sa valeur de départ aussi.
+        let cle = |n: &str| format!("{}:", en_litteral(n));
+        self.depart = self.depart.replace(&cle(avant), &cle(apres));
     }
 
-    /// Des éléments ont été retirés du dessin : leurs actions aussi.
+    /// Des éléments ont été retirés du dessin : leurs actions aussi, sauf celles
+    /// qui contiennent du code écrit à la main ou servent à un autre élément.
     pub fn oublier(&mut self, partis: &[String]) {
-        self.actions.retain(|a| !partis.contains(&a.nom));
         self.autres.retain(|(n, _)| !partis.contains(n));
+        let autres = &self.autres;
+        self.actions.retain(|a| {
+            !partis.contains(&a.nom)
+                || a.effets.iter().any(|e| matches!(e, Effet::Libre(_)))
+                || autres.iter().any(|(_, e)| e.contains(&a.fonction))
+        });
         for a in &mut self.actions {
             a.effets.retain_mut(|e| {
                 if let Effet::Ecrire(vers, bouts) = e {
@@ -610,9 +655,14 @@ impl Actions {
         self.actions.retain(|a| !a.effets.is_empty());
     }
 
-    /// Vrai si une action écrit dans cet élément ou lit sa valeur.
+    /// Vrai si une action, ou du code écrit à la main, se sert de cet élément.
     pub fn emploie(&self, nom: &str) -> bool {
         let ecrit = en_litteral(nom);
+        if self.ailleurs.contains(&format!("[{ecrit}]"))
+            || self.depart.contains(&format!("{ecrit}:"))
+        {
+            return true;
+        }
         let mut effets = self.actions.iter().flat_map(|a| &a.effets);
         effets.any(|e| match e {
             Effet::Libre(t) => t.contains(&ecrit),
@@ -723,6 +773,12 @@ pub fn propositions(racine: &Piece, depuis: &Piece) -> Vec<Proposition> {
             _ => {}
         }
     }
+    // Une réponse se montre plutôt dans un texte ; un titre change rarement.
+    b.sort_by_key(|c| match c.icone {
+        "Texte" => 0,
+        "Titre" => 2,
+        _ => 1,
+    });
     b
 }
 
@@ -828,5 +884,54 @@ y = 2
         assert_eq!(Actions::lire(&seule).unwrap_err().ligne, Some(13));
         assert!(Actions::lire("valeurs = {}\n").is_err());
         assert!(Actions::lire("mes_valeurs = {}\n").is_ok());
+    }
+
+    const VUE: &str = "fonction vue(valeurs, gestes):\n    renvoyer Colonne(\n        Champ(\"Nom\", valeurs.obtenir(\"Nom\", \"\"), gestes.obtenir(\"Nom\")),\n        Bouton(\"Envoyer\", gestes.obtenir(\"Envoyer\")),\n        Texte(valeurs.obtenir(\"Message\", \"Prêt\")),\n    )\n";
+
+    fn dessine(actions: &str) -> (String, crate::ide::dessin::Dessin) {
+        let source = format!(
+            "depuis écran importer Bouton, Champ, Colonne, Texte, lancer\n\n\n{VUE}{actions}"
+        );
+        let d = crate::ide::dessin::Dessin::lire(&source).ok().unwrap();
+        (source, d)
+    }
+
+    #[test]
+    fn retirer_un_element_garde_le_code_ecrit_a_la_main() {
+        let zone = |corps: &str| {
+            format!("\n\n{ENTETE}\nvaleurs = {{}}\n\n\nfonction au_clic_envoyer():\n{corps}\n\n\ngestes = {{\n    \"Envoyer\": au_clic_envoyer,\n}}\n")
+        };
+        let (source, mut d) = dessine(&zone("    afficher(\"à la main\")"));
+        d.retirer(&[1]).unwrap();
+        assert!(d.poser(&source).contains("afficher(\"à la main\")"));
+        let (source, mut d) = dessine(&zone("    valeurs[\"Nom\"] = \"\""));
+        d.retirer(&[1]).unwrap();
+        assert!(!d.poser(&source).contains("au_clic_envoyer"));
+    }
+
+    #[test]
+    fn un_texte_change_par_du_code_a_la_main_reste_relie() {
+        let (source, mut d) =
+            dessine("\n\nfonction finir():\n    valeurs[\"Message\"] = \"Fini\"\n");
+        d.retirer(&[0]).unwrap();
+        assert!(d.poser(&source).contains("valeurs.obtenir(\"Message\""));
+        let (source, mut d) = dessine("");
+        d.retirer(&[0]).unwrap();
+        assert!(d.poser(&source).contains("Texte(\"Prêt\")"));
+    }
+
+    #[test]
+    fn les_actions_ne_coupent_pas_une_condition() {
+        assert!(commence("si pret:\n") && commence("enfin_pret = vrai\n"));
+        for suite in [
+            "sinon:\n",
+            "sinon si x:\n",
+            "sauf Erreur:\n",
+            ")\n",
+            "    x = 1\n",
+            "\n",
+        ] {
+            assert!(!commence(suite), "{suite}");
+        }
     }
 }

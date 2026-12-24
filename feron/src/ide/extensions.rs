@@ -460,6 +460,18 @@ pub(super) fn sans_danger_pour_un_script(
     }
 }
 
+/// `cmd` cherche d'abord un programme dans le dossier ouvert : un projet
+/// piégé y mettrait le sien. Cette variable le lui interdit.
+pub(super) const SANS_DOSSIER: (&str, &str) = ("NoDefaultCurrentDirectoryInExePath", "1");
+
+/// Un dossier qui n'est pas celui du projet.
+fn dossier_neutre() -> PathBuf {
+    let maison = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    maison
+        .filter(|d| d.is_dir())
+        .unwrap_or_else(std::env::temp_dir)
+}
+
 /// Lance l'installateur d'un logiciel, tel qu'il a été montré, dans une
 /// fenêtre qui reste ouverte pour lire ce qu'il a dit.
 fn ouvrir_l_installateur(mots: &[String], dossier: &Path) -> io::Result<()> {
@@ -470,6 +482,7 @@ fn ouvrir_l_installateur(mots: &[String], dossier: &Path) -> io::Result<()> {
 
 fn detacher(mut c: Command, dossier: &Path) -> io::Result<()> {
     c.current_dir(dossier)
+        .env(SANS_DOSSIER.0, SANS_DOSSIER.1)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -614,7 +627,7 @@ impl Ide {
             Promesse::Logiciel(id) => {
                 let l = self.extension(&id).and_then(|e| e.logiciel.clone());
                 match l.filter(|l| !l.installer.is_empty()) {
-                    Some(l) => ouvrir_l_installateur(&l.installer, &self.dossier)
+                    Some(l) => ouvrir_l_installateur(&l.installer, &dossier_neutre())
                         .map(|()| "Suivez l'installation dans la fenêtre ouverte".into())
                         .map_err(|e| format!("impossible d'ouvrir la fenêtre ({e})")),
                     None => return,
@@ -709,8 +722,12 @@ impl Ide {
             false => format!("{} : {question}", ordre.nom),
         };
         let mots: Vec<&str> = arguments.iter().map(String::as_str).collect();
-        let c = Commande::lancer(&programme, &mots, &self.dossier)
-            .map_err(|e| format!("impossible de lancer « {} » ({e})", ordre.programme))?;
+        // Un avertissement n'a pas à entrer dans le fichier : il reste à part.
+        let c = match remplace {
+            true => Commande::demander(&programme, &mots, &self.dossier, String::new()),
+            false => Commande::lancer(&programme, &mots, &self.dossier),
+        }
+        .map_err(|e| format!("impossible de lancer « {} » ({e})", ordre.programme))?;
         if remplace {
             self.remplacement = choisi.map(|c| Remplacement {
                 recu: String::new(),
@@ -759,10 +776,17 @@ impl Ide {
         let Some(r) = self.remplacement.take() else {
             return true;
         };
-        let nom = self.commande.take().map(|c| c.1).unwrap_or_default();
-        if code != 0 {
+        let (fautes, nom) = match self.commande.take() {
+            Some((c, nom)) => (c.fautes(), nom),
+            None => Default::default(),
+        };
+        if code != 0 || r.recu.is_empty() {
             self.preparer_la_sortie(&nom);
             self.noter(&r.recu);
+            self.noter(&fautes);
+            if code == 0 {
+                self.noter("Rien n'a été répondu : le texte n'est pas remplacé.");
+            }
             self.noter(&format!("\n[{nom} : terminé, code {code}]\n"));
             return true;
         }
@@ -778,6 +802,10 @@ impl Ide {
                     d.choisir(r.debut, r.fin);
                     d.ecrire(&neuf);
                 });
+                if !fautes.is_empty() {
+                    self.preparer_la_sortie(&nom);
+                    self.noter(&fautes);
+                }
                 self.dire(format!("{nom} : terminé"));
             }
             None => self.dire(format!(

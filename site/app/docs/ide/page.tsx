@@ -24,7 +24,7 @@ export default function Ide() {
         <figcaption>Le code à gauche, le dessin à droite. Chaque geste dans l'un change l'autre.</figcaption>
       </figure>
       <ol>
-        <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin.</li>
+        <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin, puis aux deux côte à côte.</li>
         <li>Glissez un élément de la palette vers la page : le code s'écrit à mesure.</li>
         <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
         <li>Ctrl+Z annule un geste, comme une frappe.</li>
@@ -40,9 +40,11 @@ export default function Ide() {
       <p>
         Dans une phrase, <code>{"{Nom}"}</code> est remplacé par ce que contient le champ. Un curseur, une case ou un champ peut agir
         aussi, quand sa valeur change. Ce que vous ajoutez à la main dans une de ces fonctions est gardé.
+        Retirer un élément retire aussi sa fonction, sauf si elle contient des lignes écrites à la main ou sert à un autre élément.
       </p>
       <p>
-        Le code reste la seule source : le dessin ne touche qu'à la fonction <code>vue</code> et à ces actions. Voyez aussi{" "}
+        Le code reste la seule source : le dessin récrit la fonction <code>vue</code>, ces actions, la ligne qui importe{" "}
+        <code>écran</code> et celle qui lance la vue. Il ne touche pas au reste. Voyez aussi{" "}
         <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
       </p>
 
@@ -78,7 +80,8 @@ feron ide essai.fe`}</Code>
           changés ; un programme proposé se copie ou s'écrit dans votre fichier.
         </li>
         <li>
-          Au départ, il ne fait que lire. Choisissez <strong>Modifier</strong> pour qu'il change vos fichiers.
+          Au départ, il ne fait que lire. Choisissez <strong>Modifier</strong> pour qu'il puisse changer, déplacer ou effacer
+          vos fichiers sans demander à chaque fois.
         </li>
       </ol>
       <p className="note">
@@ -95,7 +98,7 @@ feron ide essai.fe`}</Code>
         titres={["Touches", "Effet"]}
         lignes={[
           ["F5", "Exécuter le programme"],
-          ["F4", "Passer du code au dessin"],
+          ["F4", "Passer du code au dessin, puis aux deux"],
           ["F9, F10, F11", "Point d'arrêt, avancer d'une ligne, entrer dans une fonction"],
           ["F12", "Aller à la définition d'un nom"],
           ["Ctrl+Maj+P", "Montrer toutes les commandes"],

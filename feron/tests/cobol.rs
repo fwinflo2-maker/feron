@@ -123,6 +123,7 @@ fn descriptions_refusees() {
         ("66 A RENAMES B.", "niveau 66"),
         ("A PIC X.", "un niveau est attendu"),
         ("05 A PIC X", "il manque un point"),
+        ("000100D    05 A PIC X.", "colonne 7"),
         ("05 A PIC X VALUE 'abc.", "guillemet"),
         ("", "vide"),
     ];
@@ -172,6 +173,7 @@ essai(fonction(): simple.écrire({"NOM": "日本", "PRIX": 1}))
 essai(fonction(): simple.écrire({"NOM": 3, "PRIX": 1}))
 essai(fonction(): simple.écrire({"NOM": "Zoé"}))
 essai(fonction(): simple.écrire({"NOM": "Zoé", "PRIX": 1, "TVA": 2}))
+essai(fonction(): simple.traiter("coupe.dat", rien, taille=0))
 afficher(simple.écrire({"NOM": "Zoé", "PRIX": exact("12.5")}))
 "#,
     );
@@ -188,6 +190,7 @@ afficher(simple.écrire({"NOM": "Zoé", "PRIX": exact("12.5")}))
         "« NOM » : un texte est attendu, pas entier",
         "il manque la rubrique « PRIX »",
         "n'a pas de rubrique « TVA »",
+        "`taille` vaut au moins 1, reçu : 0",
         "[233, 150, 192, 64, 240, 241, 242, 245, 240]",
     ];
     let lignes: Vec<&str> = affiche.lines().collect();

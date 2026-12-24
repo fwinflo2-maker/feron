@@ -119,8 +119,11 @@ fonction phrases(description):
                 continuer
             si signe == "-":
                 échouer(ErreurValeur(f"une ligne qui continue la précédente n'est pas lue : « {ligne.nettoyer()} »"))
-            si signe == " " ou est_nombre(numéro):
+            si signe dans ("", " "):
                 ligne = ligne[7:72]
+            sinon si est_nombre(numéro):
+                # Un « D » marque une ligne de débogage, que COBOL saute d'ordinaire.
+                échouer(ErreurValeur(f"le signe « {signe} » en colonne 7 n'est pas lu : « {ligne.nettoyer()} »"))
         si non ligne.nettoyer().commence_par("*"):
             écrit += ligne.séparer("*>")[0] + " \n"
     trouvées, mots, mot, ouvert = [], [], "", ""
@@ -332,6 +335,8 @@ classe Enregistrement:
 
         `action(enregistrements, premier)` reçoit aussi le numéro du premier.
         """
+        si taille < 1:
+            échouer(ErreurValeur(f"`taille` vaut au moins 1, reçu : {taille}"))
         lus = 0
         tant que vrai:
             octets = fichiers.lire_octets(chemin, lus * soi.largeur, taille * soi.largeur)

@@ -4,7 +4,7 @@
 use crate::arbre::Noeud;
 use crate::disposition::corps;
 use crate::moteur::{Element, Etat, Moteur};
-use crate::police::Polices;
+use crate::police::{se_coupe, Polices};
 use crate::toile::Rect;
 
 /// Au-delà, le texte défile dans le champ.
@@ -33,7 +33,8 @@ fn couper(p: &Polices, lettres: &[char], taille: f32, place: f32) -> Lignes {
             prise = reste.map(|c| p.avance(*c, taille, false)).sum();
         }
         prise += a;
-        if *c == ' ' {
+        let avant = i.checked_sub(1).map(|i| lettres[i]);
+        if *c == ' ' && se_coupe(avant, lettres.get(i + 1).copied()) {
             coupure = Some(i + 1);
         }
     }

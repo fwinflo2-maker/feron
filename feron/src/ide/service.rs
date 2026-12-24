@@ -2,6 +2,7 @@
 //! les commandes de Feron. Chacun écrit depuis son propre fil ; l'IDE relève
 //! ce qui est arrivé sans jamais attendre.
 
+use super::extensions::SANS_DOSSIER;
 use feron::dialogue::{comprendre, ecrire_message, lire_message, J};
 use feron::valeurs::Valeur;
 use std::io::{self, BufReader, Read, Write};
@@ -18,6 +19,12 @@ fn preparer(feron: &Path, dossier: &Path) -> Command {
         .env("FERON_SORTIE_DIRECTE", "1")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped());
+    let script = feron
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("cmd") || e.eq_ignore_ascii_case("bat"));
+    if script {
+        c.env(SANS_DOSSIER.0, SANS_DOSSIER.1);
+    }
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -192,9 +199,11 @@ impl Commande {
 
     /// Arrête le programme et ceux qu'il a lancés : un logiciel d'extension
     /// est parfois un script, dont l'arrêt seul laisserait finir le travail.
-    pub fn arreter(&mut self) {
+    /// Faux s'il était déjà fini.
+    pub fn arreter(&mut self) -> bool {
+        let vivant = matches!(self.enfant.try_wait(), Ok(None));
         #[cfg(windows)]
-        if matches!(self.enfant.try_wait(), Ok(None)) {
+        if vivant {
             use std::os::windows::process::CommandExt;
             let _ = Command::new("taskkill")
                 .args(["/T", "/F", "/PID", &self.enfant.id().to_string()])
@@ -205,6 +214,7 @@ impl Commande {
                 .status();
         }
         let _ = self.enfant.kill();
+        vivant
     }
 }
 

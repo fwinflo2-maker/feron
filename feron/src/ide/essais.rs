@@ -411,7 +411,7 @@ fn une_erreur_dans_la_sortie_mene_a_sa_ligne() {
 
 #[test]
 fn arreter_un_programme_sans_fin() {
-    let mut b = Banc::nouveau(&[("a.fe", "afficher(\"début\")\ntant que vrai:\n    passer\n")]);
+    let mut b = Banc::nouveau(&[("a.fe", "afficher(\"début\")\ntant que vrai:\n    x = 1\n")]);
     b.ouvrir("a.fe");
     b.faire(Cmd::Executer);
     b.attendre("le début", |b| b.ide.sortie.contains("début"));
@@ -812,6 +812,47 @@ fn images() {
     b.appuyer("Bouton Enregistrer");
     b.appuyer("Montrer « Nom » dans « Nouveau client »");
     garder(&mut b, "7-agir");
+    b.ide.causerie_visible = true;
+    b.ide.bas = Some(Bas::Sortie);
+    b.m.recevoir(Entree::Redimension(1280, 681, 1.0));
+    b.donner(Entree::Souris(1.0, 1.0));
+    garder(&mut b, "7-tout");
+}
+
+/// Le dessin, la sortie et la conversation ouverts dans une petite fenêtre.
+#[test]
+fn rien_ne_deborde_dans_une_petite_fenetre() {
+    let mut b = Banc::avec_un_assistant();
+    b.ouvrir("a.fe");
+    b.faire(Cmd::ModeSuivant);
+    b.appuyer("Ajouter une interface");
+    b.ide.cliquer(&mut b.m, Msg::Palette("Bouton"));
+    b.ide.changer_mode(Mode::Deux);
+    b.ide.bas = Some(Bas::Sortie);
+    b.faire(Cmd::Conversation);
+    assert!(b.ide.causerie_visible);
+    for haut in [681, 560] {
+        b.m.recevoir(Entree::Redimension(1100, haut, 1.0));
+        b.donner(Entree::Souris(1.0, 1.0));
+        let zones = b.trouver(|e| e.noeud.cle.as_deref() == Some("zones"));
+        let fin = |r: ecran::toile::Rect| r.y + r.h;
+        let limite = fin(b.m.elements[zones].rect);
+        let mut reste = vec![zones];
+        while let Some(i) = reste.pop() {
+            let e = &b.m.elements[i];
+            let vu = e.rect.commun(&e.coupe);
+            assert!(
+                vu.vide() || fin(vu) <= limite + 0.5,
+                "« {} {} » descend à {}, au lieu de {limite}",
+                e.noeud.nom,
+                e.noeud.texte,
+                fin(vu)
+            );
+            reste.extend(&e.enfants);
+        }
+        let liste = b.trouver(|e| e.noeud.texte == "Quand on clique");
+        assert!(!b.m.elements[liste].coupe.vide());
+    }
 }
 
 // -------------------------------------------------------------- Extensions
@@ -1275,6 +1316,17 @@ impl Banc {
             !b.ide.causerie.as_ref().unwrap().attend()
         });
     }
+}
+
+/// Sans fenêtre, Claude Code ne demande pas si le dossier est de confiance : les
+/// réglages d'un projet téléchargé lanceraient des programmes.
+#[test]
+fn claude_code_ignore_les_reglages_du_projet() {
+    let catalogue = extensions::catalogue();
+    let e = catalogue.iter().find(|e| e.nom == "Claude Code").unwrap();
+    let mots = &e.conversation.as_ref().unwrap().arguments;
+    assert!(mots.windows(2).any(|m| m == ["--setting-sources", "user"]));
+    assert!(mots.iter().any(|m| m == "--strict-mcp-config"));
 }
 
 #[test]

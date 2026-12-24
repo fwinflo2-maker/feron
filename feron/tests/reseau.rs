@@ -413,6 +413,22 @@ fn telechargement() {
     assert!(recu.contains("impossible d'écrire"), "{recu}");
 }
 
+/// Un refus ou une redirection reste en mémoire : sa taille est bornée, même
+/// quand le fichier attendu peut être énorme.
+#[test]
+fn telechargement_refuse_trop_gros() {
+    let chemin = dossier("refus-enorme").join("x.bin");
+    let ecrit = chemin.to_str().unwrap().replace('\\', "/");
+    for debut in ["404 Not Found", "302 Found\r\nLocation: /b"] {
+        let (adresse, _recus) = un(&format!(
+            "HTTP/1.1 {debut}\r\nContent-Length: 1000000000\r\n\r\n"
+        ));
+        let recu = erreur(&format!("réseau.télécharger(\"{adresse}\", \"{ecrit}\")"));
+        assert!(recu.contains("elle dépasse 16777216 octets"), "{recu}");
+    }
+    assert!(!chemin.exists());
+}
+
 const SERVICE: &str = r#"importer réseau, fichiers
 
 fonction répondre(demande):
@@ -533,6 +549,29 @@ fn servir() {
         erreurs.contains("GET /panne : Erreur, secret du serveur"),
         "{erreurs}"
     );
+}
+
+/// Un client qui n'arrête pas d'envoyer ne prive pas les autres du service.
+#[test]
+fn client_sans_fin() {
+    let (adresse, fini) = service(2);
+    let mut bavard = TcpStream::connect(&adresse).unwrap();
+    bavard
+        .write_all(b"GET /a HTTP/1.1\r\nHost: x\r\n\r\n")
+        .unwrap();
+    thread::spawn(move || {
+        for _ in 0..400 {
+            if bavard.write_all(b"a").is_err() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let debut = Instant::now();
+    let recu = echanger(&adresse, "GET /b HTTP/1.1\r\nHost: x\r\n\r\n");
+    assert!(recu.contains("GET /b"), "{recu}");
+    assert!(debut.elapsed() < Duration::from_secs(10));
+    assert!(fini.finir().status.success());
 }
 
 #[test]

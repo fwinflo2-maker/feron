@@ -157,6 +157,7 @@ une conversion de texte détruit les nombres COMP-3.
 - [`exact.rs`](../feron/src/exact.rs) : l'arithmétique, sans dépendance, avec ses tests.
 - `Valeur::Exact` : une valeur du moteur. Le nom `exact` reste libre : un programme peut le redéfinir.
 - [`cobol.rs`](../feron/src/cobol.rs) : une zone lue ou écrite, sans dépendance ;
+  [`fournis.rs`](../feron/src/fournis.rs) : un lot d'enregistrements lu ;
   [`cobol.fe`](../feron/src/fournis/cobol.fe) : la description et les fichiers.
 - [`métier.fe`](../feron/src/fournis/métier.fe) : le reste est écrit en Feron, donc lisible et modifiable.
 - Écartés : une dépendance de grands nombres (128 bits suffisent aux montants) ; écrire

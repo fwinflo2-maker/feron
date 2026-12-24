@@ -443,10 +443,14 @@ impl Dessin {
         if !reste.is_empty() && !reste.starts_with('#') {
             return Err(l.refus("la vue contient un calcul après ses éléments"));
         }
+        let mut actions = Actions::lire(source);
+        if let Ok(a) = &mut actions {
+            a.hors_du_dessin(source, (debut, fin));
+        }
         Ok(Self {
             racine,
             zone: (debut, fin),
-            actions: Actions::lire(source),
+            actions,
         })
     }
 

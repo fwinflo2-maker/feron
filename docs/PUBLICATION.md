@@ -51,11 +51,12 @@ Ce qui est expérimental peut changer sans ce délai.
 
 ## Avant une version
 
-Dans `feron/` :
+Dans `feron/`, sous Windows : Feron UI et Feron IDE ne s'essaient que là.
 
     cargo fmt --all --check
-    cargo clippy --workspace --all-targets -- -D warnings
-    cargo test --workspace --exclude feron-python
+    cargo clippy --workspace --all-targets --features bureau,https -- -D warnings
+    cargo build --features bureau,https
+    cargo test --workspace --exclude feron-python --features bureau,https
     FERON_ESSAIS=200000 cargo test --release --test robustesse
     python outils/assembler.py --avec-python
     python outils/essayer.py
@@ -64,7 +65,9 @@ Dans `feron/` :
     node outils/comparer_wasm.mjs target/wasm32-unknown-unknown/release/feron_wasm.wasm target/feron/feron
 
 Puis `npm run exemples` et `npm run build` dans `site/`, `node --test essais.mjs`
-dans `editeurs/vscode/`, et `feron tester` dans `applications/depenses/`.
+dans `editeurs/vscode/`, et `feron verifier` puis `feron tester` dans ces dossiers
+d'`applications/` : `depenses`, `gestion`, `galerie`, `concepteur`, `bibliotheque`,
+`comptabilite`, `entreprise` et `paiement`.
 
 ## Publier
 

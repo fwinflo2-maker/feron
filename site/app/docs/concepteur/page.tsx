@@ -102,8 +102,8 @@ lancer(fonction(): accueil.vue(client, gestes), "Clients", 480, 360)`}</Code>
         <li>Pas encore de listes, de conditions, de couleurs, ni de composants écrits par vous.</li>
         <li>On ne choisit qu'un élément à la fois.</li>
         <li>
-          Il ne rouvre que les vues simples, comme celles qu'il écrit. Un fichier qu'il ne comprend pas en entier est refusé, et
-          jamais écrasé.
+          Il ne rouvre que les vues simples, comme celles qu'il écrit. Un fichier qu'il ne comprend pas en entier, ou auquel
+          vous avez ajouté du code, est refusé, et jamais écrasé.
         </li>
         <li>Les fenêtres ne s'ouvrent que sous Windows.</li>
       </ul>

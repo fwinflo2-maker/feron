@@ -12,7 +12,8 @@
   },
   "conversation": {
     "programme": "claude",
-    "arguments": ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"],
+    "arguments": ["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+      "--setting-sources", "user", "--strict-mcp-config"],
     "reprise": ["--resume", "{session}"],
     "modes": [
       {

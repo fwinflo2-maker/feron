@@ -9,7 +9,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Evaluateur, Resultat};
 use crate::internes::{attendu, erreur_de_valeur, Interne};
 use crate::parallele::Tache;
-use crate::valeurs::{Dico, Valeur};
+use crate::valeurs::{Dico, Valeur, TEXTE_MAX};
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, TcpListener, TcpStream, ToSocketAddrs};
@@ -21,6 +21,8 @@ const ENTETES_MAX: usize = 200;
 /// Une connexion inemployée plus longtemps a sans doute été fermée en face.
 const REPOS_MAX: Duration = Duration::from_secs(10);
 const CONNEXIONS_MAX: usize = 8;
+/// Temps donné à un client pour finir d'envoyer ce que personne ne lira.
+const VIDAGE_MAX: Duration = Duration::from_secs(1);
 /// Ces entêtes ne suivent pas une redirection vers un autre serveur.
 const PRIVES: [&str; 3] = ["authorization", "cookie", "proxy-authorization"];
 /// Ceux-là décrivent le message lui-même : les laisser au programme
@@ -809,7 +811,12 @@ impl Client<'_> {
                     lire_corps(&mut liaison, taille, maximum, &mut fichier)?;
                     fichier.flush()?;
                 }
-                _ => lire_corps(&mut liaison, taille, maximum, &mut octets)?,
+                // Même pour un téléchargement : un refus ou une redirection ne
+                // va pas dans le fichier.
+                _ => {
+                    let maximum = maximum.min(TEXTE_MAX as u64);
+                    lire_corps(&mut liaison, taille, maximum, &mut octets)?;
+                }
             }
             let reponse = Reponse {
                 adresse: adresse.ecrite(),
@@ -885,7 +892,8 @@ fn echec(adresse: &Adresse, delai: Duration, cause: &io::Error) -> Panne {
 /// Port ouvert par un programme, et la demande à laquelle il répond.
 pub(crate) struct Ecoute {
     port: TcpListener,
-    client: Option<(BufReader<TcpStream>, bool)>,
+    /// Sa connexion, si elle ne veut que les entêtes, et le délai d'envoi.
+    client: Option<(BufReader<TcpStream>, bool, Duration)>,
 }
 
 pub(crate) struct Recue {
@@ -950,11 +958,11 @@ impl Ecoute {
         match lire_demande(&mut liaison, delai, maximum) {
             Ok(mut recue) => {
                 recue.origine = origine.ip().to_string();
-                self.client = Some((liaison, recue.methode == "HEAD"));
+                self.client = Some((liaison, recue.methode == "HEAD", delai));
                 Ok(Some(recue))
             }
             Err(Refusee(code)) => {
-                self.client = Some((liaison, false));
+                self.client = Some((liaison, false, delai));
                 let corps = format!("{}\n", raison(code));
                 let genre = vec![(
                     "content-type".to_string(),
@@ -970,7 +978,7 @@ impl Ecoute {
     /// Répond à la demande en cours, puis ferme sa connexion.
     pub fn repondre(&mut self, code: u16, entetes: Entetes, corps: &str) -> Issue<()> {
         let entetes = verifier(entetes)?;
-        let Some((mut liaison, sans_corps)) = self.client.take() else {
+        let Some((mut liaison, sans_corps, delai)) = self.client.take() else {
             return valeur("aucune demande n'attend de réponse");
         };
         let mut message = format!("HTTP/1.1 {code} {}\r\n", raison(code));
@@ -986,12 +994,16 @@ impl Ecoute {
             message += corps;
         }
         let flux = liaison.get_mut();
+        // La lecture a pu ne laisser qu'un instant pour écrire.
+        let _ = flux.patienter(delai);
         // Le client a pu partir : ce n'est pas une erreur du programme.
         if flux.write_all(message.as_bytes()).is_ok() {
             let _ = flux.shutdown(Shutdown::Write);
             // Fermer avec des octets non lus effacerait la réponse en route.
             let _ = flux.set_read_timeout(Some(Duration::from_millis(200)));
-            let _ = io::copy(&mut liaison.take(256 * 1024), &mut io::sink());
+            let fin = Instant::now() + VIDAGE_MAX;
+            let mut perdus = [0; 4096];
+            while Instant::now() < fin && matches!(liaison.read(&mut perdus), Ok(n) if n > 0) {}
         }
         Ok(())
     }
@@ -1002,6 +1014,7 @@ fn lire_demande(
     delai: Duration,
     maximum: u64,
 ) -> Result<Recue, Refusee> {
+    let maximum = maximum.min(TEXTE_MAX as u64);
     let mut presse = Presse(liaison, Instant::now() + delai);
     let mut reste = ENTETE_MAX;
     let debut = ligne(&mut presse, &mut reste)?;

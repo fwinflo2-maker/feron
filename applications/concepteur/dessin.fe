@@ -145,10 +145,11 @@ fonction écrire(racine):
 # qu'il ne contient que des éléments connus et des valeurs simples.
 classe Lecteur:
     attribut privé source
-    attribut privé place = 0
+    attribut privé place
 
-    constructeur(soi, source):
+    constructeur(soi, source, place):
         soi.source = source
+        soi.place = place
 
     fonction privée refuser(soi, attendu):
         ligne = soi.source[:soi.place].compter("\n") + 1
@@ -235,6 +236,8 @@ classe Lecteur:
         départ = soi.place
         mot = soi.mot()
         si mot dans ("gestes", "valeurs"):
+            si MODÈLES[lu["genre"]]["lien"] est rien:
+                soi.refuser(f"une action change ce que montre {lu['genre']}")
             soi.lien()
         sinon si mot et soi.passer("="):
             si mot == "au_changement":
@@ -255,12 +258,33 @@ classe Lecteur:
             lu["options"][premier] = soi.valeur()
 
 
+# Le texte sans les espaces, les lignes ni les virgules : ce qui change quand on
+# met en page.
+fonction serré(écrit):
+    pour chaque signe dans " \n\r\t,":
+        écrit = écrit.remplacer(signe, "")
+    renvoyer écrit
+
+
+# Enregistrer récrit tout le fichier : ce que `écrire` ne redonne pas serait perdu.
+fonction vérifier_que_rien_ne_se_perd(source, racine):
+    reste = serré(écrire(racine))
+    pour chaque rang, ligne dans énumérer(source.séparer("\n")):
+        lue = serré(ligne)
+        si reste[:longueur(lue)] != lue:
+            échouer(ErreurValeur(f"ligne {rang + 1} : « {ligne.nettoyer()} » n'est pas du concepteur, qui l'effacerait en enregistrant ; ce fichier ne sera pas modifié"))
+        reste = reste[longueur(lue):]
+    si reste:
+        échouer(ErreurValeur("la fin écrite par le concepteur manque ; ce fichier ne sera pas modifié"))
+
+
 fonction lire(source):
     début = source.position("renvoyer ") si "renvoyer " dans source sinon -1
     si non (MARQUE dans source) ou début < 0:
         échouer(ErreurValeur("ce fichier n'a pas été dessiné avec le concepteur : il ne sera ni lu ni modifié"))
-    lecteur = Lecteur(source[début + longueur("renvoyer "):])
+    lecteur = Lecteur(source, début + longueur("renvoyer "))
     racine = lecteur.nœud()
     si non est_cadre(racine):
         échouer(ErreurValeur("la vue doit commencer par un cadre, comme Colonne"))
+    vérifier_que_rien_ne_se_perd(source, racine)
     renvoyer racine

@@ -40,6 +40,16 @@ struct Zone {
     bas: i32,
 }
 
+/// Un écran, et sa partie que la barre des tâches laisse libre.
+#[repr(C)]
+#[derive(Default)]
+struct Ecran {
+    taille: u32,
+    entier: Zone,
+    libre: Zone,
+    drapeaux: u32,
+}
+
 #[repr(C)]
 #[derive(Default)]
 struct Message {
@@ -125,6 +135,9 @@ extern "system" {
     fn GetClipboardData(format: u32) -> H;
     fn SetClipboardData(format: u32, h: H) -> H;
     fn SystemParametersInfoW(quoi: u32, a: u32, p: *mut c_void, b: u32) -> i32;
+    fn GetWindowRect(f: H, z: *mut Zone) -> i32;
+    fn MonitorFromWindow(f: H, sinon: u32) -> H;
+    fn GetMonitorInfoW(e: H, i: *mut Ecran) -> i32;
     fn SetWindowTextW(f: H, t: *const u16) -> i32;
     fn SendMessageW(f: H, m: u32, w: usize, l: isize) -> isize;
     fn CreateIconFromResourceEx(
@@ -161,6 +174,7 @@ extern "system" {
 extern "system" {
     fn GetModuleHandleW(nom: *const u16) -> H;
     fn GlobalAlloc(quoi: u32, taille: usize) -> H;
+    fn GlobalFree(h: H) -> H;
     fn GlobalLock(h: H) -> *mut c_void;
     fn GlobalUnlock(h: H) -> i32;
     fn GlobalSize(h: H) -> usize;
@@ -263,19 +277,25 @@ fn lire_presse_papiers(h: H) -> Option<String> {
 
 fn ecrire_presse_papiers(h: H, texte: &str) {
     let codes = large(texte);
-    // SAFETY : le bloc a la taille copiée ; le système en devient propriétaire.
+    // SAFETY : le bloc a la taille copiée ; le système en devient propriétaire
+    // s'il l'accepte, sinon il est libéré ici.
     unsafe {
         let bloc = GlobalAlloc(2, codes.len() * 2);
         let p = GlobalLock(bloc) as *mut u16;
         if p.is_null() {
+            GlobalFree(bloc);
             return;
         }
         std::ptr::copy_nonoverlapping(codes.as_ptr(), p, codes.len());
         GlobalUnlock(bloc);
+        let mut pris = false;
         if OpenClipboard(h) != 0 {
             EmptyClipboard();
-            SetClipboardData(TEXTE_UNICODE, bloc);
+            pris = SetClipboardData(TEXTE_UNICODE, bloc) != 0;
             CloseClipboard();
+        }
+        if !pris {
+            GlobalFree(bloc);
         }
     }
 }
@@ -523,6 +543,13 @@ pub fn changer_theme(h: isize, theme: Theme) -> Result<(), String> {
     avec(h, |m| m.changer_theme(theme))
 }
 
+/// Place et longueur d'une fenêtre qui tient entre deux bords de l'écran : elle
+/// se décale d'abord, et ne rapetisse que s'il le faut.
+fn tenir(place: i32, voulue: i32, debut: i32, fin: i32) -> (i32, i32) {
+    let longueur = voulue.min(fin.saturating_sub(debut));
+    (place.min(fin - longueur).max(debut), longueur)
+}
+
 /// Ouvre une fenêtre et renvoie son numéro.
 pub fn ouvrir(titre: &str, largeur: f32, hauteur: f32, theme: Theme) -> Result<isize, String> {
     let nom = large("FeronEcran");
@@ -573,7 +600,23 @@ pub fn ouvrir(titre: &str, largeur: f32, hauteur: f32, theme: Theme) -> Result<i
             ..Zone::default()
         };
         AdjustWindowRectExForDpi(&mut z, STYLE, 0, 0, dpi);
-        SetWindowPos(h, 0, 0, 0, z.droite - z.gauche, z.bas - z.haut, 0x16);
+        let voulue = (z.droite - z.gauche, z.bas - z.haut);
+        let mut ici = Zone::default();
+        GetWindowRect(h, &mut ici);
+        let mut ecran = Ecran {
+            taille: size_of::<Ecran>() as u32,
+            ..Ecran::default()
+        };
+        if GetMonitorInfoW(MonitorFromWindow(h, 2), &mut ecran) == 0 {
+            ecran.libre = Zone {
+                droite: i32::MAX,
+                bas: i32::MAX,
+                ..Zone::default()
+            };
+        }
+        let (x, large) = tenir(ici.gauche, voulue.0, ecran.libre.gauche, ecran.libre.droite);
+        let (y, haut) = tenir(ici.haut, voulue.1, ecran.libre.haut, ecran.libre.bas);
+        SetWindowPos(h, 0, x, y, large, haut, 0x14);
         GetClientRect(h, &mut z);
         assombrir(h, &theme);
         let moteur = Moteur::nouveau(
@@ -814,5 +857,22 @@ pub fn attendre(ms: Option<f64>) -> Vec<(isize, Sortie)> {
         };
         // SAFETY : aucun objet n'est attendu, seulement les messages.
         unsafe { MsgWaitForMultipleObjects(0, std::ptr::null(), 0, pause, 0x04FF) };
+    }
+}
+
+#[cfg(test)]
+mod essais {
+    use super::tenir;
+
+    #[test]
+    fn une_fenetre_tient_dans_l_ecran() {
+        // Elle a la place : rien ne bouge.
+        assert_eq!(tenir(100, 800, 0, 1366), (100, 800));
+        // Trop à droite, elle se décale ; trop grande, elle rapetisse.
+        assert_eq!(tenir(700, 800, 0, 1366), (566, 800));
+        assert_eq!(tenir(130, 839, 0, 720), (0, 720));
+        // Un second écran, à gauche du premier.
+        assert_eq!(tenir(-300, 800, -1920, 0), (-800, 800));
+        assert_eq!(tenir(50, 800, 0, i32::MAX), (50, 800));
     }
 }

@@ -362,6 +362,29 @@ fn fixes() -> Vec<PathBuf> {
 /// Rang de chaque famille.
 const FIXE: usize = 2;
 
+/// Vrai si une ligne peut finir à l'espace placée entre ces deux lettres. Un
+/// guillemet reste avec son mot, et « ! », « ? », « : » ou « ; » avec le leur.
+pub(crate) fn se_coupe(avant: Option<char>, apres: Option<char>) -> bool {
+    avant != Some('«') && !apres.is_some_and(|c| "»!?:;".contains(c))
+}
+
+/// Les mots d'une ligne, chacun avec l'espace qui le suit.
+fn mots(t: &str) -> Vec<&str> {
+    let mut b = Vec::new();
+    let (mut debut, mut avant) = (0, None);
+    for (i, c) in t.char_indices() {
+        if c == ' ' && se_coupe(avant, t[i + 1..].chars().next()) {
+            b.push(&t[debut..=i]);
+            debut = i + 1;
+        }
+        avant = Some(c);
+    }
+    if debut < t.len() {
+        b.push(&t[debut..]);
+    }
+    b
+}
+
 impl Polices {
     pub fn du_systeme() -> Result<Self, String> {
         let charger = |fichiers: Vec<PathBuf>| -> Vec<Rc<Police>> {
@@ -485,7 +508,7 @@ impl Polices {
         let mut lignes = Vec::new();
         for paragraphe in texte.split('\n') {
             let (mut ligne, mut prise) = (String::new(), 0.0);
-            for mot in paragraphe.split_inclusive(' ') {
+            for mot in mots(paragraphe) {
                 let utile = self.largeur(mot.trim_end(), taille, gras);
                 if prise + utile > largeur + 0.5 && !ligne.is_empty() {
                     lignes.push(std::mem::take(&mut ligne).trim_end().to_string());
@@ -673,5 +696,18 @@ fn tracer(contour: &[(Point, bool)], place: &impl Fn(Point) -> Point, aire: &mut
     match controle {
         Some(c) => aire.courbe(place(ici), place(c), place(debut)),
         None => aire.segment(place(ici), place(debut)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mots;
+
+    #[test]
+    fn un_signe_reste_avec_son_mot() {
+        assert_eq!(mots("dans « Nom » ici"), ["dans ", "« Nom » ", "ici"]);
+        assert_eq!(mots("Prêt ? Oui !"), ["Prêt ? ", "Oui !"]);
+        assert_eq!(mots("a  b "), ["a ", " ", "b "]);
+        assert!(mots("").is_empty());
     }
 }

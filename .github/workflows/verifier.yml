@@ -37,6 +37,7 @@ jobs:
           cargo test -p feron-ecran
           cargo test -p feron --features bureau --test ecran
           cargo build --features bureau
+          cargo test -p feron --features bureau --bin feron ide
           feron="$PWD/target/debug/feron"
           for projet in gestion galerie concepteur; do (cd ../applications/$projet && "$feron" verifier && "$feron" tester); done
       - name: Outils livrés avec Feron
