@@ -114,8 +114,9 @@ impl Evaluateur {
 
     fn photographier(&self) -> Photo {
         // Seul le code d'un module, hors de toute fonction, change ses
-        // variables.
-        let module = self.locales.is_empty();
+        // variables. Tout appel en cours prend de la place ; `locales`, lui,
+        // sert aussi aux calculs d'une boucle du module.
+        let module = self.place == 0;
         let raisons = self.suivi.as_ref().map(|s| {
             let histoires = self.monde.histoires.borrow();
             Raisons {

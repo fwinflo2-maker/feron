@@ -2,6 +2,7 @@
 //! et une instruction contient des expressions et d'autres blocs.
 
 use crate::annotations::{Signature, Type};
+use crate::code::Cellule;
 use crate::erreurs::Etendue;
 use crate::internes::Methode;
 use std::fmt;
@@ -9,12 +10,26 @@ use std::rc::Rc;
 
 pub type Bloc = Vec<Instruction>;
 
+#[derive(Clone)]
 pub struct Instruction {
     pub action: Action,
     /// Mot-clé ou signe qui introduit l'instruction.
     pub etendue: Etendue,
+    /// Forme intermédiaire, pour une boucle.
+    pub code: Cellule,
 }
 
+impl Instruction {
+    pub fn nouvelle(action: Action, etendue: Etendue) -> Self {
+        Self {
+            action,
+            etendue,
+            code: Cellule::default(),
+        }
+    }
+}
+
+#[derive(Clone)]
 pub enum Action {
     Expression(Expression),
     Affectation(Cible, Expression),
@@ -50,6 +65,7 @@ pub enum Action {
 }
 
 /// Condition qu'un programme promet de respecter.
+#[derive(Clone)]
 pub struct Contrat {
     pub condition: Expression,
     pub message: Option<Expression>,
@@ -59,6 +75,7 @@ pub struct Contrat {
     pub fonction: Rc<str>,
 }
 
+#[derive(Clone)]
 pub struct Garantie {
     pub corps: Bloc,
     /// Variable `résultat`, que lisent les conditions.
@@ -66,6 +83,7 @@ pub struct Garantie {
     pub contrats: Vec<Contrat>,
 }
 
+#[derive(Clone)]
 pub struct Essai {
     /// Vrai pour `tout ou rien` : une erreur défait ce que le bloc a changé.
     pub atomique: bool,
@@ -74,6 +92,7 @@ pub struct Essai {
     pub finalement: Option<Bloc>,
 }
 
+#[derive(Clone)]
 pub struct Sauf {
     /// Classe d'erreur attendue, ou tuple de classes ; `None` les accepte toutes.
     pub types: Option<Expression>,
@@ -82,6 +101,7 @@ pub struct Sauf {
 }
 
 /// `importer a.b comme c`
+#[derive(Clone)]
 pub struct Importation {
     pub module: Rc<str>,
     pub variable: Variable,
@@ -91,6 +111,7 @@ pub struct Importation {
 }
 
 /// Ce qui reçoit une valeur : `x`, `l[0]`, `objet.nom` ou `a, b`.
+#[derive(Clone)]
 pub enum Cible {
     Nom(Variable),
     Element(Expression, Expression),
@@ -98,6 +119,7 @@ pub enum Cible {
     Plusieurs(Vec<Cible>, Etendue),
 }
 
+#[derive(Clone)]
 pub struct Variable {
     pub nom: Rc<str>,
     pub adresse: Adresse,
@@ -189,6 +211,8 @@ pub struct Definition {
     /// Rang de la définition dans son texte, à partir de 1 : une tâche relit le
     /// texte et y retrouve la même. 0 pour ce qui n'est pas un programme entier.
     pub numero: usize,
+    /// Forme intermédiaire du corps.
+    pub code: Cellule,
 }
 
 impl Definition {
@@ -282,6 +306,7 @@ pub struct DefinitionClasse {
     pub secrete: Variable,
 }
 
+#[derive(Clone)]
 pub struct Expression {
     pub noeud: Noeud,
     /// Endroit à montrer si l'évaluation de ce nœud échoue.
@@ -291,6 +316,7 @@ pub struct Expression {
     pub hauteur: usize,
 }
 
+#[derive(Clone)]
 pub enum Argument {
     Simple(Expression),
     /// `nom=valeur`
@@ -301,18 +327,21 @@ pub enum Argument {
     Etoiles(Expression),
 }
 
+#[derive(Clone)]
 pub struct Arguments {
     pub valeurs: Vec<Argument>,
     /// Vrai si toutes les valeurs sont données par leur position.
     pub simples: bool,
 }
 
+#[derive(Clone)]
 pub enum Morceau {
     Texte(Rc<str>),
     /// Expression entre accolades et son format.
     Valeur(Expression, Rc<str>),
 }
 
+#[derive(Clone)]
 pub enum Noeud {
     Entier(i64),
     Decimal(f64),

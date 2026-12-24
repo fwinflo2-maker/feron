@@ -1,6 +1,6 @@
 # Architecture
 
-    texte → lexer → jetons → parser → arbre → portée → évaluateur → effets
+    texte → lexer → jetons → parser → arbre → portée → évaluateur ⇄ machine → effets
                       │                 │        │
                       │                 └────────┴→ vérification, types
                       ├→ mise en page
@@ -11,6 +11,7 @@
 | `lexer.rs`, `parser.rs`, `ast.rs` | du texte à l'arbre ; chaque erreur a une ligne et une colonne |
 | `portee.rs` | décide avant l'exécution où vit chaque variable |
 | `eval.rs`, `operations.rs`, `objets.rs` | parcourt l'arbre et agit |
+| `code.rs`, `machine.rs` | expérimental : traduit fonctions et boucles en opérations, et les exécute |
 | `valeurs.rs`, `dico.rs` | valeurs et dictionnaires |
 | `fournis.rs`, `fournis/` | bibliothèque écrite en Rust et en Feron |
 | `monde.rs` | tout ce qui vient de l'extérieur : écran, clavier, heure, hasard, arguments, Python |
@@ -70,11 +71,25 @@ la suivante part du même état, quel que soit le fil qui la prend.
 et un jeton à usage unique. Le programme s'arrête aux mêmes endroits que ceux où
 `pourquoi` observe une instruction : sans débogueur, rien ne s'ajoute à l'exécution.
 
-## Architecture visée
+## Forme intermédiaire (expérimental)
 
-1. Garder le parcours d'arbre tant que les mesures n'imposent pas autre chose.
-2. Ensuite seulement une forme intermédiaire compacte : l'étude est dans
-   [Performances](PERFORMANCES.md).
+À sa première exécution, le corps d'une fonction ou une boucle devient une suite
+d'opérations (`code.rs`), que `machine.rs` exécute.
+
+- Les variables restent où l'évaluateur les range : les deux moteurs se passent la main à
+  tout moment. Ce que `code.rs` ne traduit pas reste un morceau d'arbre, exécuté par
+  l'évaluateur.
+- La machine ne traite elle-même que des cas courants : deux entiers, deux nombres à
+  virgule, une liste et un rang, un attribut ordinaire. Le reste appelle les fonctions de
+  l'évaluateur. Les règles et les messages d'erreur ne sont donc écrits qu'une fois.
+- Un appel entre fonctions ordinaires n'emploie pas la pile du système. Il compte la même
+  place que dans l'arbre : la limite d'appels imbriqués ne change pas.
+- `pourquoi` et `feron deboguer` gardent l'arbre, qu'ils observent instruction par
+  instruction.
+
+`tests/machine.rs` exécute les exemples, les règles de la grammaire et des milliers de
+programmes tirés au hasard par les deux chemins : affichages, erreurs, traces et nombre de
+tours doivent être les mêmes. Les mesures sont dans [Performances](PERFORMANCES.md).
 
 ## Règles
 

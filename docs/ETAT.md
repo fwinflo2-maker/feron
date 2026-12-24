@@ -26,7 +26,8 @@ chose d'extérieur), **non implémenté**.
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | en développement | | HTTPS à essayer sous Linux et macOS ; plusieurs clients à la fois |
 | Tâches sur plusieurs cœurs, module `parallèle` | en développement | | tâches longues qui dialoguent, bibliothèques Python |
-| Forme intermédiaire, compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
+| Forme intermédiaire | en développement | | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
+| Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
 

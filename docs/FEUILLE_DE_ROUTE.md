@@ -59,7 +59,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
 | Exécution à budget | en cours, expérimental | `--isolé`, `--tours`, `--mémoire` | 0.5.0 | bac à sable du système | |
-| Code intermédiaire, machine virtuelle | en recherche | aucun code ; étude dans `PERFORMANCES.md` | | prototype | |
+| Code intermédiaire, machine virtuelle | en développement | `src/code.rs`, `src/machine.rs`, `tests/machine.rs` ; mesures dans `PERFORMANCES.md` | branche `phase-14` | gardé bien que `fibonacci` n'aille que 1,6 fois plus vite, 2 visés ; accélérer les appels | |
 | Compilation native | écartée pour l'instant | `PERFORMANCES.md` | | | code intermédiaire |
 | Tâches sur plusieurs cœurs | en cours, expérimental | `src/parallele.rs`, `tests/parallele.rs` ; `asynchrone` passe par `asyncio` | branche `phase-14` | tâches qui dialoguent ; l'employer sur de vrais programmes | |
 | **4. Écosystème** | | | | | |
@@ -127,7 +127,7 @@ chemins, ensembles, accents, programmes anciens et règles reliées à leurs ess
 
 ### Plus tard, si les mesures le justifient
 
-7. Forme intermédiaire compacte à la place du parcours d'arbre.
+7. Accélérer encore les appels de fonction dans la forme intermédiaire.
 8. Registre de paquets : seulement quand il y aura assez de paquets.
 9. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
 

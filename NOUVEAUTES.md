@@ -10,6 +10,9 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Module `réseau` (expérimental) : demandes et téléchargements en HTTP et HTTPS, petit
   serveur, sans Python. HTTPS n'est essayé que sous Windows. Voir la
   [proposition](docs/propositions/FER-0002-reseau.md).
+- Moteur : les fonctions et les boucles sont traduites en opérations avant d'être exécutées.
+  Sur un ordinateur, boucles 2,7 fois plus rapides, appels 1,6 fois, textes inchangés. Voir
+  [Performances](docs/PERFORMANCES.md).
 - `fichiers.lire_octets`, `écrire_octets` et `ajouter_octets` : le contenu brut d'un
   fichier, en entiers de 0 à 255. `lire_octets(chemin, position, combien)` lit par morceaux.
 

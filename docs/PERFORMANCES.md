@@ -75,19 +75,54 @@ pouvaient se regrouper (2 683 places occupées sur 8 192 pour 4 096 clés, au li
 d'environ 3 220). Un second mélange ramène le pire cas mesuré à 3 170, sur 120
 tirages. Le test essaie désormais plusieurs secrets.
 
+## Forme intermédiaire
+
+Fonctions et boucles traduites en opérations, exécutées par une machine qui partage ses
+variables avec l'arbre : voir [Architecture](ARCHITECTURE.md). Sans et avec elle, même
+code pour le reste :
+
+| Programme | Médiane, ms | Écart | Minimum, ms | Mémoire, Mio |
+| --- | --- | --- | --- | --- |
+| bonjour | 29 → 28 | −6 % | 20 → 20 | 5.1 → 5.1 |
+| boucle | 512 → 189 | −63 % | 491 → 160 | 5.2 → 5.2 |
+| decimaux | 379 → 188 | −50 % | 362 → 161 | 5.2 → 5.3 |
+| premiers | 291 → 151 | −48 % | 270 → 141 | 14.2 → 14.3 |
+| fibonacci | 210 → 132 | −37 % | 194 → 114 | 5.2 → 5.3 |
+| textes | 597 → 617 | +3 % | 579 → 579 | 5.2 → 5.3 |
+| grouper | 451 → 413 | −8 % | 441 → 392 | 24.7 → 25.4 |
+| memoire | 319 → 322 | +1 % | 298 → 295 | 56.2 → 56.3 |
+| rapport | 400 → 410 | +2 % | 367 → 365 | 11.1 → 11.2 |
+
+Relevé du 24 décembre 2026, 13 essais, même ordinateur, l'exécutable passe de 2,81 à
+2,91 Mio.
+
+Le critère fixé d'avance était : diviser par deux au moins le temps de `boucle`,
+`fibonacci` et `premiers`, ou abandonner. **Il n'est pas rempli.** Elle est gardée
+malgré cela, par décision du 24 décembre 2026 : aucun programme mesuré ne ralentit
+nettement, et les résultats restent ceux de l'arbre. `boucle` est 2,7 fois plus rapide,
+`premiers` 1,9 fois (2,1 sans le démarrage), `fibonacci` 1,6 fois (1,75 sans le
+démarrage). Un appel de fonction coûte surtout la mise en place des variables et la
+trace des erreurs, que la machine doit faire comme l'arbre.
+
+Ce que l'essai a montré en chemin :
+
+- La première version ralentissait `decimaux` de 28 % : un cas courant sans chemin court
+  coûte plus que l'arbre.
+- Une boucle du module n'était plus défaite par `tout ou rien`. La suite existante l'a
+  vu ; la comparaison au hasard ne tirait pas ce bloc, elle le fait maintenant.
+- `objets.fe` déduit le prix d'une boucle vide. Cette boucle étant devenue plus rapide, ses
+  nombres ne se comparent plus à ceux d'avant : un million d'appels de méthode, boucle
+  comprise, prend environ 20 % de temps en moins.
+
 ## Étudié, pas fait
 
 | Piste | Décision | Raison |
 | --- | --- | --- |
-| Forme intermédiaire et machine virtuelle | plus tard | le gain attendu porte sur les boucles et les appels ; il faut réécrire l'évaluateur, `pourquoi`, `toujours` et le pont. Le ramasseur de cycles passe avant. |
 | Compilation native | non | hors d'échelle pour un mainteneur |
 | Cache du programme analysé | non | gain supposé faible, non mesuré ; un cache périmé donne des défauts difficiles à comprendre |
 | Autre allocateur de mémoire | non | première dépendance du noyau |
 | Optimisation guidée par profil (PGO) | à essayer | aucun changement du code, mais la fabrication doit exécuter les programmes sur chaque système |
 | `Rc<str>` au lieu de `Rc<String>` | non | ralentit l'ajout en fin de texte |
-
-Avant une machine virtuelle : un prototype sur `boucle`, `fibonacci` et `premiers`,
-abandonné s'il ne divise pas au moins par deux le temps des trois.
 
 ## Règles
 
