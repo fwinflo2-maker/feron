@@ -160,7 +160,7 @@ afficher("Meilleure note :", meilleure[0])`}</Essai>
             code: `si 3 > 2
     afficher("oui")`,
             message: `Erreur de syntaxe : « : » attendu à la fin de la ligne
-  --> programme.feron, ligne 1, colonne 9
+  --> programme.fe, ligne 1, colonne 9
   |
 1 | si 3 > 2
   |         ^
@@ -173,7 +173,7 @@ afficher("Meilleure note :", meilleure[0])`}</Essai>
     afficher("un")
    afficher("deux")`,
             message: `Erreur de lecture : cette indentation ne correspond à aucun bloc ouvert
-  --> programme.feron, ligne 3, colonne 1
+  --> programme.fe, ligne 3, colonne 1
   |
 3 |    afficher("deux")
   | ^^^
@@ -184,7 +184,7 @@ afficher("Meilleure note :", meilleure[0])`}</Essai>
             titre: "Utiliser un nom avant de lui donner une valeur",
             code: `total += 5`,
             message: `Erreur de nom : le nom « total » n'est pas défini
-  --> programme.feron, ligne 1, colonne 1
+  --> programme.fe, ligne 1, colonne 1
   |
 1 | total += 5
   | ^^^^^
@@ -196,7 +196,7 @@ afficher("Meilleure note :", meilleure[0])`}</Essai>
             code: `pour n dans [1, 2, 3]:
     arreter`,
             message: `Erreur de nom : le nom « arreter » n'est pas défini
-  --> programme.feron, ligne 2, colonne 5
+  --> programme.fe, ligne 2, colonne 5
   |
 2 |     arreter
   |     ^^^^^^^

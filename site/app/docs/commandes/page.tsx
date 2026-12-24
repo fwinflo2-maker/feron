@@ -17,7 +17,7 @@ export default function Commandes() {
         titres={["Commande", "Effet"]}
         lignes={[
           ["`feron`", "Ouvre la console interactive"],
-          ["`feron programme.feron`", "Exécute un fichier"],
+          ["`feron programme.fe`", "Exécute un fichier"],
           ["`feron -c \"2 + 3 * 4\"`", "Exécute un texte et montre sa valeur"],
           ["`feron nouveau mon-projet`", "Crée un projet"],
           ["`feron installer flask`", "Installe des bibliothèques Python dans le projet"],

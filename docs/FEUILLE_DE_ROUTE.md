@@ -37,10 +37,10 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0 et la 0.4.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0, la 0.4.0 et la 0.5.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
-| Archives macOS | partiel | fabrications `macos-*` annulées | 0.3.0 | compléter la 0.4.0 | machines GitHub |
+| Archives macOS | terminé | `feron-0.5.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
 | Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | 0.5.0 | refaire à chaque version | |
 | **2. Autonomie** | | | | | |
@@ -49,7 +49,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Verrou des dépendances | en cours | `src/paquets.rs` | 0.5.0 | retours d'autres personnes | |
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
-| Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | branche, Windows | lecteurs d'écran, Linux, macOS | |
+| Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
 | Réseau natif | en développement | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | branche | essayer HTTPS sous Linux et macOS | |
 | Date avec heure, chemins, ensembles, accents, statistiques | en cours | `tests/fournis.rs` | 0.5.0 | fuseaux horaires | |
 | **3. Innovation** | | | | | |
@@ -76,7 +76,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Contributeurs extérieurs | à venir | un seul auteur dans l'historique Git | | | version 1 |
 | **5. Compétition** | | | | | |
 | Relevé face à Python et JavaScript | terminé pour un ordinateur | `site/public/mesures` | 0.4.0 | | |
-| Autres systèmes et ordinateurs | à venir | | | refaire le relevé | archives macOS |
+| Autres systèmes et ordinateurs | à venir | | | refaire le relevé | un Mac et un ordinateur sous Linux |
 | Relevé à chaque version | à venir | `outils/comparer_mesures.py` aide | | l'ajouter à la publication | |
 | Domaine établi | en recherche | priorité à l'automatisation, `ETAT.md` | | programmes réels | version 1 |
 | Langages compilés | à venir | | | les classer à part | |

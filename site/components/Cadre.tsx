@@ -55,20 +55,24 @@ export function EnTete() {
 
 export function SommaireDocs() {
   const chemin = usePathname();
+  // Seule la rubrique de la page lue est dépliée ; « Démarrer » sinon.
+  const ici = DOCS.find((d) => d.href === chemin)?.groupe ?? DOCS[0].groupe;
   const liste = (
-    <ul>
+    <ul key={chemin}>
       {[...new Set(DOCS.map((d) => d.groupe))].map((groupe) => (
         <li key={groupe}>
-          <strong>{groupe}</strong>
-          <ul>
-            {DOCS.filter((d) => d.groupe === groupe).map((d) => (
-              <li key={d.href}>
-                <Link href={d.href} aria-current={chemin === d.href ? "page" : undefined}>
-                  {d.titre}
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <details open={groupe === ici}>
+            <summary>{groupe}</summary>
+            <ul>
+              {DOCS.filter((d) => d.groupe === groupe).map((d) => (
+                <li key={d.href}>
+                  <Link href={d.href} aria-current={chemin === d.href ? "page" : undefined}>
+                    {d.titre}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
         </li>
       ))}
     </ul>

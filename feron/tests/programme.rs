@@ -55,6 +55,7 @@ fn les_exemples_donnent_le_resultat_attendu() {
 fn les_programmes_des_anciennes_versions_marchent_encore() {
     assert_eq!(comparer("tests/anciens/0.3"), 12);
     assert_eq!(comparer("tests/anciens/0.4"), 13);
+    assert_eq!(comparer("tests/anciens/0.5"), 13);
 }
 
 #[test]

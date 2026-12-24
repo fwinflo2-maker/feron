@@ -4,6 +4,10 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Un package-lock.json existe parfois plus haut : la racine est ce dossier.
   turbopack: { root: import.meta.dirname },
+  async redirects() {
+    // L'adresse de cette page avant la sortie de la 0.5.0.
+    return [{ source: "/docs/prochaine-version", destination: "/docs/version-0-5", permanent: true }];
+  },
   async headers() {
     return [
       {

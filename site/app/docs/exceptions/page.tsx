@@ -188,7 +188,7 @@ pour numéro, raison dans refus:
 sauf ErreurValeur comme e:
     afficher("Refusé : " + e)`,
             message: `Erreur de type : « + » ne s'applique pas entre un texte et un objet ErreurValeur
-  --> programme.feron, ligne 4, colonne 26
+  --> programme.fe, ligne 4, colonne 26
   |
 4 |     afficher("Refusé : " + e)
   |                          ^
@@ -201,7 +201,7 @@ sauf ErreurValeur comme e:
     afficher(1 / 0)
 afficher("suite")`,
             message: `Erreur de syntaxe : « sauf » attendu après le bloc « essayer »
-  --> programme.feron, ligne 3, colonne 1
+  --> programme.fe, ligne 3, colonne 1
   |
 3 | afficher("suite")
   | ^^^^^^^^
@@ -215,7 +215,7 @@ afficher("suite")`,
 sauf ErreurValeur:
     afficher("rattrapé")`,
             message: `Erreur d'accès : aucun élément au rang 5
-  --> programme.feron, ligne 2, colonne 20
+  --> programme.fe, ligne 2, colonne 20
   |
 2 |     afficher([1, 2][5])
   |                    ^

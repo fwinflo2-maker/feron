@@ -60,7 +60,7 @@ def main():
     choisis = [a for a in sys.argv[1:] if not a.startswith("--")]
     programmes = sorted(ESSAIS.glob("*.fe"))
     if "--ecrire" not in options:  # ceux-là ne changent jamais
-        programmes += sorted(ANCIENS.glob("*/python/*.feron"))
+        programmes += sorted(p for p in ANCIENS.glob("*/python/*") if p.suffix in (".fe", ".feron"))
     programmes = [p for p in programmes if not choisis or p.stem in choisis]
     a_faire, echecs = [], 0
     for p in programmes:
