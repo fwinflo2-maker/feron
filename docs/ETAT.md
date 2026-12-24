@@ -59,9 +59,9 @@ seul, et [`taches`](../applications/taches/LISEZMOI.md), avec les bibliothèques
 | Domaine | Statut | Remarque |
 | --- | --- | --- |
 | Windows, Linux | opérationnel | fabriqués et essayés par l'intégration continue |
-| macOS | partiel | fabrication prête ; archives de la 0.4.0 à compléter |
-| Intégration continue | opérationnel | les ajouts de cette branche n'ont pas encore tourné sur GitHub |
-| Inventaire des composants, sommes de contrôle | en développement | écrits, essayés en local pour l'inventaire, à confirmer à la prochaine version |
+| macOS | partiel | fabrication prête ; tests réussis ; archives de la 0.4.0 et de la 0.5.0 à compléter, faute de machine Mac libre chez GitHub |
+| Intégration continue | opérationnel | Windows, Linux et macOS à chaque envoi |
+| Inventaire des composants, sommes de contrôle | opérationnel | joints à la 0.5.0 |
 | Signature Windows et macOS | bloqué | demande des certificats payants |
 | Avis de failles | en développement | `npm audit` lancé le 23 décembre 2026 : rien trouvé ; `cargo audit` ajouté, jamais encore lancé |
 

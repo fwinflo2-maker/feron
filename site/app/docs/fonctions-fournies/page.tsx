@@ -159,7 +159,7 @@ afficher("-".joindre(mots))
             titre: "Employer un nom Python",
             code: `print(len("fer"))`,
             message: `Erreur de nom : le nom « print » n'est pas défini
-  --> programme.feron, ligne 1, colonne 1
+  --> programme.fe, ligne 1, colonne 1
   |
 1 | print(len("fer"))
   | ^^^^^
@@ -170,7 +170,7 @@ afficher("-".joindre(mots))
             titre: "Compter une valeur qui n'a pas d'éléments",
             code: `afficher(longueur(2026))`,
             message: `Erreur de type : longueur() attend un texte ou une collection, pas un entier
-  --> programme.feron, ligne 1, colonne 10
+  --> programme.fe, ligne 1, colonne 10
   |
 1 | afficher(longueur(2026))
   |          ^^^^^^^^`,
@@ -181,7 +181,7 @@ afficher("-".joindre(mots))
             code: `somme = 12 + 9
 afficher(somme([1, 2, 3]))`,
             message: `Erreur de type : un entier ne s'appelle pas comme une fonction
-  --> programme.feron, ligne 2, colonne 10
+  --> programme.fe, ligne 2, colonne 10
   |
 2 | afficher(somme([1, 2, 3]))
   |          ^^^^^`,

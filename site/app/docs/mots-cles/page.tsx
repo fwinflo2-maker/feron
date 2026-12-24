@@ -26,8 +26,8 @@ export default function MotsCles() {
       </p>
 
       <p className="note">
-        Plusieurs de ces mots auront une forme plus française dans la{" "}
-        <Link href="/docs/prochaine-version">version 0.5, en préparation</Link>. Ceux de cette page continueront de marcher.
+        Depuis la 0.5, plusieurs de ces mots ont une forme plus française, comme <code>renvoyer</code> ou{" "}
+        <code>rattraper</code>. Elle est dans <Link href="/docs/version-0-5">la version 0.5 en détail</Link>. Les deux marchent.
       </p>
 
       <h2>Les mots réservés</h2>
@@ -65,7 +65,7 @@ sauf      vrai       faux       rien       et         ou         non`}</Code>
             code: `while vrai:
     afficher(1)`,
             message: `Erreur de syntaxe : « while » n'existe pas en Feron
-  --> programme.feron, ligne 1, colonne 1
+  --> programme.fe, ligne 1, colonne 1
   |
 1 | while vrai:
   | ^^^^^
@@ -76,7 +76,7 @@ sauf      vrai       faux       rien       et         ou         non`}</Code>
             titre: "Prendre un mot réservé comme nom",
             code: `pour = 3`,
             message: `Erreur de syntaxe : valeur attendue, « = » trouvé
-  --> programme.feron, ligne 1, colonne 6
+  --> programme.fe, ligne 1, colonne 6
   |
 1 | pour = 3
   |      ^`,

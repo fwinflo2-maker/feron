@@ -41,11 +41,15 @@
   },
   "docs/bibliotheque/page.tsx n° 3": {
     "code": "importer hasard\n\néquipe = [\"Awa\", \"Boris\", \"Chloé\", \"Koffi\"]\nafficher(\"Dé :\", hasard.nombre(1, 6))\nafficher(\"Au tableau :\", hasard.choisir(équipe))\nafficher(\"Ordre de passage :\", hasard.mélanger(équipe))",
-    "sortie": "Dé : 4\nAu tableau : Chloé\nOrdre de passage : [\"Boris\", \"Awa\", \"Koffi\", \"Chloé\"]\n"
+    "sortie": "Dé : 5\nAu tableau : Chloé\nOrdre de passage : [\"Boris\", \"Awa\", \"Chloé\", \"Koffi\"]\n"
   },
   "docs/bibliotheque/page.tsx n° 4": {
     "code": "importer maths\n\nnotes = [12, 15, 9, 18, 14]\nafficher(\"Moyenne :\", maths.moyenne(notes))\nafficher(\"Médiane :\", maths.médiane(notes))\nafficher(\"Écart type :\", arrondir(maths.écart_type(notes), 2))\nafficher(\"Hypoténuse :\", maths.racine(3 ** 2 + 4 ** 2))",
     "sortie": "Moyenne : 13.6\nMédiane : 14\nÉcart type : 3.01\nHypoténuse : 5.0\n"
+  },
+  "docs/bibliotheque/page.tsx n° 5": {
+    "code": "importer chemins, ensembles, textes\n\nafficher(chemins.joindre(\"photos\", \"2026\", \"mer.jpg\"))\nafficher(chemins.extension(\"photos/mer.jpg\"))\nafficher(trier([\"zèbre\", \"école\", \"facile\"], clé=textes.clé_de_tri))\n\nlundi = ensembles.en_ensemble([\"Awa\", \"Boris\"])\nmardi = ensembles.en_ensemble([\"Boris\", \"Chloé\"])\nafficher(\"Les deux jours :\", trier(lundi.commun(mardi)))",
+    "sortie": "photos/2026/mer.jpg\n.jpg\n[\"école\", \"facile\", \"zèbre\"]\nLes deux jours : [\"Boris\"]\n"
   },
   "docs/classes/page.tsx n° 1": {
     "code": "classe Compte:\n    fonction __créer__(soi, titulaire, solde=0):\n        soi.titulaire = titulaire\n        soi.solde = solde\n\n    fonction déposer(soi, montant):\n        soi.solde += montant\n\n    fonction décrire(soi):\n        retourner f\"{soi.titulaire} : {soi.solde} F\"\n\nawa = Compte(\"Awa\", 500)\nboris = Compte(\"Boris\")\nawa.déposer(250)\nafficher(awa.décrire())\nafficher(boris.décrire(), awa.solde)",
@@ -64,7 +68,7 @@
   "docs/classes/page.tsx n° 4": {
     "code": "classe Rectangle:\n    fonction __créer__(soi, largeur, hauteur):\n        soi.largeur = largeur\n        soi.hauteur = hauteur\n\n    @propriété\n    fonction aire(soi):\n        retourner soi.largeur * soi.hauteur\n\nr = Rectangle(3, 4)\nr.largeur = 10\nafficher(r.aire)\nr.aire = 5",
     "sortie": "40\n",
-    "erreur": "Erreur d'attribut : « aire » est une propriété : elle se calcule, elle ne reçoit pas de valeur\n   --> essai.feron, ligne 13, colonne 3\n   |\n13 | r.aire = 5\n   |   ^^^^"
+    "erreur": "Erreur d'attribut : « aire » est une propriété : elle se calcule, elle ne reçoit pas de valeur\n   --> essai.fe, ligne 13, colonne 3\n   |\n13 | r.aire = 5\n   |   ^^^^"
   },
   "docs/classes/page.tsx n° 5": {
     "code": "classe Durée:\n    fonction __créer__(soi, minutes):\n        soi.minutes = minutes\n\n    @de_classe\n    fonction depuis_texte(classe_reçue, écriture):\n        heures, minutes = écriture.séparer(\"h\")\n        retourner classe_reçue(entier(heures) * 60 + entier(minutes))\n\n    @statique\n    fonction valide(écriture):\n        retourner \"h\" dans écriture\n\nafficher(Durée.valide(\"2h15\"), Durée.valide(\"135\"))\nDurée.depuis_texte(\"2h15\").minutes",
@@ -83,7 +87,7 @@
   "docs/classes/page.tsx n° 8": {
     "code": "classe Carte:\n    rien\n\nc = Carte()\nc.code = 1234\nafficher(c.code)\nsupprimer c.code\nc.code",
     "sortie": "1234\n",
-    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « code »\n  --> essai.feron, ligne 8, colonne 3\n  |\n8 | c.code\n  |   ^^^^"
+    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « code »\n  --> essai.fe, ligne 8, colonne 3\n  |\n8 | c.code\n  |   ^^^^"
   },
   "docs/classes/page.tsx n° 9": {
     "code": "classe Compte:\n    fonction __créer__(soi, titulaire):\n        soi.titulaire = titulaire\n        soi.opérations = []\n\n    @propriété\n    fonction solde(soi):\n        retourner somme(soi.opérations)\n\n    fonction déposer(soi, montant):\n        si montant <= 0:\n            échouer(ErreurValeur(\"un dépôt est positif\"))\n        soi.opérations.ajouter(montant)\n\n    fonction retirer(soi, montant):\n        si montant > soi.solde:\n            échouer(ErreurValeur(f\"solde insuffisant : {soi.solde} F\"))\n        soi.opérations.ajouter(-montant)\n\n    fonction __texte__(soi):\n        retourner f\"{soi.titulaire} : {soi.solde} F en {longueur(soi.opérations)} opérations\"\n\ncompte = Compte(\"Awa\")\ncompte.déposer(5000)\ncompte.retirer(1200)\nessayer:\n    compte.retirer(10000)\nsauf ErreurValeur comme e:\n    afficher(\"Refusé :\", e)\nafficher(compte)",
@@ -112,7 +116,7 @@
   "docs/collections/page.tsx n° 6": {
     "code": "point = (3, 4)\nx, y = point\nafficher(x * x + y * y)\npoint[0] = 5",
     "sortie": "25\n",
-    "erreur": "Erreur de type : un tuple ne se modifie pas\n  --> essai.feron, ligne 4, colonne 7\n  |\n4 | point[0] = 5\n  |       ^\n  = aide : une liste se modifie : convertissez avec liste(...)"
+    "erreur": "Erreur de type : un tuple ne se modifie pas\n  --> essai.fe, ligne 4, colonne 7\n  |\n4 | point[0] = 5\n  |       ^\n  = aide : une liste se modifie : convertissez avec liste(...)"
   },
   "docs/collections/page.tsx n° 7": {
     "code": "capitales = {\"Cameroun\": \"Yaoundé\", \"France\": \"Paris\"}\ncapitales[\"Sénégal\"] = \"Dakar\"\nafficher(capitales[\"Cameroun\"], longueur(capitales))\n\npour pays, ville dans capitales.éléments():\n    afficher(f\"{ville} ({pays})\")",
@@ -121,7 +125,7 @@
   "docs/collections/page.tsx n° 8": {
     "code": "âges = {\"Awa\": 20}\nafficher(âges.obtenir(\"Boris\", 0))\nafficher(\"Boris\" dans âges)\nâges[\"Boris\"]",
     "sortie": "0\nfaux\n",
-    "erreur": "Erreur d'accès : la clé \"Boris\" est absente\n  --> essai.feron, ligne 4, colonne 5\n  |\n4 | âges[\"Boris\"]\n  |     ^\n  = aide : obtenir(clé, défaut) donne une valeur de remplacement"
+    "erreur": "Erreur d'accès : la clé \"Boris\" est absente\n  --> essai.fe, ligne 4, colonne 5\n  |\n4 | âges[\"Boris\"]\n  |     ^\n  = aide : obtenir(clé, défaut) donne une valeur de remplacement"
   },
   "docs/collections/page.tsx n° 9": {
     "code": "nombres = {}\npour lettre dans \"ananas\":\n    nombres[lettre] = nombres.obtenir(lettre, 0) + 1\nafficher(nombres)\nafficher(trier(nombres.éléments(), clé=fonction(p): p[1], inverse=vrai))",
@@ -210,92 +214,92 @@
   "docs/depuis-python/page.tsx n° 3": {
     "code": "for x in [1, 2]:\n    print(x)",
     "sortie": "",
-    "erreur": "Erreur de syntaxe : « for » n'existe pas en Feron\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | for x in [1, 2]:\n  | ^^^\n  = aide : écrivez pour x dans liste:"
+    "erreur": "Erreur de syntaxe : « for » n'existe pas en Feron\n  --> essai.fe, ligne 1, colonne 1\n  |\n1 | for x in [1, 2]:\n  | ^^^\n  = aide : écrivez pour x dans liste:"
   },
   "docs/depuis-python/page.tsx n° 4": {
     "code": "notes = [12, 9]\nnotes.append(15)",
     "sortie": "",
-    "erreur": "Erreur de type : une liste n'a pas de méthode « append »\n  --> essai.feron, ligne 2, colonne 7\n  |\n2 | notes.append(15)\n  |       ^^^^^^\n  = aide : écrivez .ajouter(...)"
+    "erreur": "Erreur de type : une liste n'a pas de méthode « append »\n  --> essai.fe, ligne 2, colonne 7\n  |\n2 | notes.append(15)\n  |       ^^^^^^\n  = aide : écrivez .ajouter(...)"
   },
   "docs/depuis-python/page.tsx n° 5": {
     "code": "notes = [12, 9, 17]\nafficher(longueur([n pour n dans notes si n >= 10]))\nsomme([n >= 10 pour n dans notes])",
     "sortie": "2\n",
-    "erreur": "Erreur de type : somme() attend des nombres, pas un booléen\n  --> essai.feron, ligne 3, colonne 1\n  |\n3 | somme([n >= 10 pour n dans notes])\n  | ^^^^^"
+    "erreur": "Erreur de type : somme() attend des nombres, pas un booléen\n  --> essai.fe, ligne 3, colonne 1\n  |\n3 | somme([n >= 10 pour n dans notes])\n  | ^^^^^"
   },
   "docs/erreurs/page.tsx n° 1": {
     "code": "afficher(\"Total :\")\n\"prix\" + 25",
     "sortie": "Total :\n",
-    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 2, colonne 8\n  |\n2 | \"prix\" + 25\n  |        ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.fe, ligne 2, colonne 8\n  |\n2 | \"prix\" + 25\n  |        ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
   },
   "docs/erreurs/page.tsx n° 2": {
     "code": "afficher(\"Cette ligne ne s'affiche pas\")\n2 +",
     "sortie": "",
-    "erreur": "Erreur de syntaxe : expression incomplète : il manque une valeur à la fin\n  --> essai.feron, ligne 2, colonne 4\n  |\n2 | 2 +\n  |    ^"
+    "erreur": "Erreur de syntaxe : expression incomplète : il manque une valeur à la fin\n  --> essai.fe, ligne 2, colonne 4\n  |\n2 | 2 +\n  |    ^"
   },
   "docs/erreurs/page.tsx n° 3": {
     "code": "\"Ce texte n'est pas refermé",
     "sortie": "",
-    "erreur": "Erreur de lecture : ce texte n'est pas refermé avant la fin de la ligne\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | \"Ce texte n'est pas refermé\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  = aide : ajoutez \" à la fin du texte"
+    "erreur": "Erreur de lecture : ce texte n'est pas refermé avant la fin de la ligne\n  --> essai.fe, ligne 1, colonne 1\n  |\n1 | \"Ce texte n'est pas refermé\n  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  = aide : ajoutez \" à la fin du texte"
   },
   "docs/erreurs/page.tsx n° 4": {
     "code": "si 3 > 2\n    afficher(1)",
     "sortie": "",
-    "erreur": "Erreur de syntaxe : « : » attendu à la fin de la ligne\n  --> essai.feron, ligne 1, colonne 9\n  |\n1 | si 3 > 2\n  |         ^\n  = aide : un bloc « si » commence par deux-points"
+    "erreur": "Erreur de syntaxe : « : » attendu à la fin de la ligne\n  --> essai.fe, ligne 1, colonne 9\n  |\n1 | si 3 > 2\n  |         ^\n  = aide : un bloc « si » commence par deux-points"
   },
   "docs/erreurs/page.tsx n° 5": {
     "code": "1 < \"deux\"",
     "sortie": "",
-    "erreur": "Erreur de type : « < » ne compare pas un entier et un texte\n  --> essai.feron, ligne 1, colonne 3\n  |\n1 | 1 < \"deux\"\n  |   ^"
+    "erreur": "Erreur de type : « < » ne compare pas un entier et un texte\n  --> essai.fe, ligne 1, colonne 3\n  |\n1 | 1 < \"deux\"\n  |   ^"
   },
   "docs/erreurs/page.tsx n° 6": {
     "code": "quantité = 3\nquantite * 2",
     "sortie": "",
-    "erreur": "Erreur de nom : le nom « quantite » n'est pas défini\n  --> essai.feron, ligne 2, colonne 1\n  |\n2 | quantite * 2\n  | ^^^^^^^^\n  = aide : vouliez-vous écrire « quantité » ?"
+    "erreur": "Erreur de nom : le nom « quantite » n'est pas défini\n  --> essai.fe, ligne 2, colonne 1\n  |\n2 | quantite * 2\n  | ^^^^^^^^\n  = aide : vouliez-vous écrire « quantité » ?"
   },
   "docs/erreurs/page.tsx n° 7": {
     "code": "10 / (5 - 5)",
     "sortie": "",
-    "erreur": "Erreur de calcul : division par zéro\n  --> essai.feron, ligne 1, colonne 4\n  |\n1 | 10 / (5 - 5)\n  |    ^"
+    "erreur": "Erreur de calcul : division par zéro\n  --> essai.fe, ligne 1, colonne 4\n  |\n1 | 10 / (5 - 5)\n  |    ^"
   },
   "docs/erreurs/page.tsx n° 8": {
     "code": "notes = [12, 9, 17]\nnotes[3]",
     "sortie": "",
-    "erreur": "Erreur d'accès : aucun élément au rang 3\n  --> essai.feron, ligne 2, colonne 6\n  |\n2 | notes[3]\n  |      ^\n  = aide : les rangs vont de 0 à 2"
+    "erreur": "Erreur d'accès : aucun élément au rang 3\n  --> essai.fe, ligne 2, colonne 6\n  |\n2 | notes[3]\n  |      ^\n  = aide : les rangs vont de 0 à 2"
   },
   "docs/erreurs/page.tsx n° 9": {
     "code": "entier(\"douze\")",
     "sortie": "",
-    "erreur": "Erreur de valeur : « douze » n'est pas un nombre entier\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | entier(\"douze\")\n  | ^^^^^^"
+    "erreur": "Erreur de valeur : « douze » n'est pas un nombre entier\n  --> essai.fe, ligne 1, colonne 1\n  |\n1 | entier(\"douze\")\n  | ^^^^^^"
   },
   "docs/erreurs/page.tsx n° 10": {
     "code": "classe Carte:\n    rien\n\nCarte().numéro",
     "sortie": "",
-    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « numéro »\n  --> essai.feron, ligne 4, colonne 9\n  |\n4 | Carte().numéro\n  |         ^^^^^^"
+    "erreur": "Erreur d'attribut : un objet Carte n'a pas d'attribut « numéro »\n  --> essai.fe, ligne 4, colonne 9\n  |\n4 | Carte().numéro\n  |         ^^^^^^"
   },
   "docs/erreurs/page.tsx n° 11": {
     "code": "importer calculs",
     "sortie": "",
-    "erreur": "Erreur d'import : le module « calculs » est introuvable\n  --> essai.feron, ligne 1, colonne 10\n  |\n1 | importer calculs\n  |          ^^^^^^^\n  = aide : créez calculs.feron, ou installez Python pour utiliser ses bibliothèques"
+    "erreur": "Erreur d'import : le module « calculs » est introuvable\n  --> essai.fe, ligne 1, colonne 10\n  |\n1 | importer calculs\n  |          ^^^^^^^\n  = aide : créez calculs.fe, ou installez Python pour utiliser ses bibliothèques"
   },
   "docs/erreurs/page.tsx n° 12": {
     "code": "échouer(\"le stock est vide\")",
     "sortie": "",
-    "erreur": "Erreur signalée : le stock est vide\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | échouer(\"le stock est vide\")\n  | ^^^^^^^"
+    "erreur": "Erreur signalée : le stock est vide\n  --> essai.fe, ligne 1, colonne 1\n  |\n1 | échouer(\"le stock est vide\")\n  | ^^^^^^^"
   },
   "docs/erreurs/page.tsx n° 13": {
     "code": "fonction f():\n    retourner f()\nf()",
     "sortie": "",
-    "erreur": "Limite atteinte : trop d'appels imbriqués dans f()\n  --> essai.feron, ligne 2, colonne 15\n  |\n2 |     retourner f()\n  |               ^\n  = aide : vérifiez que la fonction finit par ne plus s'appeler elle-même\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = et 662 autres appels"
+    "erreur": "Limite atteinte : trop d'appels imbriqués dans f()\n  --> essai.fe, ligne 2, colonne 15\n  |\n2 |     retourner f()\n  |               ^\n  = aide : vérifiez que la fonction finit par ne plus s'appeler elle-même\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = dans f(), appelée à la ligne 2\n  = et 662 autres appels"
   },
   "docs/erreurs/page.tsx n° 14": {
     "code": "tant que vrai:\n    rien",
     "sortie": "",
-    "erreur": "Programme interrompu : le programme a été arrêté : il dure trop longtemps\n  --> essai.feron, ligne 1, colonne 1\n  |\n1 | tant que vrai:\n  | ^^^^^^^^\n  = aide : vérifiez que chaque boucle finit par s'arrêter"
+    "erreur": "Programme interrompu : le programme a été arrêté : il dure trop longtemps\n  --> essai.fe, ligne 1, colonne 1\n  |\n1 | tant que vrai:\n  | ^^^^^^^^\n  = aide : vérifiez que chaque boucle finit par s'arrêter"
   },
   "docs/erreurs/page.tsx n° 15": {
     "code": "fonction moyenne(notes):\n    retourner somme(notes) / longueur(notes)\n\nafficher(moyenne([12, 14]))\nafficher(moyenne([]))",
     "sortie": "13.0\n",
-    "erreur": "Erreur de calcul : division par zéro\n  --> essai.feron, ligne 2, colonne 28\n  |\n2 |     retourner somme(notes) / longueur(notes)\n  |                            ^\n  = dans moyenne(), appelée à la ligne 5"
+    "erreur": "Erreur de calcul : division par zéro\n  --> essai.fe, ligne 2, colonne 28\n  |\n2 |     retourner somme(notes) / longueur(notes)\n  |                            ^\n  = dans moyenne(), appelée à la ligne 5"
   },
   "docs/erreurs/page.tsx n° 16": {
     "code": "notes = [12, 9, 17]\ntotal = 0\npour n dans notes:\n    dernière = n\ntotal += dernière\ntotal",
@@ -317,7 +321,7 @@
   "docs/exceptions/page.tsx n° 4": {
     "code": "fonction retirer(solde, montant):\n    si montant <= 0:\n        échouer(ErreurValeur(\"le montant doit être positif\"))\n    si montant > solde:\n        échouer(f\"il manque {montant - solde} F\")\n    retourner solde - montant\n\nessayer:\n    retirer(500, -5)\nsauf ErreurValeur comme e:\n    afficher(\"Montant refusé :\", e)\n\nretirer(500, 800)",
     "sortie": "Montant refusé : le montant doit être positif\n",
-    "erreur": "Erreur signalée : il manque 300 F\n  --> essai.feron, ligne 5, colonne 9\n  |\n5 |         échouer(f\"il manque {montant - solde} F\")\n  |         ^^^^^^^\n  = dans retirer(), appelée à la ligne 13"
+    "erreur": "Erreur signalée : il manque 300 F\n  --> essai.fe, ligne 5, colonne 9\n  |\n5 |         échouer(f\"il manque {montant - solde} F\")\n  |         ^^^^^^^\n  = dans retirer(), appelée à la ligne 13"
   },
   "docs/exceptions/page.tsx n° 5": {
     "code": "classe SoldeInsuffisant(Erreur):\n    fonction __créer__(soi, manque):\n        parent().__créer__(f\"il manque {manque} F\")\n        soi.manque = manque\n\nfonction retirer(solde, montant):\n    si montant > solde:\n        échouer(SoldeInsuffisant(montant - solde))\n    retourner solde - montant\n\nessayer:\n    retirer(500, 800)\nsauf SoldeInsuffisant comme e:\n    afficher(\"Refusé :\", e)\n    afficher(\"À déposer :\", e.manque)",
@@ -326,7 +330,7 @@
   "docs/exceptions/page.tsx n° 6": {
     "code": "essayer:\n    [1, 2, 3][7]\nsauf ErreurAccès:\n    afficher(\"noté dans le journal\")\n    échouer()",
     "sortie": "noté dans le journal\n",
-    "erreur": "Erreur d'accès : aucun élément au rang 7\n  --> essai.feron, ligne 2, colonne 14\n  |\n2 |     [1, 2, 3][7]\n  |              ^\n  = aide : les rangs vont de 0 à 2"
+    "erreur": "Erreur d'accès : aucun élément au rang 7\n  --> essai.fe, ligne 2, colonne 14\n  |\n2 |     [1, 2, 3][7]\n  |              ^\n  = aide : les rangs vont de 0 à 2"
   },
   "docs/exceptions/page.tsx n° 7": {
     "code": "lignes = [\"Awa;16\", \"Boris;neuf\", \"Chantal\", \"David;11\"]\nnotes = {}\nrefus = []\n\npour numéro, ligne dans énumérer(lignes, 1):\n    essayer:\n        nom, note = ligne.séparer(\";\")\n        notes[nom] = entier(note)\n    sauf ErreurValeur comme e:\n        refus.ajouter((numéro, texte(e)))\n\nafficher(notes)\npour numéro, raison dans refus:\n    afficher(f\"ligne {numéro} : {raison}\")",
@@ -349,7 +353,7 @@
   "docs/expressions/page.tsx n° 4": {
     "code": "9223372036854775807 + 1",
     "sortie": "",
-    "erreur": "Erreur de calcul : le résultat est trop grand\n  --> essai.feron, ligne 1, colonne 21\n  |\n1 | 9223372036854775807 + 1\n  |                     ^\n  = aide : un entier va de -9223372036854775808 à 9223372036854775807 ; ajoutez .0 à un nombre pour calculer en décimal"
+    "erreur": "Erreur de calcul : le résultat est trop grand\n  --> essai.fe, ligne 1, colonne 21\n  |\n1 | 9223372036854775807 + 1\n  |                     ^\n  = aide : un entier va de -9223372036854775808 à 9223372036854775807 ; ajoutez .0 à un nombre pour calculer en décimal"
   },
   "docs/expressions/page.tsx n° 5": {
     "code": "afficher(entier(\"42\") + 1, décimal(\"2.5\"), texte(3) + \"e\")\nafficher(entier(2.9), arrondir(2.9))\nafficher(booléen(\"\"), booléen(\"non\"))",
@@ -394,12 +398,12 @@
   "docs/fonctions/page.tsx n° 4": {
     "code": "taux = 10\n\nfonction ajouter_taxe(prix):\n    total = prix + prix * taux / 100\n    retourner total\n\nafficher(ajouter_taxe(200))\ntotal",
     "sortie": "220.0\n",
-    "erreur": "Erreur de nom : le nom « total » n'est pas défini\n  --> essai.feron, ligne 8, colonne 1\n  |\n8 | total\n  | ^^^^^\n  = aide : donnez-lui d'abord une valeur : total = ..."
+    "erreur": "Erreur de nom : le nom « total » n'est pas défini\n  --> essai.fe, ligne 8, colonne 1\n  |\n8 | total\n  | ^^^^^\n  = aide : donnez-lui d'abord une valeur : total = ..."
   },
   "docs/fonctions/page.tsx n° 5": {
     "code": "compteur = 0\n\nfonction suivant():\n    compteur += 1\n    retourner compteur\n\nsuivant()",
     "sortie": "",
-    "erreur": "Erreur de nom : « compteur » n'a pas encore de valeur à cet endroit\n  --> essai.feron, ligne 4, colonne 5\n  |\n4 |     compteur += 1\n  |     ^^^^^^^^\n  = aide : « compteur » reçoit une valeur dans la fonction, elle y est donc locale ; passez-la en paramètre\n  = dans suivant(), appelée à la ligne 7"
+    "erreur": "Erreur de nom : « compteur » n'a pas encore de valeur à cet endroit\n  --> essai.fe, ligne 4, colonne 5\n  |\n4 |     compteur += 1\n  |     ^^^^^^^^\n  = aide : « compteur » reçoit une valeur dans la fonction, elle y est donc locale ; passez-la en paramètre\n  = dans suivant(), appelée à la ligne 7"
   },
   "docs/fonctions/page.tsx n° 6": {
     "code": "compteur = {\"n\": 0}\n\nfonction suivant():\n    compteur[\"n\"] += 1\n    retourner compteur[\"n\"]\n\nsuivant()\nsuivant()",
@@ -478,7 +482,7 @@
   "docs/instructions/page.tsx n° 4": {
     "code": "brouillon = 12\nstock = {\"pain\": 3, \"lait\": 0}\nsupprimer brouillon, stock[\"lait\"]\nafficher(stock)\nbrouillon",
     "sortie": "{\"pain\": 3}\n",
-    "erreur": "Erreur de nom : le nom « brouillon » n'est pas défini\n  --> essai.feron, ligne 5, colonne 1\n  |\n5 | brouillon\n  | ^^^^^^^^^\n  = aide : donnez-lui d'abord une valeur : brouillon = ..."
+    "erreur": "Erreur de nom : le nom « brouillon » n'est pas défini\n  --> essai.fe, ligne 5, colonne 1\n  |\n5 | brouillon\n  | ^^^^^^^^^\n  = aide : donnez-lui d'abord une valeur : brouillon = ..."
   },
   "docs/instructions/page.tsx n° 5": {
     "code": "quantité: entier = 4\nprix: décimal = 2.5\nquantité * prix",
@@ -488,7 +492,7 @@
   "docs/instructions/page.tsx n° 6": {
     "code": "si vrai:\nafficher(\"mal décalé\")",
     "sortie": "",
-    "erreur": "Erreur de syntaxe : bloc attendu après « si »\n  --> essai.feron, ligne 2, colonne 1\n  |\n2 | afficher(\"mal décalé\")\n  | ^^^^^^^^\n  = aide : décalez ses lignes de quatre espaces ; un bloc vide s'écrit rien"
+    "erreur": "Erreur de syntaxe : bloc attendu après « si »\n  --> essai.fe, ligne 2, colonne 1\n  |\n2 | afficher(\"mal décalé\")\n  | ^^^^^^^^\n  = aide : décalez ses lignes de quatre espaces ; un bloc vide s'écrit rien"
   },
   "docs/instructions/page.tsx n° 7": {
     "code": "température = 31\nsi température > 35:\n    afficher(\"Canicule\")\nsinon si température > 25:\n    afficher(\"Il fait chaud\")\nsinon:\n    afficher(\"Il fait bon\")",
@@ -547,7 +551,7 @@
   "docs/parametres/page.tsx n° 2": {
     "code": "fonction virement(de, vers, montant):\n    afficher(montant)\n\nvirement(\"Awa\", \"Boris\", somme=5000)",
     "sortie": "",
-    "erreur": "Erreur de type : virement() n'a pas de paramètre « somme »\n  --> essai.feron, ligne 4, colonne 1\n  |\n4 | virement(\"Awa\", \"Boris\", somme=5000)\n  | ^^^^^^^^"
+    "erreur": "Erreur de type : virement() n'a pas de paramètre « somme »\n  --> essai.fe, ligne 4, colonne 1\n  |\n4 | virement(\"Awa\", \"Boris\", somme=5000)\n  | ^^^^^^^^"
   },
   "docs/parametres/page.tsx n° 3": {
     "code": "fonction prix_final(prix, remise=0, livraison=1000):\n    retourner prix - prix * remise / 100 + livraison\n\nafficher(prix_final(20000))\nafficher(prix_final(20000, 10))\nafficher(prix_final(20000, livraison=0))",
@@ -572,7 +576,7 @@
   "docs/parametres/page.tsx n° 8": {
     "code": "fonction chercher(mot, texte_lu, *, ignorer_majuscules=faux):\n    si ignorer_majuscules:\n        retourner mot.minuscules() dans texte_lu.minuscules()\n    retourner mot dans texte_lu\n\nafficher(chercher(\"feron\", \"Le langage Feron\", ignorer_majuscules=vrai))\nchercher(\"feron\", \"Le langage Feron\", vrai)",
     "sortie": "vrai\n",
-    "erreur": "Erreur de type : chercher() attend 2 valeurs, 3 reçues\n  --> essai.feron, ligne 7, colonne 1\n  |\n7 | chercher(\"feron\", \"Le langage Feron\", vrai)\n  | ^^^^^^^^"
+    "erreur": "Erreur de type : chercher() attend 2 valeurs, 3 reçues\n  --> essai.fe, ligne 7, colonne 1\n  |\n7 | chercher(\"feron\", \"Le langage Feron\", vrai)\n  | ^^^^^^^^"
   },
   "docs/parametres/page.tsx n° 9": {
     "code": "fonction répéter(mot: texte, fois: entier = 2) -> texte:\n    retourner mot * fois\n\nrépéter(\"bravo \", 3)",
@@ -623,7 +627,7 @@
   "docs/textes/page.tsx n° 7": {
     "code": "nom = \"Awa\"\nf\"{nom:.2f}\"",
     "sortie": "",
-    "erreur": "Erreur de valeur : le format « .2f » ne convient pas à un texte\n  --> essai.feron, ligne 2, colonne 4\n  |\n2 | f\"{nom:.2f}\"\n  |    ^^^\n  = aide : par exemple : {prix:.2f} pour deux décimales, {nom:10} pour dix places"
+    "erreur": "Erreur de valeur : le format « .2f » ne convient pas à un texte\n  --> essai.fe, ligne 2, colonne 4\n  |\n2 | f\"{nom:.2f}\"\n  |    ^^^\n  = aide : par exemple : {prix:.2f} pour deux décimales, {nom:10} pour dix places"
   },
   "docs/textes/page.tsx n° 8": {
     "code": "mot = \"Feron\"\nafficher(mot[0], mot[-1], mot[1:4], mot[::-1])\nafficher(longueur(\"été\"), \"er\" dans mot)",
@@ -637,7 +641,7 @@
   "docs/textes/page.tsx n° 10": {
     "code": "prix = 25\nafficher(f\"Prix : {prix}\")\nafficher(\"Prix : \" + texte(prix))\nafficher(\"Prix :\", prix)\nafficher(\"Prix : \" + prix)",
     "sortie": "Prix : 25\nPrix : 25\nPrix : 25\n",
-    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 5, colonne 20\n  |\n5 | afficher(\"Prix : \" + prix)\n  |                    ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.fe, ligne 5, colonne 20\n  |\n5 | afficher(\"Prix : \" + prix)\n  |                    ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
   },
   "docs/textes/page.tsx n° 11": {
     "code": "afficher(22, 12, 2026, séparateur=\"/\")\npour n dans [3, 2, 1]:\n    afficher(n, fin=\"... \")\nafficher(\"partez !\")",
@@ -666,7 +670,7 @@
   "docs/guides/enseigner/page.tsx n° 4": {
     "code": "notes = [12, 9, 17]\ntotal = 0\npour n dans notes:\n    totale = total + n\nafficher(\"Moyenne :\", total / longueur(note))",
     "sortie": "",
-    "erreur": "Erreur de nom : le nom « note » n'est pas défini\n  --> essai.feron, ligne 5, colonne 40\n  |\n5 | afficher(\"Moyenne :\", total / longueur(note))\n  |                                        ^^^^\n  = aide : vouliez-vous écrire « notes » ?"
+    "erreur": "Erreur de nom : le nom « note » n'est pas défini\n  --> essai.fe, ligne 5, colonne 40\n  |\n5 | afficher(\"Moyenne :\", total / longueur(note))\n  |                                        ^^^^\n  = aide : vouliez-vous écrire « notes » ?"
   },
   "exemples#boutique": {
     "code": "# Une boutique : un stock, des ventes et des refus.\n\nclasse Boutique:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n        soi.stock = {}\n        soi.caisse = 0\n\n    fonction ranger(soi, article, prix, quantité=1):\n        soi.stock[article] = {\"prix\": prix, \"reste\": quantité}\n\n    fonction vendre(soi, article, quantité=1):\n        fiche = soi.stock[article]\n        si quantité > fiche[\"reste\"]:\n            échouer(ErreurValeur(f\"il reste {fiche['reste']} {article}\"))\n        fiche[\"reste\"] -= quantité\n        soi.caisse += fiche[\"prix\"] * quantité\n\nboutique = Boutique(\"Chez Awa\")\nboutique.ranger(\"cahier\", 500, quantité=10)\nboutique.ranger(\"stylo\", 150, quantité=3)\n\npour article, quantité dans [(\"cahier\", 4), (\"stylo\", 5), (\"stylo\", 2)]:\n    essayer:\n        boutique.vendre(article, quantité)\n        afficher(f\"Vendu : {quantité} {article}\")\n    sauf ErreurValeur comme erreur:\n        afficher(f\"Refusé : {erreur}\")\n\nà_commander = [nom pour nom, fiche dans boutique.stock.éléments() si fiche[\"reste\"] < 5]\nafficher(f\"{boutique.nom} a encaissé {boutique.caisse} F\")\nafficher(\"À commander :\", à_commander)",
@@ -865,7 +869,7 @@
   "visite/erreurs": {
     "code": "afficher(\"Prix :\" + 25)",
     "sortie": "",
-    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.feron, ligne 1, colonne 19\n  |\n1 | afficher(\"Prix :\" + 25)\n  |                   ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
+    "erreur": "Erreur de type : « + » ne s'applique pas entre un texte et un entier\n  --> essai.fe, ligne 1, colonne 19\n  |\n1 | afficher(\"Prix :\" + 25)\n  |                   ^\n  = aide : convertissez avec texte(...), ou séparez-les : afficher(a, b)"
   },
   "visite/rattraper": {
     "code": "fonction partager(somme, personnes):\n    si personnes < 1:\n        échouer(\"il faut au moins une personne\")\n    retourner somme / personnes\n\npour n dans [4, 0]:\n    essayer:\n        afficher(\"Chacun reçoit\", partager(1000, n))\n    sauf comme e:\n        afficher(\"Impossible :\", e)",

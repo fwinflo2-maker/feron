@@ -1,0 +1,85 @@
+# Gestion d'un petit stock : classes, héritage, erreurs et textes formatés.
+
+classe ErreurStock(ErreurValeur):
+    fonction __créer__(soi, article, demandé):
+        parent().__créer__(f"{article.nom} : {demandé} demandés, {article.quantité} en réserve")
+        soi.article = article
+        soi.manque = demandé - article.quantité
+
+classe Article:
+    fonction __créer__(soi, nom, prix, quantité=0):
+        soi.nom = nom
+        soi.prix = prix
+        soi.quantité = quantité
+
+    @propriété
+    fonction valeur(soi):
+        retourner soi.prix * soi.quantité
+
+    fonction sortir(soi, nombre):
+        si nombre > soi.quantité:
+            échouer(ErreurStock(soi, nombre))
+        soi.quantité -= nombre
+
+    fonction __texte__(soi):
+        retourner f"{soi.nom:<10}{soi.quantité:>5} x {soi.prix:>6,} F = {soi.valeur:>9,} F"
+
+classe ArticleFrais(Article):
+    fonction __créer__(soi, nom, prix, quantité=0, *, jours):
+        parent().__créer__(nom, prix, quantité)
+        soi.jours = jours
+
+    # À deux jours de la date limite, le prix baisse de moitié.
+    @propriété
+    fonction valeur(soi):
+        entière = parent().valeur
+        retourner entière // 2 si soi.jours <= 2 sinon entière
+
+    fonction __texte__(soi):
+        retourner parent().__texte__() + f" ({soi.jours} j)"
+
+classe Stock:
+    fonction __créer__(soi, *articles):
+        soi.articles = {a.nom: a pour a dans articles}
+
+    fonction __longueur__(soi):
+        retourner longueur(soi.articles)
+
+    fonction __parcourir__(soi):
+        retourner soi.articles.valeurs()
+
+    fonction __contient__(soi, nom):
+        retourner nom dans soi.articles
+
+    fonction __élément__(soi, nom):
+        retourner soi.articles[nom]
+
+    fonction servir(soi, commande):
+        pour nom, nombre dans commande.éléments():
+            essayer:
+                soi[nom].sortir(nombre)
+            sauf ErreurStock comme e:
+                afficher(f"  refusé  {e} (il en manque {e.manque})")
+            sauf ErreurAccès:
+                afficher(f"  inconnu {nom}")
+            si nom dans soi et soi[nom].quantité == 0:
+                afficher(f"  épuisé  {nom}")
+
+stock = Stock(
+    Article("riz", 650, 40),
+    Article("huile", 1500, 12),
+    ArticleFrais("lait", 800, 10, jours=2),
+    ArticleFrais("yaourt", 350, 24, jours=9),
+)
+
+fonction inventaire(titre):
+    afficher(titre)
+    pour article dans trier(stock, clé=fonction(a): -a.valeur):
+        afficher(" ", article)
+    afficher(f"  {longueur(stock)} articles, {somme(a.valeur pour a dans stock):,} F")
+
+inventaire("Le matin")
+afficher("Commandes")
+stock.servir({"riz": 15, "lait": 10, "huile": 20})
+stock.servir({"sucre": 1, "yaourt": 4})
+inventaire("Le soir")

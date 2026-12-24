@@ -1,0 +1,37 @@
+# demande : tensorflow
+importer os
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+importer tensorflow comme tf
+importer numpy comme np
+afficher("TensorFlow", tf.__version__)
+a = tf.constant([[1.0, 2.0], [3.0, 4.0]])
+afficher((a @ a + 1).numpy())
+v = tf.Variable(3.0)
+avec tf.GradientTape() comme bande:
+    y = v ** 2 + 2 * v
+afficher("dérivée :", bande.gradient(y, v).numpy())
+
+# Une fonction Feron compilée par TensorFlow
+@tf.function
+fonction aire(r):
+    retourner 3.0 * r * r
+afficher("tf.function :", aire(tf.constant(2.0)).numpy())
+
+# Des données transformées par une fonction Feron
+donnees = tf.data.Dataset.range(5).map(fonction(n): n * n)
+afficher("données :", [entier(n) pour n dans donnees])
+
+# Apprendre y = 2x + 1
+tf.keras.utils.set_random_seed(1)
+x = np.linspace(-1, 1, 64).reshape(-1, 1).astype("float32")
+fonction perte(vrais, prevus):
+    retourner tf.reduce_mean((vrais - prevus) ** 2)
+modele = tf.keras.Sequential([tf.keras.layers.Input((1,)), tf.keras.layers.Dense(1)])
+modele.compile(optimizer=tf.keras.optimizers.SGD(0.2), loss=perte)
+suivi = modele.fit(x, 2 * x + 1, epochs=40, verbose=0)
+afficher("prédiction pour 3 :", arrondir(décimal(modele.predict(np.array([[3.0]]), verbose=0)[0, 0]), 2))
+
+essayer:
+    tf.constant([1, 2]) + tf.constant([1, 2, 3])
+sauf Erreur comme e:
+    afficher("erreur attrapée :", e.message[:60])

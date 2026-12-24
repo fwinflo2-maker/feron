@@ -169,7 +169,7 @@ afficher(bulletin("Boris", ["8", "9,25"]))`}</Essai>
 
 afficher(double(4) + 1)`,
             message: `Erreur de type : « + » ne s'applique pas entre rien et un entier
-  --> programme.feron, ligne 4, colonne 20
+  --> programme.fe, ligne 4, colonne 20
   |
 4 | afficher(double(4) + 1)
   |                    ^`,
@@ -182,7 +182,7 @@ afficher(double(4) + 1)`,
 fonction saluer(nom):
     afficher("Bonjour", nom)`,
             message: `Erreur de nom : le nom « saluer » n'est pas défini
-  --> programme.feron, ligne 1, colonne 1
+  --> programme.fe, ligne 1, colonne 1
   |
 1 | saluer("Awa")
   | ^^^^^^
@@ -196,7 +196,7 @@ fonction saluer(nom):
 
 aire(3)`,
             message: `Erreur de type : aire() attend 2 valeurs, 1 reçue
-  --> programme.feron, ligne 4, colonne 1
+  --> programme.fe, ligne 4, colonne 1
   |
 4 | aire(3)
   | ^^^^`,

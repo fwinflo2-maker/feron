@@ -56,17 +56,17 @@ export const AXES: Axe[] = [
     nom: "Gestion de la mémoire",
     etat: "operationnel",
     present:
-      "Une valeur est libérée dès que plus rien ne la désigne, sans passe de nettoyage. La taille d'un texte ou d'une liste est vérifiée avant de les créer. Deux objets qui se désignent l'un l'autre, eux, restent en mémoire jusqu'à la fin du programme.",
-    suite: [{ etat: "etude", texte: "Libérer aussi ces objets qui se désignent entre eux, pendant l'exécution." }],
+      "Une valeur est libérée dès que plus rien ne la désigne, La taille d'un texte ou d'une liste est vérifiée avant de les créer. Deux objets qui se désignent l'un l'autre sont retrouvés et libérés pendant l'exécution.",
+    suite: [{ etat: "etude", texte: "Libérer aussi un cercle qui passe par un objet Python." }],
   },
   {
     id: "typage",
     nom: "Typage",
     etat: "operationnel",
     present:
-      "Les types sont vérifiés pendant l'exécution, sans conversion cachée : un texte et un nombre ne s'additionnent pas, un booléen n'est pas un nombre. Un type écrit dans le programme informe le lecteur ; la version publiée ne le contrôle pas.",
+      "Les types sont vérifiés pendant l'exécution, sans conversion cachée : un texte et un nombre ne s'additionnent pas, un booléen n'est pas un nombre. Un type écrit dans le programme informe le lecteur ; `feron verifier --types` le contrôle, à titre expérimental.",
     suite: [
-      { etat: "developpement", texte: "Contrôler les types écrits avant l'exécution, sans obliger à tout annoter. Un essai marche pour les types simples ; il n'est pas encore publié." },
+      { etat: "developpement", texte: "Contrôler les types écrits avant l'exécution, sans obliger à tout annoter. `feron verifier --types` le fait pour les cas certains." },
       { etat: "etude", texte: "Contrôler aussi le contenu des listes et des dictionnaires." },
     ],
     lien: { href: "/docs/expressions", titre: "Les valeurs et leurs types" },
@@ -88,7 +88,7 @@ export const AXES: Axe[] = [
       "Le compilateur Rust refuse tout code « unsafe » dans le noyau. Une boucle d'appels sans fin ou une valeur démesurée donne une erreur, pas un plantage : 90 000 programmes tirés au hasard le vérifient à chaque série de tests. Ajouter un paquet n'exécute rien de ce qu'il contient.",
     suite: [
       { etat: "etude", texte: "Signer l'installateur Windows, qui affiche encore un avertissement." },
-      { etat: "developpement", texte: "Limiter le nombre de tours d'un programme et lui refuser fichiers et Python. Écrit, pas encore publié, et insuffisant contre un programme malveillant." },
+      { etat: "developpement", texte: "Limiter le nombre de tours d'un programme et lui refuser fichiers et Python. Expérimental, et insuffisant contre un programme malveillant." },
       { etat: "non-planifie", texte: "Isoler vraiment un programme : lancé sur votre ordinateur, il a les mêmes droits que vous." },
     ],
   },
@@ -97,9 +97,9 @@ export const AXES: Axe[] = [
     nom: "Bibliothèques natives",
     etat: "operationnel",
     present:
-      "Cinq modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, hasard et maths. Aucun ne démarre Python.",
+      "Des modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, ensembles, textes, hasard, maths et d'autres. Aucun ne démarre Python.",
     suite: [
-      { etat: "developpement", texte: "Six bibliothèques écrites en Feron, dont un client et un service web. Ces deux-là emploient encore Python ; aucune n'est publiée." },
+      { etat: "developpement", texte: "Huit bibliothèques expérimentales, dont un client et un service web. Ces deux-là emploient encore Python." },
       { etat: "etude", texte: "Un module réseau qui ne démarre pas Python." },
     ],
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
@@ -109,10 +109,9 @@ export const AXES: Axe[] = [
     nom: "Écosystème de développement",
     etat: "developpement",
     present:
-      "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. La version publiée n'a encore ni extension d'éditeur, ni débogueur.",
+      "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. Elle met aussi le code en forme, lance les tests et sert un débogueur aux éditeurs.",
     suite: [
-      { etat: "developpement", texte: "Serveur de langage, extension VS Code, mise en forme et lancement des tests : écrits, pas encore publiés." },
-      { etat: "etude", texte: "Un débogueur." },
+      { etat: "developpement", texte: "Une extension VS Code, écrite et essayée avec un éditeur simulé, pas encore publiée." },
     ],
     lien: { href: "/construire#outils", titre: "La feuille de route des outils" },
   },
@@ -125,14 +124,14 @@ export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
   { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier ou un dépôt Git ; aucun catalogue" },
-  { nom: "Bibliothèques natives", etat: "developpement", present: "Cinq modules publiés ; le réseau natif manque" },
+  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; le réseau natif manque" },
   { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
   { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
-  { nom: "Serveur de langage (LSP)", etat: "developpement", present: "`feron serveur`, écrit et testé ; pas encore publié" },
-  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; pas encore publiée" },
-  { nom: "Mise en forme automatique", etat: "developpement", present: "`feron formater`, écrit et testé ; pas encore publié" },
-  { nom: "Lancement des tests", etat: "developpement", present: "`feron tester`, écrit et testé ; pas encore publié" },
-  { nom: "Débogueur", etat: "etude", present: "Pas de pas à pas ; `pourquoi` explique déjà d'où vient une valeur" },
+  { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },
+  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; l'extension qui l'emploie n'est pas encore publiée" },
+  { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
+  { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
+  { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; essayé avec un éditeur simulé" },
 ];
 
 type Etape = { nom: string; etat: Etat; raison: string; contenu: string; critere: string };

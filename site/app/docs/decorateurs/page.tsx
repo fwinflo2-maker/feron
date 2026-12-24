@@ -163,7 +163,7 @@ fonction double(n):
 
 double(4)`,
             message: `Erreur de type : rien ne s'appelle pas comme une fonction
-   --> programme.feron, ligne 10, colonne 1
+   --> programme.fe, ligne 10, colonne 1
    |
 10 | double(4)
    | ^^^^^^`,

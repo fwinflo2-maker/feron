@@ -80,7 +80,7 @@ export function Atelier({ depart }: { depart: Plan }) {
       ) : (
         <Forge key={plan.source} plan={plan} mode="lecture" />
       )}
-      {plan.rendu && !panne && <pre className="atelier-rendu">{plan.rendu.replace("essai.feron, ", "")}</pre>}
+      {plan.rendu && !panne && <pre className="atelier-rendu">{plan.rendu.replace("essai.fe, ", "")}</pre>}
     </div>
   );
 }
