@@ -1,7 +1,7 @@
 //! Bibliothèques Python dont le nom à installer n'est pas le nom à importer.
 
 /// Nom à importer, puis nom sur pypi.org.
-const NOMS: [(&str, &str); 24] = [
+const NOMS: [(&str, &str); 25] = [
     ("Crypto", "pycryptodome"),
     ("MySQLdb", "mysqlclient"),
     ("OpenSSL", "pyOpenSSL"),
@@ -9,6 +9,7 @@ const NOMS: [(&str, &str); 24] = [
     ("attr", "attrs"),
     ("barcode", "python-barcode"),
     ("bs4", "beautifulsoup4"),
+    ("can", "python-can"),
     ("cv2", "opencv-python"),
     ("dateutil", "python-dateutil"),
     ("discord", "discord.py"),

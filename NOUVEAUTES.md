@@ -35,7 +35,7 @@ Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.m
   version, `feron actualiser` prend les dernières. `feron installer` reste la commande pour ajouter.
 - `feron pip …` transmet tout à `pip`, dans l'environnement du projet, pour qui le connaît déjà.
 - Quand le nom à installer n'est pas celui à importer, l'erreur le dit : pour `importer PIL`, elle
-  propose `feron installer pillow`. 24 noms sont connus.
+  propose `feron installer pillow`. 25 noms sont connus.
 - `feron aide installer` explique une commande, avec des exemples ; `feron aide toujours`, un mot du
   langage. Chaque commande a sa fiche.
 - `feron -v` et `feron version` donnent la version, comme `feron --version`.

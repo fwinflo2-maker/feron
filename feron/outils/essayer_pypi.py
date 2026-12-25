@@ -63,6 +63,7 @@ ESSAIS = [
     ("pymongo", 'depuis bson importer ObjectId\nafficher(longueur(texte(ObjectId())))', "24"),
     ("redis", 'importer redis\nafficher(redis.Redis(host="h", port=1).connection_pool.connection_kwargs["host"])', "h"),
     # Outils
+    ("python-can", 'importer can\nafficher(can.Message(arbitration_id=1, data=[1, 2, 3]).dlc)', "3"),
     ("pydantic", 'depuis pydantic importer TypeAdapter\nimporter builtins\nafficher(TypeAdapter(builtins.int).validate_python("5"))', "5"),
     ("cryptography", 'depuis cryptography.fernet importer Fernet\nf = Fernet(Fernet.generate_key())\nafficher(f.decrypt(f.encrypt("a".encode())).decode())', "a"),
     ("python-dateutil", 'depuis dateutil importer parser\nafficher(parser.parse("2026-12-25").year)', "2026"),
