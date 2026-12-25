@@ -1,0 +1,11 @@
+3 lignes, 18 mots, 9 différents
+      le #### 22.2%
+ descend ## 11.1%
+  fleuve ## 11.1%
+      la ## 11.1%
+Une seule fois : attend, et
+{2: ["et", "la", "le"], 3: ["mer"], 4: ["vers"], 6: ["attend", "fleuve"], 7: ["descend", "pêcheur"]}
+Le plus long : descend
+À l'envers : pêcheur le attend mer la
+Karine alla en Irak : palindrome
+Bonjour a tous : non

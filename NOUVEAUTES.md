@@ -3,7 +3,12 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## En développement
+## 0.8.0, décembre 2026
+
+Nous ne connaissons aucun programme de la 0.7.0 à corriger. Ceux livrés avec elle sont essayés à
+chaque changement.
+
+### Langage et outils
 
 - `modifie total`, au début d'une fonction : elle change la variable du programme ou de la
   fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
@@ -21,7 +26,8 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Plusieurs curseurs, parenthèses reliées, titre des blocs gardé en haut, menus.
 - « Trouver les emplois » suit un nom dans tout le projet, et sert aussi dans VS Code.
 - Une bibliothèque s'installe depuis le menu Lancer.
-- Un installateur à part, Feron IDE, avec Feron et Python dedans.
+- Un installateur à part, Feron IDE, avec Feron et Python dedans. Il vit à côté de Feron.
+- Toujours expérimental, et seulement sous Windows.
 
 ## 0.7.0, décembre 2026
 

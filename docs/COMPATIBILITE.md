@@ -14,7 +14,7 @@ changer. Les grands entiers, refusés jusqu'à la 0.6, sont ainsi arrivés dans 
 | --- | --- | --- |
 | `d[objet]` | deux objets égaux ne sont pas la même clé | à garder ou à changer |
 | `fiche` | expérimental ; ce que son corps admet n'est pas fixé | à faire lire à des personnes qui débutent, puis garder ou retirer |
-| `modifie` | expérimental, en développement | à comparer à un objet sur de vrais programmes |
+| `modifie` | expérimental, depuis la 0.8.0 | à comparer à un objet sur de vrais programmes |
 | Vocabulaire et objets de la 0.5 | expérimental | rendre stable ce qui n'a pas changé pendant deux versions, dont `renvoyer`, `rattraper`, `enfin`, `exige` et `garantit` |
 
 ## Décidé, à faire à la 1.0

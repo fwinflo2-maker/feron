@@ -1,0 +1,7 @@
+# demande : numpy
+importer numpy comme np
+
+fonction calculer(x):
+    retourner np.linalg.inv(x)
+
+calculer(np.zeros((2, 2)))

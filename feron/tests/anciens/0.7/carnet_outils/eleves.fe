@@ -1,0 +1,41 @@
+# Les élèves et leur carnet.
+
+depuis carnet_outils.calculs importer moyenne
+
+classe Élève:
+    fonction __créer__(soi, nom, **notes):
+        soi.nom = nom
+        soi.notes = notes
+
+    fonction noter(soi, matière, note):
+        si non 0 <= note <= 20:
+            échouer(ErreurValeur(f"{note} n'est pas entre 0 et 20"))
+        soi.notes[matière].ajouter(note)
+
+    # Chaque matière compte autant, quel que soit son nombre de notes.
+    @propriété
+    fonction moyenne(soi):
+        retourner moyenne([moyenne(n) pour n dans soi.notes.valeurs() si n])
+
+    fonction __inférieur__(soi, autre):
+        retourner soi.moyenne < autre.moyenne
+
+classe Carnet:
+    fonction __créer__(soi, titre):
+        soi.titre = titre
+        soi.élèves = {}
+
+    fonction inscrire(soi, élève):
+        soi.élèves[élève.nom] = élève
+
+    fonction classement(soi):
+        retourner trier(soi, inverse=vrai)
+
+    fonction __élément__(soi, nom):
+        retourner soi.élèves[nom]
+
+    fonction __longueur__(soi):
+        retourner longueur(soi.élèves)
+
+    fonction __parcourir__(soi):
+        retourner soi.élèves.valeurs()
