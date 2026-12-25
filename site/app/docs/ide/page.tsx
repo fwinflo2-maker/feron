@@ -51,7 +51,8 @@ export default function Ide() {
       <h2>Écrire et relire</h2>
       <p>
         Le terminal, les versions du projet, les menus, plusieurs curseurs et le renommage dans tout le projet arrivent avec la{" "}
-        <Link href="/docs/version-0-8">0.8.0</Link>.
+        <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
+        <Link href="/docs/version-0-9">0.9.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />
@@ -64,17 +65,20 @@ export default function Ide() {
         </li>
         <li>
           <strong>Versions</strong> : les fichiers changés, la comparaison ligne à ligne, une version à garder, un retour en
-          arrière. Git doit être installé.
+          arrière. Cliquez sur le nom de la branche pour en changer ou en créer une. Git doit être installé.
         </li>
         <li>
           <strong>Plusieurs curseurs</strong> : Ctrl+Maj+D choisit aussi le même mot plus loin, Ctrl+Maj+M le choisit partout.
         </li>
         <li>
-          <strong>Renommer</strong> : F2 change un nom dans tous les fichiers du projet. Dans le doute, rien n'est changé et la
+          <strong>Renommer</strong> : F2 change un nom dans tous les fichiers du projet, membres d'une classe compris. Dans le doute, rien n'est changé et la
           raison est donnée.
         </li>
         <li>
           <strong>Bibliothèques</strong> : le menu Lancer en installe une dans le projet.
+        </li>
+        <li>
+          <strong>Replier</strong> : un clic dans la marge, ou Ctrl+Maj+K, cache le contenu d'un bloc.
         </li>
         <li>
           Les parenthèses ont une couleur par niveau, et le titre de la fonction en cours reste en haut.
@@ -135,6 +139,7 @@ feron ide essai.fe`}</Code>
           ["F9, F10, F11", "Point d'arrêt, avancer d'une ligne, entrer dans une fonction"],
           ["F12", "Aller à la définition d'un nom"],
           ["F2", "Renommer dans tout le projet"],
+          ["Ctrl+Maj+K", "Replier ou déplier un bloc"],
           ["Ctrl+Maj+D", "Choisir aussi le même mot plus loin"],
           ["Ctrl+Maj+J", "Montrer le terminal"],
           ["Ctrl+Maj+P", "Montrer toutes les commandes"],
@@ -146,12 +151,12 @@ feron ide essai.fe`}</Code>
       <h2>Limites</h2>
       <ul>
         <li>Windows seulement.</li>
-        <li>Une branche Git se change dans le terminal, pas dans le panneau Versions.</li>
-        <li>Un bloc ne se replie pas, et aucun assistant ne complète le code pendant la frappe.</li>
+        <li>Réunir deux branches Git, ou en supprimer une, se fait dans le terminal.</li>
+        <li>Aucun assistant ne complète le code pendant la frappe.</li>
         <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
         <li>Les actions du dessin changent des valeurs. Cacher un élément ou ouvrir une autre fenêtre s'écrit dans le code.</li>
-        <li>Les membres d'une classe ne se renomment pas encore.</li>
+        <li>Un membre ne se renomme pas si la classe d'un objet reste incertaine : l'IDE donne la ligne.</li>
         <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>
       </ul>
     </>

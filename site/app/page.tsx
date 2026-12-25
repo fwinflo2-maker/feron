@@ -281,8 +281,8 @@ export default async function Accueil() {
               Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient.
             </p>
             <p>
-              La <Link href="/docs/version-0-8">0.8.0</Link> apporte un <Link href="/docs/ide">Feron IDE</Link> plus complet, avec
-              son propre installateur, et un catalogue de paquets écrits en Feron.
+              La <Link href="/docs/version-0-9">0.9.0</Link> renomme les membres d'une classe dans tout un projet, et{" "}
+              <Link href="/docs/ide">Feron IDE</Link> replie les blocs et change de branche Git.
             </p>
             <Telecharger />
           </div>

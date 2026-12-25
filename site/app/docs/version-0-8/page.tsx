@@ -86,7 +86,7 @@ feron paquet ajouter validation`}</Code>
           n'est changé et la raison est donnée.
         </li>
         <li>Trouver ses emplois donne ceux de tout le projet.</li>
-        <li>Les membres d'une classe ne se renomment pas encore.</li>
+        <li>Les membres d'une classe se renomment depuis la <Link href="/docs/version-0-9">0.9.0</Link>.</li>
       </ul>
 
       <h2>Le débogueur</h2>

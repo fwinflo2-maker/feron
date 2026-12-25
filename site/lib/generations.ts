@@ -179,6 +179,8 @@ export const GENERATIONS: Generation[] = [
       { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet", version: "0.8.0", lien: "/docs/version-0-8" },
       { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt", version: "0.8.0", lien: "/docs/version-0-8" },
       { texte: "Un catalogue : un paquet écrit en Feron s'ajoute par son nom, sans son adresse", version: "0.8.0", lien: "/docs/paquets" },
+      { texte: "Dans l'éditeur, renommer une méthode, un attribut ou un champ dans tout le projet, héritage compris", version: "0.9.0", lien: "/docs/version-0-9" },
+      { texte: "Feron IDE : replier un bloc, voir les fichiers changés, changer de branche Git", version: "0.9.0", lien: "/docs/ide" },
     ],
     developpement: [
       { texte: "Une extension VS Code qui se sert de ces outils, publiée en préversion le 25 décembre 2026" },
@@ -265,6 +267,15 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.9.0",
+    generations: "Écosystème",
+    apport: "Renommage des membres d'une classe dans tout un projet, repli des blocs et branches Git dans Feron IDE",
+    tests: [
+      { titre: "le renommage des membres", href: preuve("0.9.0", "feron/src/renommage/membres.rs") },
+      { titre: "l'IDE", href: preuve("0.9.0", "feron/src/ide/essais.rs") },
+    ],
+  },
   {
     version: "0.8.0",
     generations: "Autonomie, Innovation, Écosystème",

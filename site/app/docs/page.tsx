@@ -51,7 +51,7 @@ pourquoi valeur`}</Essai>
       <p>
         Appuyez sur Exécuter : le programme tourne dans votre navigateur, avec le même interpréteur que sur un
         ordinateur. Rien n'est envoyé à un serveur. La{" "}
-        <Link href="/docs/version-0-8">version 0.8 en détail</Link> dit ce qui a changé.
+        <Link href="/docs/version-0-9">version 0.9 en détail</Link> dit ce qui a changé.
       </p>
 
       <h2>Par où commencer</h2>

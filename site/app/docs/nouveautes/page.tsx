@@ -13,6 +13,19 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.9.0, décembre 2026</h2>
+      <p>Des outils qui comprennent mieux un projet. Le langage n'a pas changé.</p>
+      <ul>
+        <li>Renommer une méthode, un attribut ou un champ de fiche le change dans tout le projet, héritage et listes d'objets compris.</li>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> : un bloc se replie, les fichiers changés sont marqués, et une branche Git se change
+          ou se crée d'un clic.
+        </li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-9">version 0.9 en détail</Link> donne un exemple et les limites.
+      </p>
+
       <h2>Feron 0.8.0, décembre 2026</h2>
       <p>Un Feron IDE plus complet, avec son propre installateur, et un catalogue de paquets.</p>
       <ul>
