@@ -72,6 +72,18 @@ ESSAIS = [
     ("scikit-learn", 'depuis sklearn.linear_model importer LinearRegression\nm = LinearRegression().fit([[1], [2]], [2, 4])\nafficher(arrondir(décimal(m.predict([[3]])[0]), 6))', "6.0"),
     ("torch", 'importer torch\nafficher(torch.tensor([1.0, 2.0]).sum().item())', "3.0"),
     ("tensorflow", 'importer tensorflow comme tf\nafficher(entier(tf.reduce_sum(tf.constant([1, 2, 3]))))', "6"),
+    ("keras", 'importer os\nos.environ["KERAS_BACKEND"] = "torch"\nimporter keras\nafficher(keras.layers.Dense(3).units)', "3"),
+    ("xgboost", 'importer numpy comme np\nimporter xgboost\nafficher(xgboost.DMatrix(np.zeros([4, 2])).num_row())', "4"),
+    ("lightgbm", 'importer numpy comme np\nimporter lightgbm\nd = lightgbm.Dataset(np.zeros([4, 2]), label=[0, 1, 0, 1])\nafficher(d.construct().num_data())', "4"),
+    ("onnxruntime", 'importer onnxruntime\nafficher("CPUExecutionProvider" dans onnxruntime.get_available_providers())', "vrai"),
+    ("nltk", 'depuis nltk.stem.snowball importer SnowballStemmer\nafficher(SnowballStemmer("french").stem("maisons"))', "maison"),
+    ("spacy", 'importer spacy\nafficher(longueur(spacy.blank("fr")("Bonjour tout le monde")))', "4"),
+    ("tokenizers", 'depuis tokenizers importer Tokenizer, models\nafficher(Tokenizer(models.WordLevel({"a": 0}, unk_token="a")).get_vocab_size())', "1"),
+    ("huggingface-hub", 'depuis huggingface_hub importer hf_hub_url\nafficher(hf_hub_url("a/b", "c.txt").endswith("a/b/resolve/main/c.txt"))', "vrai"),
+    ("anthropic", 'depuis anthropic importer Anthropic\nafficher(texte(Anthropic(api_key="essai").base_url).startswith("https://"))', "vrai"),
+    ("openai", 'depuis openai importer OpenAI\nafficher(texte(OpenAI(api_key="essai").base_url).startswith("https://"))', "vrai"),
+    ("langchain-core", 'depuis langchain_core.prompts importer PromptTemplate\nafficher(PromptTemplate.from_template("Bonjour {nom}").format(nom="Awa"))', "Bonjour Awa"),
+    ("gradio", 'importer gradio\nafficher(gradio.Textbox(label="Nom").label)', "Nom"),
     ("transformers", 'depuis transformers importer BertConfig\nafficher(BertConfig(hidden_size=24).hidden_size)', "24"),
 ]  # fmt: skip
 
