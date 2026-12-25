@@ -116,7 +116,7 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
               </button>
             ))}
           </div>
-          <pre tabIndex={0} aria-label={`Programme : ${code}`}>
+          <pre tabIndex={0} role="group" aria-label={`Programme : ${code}`}>
             <code aria-hidden="true">
               {etat === "fini" ? (
                 code.split("\n").map((ligne, i) => (
@@ -142,7 +142,7 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
               Exécuter
             </button>
           </div>
-          <pre key={`${choix}-${etat === "fini"}`}>
+          <pre key={`${choix}-${etat === "fini"}`} tabIndex={0} role="group" aria-label="Réponse de Feron">
             {(etat === "fini" || etat === "attente") &&
               lignes.map((ligne, i) => (
                 <span

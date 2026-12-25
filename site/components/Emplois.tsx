@@ -48,7 +48,7 @@ export function Emplois({ emplois }: { emplois: Emploi[] }) {
         <p className="emploi-probleme">{e.probleme}</p>
         <div className="emploi-etabli" data-etat={etat}>
           <div className="emploi-programme">
-            <pre tabIndex={0} aria-label={`Programme : ${e.cas}`}>
+            <pre tabIndex={0} role="group" aria-label={`Programme : ${e.cas}`}>
               <code>{colorer(code, "feron")}</code>
             </pre>
           </div>
@@ -60,7 +60,7 @@ export function Emplois({ emplois }: { emplois: Emploi[] }) {
                 </button>
               ))}
             </div>
-            <pre key={tour} tabIndex={0} aria-label="Réponse de Feron" aria-live="polite">
+            <pre key={tour} tabIndex={0} role="group" aria-label="Réponse de Feron" aria-live="polite">
               {(relance ?? sortie).split("\n").map((ligne, i) => (
                 <span key={i} style={{ "--rang": i } as CSSProperties}>
                   {ligne}

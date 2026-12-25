@@ -45,10 +45,13 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
       x = `${p.x * 100}cqw`;
       y = `${p.y * 100}cqh`;
     }
-    if (fini && vu) x = ["34cqw", "50cqw", "66cqw"][m.noeud === 1 ? 0 : m.noeud === 0 ? 1 : 2];
-    if (fini && vu) y = m.noeud === 2 ? "50cqh" : "50cqh";
     const texte = calcule?.valeur ?? m.texte;
-    if (fini && m.noeud === 2) x = `calc(56cqw + ${texte.length}ch)`;
+    // Le résultat, en une fois et demie plus grand : « = » au centre, le reste de part et d'autre.
+    if (fini && vu) {
+      y = "50cqh";
+      const ecart = m.noeud === 0 ? 0 : (m.noeud === 1 ? -1 : 1) * (texte.length * 0.75 + 2.25);
+      x = `calc(50cqw + ${ecart}ch)`;
+    }
     return { ...m, texte, x, y, vu, chaud: calcul >= 0 && !fini && t.calculs[calcul]?.noeud === m.noeud, valeur: !!calcule };
   });
 

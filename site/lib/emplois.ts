@@ -6,7 +6,7 @@ type Mise = { probleme: string; interet: string; essais: [nom: string, de: strin
 
 const MISES: Record<string, Mise> = {
   eleve: {
-    probleme: "J'ai trouvé 2 et 3 pour x² - 5x + 6 = 0. Est-ce juste ?",
+    probleme: "J'ai trouvé 2 et 3 pour x²\u00a0-\u00a05x\u00a0+\u00a06\u00a0=\u00a00. Est-ce juste ?",
     interet: "La fonction s'écrit comme la formule du cours. Quand il n'y a pas de solution, la liste est vide.",
     essais: [
       ["x² - 5x + 6", "", ""],

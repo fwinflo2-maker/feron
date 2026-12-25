@@ -92,7 +92,6 @@ export function Remontee({ depart }: { depart: string }) {
                 p.parent && (
                   <path
                     key={p.id}
-                    pathLength={1}
                     data-vu={pas >= 6 + p.prof || undefined}
                     data-vif={(choisi && aplatir(choisi.trace).includes(p.trace) && p !== choisi) || undefined}
                     d={`M${p.parent.x} ${p.parent.y}C${p.parent.x} ${(p.parent.y + p.y) / 2} ${p.x} ${(p.parent.y + p.y) / 2} ${p.x} ${p.y}`}

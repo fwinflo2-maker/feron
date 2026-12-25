@@ -19,7 +19,7 @@ export function Lignes({
   titre: string;
 }) {
   return (
-    <pre className="lignes" tabIndex={0} aria-label={titre}>
+    <pre className="lignes" tabIndex={0} role="group" aria-label={titre}>
       <code>
         {code.split("\n").map((ligne, i) => (
           <span

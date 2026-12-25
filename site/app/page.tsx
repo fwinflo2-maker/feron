@@ -223,7 +223,7 @@ export default async function Accueil() {
               <div className="monde-dedans">
                 <p className="noyau">
                   <strong>Noyau Rust</strong>
-                  Sans bibliothèque externe ni code « unsafe ».
+                  Sans bibliothèque externe ni code « unsafe ».
                 </p>
                 <p className="option">
                   <strong>Python, si le programme le demande</strong>
