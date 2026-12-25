@@ -122,7 +122,7 @@ afficher(client.lire(octets))`}</Essai>
       <h2>Limites</h2>
       <ul>
         <li>
-          Pas de fichiers indexés. <code>REDEFINES</code> et <code>OCCURS … DEPENDING</code> sont refusés, avec un message.
+          Pas de fichiers indexés. <code>OCCURS … DEPENDING</code> est refusé, avec un message.
         </li>
         <li>Pas d'états imprimables ni de piste d'audit.</li>
         <li>Lire et écrire des lignes fixes est de trois à neuf fois plus lent que le même travail en Python.</li>

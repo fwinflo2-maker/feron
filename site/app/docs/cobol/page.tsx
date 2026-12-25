@@ -67,7 +67,11 @@ afficher(somme([c["SOLDE"] pour c dans client.lire_fichier("clients.dat")]))`}</
           <code>COMP</code> ; <code>OCCURS</code> fixe et les groupes.
         </li>
         <li>
-          Refusés dès la description : <code>REDEFINES</code>, <code>OCCURS DEPENDING</code>, <code>COMP-1</code> et{" "}
+          <code>REDEFINES</code>, depuis la <Link href="/docs/version-0-8">0.8.0</Link> : une même place se lit de plusieurs
+          façons. Vous dites laquelle avec <code>vues</code>.
+        </li>
+        <li>
+          Refusés dès la description : <code>OCCURS DEPENDING</code>, <code>COMP-1</code> et{" "}
           <code>COMP-2</code>.
         </li>
         <li>Un chiffre abîmé est une erreur qui nomme l'enregistrement et la rubrique : Feron ne devine pas.</li>
@@ -75,7 +79,7 @@ afficher(somme([c["SOLDE"] pour c dans client.lire_fichier("clients.dat")]))`}</
       <h2>Les erreurs fréquentes</h2>
       <ul>
         <li>
-          Se tromper de page de codes. Entre deux pages IBM, les lettres sans accent restent justes et les accents changent :
+          Se tromper de page de codes. Entre deux pages IBM, les lettres sans accent restent justes et les accents changent :
           vérifiez une ligne qui en contient.
         </li>
         <li>Recevoir un fichier déjà converti en texte : redemandez-le en binaire.</li>

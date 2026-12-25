@@ -5,7 +5,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Partager un paquet Feron",
-  description: "Créer un paquet écrit en Feron, l'ajouter à un projet et le partager par un dossier ou un dépôt Git.",
+  description: "Créer un paquet écrit en Feron, l'ajouter à un projet et le partager par un dossier, un dépôt Git ou le catalogue.",
 };
 
 export default function Paquets() {
@@ -21,6 +21,19 @@ export default function Paquets() {
       </p>
       <p>
         Pour un seul projet, un simple <Link href="/docs/modules">module</Link> suffit : un fichier à côté du programme.
+      </p>
+
+      <h2>Prendre un paquet du catalogue</h2>
+      <p>
+        Depuis la <Link href="/docs/version-0-8">0.8.0</Link>, un paquet du catalogue s'ajoute par son nom. Git doit être
+        installé.
+      </p>
+      <Code langue="texte">{`feron paquet chercher
+feron paquet ajouter validation`}</Code>
+      <p>
+        Sans mot, <code>chercher</code> montre tout. Le catalogue contient pour l'instant huit paquets, tous écrits pour Feron
+        par son auteur : ce sont les bibliothèques expérimentales du projet. Feron contrôle que le paquet reçu est bien celui
+        qui a été inscrit.
       </p>
 
       <h2>Créer un paquet</h2>
@@ -59,8 +72,9 @@ afficher(conversions.saluer("Awa"))`}</Code>
       </p>
       <Code langue="texte">{`feron paquet ajouter https://exemple.org/conversions.git v1`}</Code>
       <p>
-        Il n'existe pas de catalogue où chercher un paquet : on le trouve par son adresse. Un paquet peut en demander un
-        autre, avec une ligne <code>dépend = nom adresse</code> dans <code>paquet.txt</code>.
+        Pour qu'il se trouve par son nom, proposez-le au{" "}
+        <a href="https://github.com/fwinflo2-maker/feron/blob/main/catalogue/LISEZMOI.md">catalogue</a>. Un paquet peut en
+        demander un autre, avec une ligne <code>dépend = nom adresse</code> dans <code>paquet.txt</code>.
       </p>
 
       <h2>Les erreurs fréquentes</h2>
@@ -81,6 +95,8 @@ afficher(conversions.saluer("Awa"))`}</Code>
         lignes={[
           ["`feron paquet`", "Montre les paquets du projet"],
           ["`feron paquet nouveau nom`", "Crée un paquet"],
+          ["`feron paquet chercher mot`", "Cherche dans le catalogue (0.8.0)"],
+          ["`feron paquet ajouter nom`", "Ajoute un paquet du catalogue (0.8.0)"],
           ["`feron paquet ajouter adresse version`", "Ajoute un paquet ; la version est facultative"],
           ["`feron paquet retirer nom`", "Le retire du projet"],
           ["`feron installer`", "Installe tout ce que `paquets.txt` et `dependances.txt` énumèrent"],

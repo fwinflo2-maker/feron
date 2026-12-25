@@ -105,10 +105,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS est essayé sous Windows, Linux et macOS", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers en octets et les fuseaux horaires", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers d'un programme COBOL, lus à partir de leur description. Aucun fichier d'un vrai ordinateur IBM n'a été essayé", version: "0.6.0", lien: "/docs/metier" },
+      { texte: "`REDEFINES` dans le module `cobol` : une même zone lue de plusieurs façons", version: "0.8.0", lien: "/docs/version-0-8" },
     ],
-    developpement: [
-      { texte: "`REDEFINES` dans le module `cobol` : une même zone lue de plusieurs façons" },
-    ],
+    developpement: [],
     avenir: [
       { texte: "Des essais du réseau et des fuseaux par des personnes, sur leur propre Mac" },
     ],
@@ -140,10 +139,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Un code intermédiaire, plus compact que l'arbre parcouru avant lui, pour les fonctions et les boucles", version: "0.6.0" },
       { texte: "`pourquoi` montre les dernières parts d'une somme, et `tout ou rien` remet ce que Python a changé dans une valeur de Feron", version: "0.7.0", lien: "/docs/version-0-7" },
+      { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire. Expérimental", version: "0.8.0", lien: "/docs/version-0-8" },
     ],
-    developpement: [
-      { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire" },
-    ],
+    developpement: [],
     avenir: [
       { texte: "Des tâches qui dialoguent entre elles. Aujourd'hui, Python orchestre les fonctions asynchrones" },
     ],
@@ -167,7 +165,7 @@ export const GENERATIONS: Generation[] = [
     vision: "Un langage dure quand d'autres que son auteur peuvent l'employer, le corriger et l'étendre.",
     disponible: [
       { texte: "La commande `feron` : créer, exécuter, vérifier, installer", version: "0.4.0", lien: "/docs/commandes" },
-      { texte: "Le partage de paquets, sans catalogue", version: "0.4.0", lien: "/docs/paquets" },
+      { texte: "Le partage de paquets", version: "0.4.0", lien: "/docs/paquets" },
       { texte: "Le code du langage, de ses tests et du site", lien: DEPOT },
       { texte: "Un serveur de langage : erreurs, complétion, définitions, renommage", version: "0.5.0" },
       { texte: "Un débogueur : points d'arrêt, pas à pas, variables, et `pourquoi` pendant l'arrêt. Essayé avec un éditeur simulé", version: "0.5.0", lien: "/docs/version-0-5" },
@@ -177,20 +175,21 @@ export const GENERATIONS: Generation[] = [
       { texte: "Sept applications, dont une de gestion avec des fenêtres, qui servent d'exemples et d'essais", version: "0.5.0" },
       { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments", version: "0.6.0", lien: "/docs/ide" },
       { texte: "Des commandes pour voir, mettre à jour et retirer les bibliothèques d'un projet, et une aide pour chaque commande", version: "0.7.0", lien: "/docs/commandes" },
+      { texte: "Feron IDE : un terminal, les versions du projet avec Git, plusieurs curseurs, et son propre installateur", version: "0.8.0", lien: "/docs/ide" },
+      { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet", version: "0.8.0", lien: "/docs/version-0-8" },
+      { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt", version: "0.8.0", lien: "/docs/version-0-8" },
+      { texte: "Un catalogue : un paquet écrit en Feron s'ajoute par son nom, sans son adresse", version: "0.8.0", lien: "/docs/paquets" },
     ],
     developpement: [
-      { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
-      { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt" },
-      { texte: "Un catalogue : un paquet écrit en Feron s'ajoute par son nom, sans son adresse" },
-      { texte: "Une extension VS Code qui se sert de ces outils. Il reste à l'essayer dans un vrai VS Code" },
+      { texte: "Une extension VS Code qui se sert de ces outils, essayée dans VS Code. Il reste à la publier" },
     ],
     avenir: [
-      { texte: "L'essai de l'extension et du débogueur dans un vrai VS Code, puis leur publication" },
+      { texte: "La publication de l'extension VS Code et de son débogueur" },
     ],
     difficultes: "Un paquet a les mêmes droits que le programme qui l'emploie, et rien ne signe son auteur. Des extensions branchées dans le moteur demanderaient des règles de sécurité : elles restent à l'étude.",
     criteres: [
       { texte: "Mise en forme, tests et serveur de langage sont publiés", etat: "rempli", constat: "Depuis la 0.5.0." },
-      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Essayée avec un éditeur simulé." },
+      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows et Linux : 15 essais. Pas encore publiée, ni employée chaque jour." },
       { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "partie", constat: "Il s'arrête aussi dans les modules. Essayé avec un éditeur simulé seulement." },
       { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Une seule application les emploie, dans le dépôt de Feron." },
       { texte: "Les règles pour contribuer et proposer une évolution sont publiques", etat: "rempli", constat: "Elles sont dans le dépôt." },
@@ -266,6 +265,16 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.8.0",
+    generations: "Autonomie, Innovation, Écosystème",
+    apport: "Feron IDE plus complet, avec son installateur, catalogue de paquets, renommage dans tout un projet, `modifie`, `REDEFINES` pour COBOL",
+    tests: [
+      { titre: "l'IDE", href: preuve("0.8.0", "feron/src/ide/essais.rs") },
+      { titre: "`modifie`", href: preuve("0.8.0", "feron/tests/modifie.rs") },
+      { titre: "les fichiers COBOL", href: preuve("0.8.0", "feron/tests/cobol.rs") },
+    ],
+  },
   {
     version: "0.7.0",
     generations: "Consolidation, Innovation, Écosystème",

@@ -150,13 +150,13 @@ export default function FeuilleDeRoute() {
         ))}
       </ol>
 
-      <h3 id="compatibilite">Avant la version 1 : stabiliser, puis geler</h3>
+      <h3 id="compatibilite">Avant la version 1 : stabiliser, puis geler</h3>
       <ul>
         {COMPATIBILITE.avant.map((t) => (
           <li key={t}>{t}</li>
         ))}
       </ul>
-      <h3>Après la version 1 : la promesse</h3>
+      <h3>Après la version 1 : la promesse</h3>
       <p>
         <strong>{COMPATIBILITE.promesse}</strong>
       </p>
@@ -172,7 +172,7 @@ export default function FeuilleDeRoute() {
 
       <h3>Hors de la version 1</h3>
       <p>
-        La version 1 ne contiendra ni compilation native, ni débogueur graphique, ni catalogue de paquets en ligne, ni
+        La version 1 ne contiendra ni compilation native, ni débogueur graphique, ni
         parallélisme, ni application mobile. Les outils pour éditeurs avancent à part, sans la retenir : leur ordre est dans{" "}
         <Link href="/construire#outils">Construire</Link>.
       </p>
