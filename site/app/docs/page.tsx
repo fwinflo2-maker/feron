@@ -62,6 +62,14 @@ pour élève dans classe_de_sixième:
         </li>
       </ul>
 
+      <h2>Ajouter une bibliothèque</h2>
+      <p>
+        Pour l'intelligence artificielle, un site ou un graphique, tapez <code>feron installer</code> et le nom de la
+        bibliothèque, puis écrivez <code>importer</code> dans le programme. La page{" "}
+        <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> les présente par usage, avec un
+        exemple pour chacune, et <Link href="/docs/bibliotheques-pas-a-pas">Une bibliothèque, pas à pas</Link> suit un petit projet.
+      </p>
+
       <h2>Ce que contient le langage</h2>
       <ul>
         <li>

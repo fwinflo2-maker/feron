@@ -66,7 +66,7 @@ afficher(conversions.saluer("Awa"))`}</Code>
         ]}
       />
       <p>
-        Pour les bibliothèques Python, voir <Link href="/docs/projets">Créer un projet</Link>.
+        Pour les bibliothèques à installer, voir <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link>.
       </p>
     </>
   );

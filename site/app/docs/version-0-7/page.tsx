@@ -94,8 +94,12 @@ longueur(texte(2 ** 1000))`}</Essai>
         bits.
       </p>
 
-      <h2>Gérer les bibliothèques Python</h2>
-      <p>De nouvelles commandes complètent <code>feron installer</code>. Elles sont encore en cours d'écriture.</p>
+      <h2>Gérer les bibliothèques</h2>
+      <p>
+        De nouvelles commandes complètent <code>feron installer</code>, qui existait déjà. La page{" "}
+        <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> présente les bibliothèques, et{" "}
+        <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link> détaille les commandes.
+      </p>
       <ul>
         <li>
           <code>feron désinstaller flask</code> retire une bibliothèque du projet, <code>feron lister</code> les montre avec leur
@@ -106,10 +110,14 @@ longueur(texte(2 ** 1000))`}</Essai>
         </li>
         <li>
           Quand le nom à installer n'est pas celui à importer, l'erreur le dit : pour <code>importer PIL</code>, elle propose{" "}
-          <code>feron installer pillow</code>. 24 noms sont connus.
+          <code>feron installer pillow</code>. 25 noms sont connus.
         </li>
         <li>
-          <code>feron aide installer</code> explique une commande, et <code>feron aide toujours</code> un mot du langage.
+          <code>feron aide installer</code> explique une commande, et <code>feron aide toujours</code> un mot du langage. Toutes
+          les commandes sont dans <Link href="/docs/commandes">La commande feron</Link>.
+        </li>
+        <li>
+          <code>feron -v</code> et <code>feron version</code> donnent la version, comme <code>feron --version</code>.
         </li>
       </ul>
 

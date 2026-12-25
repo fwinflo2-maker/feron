@@ -217,8 +217,8 @@ export default async function Accueil() {
           </div>
           <Bibliotheques />
           <p className="suite-liens">
+            <Link href="/docs/bibliotheques-approuvees">Des bibliothèques pour l'IA, les données et le web</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
-            <Link href="/docs/python">Utiliser une bibliothèque Python</Link>
           </p>
         </div>
       </section>

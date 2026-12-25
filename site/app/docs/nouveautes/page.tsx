@@ -37,7 +37,7 @@ export default function Nouveautes() {
           <code>diviser</code> s'emploie sans import.
         </li>
         <li>
-          De nouvelles commandes pour les bibliothèques Python : <code>feron désinstaller</code>, <code>feron lister</code>,{" "}
+          De nouvelles commandes pour les <Link href="/docs/bibliotheques-approuvees">bibliothèques</Link> : <code>feron désinstaller</code>, <code>feron lister</code>,{" "}
           <code>feron actualiser</code> et <code>feron pip</code>. <code>feron aide</code> explique une commande ou un mot.
         </li>
         <li>Des corrections, et quelques programmes à modifier.</li>

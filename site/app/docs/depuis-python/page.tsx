@@ -151,7 +151,8 @@ pour nom, note dans trier(notes.éléments()):
       <h2>Vos bibliothèques restent là</h2>
       <p>
         Les bibliothèques Python s'importent avec leurs propres noms : <code>np.array</code> reste{" "}
-        <code>np.array</code>. Voir <Link href="/docs/python">Utiliser une bibliothèque</Link>. En revanche, un fichier{" "}
+        <code>np.array</code>. Voir <Link href="/docs/python">Utiliser une bibliothèque</Link>. Les commandes équivalentes à celles
+        de pip sont dans <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link>. En revanche, un fichier{" "}
         <code>.py</code> ne s'exécute pas avec la commande <code>feron</code>.
       </p>
     </>
