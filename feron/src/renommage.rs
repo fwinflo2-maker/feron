@@ -13,6 +13,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+mod membres;
+
 pub struct Demande<'a> {
     pub chemin: &'a Path,
     pub ligne: usize,
@@ -31,8 +33,6 @@ pub struct Changement {
     pub places: Vec<Etendue>,
 }
 
-const MEMBRE: &str = "les membres d'une classe ou d'un objet ne se renomment pas encore";
-
 pub fn renommer(d: &Demande) -> Result<Vec<Changement>, String> {
     let mot = d.nouveau.trim();
     let valable = mot.starts_with(|c: char| c.is_alphabetic() || c == '_')
@@ -43,6 +43,9 @@ pub fn renommer(d: &Demande) -> Result<Vec<Changement>, String> {
     }
     let mut projet = Projet::nouveau(d);
     let cible = projet.designer(d)?;
+    if let Some(famille) = cible.famille {
+        projet.membre_libre(famille, mot)?;
+    }
     let changements = projet.changer(&cible)?;
     for c in &changements {
         if let Err(e) = crate::analyser(&c.texte) {
@@ -76,6 +79,11 @@ pub fn emplois(d: &Demande) -> Result<Vec<Changement>, String> {
 pub fn meme_fichier(a: &Path, b: &Path) -> bool {
     let reel = |p: &Path| std::fs::canonicalize(p).ok();
     a == b || a.file_name() == b.file_name() && reel(a).is_some_and(|a| Some(a) == reel(b))
+}
+
+/// Vrai pour un module contenu dans l'exécutable.
+fn module_fourni(chemin: &Path) -> bool {
+    fournis::module(chemin).is_some()
 }
 
 fn nom_court(chemin: &Path) -> String {
@@ -121,6 +129,19 @@ struct Cible {
     /// Occurrence d'un nom propre à une fonction ; les autres se voient dans
     /// tout le projet.
     local: Option<Occurrence>,
+    /// Pour un membre, ses classes : voir [`membres`].
+    famille: Option<usize>,
+}
+
+impl Cible {
+    fn membre(chemin: &Path, nom: &str, famille: usize) -> Self {
+        Self {
+            chemin: chemin.to_path_buf(),
+            nom: nom.to_string(),
+            local: None,
+            famille: Some(famille),
+        }
+    }
 }
 
 struct Lu {
@@ -134,6 +155,7 @@ struct Projet<'a> {
     fichiers: Option<Vec<PathBuf>>,
     lus: HashMap<PathBuf, Rc<Lu>>,
     depart: &'a Path,
+    classes: Option<Rc<membres::Classes>>,
 }
 
 impl<'a> Projet<'a> {
@@ -145,6 +167,7 @@ impl<'a> Projet<'a> {
             fichiers: None,
             lus: HashMap::new(),
             depart: d.chemin,
+            classes: None,
         }
     }
 
@@ -167,6 +190,10 @@ impl<'a> Projet<'a> {
     }
 
     fn texte(&self, chemin: &Path) -> Result<String, String> {
+        if module_fourni(chemin) {
+            let octets = fournis::lire(chemin).map_err(|e| e.to_string())?;
+            return Ok(String::from_utf8_lossy(&octets).into_owned());
+        }
         let ouvert = self.ouverts.get(chemin).or_else(|| {
             let mut ouverts = self.ouverts.iter();
             let trouve = ouverts.find(|(c, _)| meme_fichier(c, chemin));
@@ -242,12 +269,16 @@ impl<'a> Projet<'a> {
                 let voie = voies(i).into_iter().find(|v| v.objet == m.objet)?;
                 Some((voie.module, i.membre.is_some()))
             });
-            let (module, pris) = voie.ok_or(MEMBRE)?;
-            // `depuis m importer Compte` peut donner une classe.
-            if pris && self.modules(d.chemin, &module).is_empty() {
-                return Err(MEMBRE.into());
-            }
-            return self.definition(d.chemin, module, &m.nom);
+            return match voie {
+                // `depuis m importer Compte` peut donner une classe.
+                Some((module, pris)) if !pris || !self.modules(d.chemin, &module).is_empty() => {
+                    self.definition(d.chemin, module, &m.nom)
+                }
+                _ => {
+                    let famille = self.famille_du_membre(d.chemin, m)?;
+                    Ok(Cible::membre(d.chemin, &m.nom, famille))
+                }
+            };
         }
         let pris = s.imports.iter().find(|i| i.place.is_some_and(ici));
         if let Some((i, nom)) = pris.and_then(|i| Some((i, i.membre.as_ref()?))) {
@@ -273,7 +304,8 @@ impl<'a> Projet<'a> {
             return self.definition(d.chemin, i.module.clone(), &o.nom);
         }
         if s.portees[origine].classe {
-            return Err(MEMBRE.into());
+            let famille = self.famille_de_la_classe(d.chemin, origine, &o.nom)?;
+            return Ok(Cible::membre(d.chemin, &o.nom, famille));
         }
         if ecrit(Sorte::Parametre) {
             self.nomme_dans_un_appel(d.chemin, &o.nom)?;
@@ -282,6 +314,7 @@ impl<'a> Projet<'a> {
             chemin: d.chemin.to_path_buf(),
             nom: o.nom.clone(),
             local: (origine != 0).then(|| o.clone()),
+            famille: None,
         })
     }
 
@@ -320,6 +353,7 @@ impl<'a> Projet<'a> {
                     chemin: fichier,
                     nom: nom.to_string(),
                     local: None,
+                    famille: None,
                 });
             };
             if !vus.insert(fichier.clone()) {
@@ -377,6 +411,9 @@ impl<'a> Projet<'a> {
     /// Toutes les places à changer, fichier par fichier.
     fn changer(&mut self, cible: &Cible) -> Result<Vec<Changement>, String> {
         let nom = cible.nom.as_str();
+        if let Some(famille) = cible.famille {
+            return self.changer_le_membre(nom, famille);
+        }
         let lu = self.lire(&cible.chemin)?;
         let s = &lu.symboles;
         let globale = |o: &&Occurrence| o.nom == nom && s.origine(o) == Some(0);
@@ -407,6 +444,14 @@ impl<'a> Projet<'a> {
             }
             self.rien_d_oublie(nom, &places)?;
         }
+        self.ranger(places)
+    }
+
+    /// Met les places dans l'ordre du texte, chacune une seule fois.
+    fn ranger(
+        &mut self,
+        places: BTreeMap<PathBuf, Vec<Etendue>>,
+    ) -> Result<Vec<Changement>, String> {
         let mut changements = Vec::new();
         for (chemin, mut places) in places {
             places.sort_by_key(|e: &Etendue| (e.ligne, e.colonne));
@@ -522,6 +567,9 @@ impl<'a> Projet<'a> {
         }
         for (module, premier) in lectures {
             for f in self.modules(fichier, &module) {
+                if module_fourni(&f) {
+                    continue;
+                }
                 let Ok(lu) = self.lire(&f) else {
                     continue;
                 };
@@ -628,7 +676,7 @@ mod essais {
 
     /// Écrit ces fichiers, renomme le nom placé après `¦`, et rend les
     /// fichiers changés.
-    fn essayer(
+    pub(super) fn essayer(
         dossier: &str,
         fichiers: &[(&str, &str)],
         nouveau: &str,
@@ -671,7 +719,7 @@ mod essais {
         changes
     }
 
-    fn paires(attendus: &[(&str, &str)]) -> Vec<(String, String)> {
+    pub(super) fn paires(attendus: &[(&str, &str)]) -> Vec<(String, String)> {
         let attendus = attendus.iter();
         attendus
             .map(|(n, t)| (n.to_string(), t.to_string()))

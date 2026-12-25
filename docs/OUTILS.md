@@ -63,8 +63,16 @@ Un renommage touche tous les fichiers du dossier ouvert : la définition, les
 imports, `outils.nom` et les modules qui redonnent le nom. Il est d'abord essayé
 en mémoire et refusé, avec sa raison, si un seul autre nom change de place ou de
 sens, ou si un emploi ne peut pas être suivi (`m = outils`, puis `m.nom`). Les
-membres de classe ne se renomment pas encore. Les fichiers Python qui importent un
-module Feron ne sont pas lus.
+fichiers Python qui importent un module Feron ne sont pas lus.
+
+Une méthode, une propriété, un attribut ou un champ de fiche se renomme aussi, avec les
+classes liées par l'héritage, `parent().nom`, `Client(nom=...)` et `client.avec(nom=...)`.
+Pour `x.nom`, le serveur cherche ce qu'est `x` : `soi`, `x = Livre()`, `x: Livre`, ou un
+attribut dont on voit la valeur. S'il ne le trouve pas, `x.nom` ne change que si rien d'autre
+ne peut porter ce nom. Le renommage est donc refusé, avec le fichier et la ligne, si une autre
+classe a ce membre, si une liste ou un texte a une méthode de ce nom, ou si le projet importe
+un module Python. Il l'est aussi pour une classe qui hérite d'une classe Python et pour un nom
+cherché par `getattr`. Un nom écrit dans un fichier de données, comme du JSON, ne change pas.
 
 ## Débogueur
 

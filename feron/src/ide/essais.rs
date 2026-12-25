@@ -397,6 +397,32 @@ fn renommer_dans_tout_le_projet() {
 }
 
 #[test]
+fn renommer_une_methode_dans_tout_le_projet() {
+    let livres = "classe Livre:\n    fonction lire(soi):\n        rien\n";
+    let mut b = Banc::nouveau(&[
+        ("livres.fe", livres),
+        (
+            "a.fe",
+            "depuis livres importer Livre\n\nlivre = Livre()\nlivre.lire()\n",
+        ),
+        ("b.fe", "fonction lire():\n    rien\nlire()\n"),
+    ]);
+    b.ouvrir("a.fe");
+    b.placer(3, 7);
+    b.faire(Cmd::References);
+    b.attendre("les emplois", |b| b.ide.projet.trouves.len() == 2);
+    b.faire(Cmd::Renommer);
+    b.ide.ecrire_dans_le_dialogue("feuilleter".into());
+    b.montrer();
+    b.touche(Touche::Entree);
+    b.attendre("le nouveau nom", |b| b.texte().contains("feuilleter"));
+    assert_eq!(b.ide.message, "2 places renommées dans 2 fichiers");
+    assert_eq!(b.lire("livres.fe"), livres.replace("lire", "feuilleter"));
+    // Une fonction du même nom, sans rapport, ne bouge pas.
+    assert_eq!(b.lire("b.fe"), "fonction lire():\n    rien\nlire()\n");
+}
+
+#[test]
 fn les_menus_du_haut() {
     let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
     b.ouvrir("a.fe");

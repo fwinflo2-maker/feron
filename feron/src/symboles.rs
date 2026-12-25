@@ -21,6 +21,19 @@ pub enum Sorte {
     Importe,
 }
 
+/// Ce que l'on sait d'une valeur sans exécuter le programme.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Type {
+    #[default]
+    Inconnu,
+    /// `x += 1` ou `x = rien` : n'apprend rien de plus.
+    Inchange,
+    /// Une valeur de Feron, écrite telle quelle : `[]`, `"a"`, `12`.
+    Fourni,
+    /// `x: Livre` ou `x = Livre(...)`, avec le nom tel qu'il est écrit.
+    Classe(String),
+}
+
 #[derive(Debug, Clone)]
 pub struct Occurrence {
     pub nom: String,
@@ -28,6 +41,9 @@ pub struct Occurrence {
     pub portee: usize,
     /// Présente si le nom reçoit une valeur ici.
     pub ecrite: Option<Sorte>,
+    pub type_: Type,
+    /// Feron refuse toute valeur d'un autre type : `attribut a: texte`.
+    pub garde: bool,
 }
 
 #[derive(Debug, Default)]
@@ -39,6 +55,9 @@ pub struct Portee {
     pub derniere_ligne: usize,
     /// Noms du dehors que `modifie` annonce.
     pub empruntes: Vec<String>,
+    /// Classes et interfaces dont celle-ci hérite, telles qu'elles sont écrites.
+    pub bases: Vec<String>,
+    pub fiche: bool,
 }
 
 /// `depuis module importer nom` ou `importer module`.
@@ -57,20 +76,51 @@ pub struct Import {
     pub renomme: bool,
 }
 
+/// Ce qui est écrit avant un point.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Recepteur {
+    /// Une suite de noms : voir [`Membre::objet`].
+    Noms,
+    /// `Livre(...)` ou `parent()`
+    Appel(String),
+    /// Un texte ou un dictionnaire écrit tel quel.
+    Fourni,
+    Autre,
+}
+
+/// `f(nom=1)`, ou `**` à la place du nom.
+#[derive(Debug, Clone)]
+pub struct Donne {
+    pub nom: String,
+    pub place: Etendue,
+    pub portee: usize,
+    /// Ce qui est appelé, `a.b` ; vide si ce n'est pas une suite de noms.
+    pub appele: String,
+    /// Dernier nom avant la parenthèse, et sa place s'il suit un point.
+    pub dernier: String,
+    pub methode: Option<Etendue>,
+}
+
 /// `objet.nom`
 #[derive(Debug, Clone)]
 pub struct Membre {
     /// Tout ce qui précède : `a.b` dans `a.b.nom`. Vide si ce n'est pas une
     /// suite de noms.
     pub objet: String,
-    /// Dernier nom avant le point.
+    /// Dernier nom avant le point ; vide s'il n'y en a pas.
     pub voisin: String,
     pub nom: String,
     pub place: Etendue,
+    pub portee: usize,
+    pub recepteur: Recepteur,
+    /// Ce qu'il reçoit : `objet.nom = valeur`.
+    pub ecrit: Option<Type>,
 }
 
 /// Aucun module n'est rangé dans autant de dossiers.
 const NOMS_SUIVIS: usize = 64;
+/// Un appel plus long que cela n'est pas relu à l'envers.
+const JETONS_REMONTES: usize = 256;
 
 #[derive(Debug, Default)]
 pub struct Symboles {
@@ -80,6 +130,9 @@ pub struct Symboles {
     pub membres: Vec<Membre>,
     /// Noms donnés dans un appel : `f(nom=1)`.
     pub nommes: Vec<String>,
+    pub donnes: Vec<Donne>,
+    /// Textes du programme qui pourraient être un nom.
+    pub textes: Vec<String>,
 }
 
 impl Symboles {
@@ -91,6 +144,7 @@ impl Symboles {
             jetons: &decouper(source)?,
             pos: 0,
             portee: 0,
+            donne: Type::Inconnu,
         }
         .programme();
         Ok(symboles)
@@ -101,7 +155,8 @@ impl Symboles {
         self.chercher(&o.nom, o.portee)
     }
 
-    fn chercher(&self, nom: &str, depuis: usize) -> Option<usize> {
+    /// Portée où ce nom, lu depuis une autre, reçoit sa valeur.
+    pub fn chercher(&self, nom: &str, depuis: usize) -> Option<usize> {
         let mut ici = Some(depuis);
         while let Some(portee) = ici {
             // Une méthode ne voit pas les membres de sa classe par leur seul
@@ -122,6 +177,25 @@ impl Symboles {
         self.occurrences
             .iter()
             .any(|o| o.portee == portee && o.ecrite.is_some() && o.nom == nom)
+    }
+
+    /// Classe de l'objet que `soi` désigne ici.
+    pub fn classe_de_soi(&self, portee: usize) -> Option<usize> {
+        let methode = self.chercher("soi", portee)?;
+        let recu = |o: &&Occurrence| o.portee == methode && o.nom == "soi" && o.ecrite.is_some();
+        let mut recus = self.occurrences.iter().filter(recu);
+        let seul = recus.next()?.ecrite == Some(Sorte::Parametre) && recus.next().is_none();
+        let classe = self.portees[methode].parent?;
+        (seul && self.portees[classe].classe).then_some(classe)
+    }
+
+    /// Classe la plus proche autour d'une portée.
+    pub fn classe_autour(&self, portee: usize) -> Option<usize> {
+        let mut ici = Some(portee);
+        while let Some(p) = ici.filter(|p| !self.portees[*p].classe) {
+            ici = self.portees[p].parent;
+        }
+        ici
     }
 
     /// Toutes les places du même nom que l'occurrence donnée.
@@ -186,6 +260,8 @@ struct Lecture<'a> {
     jetons: &'a [Jeton],
     pos: usize,
     portee: usize,
+    /// Ce que reçoivent les noms lus par [`Self::cibles`].
+    donne: Type,
 }
 
 impl Lecture<'_> {
@@ -214,6 +290,8 @@ impl Lecture<'_> {
             etendue: jeton.etendue,
             portee: self.portee,
             ecrite,
+            type_: Type::Inconnu,
+            garde: false,
         });
         Some(self.s.occurrences.len() - 1)
     }
@@ -223,10 +301,153 @@ impl Lecture<'_> {
             parent: Some(self.portee),
             classe,
             definition,
-            derniere_ligne: 0,
-            empruntes: Vec::new(),
+            ..Portee::default()
         });
         self.s.portees.len() - 1
+    }
+
+    /// Place qui ferme la parenthèse ouverte en `i`.
+    fn fermante(&self, i: usize) -> Option<usize> {
+        let mut profondeur = 0;
+        for j in i..self.jetons.len() {
+            match self.genre(j) {
+                Some(Symbole("(" | "[" | "{")) => profondeur += 1,
+                Some(Symbole(")" | "]" | "}")) => profondeur -= 1,
+                _ => {}
+            }
+            if profondeur == 0 {
+                return Some(j);
+            }
+        }
+        None
+    }
+
+    /// Premier de ces symboles hors des parenthèses.
+    fn trouver(&self, debut: usize, fin: usize, symboles: &[&str]) -> Option<usize> {
+        let mut i = debut;
+        while i < fin {
+            match self.genre(i) {
+                Some(Symbole(s)) if symboles.contains(s) => return Some(i),
+                Some(Symbole("(" | "[" | "{")) => i = self.fermante(i)?,
+                _ => {}
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// `a.b.c` à partir de `i`, et la place qui suit.
+    fn chaine(&self, mut i: usize) -> Option<(String, usize)> {
+        let mut noms = Vec::new();
+        loop {
+            let Some(Nom(nom)) = self.genre(i) else {
+                return None;
+            };
+            noms.push(nom.as_str());
+            i += 1;
+            if !self.est(i, ".") {
+                return Some((noms.join("."), i));
+            }
+            i += 1;
+        }
+    }
+
+    /// Type écrit entre ces places : `Livre`, `liste[texte]`, `Livre ou rien`.
+    fn annotation(&self, debut: usize, mut fin: usize) -> Type {
+        if fin >= debut + 3
+            && self.genre(fin - 1) == Some(&Mot(MotCle::Rien))
+            && self.genre(fin - 2) == Some(&Mot(MotCle::Ou))
+        {
+            fin -= 2;
+        }
+        match self.chaine(debut) {
+            Some((nom, i)) if i == fin || self.est(i, "[") && self.fermante(i) == Some(fin - 1) => {
+                Type::Classe(nom)
+            }
+            _ => Type::Inconnu,
+        }
+    }
+
+    /// Type de la valeur écrite entre ces places, s'il se voit.
+    fn type_ecrit(&self, debut: usize, fin: usize) -> Type {
+        let seul = debut + 1 == fin;
+        match self.genre(debut) {
+            Some(Mot(MotCle::Rien)) if seul => Type::Inchange,
+            Some(
+                TypeJeton::Entier(_)
+                | TypeJeton::Grand(_)
+                | TypeJeton::Decimal(_)
+                | TypeJeton::Texte(_)
+                | TypeJeton::Format(_)
+                | Mot(MotCle::Vrai | MotCle::Faux),
+            ) if seul => Type::Fourni,
+            Some(Symbole("[" | "{")) if self.fermante(debut) == Some(fin - 1) => Type::Fourni,
+            Some(Nom(_)) => match self.chaine(debut) {
+                Some((nom, i)) if self.est(i, "(") && self.fermante(i) == Some(fin - 1) => {
+                    Type::Classe(nom)
+                }
+                _ => Type::Inconnu,
+            },
+            _ => Type::Inconnu,
+        }
+    }
+
+    /// Ce que reçoit une instruction dont le signe est en `signe`.
+    fn type_donne(&self, signe: usize, fin: usize) -> Type {
+        if self.est(signe, ":") {
+            let egal = self.trouver(signe + 1, fin, &["="]);
+            return self.annotation(signe + 1, egal.unwrap_or(fin));
+        }
+        match self.est(signe, "=") {
+            false => Type::Inchange,
+            true if self.trouver(self.pos, signe, &[","]).is_some() => Type::Inconnu,
+            true => self.type_ecrit(signe + 1, fin),
+        }
+    }
+
+    /// Classes nommées après une classe, jusqu'à `fin`.
+    fn bases(&self, debut: usize, fin: usize) -> Vec<String> {
+        let mut bases = Vec::new();
+        let mut i = debut;
+        while i < fin {
+            let relie = matches!(self.genre(i), Some(Nom(m)) if matches!(m.as_str(), "hérite" | "de" | "respecte"))
+                && matches!(self.genre(i + 1), Some(Nom(_)));
+            match self.chaine(i).filter(|_| !relie) {
+                Some((nom, suite)) => {
+                    bases.push(nom);
+                    i = suite;
+                }
+                None => i += 1,
+            }
+        }
+        bases
+    }
+
+    /// Ce qui est écrit juste avant un point, et finit en `i`.
+    fn recepteur(&self, i: usize) -> Recepteur {
+        match self.genre(i) {
+            Some(Nom(_)) => Recepteur::Noms,
+            Some(TypeJeton::Texte(_) | TypeJeton::Format(_) | Symbole("}")) => Recepteur::Fourni,
+            Some(Symbole(")")) => {
+                let mut profondeur = 0;
+                for j in (i.saturating_sub(JETONS_REMONTES)..=i).rev() {
+                    match self.genre(j) {
+                        Some(Symbole(")" | "]" | "}")) => profondeur += 1,
+                        Some(Symbole("(" | "[" | "{")) => profondeur -= 1,
+                        _ => {}
+                    }
+                    if profondeur == 0 {
+                        let appele = j.checked_sub(1).map(|a| self.suite_de_noms(a));
+                        return match appele.filter(|a| !a.is_empty()) {
+                            Some(appele) => Recepteur::Appel(appele),
+                            None => Recepteur::Autre,
+                        };
+                    }
+                }
+                Recepteur::Autre
+            }
+            _ => Recepteur::Autre,
+        }
     }
 
     fn programme(&mut self) {
@@ -297,18 +518,28 @@ impl Lecture<'_> {
             let interne = self.s.portees[self.portee].classe;
             match mot.as_str() {
                 "classe" | "interface" | "fiche" if nommee => {
+                    let fiche = mot == "fiche";
                     self.pos += 1;
                     self.adjectifs();
                     let nom = self.noter(self.pos, Some(Sorte::Classe));
                     self.pos += 1;
+                    let bases = self.bases(self.pos, fin);
                     self.heritage(fin);
-                    return Some(self.ouvrir(true, nom));
+                    let classe = self.ouvrir(true, nom);
+                    (self.s.portees[classe].bases, self.s.portees[classe].fiche) = (bases, fiche);
+                    return Some(classe);
                 }
                 "attribut" if nommee && interne => {
                     self.pos += 1;
                     self.adjectifs();
-                    self.noter(self.pos, Some(Sorte::Variable));
+                    let nom = self.noter(self.pos, Some(Sorte::Variable));
                     self.pos += 1;
+                    let garde = self.est(self.pos, ":");
+                    let type_ = self.type_donne(self.pos, fin);
+                    if let Some(n) = nom {
+                        let o = &mut self.s.occurrences[n];
+                        (o.type_, o.garde) = (type_, garde);
+                    }
                     self.valeurs(fin);
                     return None;
                 }
@@ -338,7 +569,7 @@ impl Lecture<'_> {
             if ouvre {
                 self.pos += 1;
                 if supprimer {
-                    self.cibles(fin);
+                    self.recevoir(fin, Type::Inchange);
                     return None;
                 }
             }
@@ -351,7 +582,8 @@ impl Lecture<'_> {
             Some(Mot(MotCle::Depuis)) => self.depuis(fin),
             _ => {
                 if let Some(limite) = self.affectation(fin) {
-                    self.cibles(limite);
+                    let type_ = self.type_donne(limite, fin);
+                    self.recevoir(limite, type_);
                 }
                 self.valeurs(fin);
             }
@@ -460,7 +692,13 @@ impl Lecture<'_> {
         None
     }
 
-    /// Noms qui reçoivent une valeur, jusqu'à `fin`.
+    /// Noms qui reçoivent une valeur de ce type, jusqu'à `fin`.
+    fn recevoir(&mut self, fin: usize, type_: Type) {
+        let avant = std::mem::replace(&mut self.donne, type_);
+        self.cibles(fin);
+        self.donne = avant;
+    }
+
     fn cibles(&mut self, fin: usize) {
         let mut crochets = 0;
         while self.pos < fin {
@@ -471,7 +709,24 @@ impl Lecture<'_> {
                 Some(Nom(_)) if crochets == 0 && !self.apres_point(i) => {
                     let suivie =
                         self.est(i + 1, ".") || self.est(i + 1, "[") || self.est(i + 1, "(");
-                    self.noter(i, (!suivie).then_some(Sorte::Variable));
+                    let fiche = self.s.portees[self.portee].fiche;
+                    let deux_points = self.est(i + 1, ":");
+                    let note = self.noter(i, (!suivie).then_some(Sorte::Variable));
+                    if let Some(n) = note {
+                        let o = &mut self.s.occurrences[n];
+                        // Une fiche garde ses champs comme une classe ses attributs.
+                        let champ = fiche && deux_points;
+                        (o.type_, o.garde) = (self.donne.clone(), champ);
+                    }
+                }
+                Some(Nom(_)) if crochets == 0 => {
+                    let suivie =
+                        self.est(i + 1, ".") || self.est(i + 1, "[") || self.est(i + 1, "(");
+                    self.valeur();
+                    if let Some(m) = self.s.membres.last_mut().filter(|_| !suivie) {
+                        m.ecrit = Some(self.donne.clone());
+                    }
+                    continue;
                 }
                 _ => {
                     self.valeur();
@@ -517,8 +772,14 @@ impl Lecture<'_> {
                 Some(Symbole("*" | "**")) if attendu => {}
                 Some(Nom(_)) if attendu => {
                     let ici = std::mem::replace(&mut self.portee, interieur);
-                    self.noter(self.pos, Some(Sorte::Parametre));
+                    let note = self.noter(self.pos, Some(Sorte::Parametre));
                     self.portee = ici;
+                    let reste = self.est(self.pos - 1, "*") || self.est(self.pos - 1, "**");
+                    if let Some(n) = note.filter(|_| self.est(self.pos + 1, ":") && !reste) {
+                        let fin = self.trouver(self.pos + 2, self.jetons.len(), &[",", ")", "="]);
+                        let type_ = fin.map(|f| self.annotation(self.pos + 2, f));
+                        self.s.occurrences[n].type_ = type_.unwrap_or_default();
+                    }
                     attendu = false;
                 }
                 _ => {
@@ -543,14 +804,26 @@ impl Lecture<'_> {
         self.pos += 1;
         match self.jetons.get(i).map(|j| &j.genre) {
             Some(Nom(nom)) if self.apres_point(i) => {
-                if let Some(Nom(voisin)) = i.checked_sub(2).and_then(|o| self.genre(o)) {
-                    let membre = Membre {
-                        objet: self.suite_de_noms(i - 2),
-                        voisin: voisin.clone(),
-                        nom: nom.clone(),
-                        place: self.jetons[i].etendue,
-                    };
-                    self.s.membres.push(membre);
+                let avant = i.saturating_sub(2);
+                let voisin = match self.genre(avant) {
+                    Some(Nom(voisin)) => voisin.clone(),
+                    _ => String::new(),
+                };
+                let membre = Membre {
+                    objet: self.suite_de_noms(avant),
+                    voisin,
+                    nom: nom.clone(),
+                    place: self.jetons[i].etendue,
+                    portee: self.portee,
+                    recepteur: self.recepteur(avant),
+                    ecrit: None,
+                };
+                self.s.membres.push(membre);
+            }
+            Some(TypeJeton::Texte(t)) => {
+                let lettre = |c: char| c.is_alphanumeric() || c == '_';
+                if !t.is_empty() && t.chars().count() <= 64 && t.chars().all(lettre) {
+                    self.s.textes.push(t.to_string());
                 }
             }
             Some(Nom(mot)) if mot == "attendre" && matches!(self.genre(i + 1), Some(Nom(_))) => {}
@@ -563,14 +836,14 @@ impl Lecture<'_> {
                 while !self.fin_de_ligne(fin) && !self.est(fin, ":") && !self.est(fin, ",") {
                     fin += 1;
                 }
-                self.cibles(fin);
+                self.recevoir(fin, Type::Inconnu);
             }
             Some(Mot(MotCle::Pour)) => {
                 let mut fin = self.pos;
                 while !self.fin_de_ligne(fin) && self.genre(fin) != Some(&Mot(MotCle::Dans)) {
                     fin += 1;
                 }
-                self.cibles(fin);
+                self.recevoir(fin, Type::Inconnu);
             }
             Some(Mot(MotCle::Fonction)) if self.est(i + 1, "(") => self.anonyme(),
             Some(Symbole("(" | "[" | "{")) => self.parenthese(i),
@@ -582,6 +855,7 @@ impl Lecture<'_> {
                             jetons,
                             pos: 0,
                             portee: self.portee,
+                            donne: Type::Inconnu,
                         };
                         interieure.valeurs(jetons.len());
                     }
@@ -630,7 +904,12 @@ impl Lecture<'_> {
             match self.genre(self.pos) {
                 Some(Nom(nom)) if self.est(self.pos + 1, "=") => {
                     let nom = nom.clone();
+                    self.donner(ouvrante, avant, &nom);
                     self.s.nommes.push(nom);
+                    self.pos += 1;
+                }
+                Some(Symbole("**")) if self.pos == ouvrante + 1 || self.est(self.pos - 1, ",") => {
+                    self.donner(ouvrante, avant, "**");
                     self.pos += 1;
                 }
                 _ => self.valeur(),
@@ -638,6 +917,25 @@ impl Lecture<'_> {
         }
         self.pos += 1;
         self.portee = avant;
+    }
+
+    /// Retient `nom=` dans l'appel dont la parenthèse est en `ouvrante`.
+    fn donner(&mut self, ouvrante: usize, portee: usize, nom: &str) {
+        let Some(avant) = ouvrante.checked_sub(1) else {
+            return;
+        };
+        let Some(Nom(dernier)) = self.genre(avant).filter(|_| self.est(ouvrante, "(")) else {
+            return;
+        };
+        let donne = Donne {
+            nom: nom.to_string(),
+            place: self.jetons[self.pos].etendue,
+            portee,
+            appele: self.suite_de_noms(avant),
+            dernier: dernier.clone(),
+            methode: self.apres_point(avant).then(|| self.jetons[avant].etendue),
+        };
+        self.s.donnes.push(donne);
     }
 
     /// Chemin `a.b.c` ; `pos` avance après lui.

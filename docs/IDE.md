@@ -147,6 +147,6 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
   appelle.
 - Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre
   fenêtre ou lire un fichier s'écrit dans le code.
-- Renommer s'arrête sans rien changer si un fichier du projet qui emploie le nom ne se lit pas.
-  Les membres d'une classe ne se renomment pas encore.
+- Renommer s'arrête sans rien changer si un fichier du projet qui emploie le nom ne se lit pas,
+  ou si l'on ne sait pas de quelle classe est un objet : [règles](OUTILS.md#serveur-de-langage).
 - La relecture des changements d'un assistant s'arrête à 3000 fichiers et 24 Mo par projet.

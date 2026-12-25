@@ -37,7 +37,7 @@ chose d'extérieur), **non implémenté**.
 | --- | --- | --- | --- |
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
-| Serveur de langage | opérationnel | 0.5.0 | renommer les membres de classe |
+| Serveur de langage | opérationnel | 0.5.0 | suivre les éléments d'une liste typée |
 | Extension VS Code | en développement | 0.5.0 | essayée dans VS Code 1.151 sous Windows et Linux (15 essais) ; pas encore publiée |
 | Paquets | partiel | oui | pas de registre ni de signature |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
