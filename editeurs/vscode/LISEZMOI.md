@@ -1,6 +1,7 @@
 # Feron pour VS Code
 
-Extension en développement, non publiée sur la place de marché.
+Page pour les développeurs. Celle de la place de marché est [README.md](README.md) ; la marche à
+suivre pour publier est dans [Publier l'extension](../../docs/PUBLIER_EXTENSION.md). Pas encore publiée.
 
 - couleurs du langage, repli et indentation ;
 - erreurs pendant la saisie : les mêmes que celles de `feron verifier --types` ;
@@ -27,7 +28,7 @@ commandes.
 Il faut une version de Feron qui connaît `feron serveur` (0.5 pour les mots récents).
 
     node construire.mjs
-    code --install-extension feron-0.3.0.vsix
+    code --install-extension feron-0.4.0.vsix
 
 Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 « Feron : Commande ».

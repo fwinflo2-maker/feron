@@ -1,0 +1,87 @@
+# L'extension VS Code, avec les fichiers d'une version de Feron et sans machine
+# Mac. Rien n'est publié : le paquet et l'image sont à prendre dans le résultat.
+name: Extension
+
+on:
+  push:
+    branches: [extension-vscode]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  FERON_VERSION: 0.8.0
+  # Fabrication à prendre tant que cette version n'est pas publiée.
+  FABRICATION: 51779328089
+  VSCODE: 1.151.0
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  essais:
+    name: VS Code (${{ matrix.systeme }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { systeme: ubuntu-latest, feron: linux-x64, archive: tar.gz, code: linux-x64 }
+          - { systeme: windows-latest, feron: windows-x64, archive: zip, code: win32-x64-archive }
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Feron ${{ env.FERON_VERSION }}
+        run: |
+          mkdir recu feron-pret vscode
+          nom="feron-$FERON_VERSION-${{ matrix.feron }}.${{ matrix.archive }}"
+          gh release download "v$FERON_VERSION" -p "$nom" -D recu ||
+            gh run download "$FABRICATION" -n "${{ matrix.feron }}" -D recu
+          archive=$(find recu -name "$nom" | head -1)
+          case "$nom" in *.zip) 7z x -y -oferon-pret "$archive" > /dev/null ;; *) tar -xzf "$archive" -C feron-pret ;; esac
+          feron=$(find "$PWD/feron-pret" -type f \( -name feron -o -name feron.exe \) | head -1)
+          [ "$RUNNER_OS" = Windows ] && feron=$(cygpath -m "$feron")
+          "$feron" --version
+          echo "FERON=$feron" >> "$GITHUB_ENV"
+      - name: VS Code
+        run: |
+          curl -fsSL -o recu/vscode "https://update.code.visualstudio.com/$VSCODE/${{ matrix.code }}/stable"
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x -y -ovscode recu/vscode > /dev/null
+            echo "CODE=$(cygpath -m "$PWD/vscode/Code.exe")" >> "$GITHUB_ENV"
+          else
+            tar -xzf recu/vscode -C vscode --strip-components=1
+            echo "CODE=$PWD/vscode/code" >> "$GITHUB_ENV"
+          fi
+      - run: node --test essais.mjs
+        working-directory: editeurs/vscode
+      - name: Essais dans VS Code
+        run: $([ "$RUNNER_OS" = Linux ] && echo xvfb-run -a) node essais-reels.mjs
+        working-directory: editeurs/vscode
+      - name: Image de la fiche
+        if: runner.os == 'Linux'
+        run: CAPTURE="$RUNNER_TEMP/debogueur.png" xvfb-run -a -s "-screen 0 1280x800x24" node essais-reels.mjs
+        working-directory: editeurs/vscode
+      - name: Comparaison avec l'outil de Microsoft
+        if: runner.os == 'Linux'
+        working-directory: editeurs/vscode
+        run: |
+          mkdir "$RUNNER_TEMP/temoin"
+          cp -r package.json extension.js protocole.js language-configuration.json syntaxes README.md CHANGELOG.md icone.png "$RUNNER_TEMP/temoin"
+          cp ../../LICENSE "$RUNNER_TEMP/temoin/LICENSE.txt"
+          (cd "$RUNNER_TEMP/temoin" && npx -y @vscode/vsce@4.1.1 package -o "$RUNNER_TEMP/temoin.vsix")
+          echo "== outil de Microsoft"; unzip -p "$RUNNER_TEMP/temoin.vsix" extension.vsixmanifest; unzip -l "$RUNNER_TEMP/temoin.vsix"
+          echo "== notre paquet"; unzip -p feron-*.vsix extension.vsixmanifest; unzip -l feron-*.vsix
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Linux'
+        with:
+          name: extension
+          path: |
+            editeurs/vscode/*.vsix
+            ${{ runner.temp }}/debogueur.png

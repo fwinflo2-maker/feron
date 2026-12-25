@@ -137,7 +137,7 @@ test("le paquet est une archive lisible et reproductible", () => {
   const premier = construire();
   assert.deepEqual(construire(), premier);
   const noms = premier.toString("latin1");
-  for (const nom of ["extension/package.json", "extension/extension.js", "extension.vsixmanifest"]) {
+  for (const nom of ["extension/package.json", "extension/extension.js", "extension/README.md", "extension/icone.png", "extension.vsixmanifest"]) {
     assert.ok(noms.includes(nom), nom);
   }
 });

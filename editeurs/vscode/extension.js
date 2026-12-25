@@ -6,6 +6,7 @@ const vscode = require("vscode");
 const path = require("node:path");
 const { Serveur } = require("./protocole.js");
 
+const TELECHARGER = "https://sublime-lightseagreen-crow-93.hostingersite.com/telecharger";
 const LANGAGE = { language: "feron", scheme: "file" };
 
 let serveur = null;
@@ -53,12 +54,15 @@ async function lancer() {
       if (serveur !== nouveau) return;
       serveur = null;
       erreurs.clear();
+      const [obtenir, regler] = ["Télécharger Feron", "Ouvrir les réglages"];
       const choix = await vscode.window.showWarningMessage(
         `Feron : « ${commande} serveur » ne fonctionne pas (${raison}). Les couleurs restent actives. ` +
-          "Il faut une version de Feron qui connaît la commande « serveur ».",
-        "Ouvrir les réglages",
+          "Installez Feron 0.8 ou une version plus récente, puis relancez VS Code.",
+        obtenir,
+        regler,
       );
-      if (choix) vscode.commands.executeCommand("workbench.action.openSettings", "feron.commande");
+      if (choix === obtenir) vscode.env.openExternal(vscode.Uri.parse(TELECHARGER));
+      if (choix === regler) vscode.commands.executeCommand("workbench.action.openSettings", "feron.commande");
     },
   });
   serveur = nouveau;

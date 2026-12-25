@@ -2,7 +2,7 @@
 "use strict";
 const vscode = require("vscode");
 const assert = require("node:assert/strict");
-const { appendFileSync, readFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
 const { commands, debug, languages, window, workspace } = vscode;
 
 const pause = (ms) => new Promise((f) => setTimeout(f, ms));
@@ -227,7 +227,28 @@ const essais = {
   },
 };
 
+/** Un programme arrêté par le débogueur, pour l'image de la fiche. */
+async function scene(dossier) {
+  await ouvrir("boutique.fe");
+  await attendre("activation", () => vscode.extensions.getExtension("nexus-technologies.feron")?.isActive, 30_000);
+  preparer(["boutique.fe", 6]);
+  await commands.executeCommand("feron.deboguer");
+  await arret(0);
+  await commands.executeCommand("workbench.view.debug");
+  await commands.executeCommand("workbench.action.closeAuxiliaryBar");
+  await commands.executeCommand("workbench.debug.action.focusRepl");
+  await pause(1000);
+  await commands.executeCommand("type", { text: "pourquoi réduction" });
+  await commands.executeCommand("repl.action.acceptInput");
+  await commands.executeCommand("notifications.clearAll");
+  await pause(2500);
+  writeFileSync(`${dossier}/pret`, "");
+  await attendre("image", () => existsSync(`${dossier}/fini`), 30_000);
+  await debug.stopDebugging();
+}
+
 exports.run = async () => {
+  if (process.env.FERON_SCENE) return scene(process.env.FERON_SCENE);
   let echecs = 0;
   const noter = (t) => appendFileSync(process.env.FERON_BILAN, `${t}\n`);
   noter(`VS Code ${vscode.version}`);

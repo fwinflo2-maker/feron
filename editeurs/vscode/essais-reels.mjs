@@ -3,7 +3,8 @@
 //
 //   FERON=chemin/feron node essais-reels.mjs [chemin/de/Code]
 //   ESSAIS="F5|console" …   seulement les essais de ce nom
-import { execFileSync, spawnSync } from "node:child_process";
+//   CAPTURE=image.png …     à la place, l'image de la fiche de l'extension
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -73,6 +74,55 @@ const inutiles = [
   "vscode.typescript-language-features",
 ].map((e) => `--disable-extension=${e}`);
 
+const capture = process.env.CAPTURE;
+if (capture) {
+  mkdirSync(join(base, "Boutique"));
+  ecrire("Boutique/paquets.txt", "");
+  ecrire(
+    "Boutique/boutique.fe",
+    `fonction prix_final(prix, fidèle):
+    taux = 0.1
+    si fidèle:
+        taux = 0.25
+    réduction = prix * taux
+    renvoyer prix - réduction
+
+panier = {"Livre": 20, "Lampe": 60}
+total = 0
+pour chaque nom, prix dans panier.éléments():
+    total += prix_final(prix, vrai)
+afficher(f"À payer : {total} €")
+`,
+  );
+}
+
+const pause = (ms) => new Promise((f) => setTimeout(f, ms));
+
+/** Prend l'image de la fenêtre une fois la scène en place. */
+async function photographier() {
+  for (let i = 0; i < 900 && !existsSync(join(base, "pret")); i++) await pause(100);
+  const pages = await (await fetch("http://127.0.0.1:9377/json")).json();
+  const { webSocketDebuggerUrl } = pages.find((p) => p.type === "page" && p.url.includes("workbench"));
+  const liaison = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((f) => (liaison.onopen = f));
+  let id = 0;
+  const dire = (method, params) =>
+    new Promise((f) => {
+      const demande = ++id;
+      liaison.addEventListener("message", ({ data }) => {
+        const reponse = JSON.parse(data);
+        if (reponse.id === demande) f(reponse.result);
+      });
+      liaison.send(JSON.stringify({ id: demande, method, params }));
+    });
+  const taille = { width: 1200, height: 720, deviceScaleFactor: 1.5, mobile: false };
+  await dire("Emulation.setDeviceMetricsOverride", taille);
+  await pause(1500);
+  const { data } = await dire("Page.captureScreenshot", { format: "png" });
+  writeFileSync(capture, Buffer.from(data, "base64"));
+  writeFileSync(join(base, "fini"), "");
+}
+
 let echec = 1;
 try {
   execFileSync(process.execPath, [join(ici, "construire.mjs")]);
@@ -85,13 +135,14 @@ try {
   const installe = spawnSync(guillemets([commande, ...profil, ...extensions]), { ...options, shell: true });
   console.log((installe.stdout + installe.stderr).trim());
   const bilan = join(base, "bilan.txt");
-  const env = { ...process.env, FERON_BILAN: bilan };
+  const env = { ...process.env, FERON_BILAN: bilan, FERON_SCENE: capture ? base : "" };
   delete env.ELECTRON_RUN_AS_NODE;
   for (const cle of Object.keys(env)) if (cle.startsWith("VSCODE_")) delete env[cle];
-  const lance = spawnSync(
+  const lance = spawn(
     code,
     [
-      projet,
+      capture ? join(base, "Boutique") : projet,
+      ...(capture ? ["--remote-debugging-port=9377"] : []),
       ...profil,
       ...inutiles,
       // Les machines d'essai de GitHub n'autorisent pas ce bac à sable.
@@ -103,11 +154,15 @@ try {
       `--extensionDevelopmentPath=${join(ici, "reels")}`,
       `--extensionTestsPath=${join(ici, "reels/index.js")}`,
     ],
-    { ...options, env },
+    { env, timeout: options.timeout },
   );
-  echec = lance.status ?? 1;
+  let dit = "";
+  for (const sortie of [lance.stdout, lance.stderr]) sortie.on("data", (d) => (dit += d));
+  const fin = new Promise((f) => lance.on("close", f));
+  if (capture) await photographier();
+  echec = (await fin) ?? 1;
   if (existsSync(bilan)) console.log(readFileSync(bilan, "utf8"));
-  else console.log(`VS Code n'a rien essayé (code ${lance.status})\n${(lance.stdout + lance.stderr).slice(-3000)}`);
+  else if (!capture) console.log(`VS Code n'a rien essayé (code ${echec})\n${dit.slice(-3000)}`);
 } finally {
   if (process.env.GARDER) console.log(base);
   else rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
