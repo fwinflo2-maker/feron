@@ -236,7 +236,7 @@ La liste est vérifiée quand elle est rangée, pas à chaque ajout ensuite.
 ## Référence
 
 ```
-[classe | classe abstraite | classe finale] Nom [hérite de A, B] [respecte I, J]:
+[classe | classe abstraite | classe finale] Nom [hérite de A] [respecte I, J]:
 attribut [visibilité] [constant] [partagé] nom [: type] [= valeur]
 constructeur(soi, …):
 fonction [visibilité] [statique | abstraite | finale] nom(soi, …) [-> type]:

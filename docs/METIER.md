@@ -88,7 +88,7 @@ afficher(f"[{ligne}]", format.lire(ligne))
 
 | Nom | Rôle |
 | --- | --- |
-| `diviser(a, b, décimales, mode)` | quotient arrondi une seule fois |
+| `diviser(a, b, décimales, mode)` | quotient arrondi une seule fois ; disponible sans import |
 | `limiter(x, chiffres, décimales)` | refuse ce qui ne tient pas, n'arrondit rien |
 | `répartir(montant, parts)` | la somme des parts est toujours le montant |
 | `Montant(valeur, monnaie)` | `+`, `-`, `<` refusent deux monnaies ; `converti` demande un taux |

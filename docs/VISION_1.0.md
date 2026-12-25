@@ -300,7 +300,7 @@ C'est le texte que les tests de conformité devront vérifier. **En gras**, ce q
 - **Une somme montre ses parts** : les 10 dernières contributions, puis « et 12 autres avant ».
 - **La valeur affichée est celle de l'expression écrite** : `pourquoi longueur(l)` répond
   « longueur(l) vaut 2 ».
-- Bornes : 6 niveaux, 25 lignes, 5 modifications par collection. L'intérieur de Python n'est pas suivi.
+- Bornes : 6 niveaux, 40 lignes, 5 modifications par collection. L'intérieur de Python n'est pas suivi.
 
 ```text
 retenues vaut 450.13, ligne 31 : retenues += montant (3 fois)
@@ -452,3 +452,45 @@ partie 7. Avec le code de la 0.6.0, 9 réussissent et 21 échouent :
 - `toujours`, 3 échecs : nom repris par une fonction, une classe ou un import ; `feron verifier` muet.
 - `tout ou rien`, 1 échec : méthode d'un objet Python non annoncée. `python/essais/annulation.fe`
   montre aussi que ce que Python change dans une valeur de Feron n'est pas remis.
+
+**Étapes 2 à 5, les trois mécanismes** **[exécuté]** : les 30 essais réussissent. En les faisant passer,
+trois attentes que j'avais écrites avant le code ont été précisées : une valeur écrite dans le programme
+est montrée avec sa ligne, sans recopier l'instruction ; `l += [x]` et `l.insérer(0, y)` montrent aussi
+la liste d'avant.
+
+**Critère de sortie** **[exécuté]** : `une_donnee_fausse_est_nommee` introduit 24 valeurs fausses, une par
+une, dans les trois programmes de `docs/vision`. `pourquoi` les nomme toutes, avec leur ligne. Restent hors de
+l'essai : les données qui ne changent pas la valeur demandée (le stock de « stylo » n'entre pas dans
+celui de « cahier »), les zéros de départ, les nombres de décimales et les libellés.
+
+**Étape 6, bogues de la partie 9** **[exécuté]** : neuf sur dix sont corrigés, chacun avec un essai. Reste
+le n° 5, le débordement d'un entier selon la présence de Python. Il n'est pas corrigé, car
+`python/essais/tableaux.fe`, présent depuis la 0.3, compte sur `2 ** 100` avec Python. Trois choix :
+garder, faire une erreur partout, ou écrire de grands entiers dans Feron.
+
+**Étape 7, exacts** **[exécuté]** : `diviser` sans import, paramètre `exact` contrôlé. La comparaison
+`exact("0.1") == 0.1` garde sa réponse, `faux`, documentée et testée depuis la 0.5 ; `feron verifier`
+avertit du piège.
+
+**Étape 8, grammaire** : réglés, `avec (f()):` (la documentation avait tort), `hérite de A, B` (une seule
+base est voulue ; la documentation est corrigée), `exiger` (le message propose `exige`),
+`list: liste = []` (accepté) et l'avertissement de D10. Restent à trancher : `d[objet]`, le statut de
+`renvoyer`, `rattraper`, `enfin`, `exige` et `garantit`, et le contenu d'une `fiche`.
+
+**Écarts avec la partie 7**, à relire :
+
+- l'explication dit « la 1re fois » au lieu de « 1er tour », car l'instruction peut être répétée sans
+  boucle ;
+- elle va jusqu'à 40 lignes au lieu de 25 : dix parts et leurs origines n'y tenaient pas.
+
+**Programmes publiés** : leurs résultats sont inchangés. Seule l'explication de `vivant` est plus longue,
+dans les versions 0.4, 0.5 et 0.6. La sortie d'origine reste dans `.attendu` ; la nouvelle est dans
+`.explication`, et l'essai vérifie que les autres lignes sont identiques.
+
+**Étape 9, non-régression** **[exécuté]** : 343 essais Rust ; applications et bibliothèques officielles ;
+débogueur ; extension VS Code ; version navigateur identique à la commande sur 22 programmes ; exemples du
+site, dont un seul diffère, un tirage au hasard sans graine fixée. `annulation.fe` donne avec le vrai
+Python le résultat fixé avant le code.
+
+**Non essayé** : les programmes qui demandent numpy, pandas, matplotlib, scikit-learn, TensorFlow, flask ou
+requests, absents de l'ordinateur ; Linux et macOS ; HTTPS, car MinGW manque.

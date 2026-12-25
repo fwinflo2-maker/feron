@@ -23,8 +23,7 @@ Cette page décrit ce que Feron 0.5 accepte. La grammaire formelle est dans
 `classe`, `avec`, `supprimer`, `asynchrone`, `attendre`, `finalement`, `parent`, `toujours`,
 `pourquoi` et `tout ou rien` n'ont
 un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raison,
-`avec`, `supprimer` et `attendre` doivent être suivis d'un nom : `avec (f()):` est refusé,
-`avec f():` est accepté.
+`supprimer` et `attendre` doivent être suivis d'un nom. `avec f():` et `avec (f()):` sont acceptés.
 
 Mots arrivés avec la 0.5, expérimentaux : `renvoyer`, `rattraper`, `enfin`, `chaque`, `pas dans`,
 `est`, `n'est pas`, `est un`, `est une`, `constante`, `interface`, `hérite de`, `respecte`,
@@ -49,7 +48,7 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Ouvrir puis fermer | `avec ressource() comme r:`, `avec a() comme x, b() comme y:` |
 | Garder à jour | `toujours total = prix * quantité` |
 | Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
-| Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]` |
+| Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]`, `pourquoi net comme raison` |
 | Fixer | `constante TVA = 0.2` : le nom ne reçoit pas d'autre valeur |
 | Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)`, `importer a, b comme c depuis outils` |
 
@@ -60,7 +59,9 @@ elle est donc juste même après `liste.ajouter(…)` ou `compte.solde = …`. E
 fois : si elle est longue et relue dans une boucle, copiez son résultat dans une variable ordinaire.
 
 - Le nom ne reçoit pas d'autre valeur : `total = 3` est une erreur. Une nouvelle ligne `toujours total = …`
-  change la formule, `supprimer total` libère le nom.
+  change la formule, `supprimer total` libère le nom. Une fonction, une classe, un import ou un
+  `sauf … comme` du même nom est aussi une erreur. `feron verifier` signale ces erreurs sans exécuter.
+- `feron verifier` avertit quand une formule modifie visiblement quelque chose.
 - Une erreur dans la formule apparaît à la lecture, pas à la définition.
 - Dans une classe, `toujours aire = soi.l * soi.h` donne une propriété à chaque objet.
 - `depuis boutique importer total` importe la formule : elle reste liée aux variables du module.
@@ -73,9 +74,10 @@ après ce retour. Sans `sauf`, l'erreur continue son chemin. `retourner`, `arrê
 sorties normales : ils gardent les changements.
 
 - Ce qui a quitté la mémoire ne revient pas : texte affiché, fichier écrit, requête envoyée.
-- Les listes, dictionnaires et objets de classes Feron partagés avec Python sont remis aussi, sauf si
-  Python les modifie de son côté. Pour un autre objet Python (tableau NumPy, DataFrame…), une modification directe comme
-  `t[0] = 1` est refusée dans le bloc, mais l'effet d'une méthode comme `t.sort()` n'est pas annulé.
+- Les listes, dictionnaires et objets de classes Feron partagés avec Python sont remis aussi, même
+  modifiés par une fonction Python : ils sont copiés avant l'appel. Pour un autre objet Python (tableau NumPy, DataFrame…), une modification directe comme
+  `t[0] = 1` est refusée dans le bloc, mais l'effet d'une méthode comme `t.sort()` n'est pas annulé ;
+  `feron verifier` avertit de cet appel.
 - `attendre` est refusé dans le bloc.
 - Une collection est copiée avant sa première modification : le coût dépend de sa taille.
 
@@ -87,7 +89,12 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 
 - Avec `pourquoi`, toute l'exécution est suivie : une longue boucle prend environ dix fois plus de temps.
   Retirez-le une fois la réponse trouvée. La console suit toujours.
-- L'explication montre au plus 6 niveaux et 25 lignes, et les 5 dernières modifications d'une collection.
+- L'explication montre au plus 6 niveaux et 40 lignes, et les 5 dernières modifications d'une collection.
+  Ce qui manque est annoncé : « suite non montrée ».
+- Une somme faite en boucle montre ses 10 dernières parts, puis « et 12 autres avant ».
+- `pourquoi longueur(l)` répond sur l'expression écrite. Ce que l'expression modifie en mémoire est
+  aussitôt annulé ; un texte affiché ou un fichier écrit reste.
+- `pourquoi net comme raison` n'affiche rien : l'explication est rangée, en texte, dans `raison`.
 - Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi.
 - Un `retourner` ou un `arrêter` anticipé n'apparaît pas parmi les conditions de ce qui suit.
 
@@ -139,10 +146,12 @@ fonction f(a, b=2, *reste, c, d=4, **options):
 ```
 
 - `a` est obligatoire, `b` a une valeur par défaut, calculée une seule fois, à la définition.
+  La version 1.0 la recalculera à chaque appel ; `feron verifier` avertit là où cela change quelque chose.
 - `*reste` reçoit dans un tuple les valeurs en trop. Ce qui suit se donne par son nom.
 - `*` seule oblige à nommer la suite : `fonction f(a, *, précis):`.
 - `**options` reçoit dans un dictionnaire les valeurs nommées en trop.
-- `a: entier` et `-> texte` sont des indications : elles ne sont pas vérifiées.
+- `a: entier` et `-> texte` sont des indications : elles ne sont pas vérifiées sans `--types`. Une seule
+  exception : un paramètre annoncé `exact` refuse un `décimal`, déjà approché.
 
 À l'appel : `f(1, c=3)`, `f(*liste, **dictionnaire)`. Les valeurs sans nom viennent avant les
 valeurs nommées. Un mot-clé peut servir de nom : `f(si=1)`.
@@ -163,6 +172,7 @@ classe Chien(Animal):
         parent().__créer__(nom)
 ```
 
+- Une classe a un seul constructeur. Donnez-lui des valeurs par défaut plutôt que d'en écrire deux.
 - Le premier paramètre d'une méthode reçoit l'objet ; `soi` est l'usage, pas une obligation.
 - Une classe peut avoir plusieurs bases. L'ordre de recherche est celui de Python.
 - `parent()` donne accès aux méthodes et aux attributs des bases. Il s'écrit toujours sans valeur.
