@@ -19,6 +19,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | [Innovations](INNOVATIONS.md) | contrats, budget, rejeu : problème, état, critères |
 | [État du projet](ETAT.md) | audit, statut de chaque domaine, manques connus |
 | [Publication](PUBLICATION.md) | versions, compatibilité, procédure des mainteneurs |
+| [Vision 1.0](VISION_1.0.md) | proposition à valider : `pourquoi`, `toujours`, `tout ou rien`, et le plan jusqu'au gel |
 | [Feuille de route](FEUILLE_DE_ROUTE.md) | les cinq générations, leur matrice et la suite, sans date promise |
 | [Audit](AUDIT.md) | preuves et constats du 23 décembre 2026, contradictions corrigées |
 | [Gouvernance](GOUVERNANCE.md) | qui décide, et comment proposer un changement |
