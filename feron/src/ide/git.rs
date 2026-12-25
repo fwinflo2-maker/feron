@@ -274,7 +274,10 @@ fn differer(racine: &Path, c: &Change) -> Result<Difference, String> {
 impl Ide {
     fn demander_a_git(&mut self, faire: impl FnOnce() -> Reponse + Send + 'static) {
         let (envoi, reponse) = channel();
-        std::thread::spawn(move || envoi.send(faire()));
+        std::thread::spawn(move || {
+            // Sans personne pour la lire, la réponse se perd.
+            let _ = envoi.send(faire());
+        });
         self.questions.push(reponse);
     }
 
