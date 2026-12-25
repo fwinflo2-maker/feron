@@ -7,6 +7,7 @@
 use crate::arbre::Genre;
 use crate::moteur::{Action, Element, Moteur, Sortie, Touche, Valeur};
 use crate::toile::Rect;
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 /// Rang de la ligne et de la lettre, à partir de zéro.
@@ -111,6 +112,10 @@ const BARRE: f32 = 12.0;
 /// Largeur de la miniature, et hauteur d'une de ses lignes.
 const MINIATURE: f32 = 86.0;
 const PAS_MINI: f32 = 2.0;
+/// À gauche du texte : fin des numéros, trait des lignes changées, chevron.
+const APRES_NUMEROS: f32 = 28.0;
+const TRAIT: f32 = 24.0;
+const CHEVRON: f32 = 18.0;
 
 /// Ce que la souris tient sur le bord droit.
 #[derive(Default, Clone, Copy, PartialEq)]
@@ -169,6 +174,12 @@ pub struct Document {
     barre: Bord,
     /// Après Échap, Tab quitte l'éditeur au lieu d'écrire.
     sortir: bool,
+    /// Premières lignes des blocs repliés.
+    plis: BTreeSet<usize>,
+    /// Lignes montrées, dans l'ordre ; vide quand rien n'est replié.
+    montrees: Vec<usize>,
+    /// Change à chaque pli, pour repeindre.
+    pliage: u64,
 }
 
 /// Place de la fin d'un texte posé à `debut`.
@@ -286,6 +297,153 @@ impl Document {
         titres
     }
 
+    /// Retrait d'une ligne et rang de sa première lettre ; rien si elle est vide.
+    fn retrait(&self, l: usize) -> Option<(usize, usize)> {
+        let ligne = self.lignes.get(l)?;
+        let c = ligne.iter().position(|c| !matches!(c, ' ' | '\t'))?;
+        Some((self.cases((l, c)), c))
+    }
+
+    /// Une ligne qui commence par une parenthèse fermante finit ce qui la précède.
+    fn ferme(&self, l: usize, c: usize) -> bool {
+        matches!(self.lignes[l].get(c), Some(')' | ']' | '}'))
+    }
+
+    /// Dernière ligne du bloc qu'une ligne ouvre : ce qui la suit, plus en retrait.
+    fn bloc(&self, l: usize) -> Option<usize> {
+        let (tete, c) = self.retrait(l)?;
+        if self.ferme(l, c) {
+            return None;
+        }
+        let mut fin = None;
+        for i in l + 1..self.lignes.len() {
+            let Some((v, c)) = self.retrait(i) else {
+                continue;
+            };
+            // « ): » après des arguments sur plusieurs lignes ne finit pas le bloc.
+            if v > tete || (v == tete && fin.is_some() && self.ferme(i, c)) {
+                fin = Some(i);
+            } else {
+                break;
+            }
+        }
+        fin
+    }
+
+    /// À appeler quand les plis ou les lignes changent.
+    fn accorder_les_plis(&mut self) {
+        self.pliage += 1;
+        self.montrees.clear();
+        let mut plis = std::mem::take(&mut self.plis);
+        plis.retain(|l| self.bloc(*l).is_some());
+        self.plis = plis;
+        if self.plis.is_empty() {
+            return;
+        }
+        let mut l = 0;
+        while l < self.lignes.len() {
+            self.montrees.push(l);
+            let pli = self.plis.contains(&l).then(|| self.bloc(l)).flatten();
+            l = pli.unwrap_or(l) + 1;
+        }
+    }
+
+    /// Rang à l'écran d'une ligne ; une ligne cachée a celui du bloc replié.
+    fn rangee(&self, l: usize) -> usize {
+        match self.montrees.is_empty() {
+            true => l,
+            false => self.montrees.partition_point(|m| *m <= l).saturating_sub(1),
+        }
+    }
+
+    fn ligne_de(&self, rangee: usize) -> usize {
+        match self.montrees.is_empty() {
+            true => rangee.min(self.lignes.len() - 1),
+            false => self.montrees[rangee.min(self.montrees.len() - 1)],
+        }
+    }
+
+    fn nombre_de_rangees(&self) -> usize {
+        match self.montrees.is_empty() {
+            true => self.lignes.len(),
+            false => self.montrees.len(),
+        }
+    }
+
+    fn cachee(&self, l: usize) -> bool {
+        self.ligne_de(self.rangee(l)) != l
+    }
+
+    /// Un curseur ne reste jamais dans un bloc replié : le bloc se rouvre.
+    fn sortir_des_plis(&mut self) {
+        if self.plis.is_empty() {
+            return;
+        }
+        let mut places = vec![self.curseur.0, self.ancre.0];
+        places.extend(self.autres.iter().flat_map(|(c, a)| [c.0, a.0]));
+        let mut ouverts = false;
+        for l in places {
+            while self.cachee(l) {
+                let tete = self.ligne_de(self.rangee(l));
+                self.plis.remove(&tete);
+                self.accorder_les_plis();
+                ouverts = true;
+            }
+        }
+        if ouverts {
+            self.ecrit = false;
+        }
+    }
+
+    /// Replie le bloc qu'ouvre cette ligne, ou le déplie. Un curseur qui s'y
+    /// trouvait va au bout de la ligne qui reste.
+    fn basculer(&mut self, l: usize) {
+        if !self.plis.remove(&l) {
+            let Some(fin) = self.bloc(l) else { return };
+            self.plis.insert(l);
+            let dedans = |p: Place| (l + 1..=fin).contains(&p.0);
+            if dedans(self.curseur) || dedans(self.ancre) {
+                self.curseur = (l, self.lignes[l].len());
+                self.ancre = self.curseur;
+            }
+            self.autres.clear();
+        }
+        self.ecrit = false;
+        self.accorder_les_plis();
+    }
+
+    /// Replie le bloc où se trouve le curseur, ou déplie celui de sa ligne.
+    pub fn replier(&mut self) {
+        let l = self.curseur.0;
+        let autour = |i: &usize| self.bloc(*i).is_some_and(|fin| fin >= l);
+        if let Some(l) = (0..=l).rev().find(autour) {
+            self.basculer(l);
+        }
+    }
+
+    pub fn tout_replier(&mut self) {
+        self.plis = (0..self.lignes.len()).collect();
+        self.accorder_les_plis();
+        self.autres.clear();
+        let l = self.curseur.0;
+        if self.cachee(l) || self.cachee(self.ancre.0) {
+            let l = self.ligne_de(self.rangee(l));
+            self.curseur = (l, self.lignes[l].len());
+            self.ancre = self.curseur;
+        }
+        self.ecrit = false;
+    }
+
+    pub fn tout_deplier(&mut self) {
+        self.plis.clear();
+        self.accorder_les_plis();
+    }
+
+    /// Combien de blocs sont repliés.
+    pub fn plis(&self) -> usize {
+        self.plis.len()
+    }
+
     fn borner(&self, (l, c): Place) -> Place {
         let l = l.min(self.lignes.len().saturating_sub(1));
         (l, c.min(self.lignes[l].len()))
@@ -318,6 +476,9 @@ impl Document {
 
     /// Échange une partie du texte, sans rien noter.
     fn poser(&mut self, a: Place, b: Place, ajout: &str) {
+        // Une ligne coupée avant sa première lettre emporte son pli avec elle.
+        let avant = |p: Place| self.retrait(p.0).is_some_and(|(_, c)| p.1 <= c);
+        let (debut_efface, fin_entiere) = (avant(a), avant(b));
         let suite = self.lignes[b.0].split_off(b.1);
         self.lignes[a.0].truncate(a.1);
         self.lignes.drain(a.0 + 1..=b.0.max(a.0));
@@ -328,6 +489,19 @@ impl Document {
         self.lignes.splice(a.0 + 1..a.0 + 1, neuves);
         self.lignes[derniere].extend(suite);
         self.version += 1;
+        if self.plis.is_empty() {
+            return;
+        }
+        let pareil = derniere == b.0;
+        let suivre = |l: &usize| match *l {
+            l if l == b.0 && fin_entiere => Some(derniere),
+            l if l > b.0 => Some(l - b.0 + derniere),
+            l if l < a.0 || pareil => Some(l),
+            l if l == a.0 && (a.0 == b.0 || !debut_efface) => Some(l),
+            _ => None,
+        };
+        self.plis = self.plis.iter().filter_map(suivre).collect();
+        self.accorder_les_plis();
     }
 
     /// Échange une partie du texte ; le geste peut s'annuler. Une place au-delà
@@ -405,6 +579,7 @@ impl Document {
         };
         self.curseur = self.borner(decale);
         self.ancre = self.curseur;
+        self.sortir_des_plis();
     }
 
     pub fn annuler(&mut self) -> bool {
@@ -574,6 +749,9 @@ impl Document {
         self.version += 1;
         self.curseur = self.borner(self.curseur);
         self.ancre = self.borner(self.ancre);
+        if !self.plis.is_empty() {
+            self.tout_deplier();
+        }
     }
 
     pub fn ligne(&self, l: usize) -> String {
@@ -603,6 +781,17 @@ impl Document {
     fn lignes_choisies(&self) -> (usize, usize) {
         let (a, b) = self.choix();
         (a.0, if b.1 == 0 && b.0 > a.0 { b.0 - 1 } else { b.0 })
+    }
+
+    /// Les mêmes, avec tout le bloc si la dernière est repliée.
+    fn lignes_entieres(&self) -> (usize, usize) {
+        let (a, b) = self.lignes_choisies();
+        (a, self.fin_du_pli(b))
+    }
+
+    fn fin_du_pli(&self, l: usize) -> usize {
+        let pli = self.plis.contains(&l).then(|| self.bloc(l)).flatten();
+        pli.unwrap_or(l)
     }
 
     fn echanger_les_lignes(&mut self, (a, b): (usize, usize), neuves: &[String]) {
@@ -647,33 +836,59 @@ impl Document {
     }
 
     pub fn dupliquer(&mut self) {
-        let (a, b) = self.lignes_choisies();
+        let (a, b) = self.lignes_entieres();
+        let plis = self.plis.clone();
         let lignes: Vec<String> = (a..=b).map(|l| self.ligne(l)).collect();
         let (curseur, ancre) = (self.curseur, self.ancre);
         let n = lignes.len();
         self.echanger_les_lignes((a, b), &[lignes.clone(), lignes].concat());
+        if !plis.is_empty() {
+            let gardes = plis.iter().filter(|l| **l <= b).copied();
+            let doubles = plis.iter().filter(|l| **l >= a).map(|l| l + n);
+            self.plis = gardes.chain(doubles).collect();
+            self.accorder_les_plis();
+        }
         self.curseur = self.borner((curseur.0 + n, curseur.1));
         self.ancre = self.borner((ancre.0 + n, ancre.1));
     }
 
-    /// Échange les lignes choisies avec celle d'avant, ou d'après.
+    /// Échange les lignes choisies avec celle d'avant, ou d'après. Un bloc
+    /// replié se déplace, et se franchit, d'un seul coup.
     pub fn deplacer(&mut self, bas: bool) {
-        let (a, b) = self.lignes_choisies();
+        let (a, b) = self.lignes_entieres();
         if (!bas && a == 0) || (bas && b + 1 >= self.lignes.len()) {
             return;
         }
-        let zone = if bas { (a, b + 1) } else { (a - 1, b) };
+        let zone = match bas {
+            true => (a, self.fin_du_pli(b + 1)),
+            false => (self.ligne_de(self.rangee(a) - 1), b),
+        };
         let mut lignes: Vec<String> = (zone.0..=zone.1).map(|l| self.ligne(l)).collect();
+        let franchies = lignes.len() - (b + 1 - a);
         match bas {
-            true => lignes.rotate_right(1),
-            false => lignes.rotate_left(1),
+            true => lignes.rotate_right(franchies),
+            false => lignes.rotate_left(franchies),
         }
+        let suivre = |l: usize| match (l, bas) {
+            (l, _) if l < zone.0 || l > zone.1 => l,
+            (l, true) if l <= b => l + franchies,
+            (l, false) if l >= a => l - franchies,
+            (l, true) => l - (b + 1 - a),
+            (l, false) => l + (b + 1 - a),
+        };
+        let plis: BTreeSet<usize> = self.plis.iter().map(|l| suivre(*l)).collect();
         let (curseur, ancre) = (self.curseur, self.ancre);
+        let pas = |l: usize| match bas {
+            true => l + franchies,
+            false => l - franchies,
+        };
         self.echanger_les_lignes(zone, &lignes);
-        let pas = if bas { 1 } else { -1 };
-        let suivre = |(l, c): Place| (l.saturating_add_signed(pas), c);
-        self.curseur = self.borner(suivre(curseur));
-        self.ancre = self.borner(suivre(ancre));
+        self.curseur = self.borner((pas(curseur.0), curseur.1));
+        self.ancre = self.borner((pas(ancre.0), ancre.1));
+        if !plis.is_empty() {
+            self.plis = plis;
+            self.accorder_les_plis();
+        }
     }
 
     /// Remplace partout un texte, d'un seul geste. Renvoie le nombre de places.
@@ -898,7 +1113,7 @@ impl Moteur {
         let chiffres = d.lignes.len().to_string().len().max(3) as f32;
         let marge = match Self::lecture(e) {
             true => 12.0,
-            false => (chiffres * case + 38.0).ceil(),
+            false => (chiffres * case + 22.0 + APRES_NUMEROS).ceil(),
         };
         let r = e.montre;
         let voulue = e.noeud.editeur.as_ref().is_some_and(|e| e.miniature);
@@ -994,9 +1209,12 @@ impl Moteur {
 
     pub(crate) fn montrer_curseur(&mut self, i: usize) {
         let e = &self.elements[i];
+        if let Some(d) = self.documents.get_mut(Self::cle(e)) {
+            d.sortir_des_plis();
+        }
         let Some(d) = self.document(i) else { return };
         let m = self.mesure(e, d);
-        let y = d.curseur.0 as f32 * m.ligne;
+        let y = d.rangee(d.curseur.0) as f32 * m.ligne;
         let x = d.cases(d.curseur) as f32 * m.case;
         let titres = if m.lecture {
             0
@@ -1026,6 +1244,7 @@ impl Moteur {
         d.curseur = d.borner((place.0, place.1 + longueur));
         d.voulue = None;
         d.ecrit = false;
+        d.sortir_des_plis();
         self.viser_editeur(cle);
     }
 
@@ -1042,7 +1261,7 @@ impl Moteur {
             if let Some(d) = self.document(i) {
                 // Une place hors de l'écran arrive au milieu, pas au bord.
                 let m = self.mesure(e, d);
-                let y = d.curseur.0 as f32 * m.ligne;
+                let y = d.rangee(d.curseur.0) as f32 * m.ligne;
                 if y < d.haut || y + m.ligne > d.haut + m.zone.h {
                     if let Some(d) = self.documents.get_mut(cle) {
                         d.haut = (y - m.zone.h / 2.0).max(0.0);
@@ -1111,19 +1330,20 @@ impl Moteur {
         let e = self.elements.iter().find(ici)?;
         let d = self.documents.get(cle)?;
         let m = self.mesure(e, d);
-        let y = m.zone.y + d.curseur.0 as f32 * m.ligne - d.haut;
+        let y = m.zone.y + d.rangee(d.curseur.0) as f32 * m.ligne - d.haut;
         let x = m.zone.x + d.cases(d.curseur) as f32 * m.case - d.gauche;
         Some((x, y, m.ligne))
     }
 
     fn haut_max(m: &Mesure, d: &Document) -> f32 {
         // La dernière ligne peut monter, pour écrire ailleurs qu'en bas.
-        ((d.lignes.len() as f32 + if m.lecture { 0.5 } else { 3.0 }) * m.ligne - m.zone.h).max(0.0)
+        ((d.nombre_de_rangees() as f32 + if m.lecture { 0.5 } else { 3.0 }) * m.ligne - m.zone.h)
+            .max(0.0)
     }
 
     /// Un long texte dépasse aussi de sa miniature : de combien elle remonte.
     fn glisse_mini(m: &Mesure, d: &Document, h: f32) -> f32 {
-        let trop = (d.lignes.len() as f32 * PAS_MINI - h).max(0.0);
+        let trop = (d.nombre_de_rangees() as f32 * PAS_MINI - h).max(0.0);
         trop * (d.haut / Self::haut_max(m, d).max(1.0)).min(1.0)
     }
 
@@ -1143,8 +1363,11 @@ impl Moteur {
         self.toile
             .rectangle(vue.commun(&r), 0.0, t.texte.opacite(o * 0.07));
         let premiere = (glisse / PAS_MINI) as usize;
-        let derniere = d.lignes.len().min(premiere + (r.h / PAS_MINI) as usize + 1);
-        for l in premiere..derniere {
+        let derniere = d
+            .nombre_de_rangees()
+            .min(premiere + (r.h / PAS_MINI) as usize + 1);
+        for rangee in premiere..derniere {
+            let l = d.ligne_de(rangee);
             let ligne = &d.lignes[l];
             let long = ligne.len().min(place);
             let couleurs = d.couleurs.get(l).map(Vec::as_slice).unwrap_or_default();
@@ -1159,7 +1382,7 @@ impl Moteur {
                 let fin = fin.clamp(c + 1, long);
                 if ligne[c..fin].iter().any(|c| *c != ' ') {
                     let x = gauche + c as f32 * case;
-                    let trait_ = Rect::new(x, y(l as f32), (fin - c) as f32 * case, 1.3);
+                    let trait_ = Rect::new(x, y(rangee as f32), (fin - c) as f32 * case, 1.3);
                     self.toile.rectangle(trait_, 0.0, encre.opacite(o * 0.6));
                 }
                 c = fin;
@@ -1188,10 +1411,10 @@ impl Moteur {
         let d = self.document(i)?;
         let m = self.mesure(&self.elements[i], d);
         let l = ((y - m.zone.y + d.haut) / m.ligne).floor().max(0.0) as usize;
-        let mut l = l.min(d.lignes.len() - 1);
+        let mut l = d.ligne_de(l);
         // Un titre gardé en haut mène à sa vraie ligne.
         if !m.lecture && y >= m.zone.y {
-            let titres = d.titres((d.haut / m.ligne) as usize);
+            let titres = d.titres(d.ligne_de((d.haut / m.ligne) as usize));
             if let Some(t) = titres.get(((y - m.zone.y) / m.ligne) as usize) {
                 l = *t;
             }
@@ -1207,6 +1430,20 @@ impl Moteur {
         let r = self.elements[i].montre;
         let mesure = self.document(i).map(|d| self.mesure(&self.elements[i], d));
         let (marge, mini) = mesure.map_or((r.x, 0.0), |m| (m.zone.x, m.mini));
+        if let (Some(m), Some(d)) = (mesure, self.document(i)) {
+            let fin = m.zone.x + d.cases((p.0, usize::MAX)) as f32 * m.case - d.gauche;
+            let chevron = x >= marge - CHEVRON - 2.0 && x < marge && d.bloc(p.0).is_some();
+            // Les trois points qui remplacent le bloc le rouvrent.
+            let points = x >= marge.max(fin) && x < fin + 4.0 * m.case && d.plis.contains(&p.0);
+            if !m.lecture && x < r.x + r.l - mini.max(BARRE) && (chevron || points) {
+                self.presse = None;
+                return self.agir(i, sorties, |d| {
+                    d.basculer(p.0);
+                    // Replié depuis son titre gardé en haut, il reste à l'écran.
+                    d.haut = d.haut.min(d.rangee(p.0) as f32 * m.ligne);
+                });
+            }
+        }
         if x < marge && !Self::lecture(&self.elements[i]) {
             self.presse = None;
             return self.demander(i, Action::Marge, Valeur::Nombre(p.0 as f32), sorties);
@@ -1495,14 +1732,32 @@ impl Moteur {
                         Touche::PageHaut | Touche::PageBas => page,
                         _ => 1,
                     };
+                    let (ici, bout) = (d.rangee(p.0), d.nombre_de_rangees() - 1);
                     match t {
-                        Touche::Haut | Touche::PageHaut if p.0 == 0 => (0, 0),
-                        Touche::Haut | Touche::PageHaut => vertical(d, p.0.saturating_sub(pas)),
-                        _ if p.0 == fin => (fin, long),
-                        _ => vertical(d, (p.0 + pas).min(fin)),
+                        Touche::Haut | Touche::PageHaut if ici == 0 => (0, 0),
+                        Touche::Haut | Touche::PageHaut => {
+                            vertical(d, d.ligne_de(ici.saturating_sub(pas)))
+                        }
+                        _ if ici == bout => (p.0, long),
+                        _ => vertical(d, d.ligne_de(ici + pas)),
                     }
                 }
                 Touche::Fonction(_) => return,
+            };
+            // Gauche et Droite passent par-dessus un bloc replié.
+            let place = match t {
+                Touche::Gauche if d.cachee(place.0) => {
+                    let l = d.ligne_de(d.rangee(place.0));
+                    (l, d.lignes[l].len())
+                }
+                Touche::Droite if d.cachee(place.0) => {
+                    let suite = d.rangee(place.0) + 1;
+                    match suite < d.nombre_de_rangees() {
+                        true => (d.ligne_de(suite), 0),
+                        false => p,
+                    }
+                }
+                _ => place,
             };
             d.curseur = place;
             if !maj {
@@ -1583,6 +1838,7 @@ impl Moteur {
         // Le texte a pu raccourcir depuis le dernier défilement.
         d.haut = d.haut.min(Self::haut_max(&m, &d));
         let actif = self.focus == Some(e.id);
+        let survol = self.etats.get(&e.id).map_or(0.0, |s| s.survol);
         let fautes = e.noeud.editeur.as_ref().map(|e| e.fautes.clone());
         let fautes = fautes.unwrap_or_default();
         let plus = e.noeud.editeur.clone().unwrap_or_default();
@@ -1592,8 +1848,12 @@ impl Moteur {
         let haut = d.haut.round();
         let premiere = (haut / m.ligne) as usize;
         let combien = (r.h / m.ligne).ceil() as usize + 1;
-        let derniere = (premiere + combien).min(d.lignes.len());
-        let y = |l: usize| r.y + l as f32 * m.ligne - haut;
+        let derniere = (premiere + combien).min(d.nombre_de_rangees());
+        let lignes: Vec<usize> = (premiere..derniere).map(|k| d.ligne_de(k)).collect();
+        // Ce que cache un bloc replié se marque sur la ligne qui en reste.
+        let y = |l: usize| r.y + d.rangee(l) as f32 * m.ligne - haut;
+        let a_l_ecran = |l: &usize| (premiere..derniere).contains(&d.rangee(*l));
+        let visible_ici = |l: &usize| a_l_ecran(l) && !d.cachee(*l);
         let x = |p: Place| m.zone.x + d.cases(p) as f32 * m.case - d.gauche;
         let retrait = (m.ligne - self.polices.ligne_de_code(m.taille)) / 2.0;
         let (a, b) = d.choix();
@@ -1605,12 +1865,12 @@ impl Moteur {
                 t.relief.opacite(if actif { o * 0.6 } else { o * 0.3 }),
             );
         }
-        if let Some(l) = plus.arret.filter(|l| (premiere..derniere).contains(l)) {
+        if let Some(l) = plus.arret.filter(a_l_ecran) {
             let ici = Rect::new(r.x, y(l), r.l, m.ligne);
             self.toile.rectangle(ici, 0.0, t.alerte.opacite(o * 0.22));
         }
         for (l, ajoutee) in &plus.teintes {
-            if (premiere..derniere).contains(l) {
+            if visible_ici(l) {
                 let encre = if *ajoutee { t.succes } else { t.danger };
                 let ici = Rect::new(r.x, y(*l), r.l, m.ligne);
                 self.toile.rectangle(ici, 0.0, encre.opacite(o * 0.16));
@@ -1619,27 +1879,24 @@ impl Moteur {
             }
         }
         for l in &plus.marques {
-            if (premiere..=derniere).contains(l) {
-                let bord = Rect::new(m.zone.x - 9.0, y(*l), 3.0, m.ligne);
+            if a_l_ecran(l) {
+                let bord = Rect::new(m.zone.x - TRAIT, y(*l), 3.0, m.ligne);
                 self.toile.rectangle(bord, 1.0, t.info.opacite(o));
             }
         }
-        for l in plus
-            .points
-            .iter()
-            .filter(|l| (premiere..derniere).contains(l))
-        {
+        for l in plus.points.iter().filter(|l| a_l_ecran(l)) {
+            let o = if d.cachee(*l) { o * 0.45 } else { o };
             let g = 5.0;
             let rond = Rect::new(r.x + 6.0, y(*l) + m.ligne / 2.0 - g, 2.0 * g, 2.0 * g);
             self.toile.rectangle(rond, g, t.danger.opacite(o));
         }
-        for l in premiere..derniere {
+        for &l in &lignes {
             if plus.lecture {
                 break;
             }
             let numero = (l + 1).to_string();
             let large = numero.len() as f32 * m.case;
-            let faute = fautes.iter().any(|(p, _)| p.0 == l);
+            let faute = fautes.iter().any(|(p, _)| d.ligne_de(d.rangee(p.0)) == l);
             let encre = match (faute, l == d.curseur.0) {
                 (true, _) => t.danger,
                 (_, true) => t.texte,
@@ -1648,16 +1905,29 @@ impl Moteur {
             self.polices.ecrire_code(
                 &mut self.toile,
                 numero.chars(),
-                m.zone.x - 16.0 - large,
+                m.zone.x - APRES_NUMEROS - large,
                 y(l) + retrait,
                 m.taille,
                 encre.opacite(o),
             );
+            // Le chevron se montre sous la souris, ou sur un bloc replié.
+            let plie = d.plis.contains(&l);
+            let force = if plie { 1.0 } else { survol };
+            if force > 0.0 && d.bloc(l).is_some() {
+                let cote = 12.0;
+                self.icone(
+                    if plie { "plié" } else { "déplié" },
+                    m.zone.x - CHEVRON,
+                    y(l) + (m.ligne - cote) / 2.0,
+                    cote,
+                    if plie { t.accent } else { t.discret }.opacite(o * force),
+                );
+            }
         }
         self.toile.couper(visible.commun(&m.zone));
         // Un trait par niveau : les blocs se suivent de l'œil.
         let mut niveaux = 0;
-        for l in premiere..derniere {
+        for &l in &lignes {
             if plus.lecture {
                 break;
             }
@@ -1680,8 +1950,22 @@ impl Moteur {
             }
         }
         let choix = d.tous_les_choix();
-        for l in premiere..derniere {
+        for &l in &lignes {
             let ligne = &d.lignes[l];
+            if d.plis.contains(&l) {
+                let fond = Rect::new(m.zone.x, y(l), m.zone.l, m.ligne);
+                self.toile.rectangle(fond, 0.0, t.accent.opacite(o * 0.07));
+                let bout = x((l, ligne.len())) + m.case * 0.8;
+                let h = (m.ligne * 0.62).round();
+                let pastille = Rect::new(bout, y(l) + (m.ligne - h) / 2.0, m.case * 2.8, h);
+                self.toile
+                    .rectangle(pastille, 4.0, t.accent.opacite(o * 0.2));
+                for k in 0..3 {
+                    let milieu = bout + m.case * (0.7 + 0.7 * k as f32);
+                    let point = Rect::new(milieu - 1.0, y(l) + m.ligne / 2.0 - 1.0, 2.0, 2.0);
+                    self.toile.rectangle(point, 1.0, t.accent.opacite(o));
+                }
+            }
             for (a, b) in choix
                 .iter()
                 .filter(|(a, b)| a != b && (a.0..=b.0).contains(&l))
@@ -1700,7 +1984,7 @@ impl Moteur {
             self.peindre_le_code(&d, l, &m, (x((l, 0)), y(l) + retrait), o);
         }
         for ((l, c), long) in &fautes {
-            if (premiere..derniere).contains(l) {
+            if *l < d.lignes.len() && visible_ici(l) {
                 let c = (*c).min(d.lignes[*l].len());
                 let fin = (c + long.max(&1)).min(d.lignes[*l].len().max(c + 1));
                 let debut = x((*l, c));
@@ -1713,7 +1997,7 @@ impl Moteur {
             true => plus.curseur,
             false => (actif && !plus.lecture).then_some(d.curseur),
         };
-        if let Some(p) = place.filter(|p| (premiere..derniere).contains(&p.0)) {
+        if let Some(p) = place.filter(|p| visible_ici(&p.0)) {
             // Sans le clavier, le curseur d'un terminal s'efface à demi.
             let o = if actif { o } else { o * 0.35 };
             let curseur = Rect::new(x(p).round() - 1.0, y(p.0) + 2.0, 2.0, m.ligne - 4.0);
@@ -1722,7 +2006,7 @@ impl Moteur {
         if actif && !plus.lecture {
             for (p, _) in &d.autres {
                 let p = d.borner(*p);
-                if (premiere..derniere).contains(&p.0) {
+                if visible_ici(&p.0) {
                     let ici = Rect::new(x(p).round() - 1.0, y(p.0) + 2.0, 2.0, m.ligne - 4.0);
                     self.toile.rectangle(ici, 0.0, t.accent.opacite(o));
                 }
@@ -1731,7 +2015,7 @@ impl Moteur {
         if !plus.lecture {
             if let Some((a, b)) = d.paire() {
                 for p in [a, b] {
-                    if (premiere..derniere).contains(&p.0) {
+                    if visible_ici(&p.0) {
                         let ici = Rect::new(x(p), y(p.0) + m.ligne - 3.0, m.case, 2.0);
                         self.toile.rectangle(ici, 0.0, t.texte.opacite(o * 0.8));
                     }
@@ -1741,7 +2025,7 @@ impl Moteur {
         self.toile.couper(visible.commun(&r));
         let titres = match plus.lecture {
             true => Vec::new(),
-            false => d.titres(premiere),
+            false => d.titres(d.ligne_de(premiere)),
         };
         if !titres.is_empty() {
             let large = r.l - m.mini;
@@ -1754,7 +2038,7 @@ impl Moteur {
                 self.polices.ecrire_code(
                     &mut self.toile,
                     numero.chars(),
-                    m.zone.x - 16.0 - numero.len() as f32 * m.case,
+                    m.zone.x - APRES_NUMEROS - numero.len() as f32 * m.case,
                     haut,
                     m.taille,
                     t.discret.opacite(o),
@@ -1773,7 +2057,7 @@ impl Moteur {
         let trop = Self::haut_max(&m, &d);
         for ((l, _), _) in &fautes {
             // Toutes les fautes du fichier se voient au bord.
-            let part = *l as f32 / d.lignes.len().max(1) as f32;
+            let part = d.rangee(*l) as f32 / d.nombre_de_rangees() as f32;
             let marque = Rect::new(r.x + r.l - 4.0, r.y + part * (r.h - 4.0), 4.0, 3.0);
             self.toile.rectangle(marque, 0.0, t.danger.opacite(o));
         }
@@ -1787,12 +2071,13 @@ impl Moteur {
     }
 
     /// Ce qui change l'image d'un éditeur, pour ne repeindre qu'à propos.
-    pub(crate) fn resume_editeur(&self, e: &Element) -> (u64, Place, Place, u32, u32) {
+    pub(crate) fn resume_editeur(&self, e: &Element) -> (u64, u64, Place, Place, u32, u32) {
         self.documents
             .get(Self::cle(e))
-            .map_or((0, (0, 0), (0, 0), 0, 0), |d| {
+            .map_or((0, 0, (0, 0), (0, 0), 0, 0), |d| {
                 (
                     d.version,
+                    d.pliage,
                     d.curseur,
                     d.ancre,
                     d.haut.to_bits(),
@@ -1870,6 +2155,79 @@ mod tests {
         assert_eq!(d.paire(), None);
     }
 
+    /// Les lignes que l'écran montrerait.
+    fn vues(d: &Document) -> Vec<usize> {
+        (0..d.nombre_de_rangees()).map(|r| d.ligne_de(r)).collect()
+    }
+
+    const PLIABLE: &str = "f(\n    x\n):\n    si x:\n        y\n\n    z\n\nfin\ng:\n    w";
+
+    #[test]
+    fn un_bloc_se_replie_et_se_deplie() {
+        let mut d = Document::nouveau(PLIABLE);
+        assert_eq!((d.bloc(0), d.bloc(2), d.bloc(3)), (Some(6), None, Some(4)));
+        assert_eq!((d.bloc(5), d.bloc(8), d.bloc(10)), (None, None, None));
+        // Depuis l'intérieur, le bloc le plus proche ; le curseur en sort.
+        d.choisir((4, 3), (4, 3));
+        d.replier();
+        assert_eq!(vues(&d), [0, 1, 2, 3, 5, 6, 7, 8, 9, 10]);
+        assert_eq!((d.curseur, d.ancre), ((3, 9), (3, 9)));
+        assert_eq!((d.rangee(4), d.rangee(6)), (3, 5));
+        assert!(d.cachee(4) && !d.cachee(5));
+        d.tout_replier();
+        assert_eq!((vues(&d), d.curseur), (vec![0, 7, 8, 9], (0, 2)));
+        // Déplier le grand laisse le petit replié.
+        d.replier();
+        assert_eq!(vues(&d), [0, 1, 2, 3, 5, 6, 7, 8, 9]);
+        d.tout_deplier();
+        assert_eq!((vues(&d).len(), d.plis()), (11, 0));
+    }
+
+    #[test]
+    fn un_curseur_rouvre_le_bloc_ou_il_entre() {
+        let mut d = Document::nouveau(PLIABLE);
+        d.tout_replier();
+        d.choisir((4, 0), (4, 1));
+        d.sortir_des_plis();
+        assert!(!d.cachee(4));
+        assert_eq!(vues(&d).last(), Some(&9));
+    }
+
+    #[test]
+    fn les_plis_suivent_leurs_lignes() {
+        let mut d = Document::nouveau(PLIABLE);
+        d.basculer(9);
+        d.remplacer((8, 0), (8, 0), "a\nb\n");
+        assert_eq!(d.plis, BTreeSet::from([11]));
+        // Une ligne neuve juste avant le titre le pousse avec son pli.
+        d.remplacer((11, 0), (11, 0), "\n");
+        assert_eq!(d.plis, BTreeSet::from([12]));
+        assert!(d.annuler() && d.annuler());
+        assert_eq!(
+            (d.texte().as_str(), &d.plis),
+            (PLIABLE, &BTreeSet::from([9]))
+        );
+        // Effacer le titre efface le pli.
+        d.remplacer((9, 0), (10, 0), "");
+        assert_eq!((d.plis(), d.montrees.len()), (0, 0));
+    }
+
+    #[test]
+    fn un_bloc_replie_se_deplace_et_se_double_entier() {
+        let mut d = Document::nouveau("a:\n    b\nc:\n    e\nf");
+        d.tout_replier();
+        d.choisir((0, 1), (0, 1));
+        d.deplacer(true);
+        assert_eq!(d.texte(), "c:\n    e\na:\n    b\nf");
+        assert_eq!((vues(&d), d.curseur), (vec![0, 2, 4], (2, 1)));
+        d.deplacer(false);
+        assert_eq!(d.texte(), "a:\n    b\nc:\n    e\nf");
+        assert_eq!((vues(&d), d.curseur), (vec![0, 2, 4], (0, 1)));
+        d.dupliquer();
+        assert_eq!(d.texte(), "a:\n    b\na:\n    b\nc:\n    e\nf");
+        assert_eq!((vues(&d), d.curseur), (vec![0, 2, 4, 6], (2, 1)));
+    }
+
     #[test]
     fn les_titres_des_blocs_entourent_une_ligne() {
         let d = Document::nouveau(
@@ -1901,19 +2259,26 @@ mod tests {
                 } else {
                     d.ancre = d.borner(d.ancre);
                 }
-                match hasard(&mut g) % 7 {
+                match hasard(&mut g) % 9 {
                     0 => d.ecrire("x"),
                     1 => d.ecrire("a\nb\n"),
                     2 => d.ecrire(""),
                     3 => d.aller_a_la_ligne(),
                     4 => d.decaler(true),
                     5 => d.decaler(false),
+                    6 => d.replier(),
+                    7 => d.tout_replier(),
                     _ => {
                         let t = d.texte().replacen('u', "\nU", 1);
                         d.recevoir(&t);
                         assert_eq!(d.texte(), t);
                     }
                 }
+                // Les lignes montrées restent dans l'ordre, et le curseur en est.
+                d.sortir_des_plis();
+                assert!(!d.cachee(d.curseur.0) && !d.cachee(d.ancre.0));
+                assert!(vues(&d).is_sorted_by(|a, b| a < b));
+                assert!(vues(&d).iter().all(|l| *l < d.lignes.len()));
             }
             let fin = d.texte();
             while d.annuler() {}
