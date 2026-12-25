@@ -3,12 +3,12 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Pourquoi ne pas utiliser Python directement ?",
     reponse:
-      "Python est un très bon choix : il est plus ancien, plus complet et bien mieux documenté. Feron fait d'autres paris : programmer en français, savoir d'où vient une valeur, annuler une opération ratée, avec un interpréteur qui lui appartient. Il garde l'accès aux bibliothèques de Python.",
+      "Python est un très bon choix : il est plus ancien, plus complet et bien mieux documenté. Feron vise un autre terrain : des programmes de gestion en français, qui savent justifier une valeur et annuler une opération ratée. Il garde l'accès aux bibliothèques de Python.",
   },
   {
     question: "Ce que j'apprends me servira-t-il ailleurs ?",
     reponse:
-      "Oui. Les variables, les boucles, les fonctions, les classes et l'indentation fonctionnent comme en Python. Pour y passer, il reste surtout des mots à remplacer : si devient if, tant que devient while.",
+      "Oui. Variables, conditions, boucles, fonctions et classes existent dans la plupart des langages. Vous aurez les idées ; il restera les mots et les habitudes de chacun.",
   },
   {
     question: "Faut-il installer Python ?",
@@ -33,7 +33,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Un collègue qui ne parle pas français peut-il m'aider ?",
     reponse:
-      "Il devra apprendre une vingtaine de mots-clés, comme un francophone le fait avec Python. Pour une équipe internationale, l'anglais reste le choix raisonnable.",
+      "Il devra apprendre une vingtaine de mots-clés, comme un francophone le fait avec un langage en anglais. Pour une équipe internationale, l'anglais reste le choix raisonnable.",
   },
   {
     question: "Combien coûte Feron ?",

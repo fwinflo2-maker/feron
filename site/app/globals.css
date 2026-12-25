@@ -11,6 +11,7 @@
   --voile: #f3f7fb;
   --ligne: #dfe7f0;
   --texte: #42506a;
+  --focus: var(--bleu);
   --titres: "Montserrat Variable", sans-serif;
   --corps: "Open Sans Variable", sans-serif;
   --mono: "JetBrains Mono Variable", ui-monospace, Consolas, monospace;
@@ -27,7 +28,10 @@ h3 { font-weight: 650; font-size: 1.15rem; }
 p { text-wrap: pretty; }
 button { font: inherit; color: inherit; cursor: pointer; }
 pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: none; }
-:focus-visible { outline: 3px solid var(--ciel); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* Le contour du clavier : bleu sur fond clair, ciel sur fond sombre. */
+.marine, .section-forge, .hero, .atelier-vif, .chantiers, .avenir, .entete-accueil, .pied, .console, .code, .essai, .traduction, .atelier-rendu { --focus: var(--ciel); }
+.rejoindre { --focus: #fff; }
 
 .cadre { width: min(1160px, 100% - 40px); margin-inline: auto; }
 .invisible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -526,12 +530,23 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .essai-sortie { order: 2; }
 }
 
-/* Page Pourquoi Feron */
+/* Pourquoi Feron, et tableaux sur un petit écran */
 .page .chapeau { font-size: 1.15rem; }
 .pourquoi-duo { margin-top: 28px; }
+.pourquoi-duo p + p { margin-top: 12px; }
+.pourquoi-calcul { display: grid; gap: 12px; margin-block: 24px; }
 @media (max-width: 600px) {
-  .tableau.mots td code { white-space: normal; }
-  .tableau.mots td, .tableau.mots th { padding-right: 12px; }
+  /* Chaque ligne d'un tableau devient une fiche : rien à faire défiler. */
+  .tableau.fiches thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tableau.fiches :is(table, tbody, tr, td) { display: block; }
+  .tableau.fiches tr { padding-block: 14px; border-bottom: 1px solid var(--ligne); }
+  .tableau.fiches tr:first-child { border-top: 1px solid var(--ligne); }
+  .tableau.fiches td { padding: 0; border: 0; overflow-wrap: anywhere; }
+  .tableau.fiches td:empty { display: none; }
+  .tableau.fiches td + td { margin-top: 6px; }
+  .tableau.fiches td:first-child { font-weight: 650; }
+  .tableau.fiches td code { white-space: normal; }
+  .tableau.fiches td[data-titre]::before { content: attr(data-titre); display: block; font: 650 13px/1.5 var(--titres); color: var(--texte); }
 }
 .domaines-section { margin-top: clamp(56px, 7vw, 88px); }
 .sortie.erreur-reelle { color: #ffc3a1; }

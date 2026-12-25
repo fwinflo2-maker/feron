@@ -2,32 +2,52 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Essai } from "@/components/Console";
 import { DEPOT, VERSION } from "@/lib/site";
+import { Tableau } from "./_tableau";
 
 export const metadata: Metadata = {
   title: "Documentation",
-  description: "Présentation du langage Feron : ce qu'il sait faire, ses principes et par où commencer.",
+  description: "Feron, un langage en français écrit en Rust, pour des programmes qui justifient leurs résultats : ce qu'il sait faire et par où commencer.",
 };
+
+// Constaté avec la 0.7.0, sur un ordinateur où Python était introuvable.
+const AUTONOMIE = [
+  ["Exécuter un programme, avec ou sans `pourquoi`", "Importer une bibliothèque externe, comme NumPy ou Flask"],
+  ["Vérifier, déboguer, formater, mesurer et tester", "Installer une bibliothèque avec `feron installer`"],
+  ["Les modules fournis : fichiers, dates, données, métier, réseau et les autres", "La fonction `ouvrir`"],
+  ["Créer un projet, partager un paquet écrit en Feron", "Les fonctions asynchrones, avec `attendre`"],
+];
 
 export default function Presentation() {
   return (
     <>
       <h1>Documentation de Feron</h1>
       <p className="chapo">
-        Feron est un langage de programmation en français, exécuté par son propre interpréteur, écrit en Rust. Sa syntaxe est
-        proche de celle de Python, dont il sait aussi employer les bibliothèques. Cette documentation décrit la version{" "}
-        {VERSION}.
+        Feron est un langage en français, écrit en Rust, pour des programmes qui justifient leurs résultats, tiennent leurs
+        règles et ne laissent rien à moitié fait : paie, comptabilité, facturation, stock. Cette documentation décrit la
+        version {VERSION}.
       </p>
-      <Essai>{`classe Élève:
-    fonction __créer__(soi, nom, notes):
-        soi.nom = nom
-        soi.notes = notes
+      <Essai>{`stock = {"cahier": 40, "règle": 3}
+prix = {"cahier": exact("1.99"), "règle": exact("0.85")}
+toujours valeur = somme([q * prix[a] pour a, q dans stock.éléments()])
 
-    fonction moyenne(soi):
-        retourner somme(soi.notes) / longueur(soi.notes)
+fonction livrer(commande):
+    tout ou rien:
+        pour article, quantité dans commande.éléments():
+            stock[article] -= quantité
+            exige stock[article] >= 0, f"il manque : {article}"
 
-classe_de_sixième = [Élève("Awa", [16, 14]), Élève("Boris", [9, 12])]
-pour élève dans classe_de_sixième:
-    afficher(f"{élève.nom} : {élève.moyenne():.1f}")`}</Essai>
+livrer({"cahier": 10})
+essayer:
+    livrer({"cahier": 5, "règle": 4})
+sauf comme erreur:
+    afficher("Refusé,", erreur)
+
+afficher(stock)
+pourquoi valeur`}</Essai>
+      <p>
+        La seconde commande est refusée, et les cahiers déjà retirés reviennent : c'est <code>tout ou rien</code>. La valeur
+        du stock suit chaque changement grâce à <code>toujours</code>. <code>pourquoi</code> dit d'où elle vient.
+      </p>
       <p>
         Appuyez sur Exécuter : le programme tourne dans votre navigateur, avec le même interpréteur que sur un
         ordinateur. Rien n'est envoyé à un serveur. La{" "}
@@ -41,8 +61,8 @@ pour élève dans classe_de_sixième:
           installer.
         </li>
         <li>
-          Vous connaissez Python : lisez <Link href="/docs/depuis-python">Venir de Python</Link>, qui résume les
-          différences.
+          Vous programmez déjà : <Link href="/docs/comparaison">Feron et les autres langages</Link> le situe honnêtement,
+          et <Link href="/docs/depuis-python">Venir de Python</Link> sert de table de traduction.
         </li>
         <li>
           Vous voulez écrire un programme sur votre ordinateur :{" "}
@@ -59,6 +79,29 @@ pour élève dans classe_de_sixième:
           Vous cherchez un mot précis : ouvrez les <Link href="/docs/mots-cles">mots-clés</Link>, les{" "}
           <Link href="/docs/operateurs">opérateurs</Link> ou les{" "}
           <Link href="/docs/fonctions-fournies">fonctions fournies</Link>.
+        </li>
+      </ul>
+
+      <h2>Ce qui fait Feron</h2>
+      <ul>
+        <li>
+          <strong>Justifier.</strong> <Link href="/docs/pourquoi">pourquoi</Link> remonte les calculs qui ont donné une
+          valeur.
+        </li>
+        <li>
+          <strong>Tenir une règle.</strong> <Link href="/docs/pourquoi">toujours</Link> garde une formule à jour ;{" "}
+          <code>exige</code> refuse ce qui ne doit pas arriver.
+        </li>
+        <li>
+          <strong>Ne rien laisser à moitié fait.</strong> <Link href="/docs/pourquoi">tout ou rien</Link> annule un bloc qui
+          échoue.
+        </li>
+        <li>
+          <strong>Compter juste.</strong> Un nombre <Link href="/docs/metier">exact</Link> ne perd pas de centime en
+          silence, et un mélange de types ambigu est une erreur.
+        </li>
+        <li>
+          <strong>Expliquer les erreurs.</strong> Un message dit ce qui ne va pas, où, et souvent comment corriger.
         </li>
       </ul>
 
@@ -84,10 +127,7 @@ pour élève dans classe_de_sixième:
           Des <Link href="/docs/exceptions">erreurs</Link> que l'on rattrape par genre, et des messages qui montrent la
           ligne, la colonne et une correction.
         </li>
-        <li>
-          Trois instructions propres à Feron : <Link href="/docs/pourquoi">expliquer une valeur, garder une formule à
-          jour, annuler une opération ratée</Link>.
-        </li>
+        
         <li>
           Des <Link href="/docs/modules">modules</Link>, pour répartir un programme dans plusieurs fichiers.
         </li>
@@ -99,41 +139,19 @@ pour élève dans classe_de_sixième:
           Des calculs d'argent exacts et des traitements par lots, à la manière de COBOL, avec{" "}
           <Link href="/docs/metier">Feron Métier</Link>.
         </li>
-        <li>
-          Les <Link href="/docs/python">bibliothèques Python</Link>, comme NumPy, pandas ou Flask, importées telles
-          quelles.
-        </li>
+        
       </ul>
 
-      <h2>Avec ou sans Python</h2>
+      <h2>Ce que Feron fait seul</h2>
+      <Tableau titres={["Feron s'en charge", "Demande Python"]} lignes={AUTONOMIE} />
       <p>
-        Un programme qui n'emploie que le langage et ses fonctions fournies n'a pas besoin de Python. Ses propres{" "}
-        <Link href="/docs/bibliotheque">modules</Link> lisent les fichiers et calculent les dates. Il faut Python pour importer
-        une de ses bibliothèques, appeler <code>ouvrir</code> ou écrire une fonction asynchrone : celui qui accompagne Feron
-        suffit. La console de ce site n'a pas Python : ces exemples-là s'exécutent sur votre ordinateur.
+        Les fichiers à télécharger contiennent Python. Il ne démarre que si un programme en a besoin. La console de ce site
+        ne l'a pas : ces exemples-là s'exécutent sur votre ordinateur.
       </p>
-
-      <h2>Les principes</h2>
-      <ul>
-        <li>
-          <strong>Se lire comme une phrase.</strong> Les mots-clés sont des mots français entiers, avec leurs accents.
-        </li>
-        <li>
-          <strong>Expliquer les erreurs.</strong> Un message dit ce qui ne va pas, où, et souvent comment corriger.
-        </li>
-        <li>
-          <strong>Réutiliser l'existant.</strong> Feron se sert des bibliothèques Python au lieu de les réécrire.
-        </li>
-        <li>
-          <strong>Ne jamais donner un résultat faux en silence.</strong> Un calcul impossible ou un mélange de types
-          ambigu est une erreur.
-        </li>
-      </ul>
 
       <h2>D'où vient le nom</h2>
       <p>
-        Feron vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble. Dans le logo, l'aile du F
-        porte une flamme, celle du fer que l'on forge.
+        Feron vient du latin « ferō », porter. Dans le logo, l'aile du F porte une flamme, celle du fer que l'on forge.
       </p>
       <p>
         Le langage a été créé par Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES. Son code source est

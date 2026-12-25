@@ -27,7 +27,7 @@ feron installer flask`}</Code>
       </p>
       <ExemplePython nom="site_web" />
       <p>
-        Lancez <code>feron site_web.feron</code>, puis ouvrez <code>http://127.0.0.1:5000</code>. Ctrl + C arrête le
+        Lancez <code>feron site_web.fe</code>, puis ouvrez <code>http://127.0.0.1:5000</code>. Ctrl + C arrête le
         serveur. <code>jsonify</code> répond en JSON, pour un autre programme ; le nombre 404 signale une adresse
         introuvable.
       </p>
@@ -80,7 +80,7 @@ feron installer flask`}</Code>
         </li>
         <li>
           Un outil qui charge l'application par son nom Python, comme <code>flask run</code>, ne lit pas les fichiers{" "}
-          <code>.feron</code> : lancez toujours le programme avec <code>feron</code>.
+          <code>.fe</code> : lancez toujours le programme avec <code>feron</code>.
         </li>
       </ul>
     </>

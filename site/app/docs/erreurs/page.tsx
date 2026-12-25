@@ -51,7 +51,7 @@ export default function Erreurs() {
       <Essai>{'1 < "deux"'}</Essai>
       <h3>Erreur de nom</h3>
       <p>
-        Le nom n'existe pas. Si c'est un mot de Python ou une faute de frappe, Feron propose le bon.
+        Le nom n'existe pas. Pour une faute de frappe ou un mot anglais courant, Feron propose le bon.
       </p>
       <Essai>{"quantité = 3\nquantite * 2"}</Essai>
       <h3>Erreur de calcul</h3>

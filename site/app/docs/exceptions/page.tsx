@@ -153,7 +153,7 @@ sauf ErreurAccès:
     afficher("noté dans le journal")
     échouer()`}</Essai>
 
-      <h2>Et les erreurs Python</h2>
+      <h2>Les erreurs d'une bibliothèque</h2>
       <p>
         Une erreur venue d'une bibliothèque Python se rattrape avec les mêmes classes, ou avec la classe de la
         bibliothèque. Voir <Link href="/docs/python-echanges">Échanges et limites</Link>. Pour comprendre un message,

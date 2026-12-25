@@ -24,23 +24,23 @@ export default function PremierProjet() {
       <Code langue="texte">{`feron nouveau boutique
 cd boutique`}</Code>
       <p>
-        La commande crée un dossier avec un programme de départ, <code>principal.feron</code>. À la fin, le projet aura
+        La commande crée un dossier avec un programme de départ, <code>principal.fe</code>. À la fin, le projet aura
         cette forme :
       </p>
       <Code langue="texte">{`boutique/
-  principal.feron       le programme que l'on lance
-  catalogue.feron       les produits et leur stock
-  panier.feron          les achats d'un client
+  principal.fe          le programme que l'on lance
+  catalogue.fe          les produits et leur stock
+  panier.fe             les achats d'un client
   rapports/
-    ticket.feron        la mise en page du ticket
-  tests.feron           les vérifications`}</Code>
+    ticket.fe           la mise en page du ticket
+  tests.fe              les vérifications`}</Code>
 
       <h2>2. Décrire les produits</h2>
       <p>
         Un produit a un nom, un prix et un stock. Retirer plus que le stock est impossible : nous créons une{" "}
         <Link href="/docs/exceptions">erreur</Link> pour ce cas, afin que la caisse puisse y répondre.
       </p>
-      <Code titre="catalogue.feron">{`classe ErreurBoutique(Erreur):
+      <Code titre="catalogue.fe">{`classe ErreurBoutique(Erreur):
     """Point de départ de toutes les erreurs de la boutique."""
 
 
@@ -75,9 +75,9 @@ classe Catalogue:
             échouer(ProduitInconnu(f"« {nom} » n'est pas au catalogue"))
         retourner soi.produits[nom]`}</Code>
       <p>
-        Le programme principal vérifie que tout fonctionne. Remplacez le contenu de <code>principal.feron</code> :
+        Le programme principal vérifie que tout fonctionne. Remplacez le contenu de <code>principal.fe</code> :
       </p>
-      <Code titre="principal.feron">{`depuis catalogue importer Catalogue, Produit
+      <Code titre="principal.fe">{`depuis catalogue importer Catalogue, Produit
 
 catalogue = Catalogue([
     Produit("pain", 150, 20),
@@ -88,14 +88,14 @@ catalogue = Catalogue([
 lait = catalogue.trouver("lait")
 lait.sortir(3)
 afficher(lait.nom, lait.prix, "reste", lait.stock)`}</Code>
-      <Code langue="texte" titre="feron principal.feron">{`lait 600 reste 1`}</Code>
+      <Code langue="texte" titre="feron principal.fe">{`lait 600 reste 1`}</Code>
 
       <h2>3. Remplir un panier</h2>
       <p>
         Le panier retient une quantité par produit. Le total est une <Link href="/docs/classes">propriété</Link> : il
         est recalculé chaque fois qu'on le lit, donc toujours juste.
       </p>
-      <Code titre="panier.feron">{`classe Panier:
+      <Code titre="panier.fe">{`classe Panier:
     fonction __créer__(soi, catalogue):
         soi.catalogue = catalogue
         soi.quantités = {}
@@ -129,7 +129,7 @@ afficher(lait.nom, lait.prix, "reste", lait.stock)`}</Code>
         La mise en page va dans un dossier à part. Le reste du programme n'a pas à savoir à quoi ressemble un ticket. Les{" "}
         <Link href="/docs/textes">formats</Link> alignent les colonnes.
       </p>
-      <Code titre="rapports/ticket.feron">{`fonction composer(panier, boutique):
+      <Code titre="rapports/ticket.fe">{`fonction composer(panier, boutique):
     trait = "-" * 28
     lignes = [f"{boutique:^28}", trait]
     pour nom, quantité, montant dans panier.lignes():
@@ -144,7 +144,7 @@ afficher(lait.nom, lait.prix, "reste", lait.stock)`}</Code>
         Le programme principal traite une suite d'achats. Un achat impossible est signalé, et la caisse continue avec le
         suivant.
       </p>
-      <Code titre="principal.feron">{`depuis catalogue importer Catalogue, ErreurBoutique, Produit
+      <Code titre="principal.fe">{`depuis catalogue importer Catalogue, ErreurBoutique, Produit
 depuis panier importer Panier
 depuis rapports.ticket importer composer
 
@@ -168,7 +168,7 @@ fonction principal():
 
 si __name__ == "__main__":
     principal()`}</Code>
-      <Code langue="texte" titre="feron principal.feron">{`Refusé : lait : 5 demandés, 4 en stock
+      <Code langue="texte" titre="feron principal.fe">{`Refusé : lait : 5 demandés, 4 en stock
 Refusé : « riz » n'est pas au catalogue
 
      Boutique du Marché     
@@ -184,7 +184,7 @@ TOTAL                 3500 F
         Un test appelle le code et compare le résultat à celui que l'on attend. Quelques lignes suffisent pour écrire son
         propre outil.
       </p>
-      <Code titre="tests.feron">{`depuis catalogue importer Catalogue, Produit, ProduitInconnu, StockInsuffisant
+      <Code titre="tests.fe">{`depuis catalogue importer Catalogue, Produit, ProduitInconnu, StockInsuffisant
 depuis panier importer Panier
 
 résultats = []
@@ -223,7 +223,7 @@ vérifier("quantité nulle", échoue_avec(ErreurValeur, fonction(): p.ajouter("p
 réussis = longueur([r pour r dans résultats si r])
 afficher(réussis, "tests réussis sur", longueur(résultats))
 quitter(0 si réussis == longueur(résultats) sinon 1)`}</Code>
-      <Code langue="texte" titre="feron tests.feron">{`ok     un panier neuf est vide
+      <Code langue="texte" titre="feron tests.fe">{`ok     un panier neuf est vide
 ok     les quantités s'ajoutent
 ok     le total suit
 ok     stock insuffisant

@@ -10,7 +10,7 @@ const IMPORT = "depuis monnaie importer en_francs\n\n";
 
 const FICHIERS: { nom: string; passages: Passage[] }[] = [
   {
-    nom: "monnaie.feron",
+    nom: "monnaie.fe",
     passages: [
       {
         titre: "Un module",
@@ -21,7 +21,7 @@ const FICHIERS: { nom: string; passages: Passage[] }[] = [
     ],
   },
   {
-    nom: "boutique.feron",
+    nom: "boutique.fe",
     passages: [
       {
         titre: "Une classe",
@@ -103,7 +103,7 @@ export async function Programme() {
         </section>
       ))}
       <section className="programme-resultat" aria-label="Résultat du programme">
-        <h3>feron boutique.feron</h3>
+        <h3>feron boutique.fe</h3>
         <pre>{sortie.trimEnd()}</pre>
       </section>
     </div>

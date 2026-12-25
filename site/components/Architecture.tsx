@@ -1,5 +1,5 @@
 const RUST = [
-  ["Code source", "Un fichier .feron ou la console"],
+  ["Code source", "Un fichier .fe ou la console"],
   ["Lexer", "Découpe le texte en jetons"],
   ["Parser", "Vérifie la grammaire et construit l'arbre"],
   ["Évaluateur", "Parcourt l'arbre et exécute le programme"],

@@ -14,14 +14,15 @@ const SANS_PYTHON = [
   "Tout le langage : fonctions, classes, erreurs, modules",
   "`pourquoi`, `toujours` et `tout ou rien`",
   "Fichiers, JSON, CSV, dates, hasard et maths",
-  "La console, `feron verifier`, `feron nouveau` et `feron paquet`",
+  "La console, `feron verifier`, `feron deboguer`, `feron formater` et `feron tester`",
+  "`feron nouveau` et `feron paquet`",
 ];
 const AVEC_PYTHON = [
   "Les bibliothèques Python, de NumPy à Flask",
   "La fonction `ouvrir`, pour les images et les très grands fichiers",
   "`asynchrone` et `attendre`",
-  "Les arguments donnés au programme, lus avec `sys.argv`",
-  "Le réseau, tant que Feron n'a pas son module",
+  
+  "`feron installer`, qui passe par pip",
 ];
 
 const code = (texte: string) => texte.split("`").map((m, i) => (i % 2 ? <code key={i}>{m}</code> : m));
@@ -32,8 +33,8 @@ export default function Technologie() {
       <div className="cadre">
         <h1>Technologie</h1>
         <p className="chapeau">
-          Feron exécute vos programmes avec son propre moteur, sans les traduire en Python. Voici ses neuf axes de travail,
-          chacun avec son état réel.
+          Feron exécute vos programmes avec son propre moteur, écrit en Rust. Voici ses neuf axes de travail, chacun avec son
+          état réel.
         </p>
 
         <dl className="etats">
@@ -81,8 +82,7 @@ export default function Technologie() {
           <div className="intro">
             <h2>Vers l'autonomie.</h2>
             <p>
-              Python est un partenaire : il apporte ses bibliothèques, et Feron ne le démarre que si un programme le
-              demande. Chaque version doit réduire la colonne de droite.
+              Feron ne démarre Python que si un programme le demande, surtout pour une bibliothèque externe. Chaque version doit réduire la colonne de droite.
             </p>
           </div>
           <div className="duo autonomie">
@@ -95,7 +95,7 @@ export default function Technologie() {
               </ul>
             </div>
             <div>
-              <h3>Feron appelle encore Python</h3>
+              <h3>Feron passe par Python</h3>
               <ul>
                 {AVEC_PYTHON.map((x) => (
                   <li key={x}>{code(x)}</li>

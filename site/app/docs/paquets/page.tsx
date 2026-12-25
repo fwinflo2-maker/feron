@@ -14,17 +14,26 @@ export default function Paquets() {
       <h1>Partager un paquet Feron</h1>
       <p className="chapo">Un paquet contient des modules écrits en Feron, que plusieurs projets peuvent employer.</p>
 
+      <h2>À quoi ça sert</h2>
+      <p>
+        Une règle d'arrondi ou un calcul de prime finit copié dans trois programmes, puis corrigé dans un seul. Un paquet le
+        garde au même endroit, avec un numéro de version. Il se crée, s'ajoute et s'emploie sans Python.
+      </p>
+      <p>
+        Pour un seul projet, un simple <Link href="/docs/modules">module</Link> suffit : un fichier à côté du programme.
+      </p>
+
       <h2>Créer un paquet</h2>
       <Code langue="texte">{`feron paquet nouveau conversions`}</Code>
       <Tableau
         titres={["Fichier", "Contenu"]}
         lignes={[
-          ["`__init__.feron`", "Ce que donne `importer conversions`"],
+          ["`__init__.fe`", "Ce que donne `importer conversions`"],
           ["`paquet.txt`", "Le nom, la version et la description"],
           ["`LISEZMOI.md`", "Le mode d'emploi"],
         ]}
       />
-      <Code titre="conversions/__init__.feron">{`fonction saluer(nom: texte):
+      <Code titre="conversions/__init__.fe">{`fonction saluer(nom: texte):
     retourner f"Bonjour, {nom} !"`}</Code>
       <Code langue="texte" titre="conversions/paquet.txt">{`nom = conversions
 version = 0.1.0
@@ -33,10 +42,10 @@ description = Ce que fait ce paquet, en une phrase.`}</Code>
       <h2>L'employer dans un projet</h2>
       <p>Depuis le dossier du projet, donnez l'emplacement du paquet :</p>
       <Code langue="texte">{`feron paquet ajouter ../conversions`}</Code>
-      <Code titre="principal.feron">{`importer conversions
+      <Code titre="principal.fe">{`importer conversions
 
 afficher(conversions.saluer("Awa"))`}</Code>
-      <Code langue="texte" titre="feron principal.feron">{`Bonjour, Awa !`}</Code>
+      <Code langue="texte" titre="feron principal.fe">{`Bonjour, Awa !`}</Code>
       <p>
         Le paquet est copié dans <code>paquets/</code> et noté dans <code>paquets.txt</code>. Rien de ce qu'il contient
         n'est exécuté pendant l'ajout. Son code s'exécute quand vous l'importez : n'ajoutez que des paquets dont vous
@@ -53,6 +62,18 @@ afficher(conversions.saluer("Awa"))`}</Code>
         Il n'existe pas de catalogue où chercher un paquet : on le trouve par son adresse. Un paquet peut en demander un
         autre, avec une ligne <code>dépend = nom adresse</code> dans <code>paquet.txt</code>.
       </p>
+
+      <h2>Les erreurs fréquentes</h2>
+      <ul>
+        <li>
+          Corriger le paquet, puis s'étonner que rien ne change : le projet emploie sa copie, dans <code>paquets/</code>.
+          Ajoutez-le de nouveau.
+        </li>
+        <li>
+          Confondre avec une bibliothèque externe. <code>feron paquet ajouter</code> prend du code écrit en Feron ;{" "}
+          <code>feron installer flask</code> télécharge une bibliothèque, et demande Python.
+        </li>
+      </ul>
 
       <h2>Les commandes</h2>
       <Tableau

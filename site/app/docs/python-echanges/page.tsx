@@ -110,7 +110,7 @@ export default function Echanges() {
           Un outil qui relit le code source de vos fonctions attend du Python et ne comprendra pas un fichier Feron.
         </li>
         <li>
-          Un programme Python n'importe pas un fichier <code>.feron</code> : c'est Feron qui appelle Python.
+          Un programme Python n'importe pas un fichier <code>.fe</code> : c'est Feron qui appelle Python.
         </li>
       </ul>
     </>

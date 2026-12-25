@@ -3,44 +3,34 @@ import Link from "next/link";
 import { Bibliotheques } from "@/components/Bibliotheques";
 import { Code, colorer } from "@/components/Code";
 import { QUESTIONS } from "@/components/Questions";
-import { Traduction } from "@/components/Traduction";
+
 import { EXEMPLES, PUBLICS } from "@/lib/exemples";
 import { executerIci } from "@/lib/feron-construction";
-import { MOTS_CLES } from "@/lib/site";
+
 
 export const metadata: Metadata = {
   title: "Pourquoi Feron",
   description:
-    "Pourquoi un langage en français, pour qui, ce qu'il garde de Python, ce que Rust apporte et quelles sont ses limites.",
+    "Pourquoi un langage en français qui justifie ses résultats, pour qui, ce que Rust apporte et quand choisir autre chose.",
 };
 
-// Les mots de Python à connaître pour lire chaque programme, puis ceux de Feron.
-const PROGRAMMES = [
-  {
-    langue: "python" as const,
-    titre: "Python",
-    mots: ["def", "for", "in", "if", "not", "return", "True", "False", "print"],
-    code: `def tous_admis(notes):
-    for note in notes:
-        if not note >= 10:
-            return False
-    return True
+const PAIE = `brut = exact("2400.00")
+retenues = exact("0.00")
+pour taux dans [exact("0.0050"), exact("0.0690")]:
+    retenues += arrondir(brut * taux, 2)
 
-print(tous_admis([12, 15, 9]))`,
-  },
-  {
-    langue: "feron" as const,
-    titre: "Feron",
-    mots: ["fonction", "pour", "dans", "si", "non", "retourner", "vrai", "faux", "afficher"],
-    code: `fonction tous_admis(notes):
-    pour note dans notes:
-        si non note >= 10:
-            retourner faux
-    retourner vrai
+toujours net = brut - retenues
+pourquoi net`;
 
-afficher(tous_admis([12, 15, 9]))`,
-  },
-];
+const REGLE = `fonction remise(client, montant):
+    si client == "école" et montant >= 200:
+        retourner montant * 15 // 100
+    sinon si montant >= 500:
+        retourner montant * 10 // 100
+    sinon:
+        retourner 0
+
+afficher("Remise :", remise("école", 240))`;
 
 const PREUVES = [
   {
@@ -75,7 +65,7 @@ async function resultat(code: string) {
 async function refus(code: string) {
   const { erreur } = await executerIci(code);
   if (!erreur) throw new Error(`« ${code} » devrait donner une erreur`);
-  return erreur.rendu.replace("essai.feron, ", "");
+  return erreur.rendu.replace("essai.fe, ", "");
 }
 
 export default async function Pourquoi() {
@@ -86,7 +76,8 @@ export default async function Pourquoi() {
     }),
   );
   const preuves = await Promise.all(PREUVES.map(async (p) => ({ ...p, message: await refus(p.code) })));
-  await resultat(PROGRAMMES[1].code);
+  const paie = await resultat(PAIE);
+  await resultat(REGLE);
   return (
     <div className="page">
       <div className="cadre pourquoi">
@@ -97,29 +88,39 @@ export default async function Pourquoi() {
         </p>
 
         <section>
-          <h2>Apprendre une difficulté à la fois.</h2>
+          <h2>Un résultat doit pouvoir se justifier.</h2>
           <p>
-            Voici le même programme deux fois. Pour lire le premier, il faut connaître {PROGRAMMES[0].mots.length} mots
-            anglais avant même de comprendre ce qu'il fait. Dans le second, ils sont remplacés par des mots français.
+            Un salarié demande pourquoi son net a changé. Un client conteste une facture. Dans Feron, la réponse est dans le
+            programme : <code>pourquoi</code> remonte les calculs qui ont vraiment eu lieu, avec leurs lignes.
           </p>
-          <div className="duo pourquoi-duo">
-            {PROGRAMMES.map((p) => (
-              <div key={p.titre}>
-                <Code langue={p.langue} titre={p.titre}>
-                  {p.code}
-                </Code>
-                <ul className="mots-anglais" aria-label={`Mots à connaître en ${p.titre}`}>
-                  {p.mots.map((m) => (
-                    <li key={m}>{m}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+          <div className="pourquoi-calcul">
+            <Code titre="paie.fe">{PAIE}</Code>
+            <Code langue="texte" titre="Feron répond">
+              {paie ?? ""}
+            </Code>
           </div>
           <p>
-            Les messages d'erreur suivent la même règle. Quand un programme ne marche pas, l'explication arrive dans la
-            langue où l'on réfléchit au problème.
+            Deux autres instructions vont avec. <code>toujours</code> tient une formule à jour, <code>tout ou rien</code>{" "}
+            annule une opération qui échoue en route. Aucune de ces idées n'est nouvelle prise seule. Feron les réunit dans le
+            langage même, avec des mots français. <Link href="/docs/pourquoi">Voir leurs règles et leurs limites</Link>
           </p>
+        </section>
+
+        <section>
+          <h2>Une règle que tout le service peut relire.</h2>
+          <div className="duo pourquoi-duo">
+            <Code titre="remise.fe">{REGLE}</Code>
+            <div>
+              <p>
+                La personne qui connaît la règle n'est pas toujours celle qui programme. Ici, elle peut comparer le programme
+                à son document, phrase par phrase.
+              </p>
+              <p>
+                Les messages d'erreur et la documentation parlent la même langue. Pour qui débute, il reste la logique à
+                apprendre, pas l'anglais en plus.
+              </p>
+            </div>
+          </div>
         </section>
 
         <section>
@@ -146,33 +147,29 @@ export default async function Pourquoi() {
         </section>
 
         <section>
-          <h2>Ce que vous gardez de Python.</h2>
-          <div className="partage">
-            <div>
-              <p>
-                La structure des programmes : l'indentation, les priorités des opérateurs, les listes, les
-                dictionnaires, les classes, les décorateurs, les compréhensions.
-              </p>
-              <p>
-                Les bibliothèques aussi : une bibliothèque installée pour Python s'importe dans Feron. Vous n'attendez
-                pas que quelqu'un la réécrive.
-              </p>
-              <p>
-                <Link href="/docs/depuis-python">Lire les différences avec Python</Link>
-              </p>
-            </div>
-            <Traduction />
-          </div>
+          <h2>Un langage qui tient debout seul.</h2>
+          <p>
+            Le moteur est écrit en Rust. Le vérificateur, le débogueur, le formateur, les modules fournis, Feron UI et les
+            paquets en font partie : tout cela marche sans Python.
+          </p>
+          <p>
+            Pour l'intelligence artificielle, les données ou les graphiques, un programme peut importer une bibliothèque
+            externe. Elle appartient à ses auteurs et demande Python, compris dans les fichiers à télécharger. Les dates, les
+            fichiers et les calculs d'argent n'en ont pas besoin.
+          </p>
+          <p>
+            <Link href="/docs/comparaison">Comparer Feron avec d'autres langages</Link>
+          </p>
         </section>
       </div>
 
       <section className="section marine domaines-section">
         <div className="cadre">
           <div className="intro">
-            <h2>Ce que l'on peut construire.</h2>
+            <h2>Avec une bibliothèque externe.</h2>
             <p>
-              Un extrait par domaine. Ces programmes demandent Feron et Python sur votre ordinateur : le site montre le
-              code, sans résultat.
+              Un extrait par domaine. Ces programmes demandent Python sur votre ordinateur : le site montre le code, sans
+              résultat.
             </p>
           </div>
           <Bibliotheques />
@@ -183,8 +180,7 @@ export default async function Pourquoi() {
         <section>
           <h2>Ce que Rust apporte.</h2>
           <p>
-            L'interpréteur est écrit en Rust. Il fonctionne sans Python, et le même code, compilé en WebAssembly,
-            s'exécute dans cette page. Il surveille aussi ses propres limites : voici ce qu'il répond à trois programmes
+            Le même moteur, compilé en WebAssembly, s'exécute dans cette page. Il surveille aussi ses propres limites : voici ce qu'il répond à trois programmes
             fautifs.
           </p>
           <div className="preuves">
@@ -208,43 +204,11 @@ export default async function Pourquoi() {
         </section>
 
         <section>
-          <h2>Passer de Feron à Python.</h2>
-          <p>
-            Le jour où vous en avez besoin, voici la correspondance. Les fonctions de base changent aussi de nom :
-            afficher devient print, longueur devient len.
-          </p>
-          <div className="tableau mots">
-            <table>
-              <thead>
-                <tr>
-                  <th>Feron</th>
-                  <th>Python</th>
-                  <th>À quoi ça sert</th>
-                </tr>
-              </thead>
-              <tbody>
-                {MOTS_CLES.map(([feron, python, role]) => (
-                  <tr key={`${feron}|${python}`}>
-                    <td>
-                      <code>{feron}</code>
-                    </td>
-                    <td>
-                      {python ? <code>{python}</code> : "Aucun"}
-                    </td>
-                    <td>{role}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section>
           <h2>Quand choisir autre chose.</h2>
           <dl className="liste-questions">
             <div>
               <dt>Votre équipe travaille en anglais</dt>
-              <dd>Un code que tous lisent vaut mieux qu'un code que vous seul préférez. Prenez Python.</dd>
+              <dd>Un code que tous lisent vaut mieux qu'un code que vous seul préférez. Gardez le langage de l'équipe.</dd>
             </div>
             <div>
               <dt>Vous avez besoin d'une syntaxe figée</dt>
@@ -257,8 +221,8 @@ export default async function Pourquoi() {
             <div>
               <dt>Vous cherchez avant tout la vitesse</dt>
               <dd>
-                Feron démarre vite, mais ses appels de fonction restent plus lents que ceux de Python. Nos{" "}
-                <Link href="/docs/mesures">mesures</Link> montrent les deux.
+                Un langage compilé convient mieux. Nos <Link href="/docs/mesures">mesures</Link> montrent où Feron se
+                place, y compris quand il perd.
               </dd>
             </div>
           </dl>
