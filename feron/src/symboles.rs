@@ -69,6 +69,9 @@ pub struct Membre {
     pub place: Etendue,
 }
 
+/// Aucun module n'est rangé dans autant de dossiers.
+const NOMS_SUIVIS: usize = 64;
+
 #[derive(Debug, Default)]
 pub struct Symboles {
     pub occurrences: Vec<Occurrence>,
@@ -483,7 +486,8 @@ impl Lecture<'_> {
         i > 0 && self.est(i - 1, ".")
     }
 
-    /// `a.b.c`, dont le dernier nom est en `fin`. Vide après `f().` ou `t[0].`.
+    /// `a.b.c`, dont le dernier nom est en `fin`. Vide après `f().` ou `t[0].`,
+    /// et au-delà de [`NOMS_SUIVIS`] : chaque point relit ce qui le précède.
     fn suite_de_noms(&self, fin: usize) -> String {
         let (mut noms, mut i) = (Vec::new(), fin);
         while let Some(Nom(nom)) = self.genre(i) {
@@ -493,8 +497,8 @@ impl Lecture<'_> {
                 return noms.join(".");
             }
             match i.checked_sub(2) {
-                Some(avant) => i = avant,
-                None => break,
+                Some(avant) if noms.len() < NOMS_SUIVIS => i = avant,
+                _ => break,
             }
         }
         String::new()
@@ -765,6 +769,15 @@ mod tests {
         assert_eq!(memes(source, 1, 1), [(1, 1), (5, 10)]);
         assert_eq!(memes(source, 3, 5), [(3, 5), (4, 18)]);
         assert_eq!(memes(source, 2, 12), [(2, 12), (3, 9), (4, 22)]);
+    }
+
+    #[test]
+    fn une_longue_suite_de_noms_reste_petite() {
+        let s = Symboles::lire(&("a.".repeat(1_000) + "a")).unwrap();
+        assert_eq!(s.membres.len(), 1_000);
+        assert_eq!(s.membres[1].objet, "a.a");
+        assert_eq!(s.membres[63].objet.matches('a').count(), 64);
+        assert!(s.membres[64..].iter().all(|m| m.objet.is_empty()));
     }
 
     #[test]
