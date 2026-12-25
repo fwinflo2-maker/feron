@@ -68,7 +68,11 @@ fichiers Python qui importent un module Feron ne sont pas lus.
 Une méthode, une propriété, un attribut ou un champ de fiche se renomme aussi, avec les
 classes liées par l'héritage, `parent().nom`, `Client(nom=...)` et `client.avec(nom=...)`.
 Pour `x.nom`, le serveur cherche ce qu'est `x` : `soi`, `x = Livre()`, `x: Livre`, ou un
-attribut dont on voit la valeur. S'il ne le trouve pas, `x.nom` ne change que si rien d'autre
+attribut dont on voit la valeur. Il suit aussi les listes : `pour livre dans livres` et
+`livres[0]`, si `livres` est annoncée `liste[Livre]` ou si l'on voit tout ce qu'elle reçoit.
+Une liste donnée à une de vos fonctions, renvoyée ou rangée ailleurs a besoin de cette
+annonce. Le contenu d'un dictionnaire et `pour i, livre dans ...` ne sont pas suivis.
+Si le serveur ne trouve pas ce qu'est `x`, `x.nom` ne change que si rien d'autre
 ne peut porter ce nom. Le renommage est donc refusé, avec le fichier et la ligne, si une autre
 classe a ce membre, si une liste ou un texte a une méthode de ce nom, ou si le projet importe
 un module Python. Il l'est aussi pour une classe qui hérite d'une classe Python et pour un nom

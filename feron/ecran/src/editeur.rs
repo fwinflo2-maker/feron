@@ -921,13 +921,18 @@ impl Document {
 
     /// Une ligne neuve reprend le retrait, et l'augmente après « : ».
     fn aller_a_la_ligne(&mut self) {
-        let (a, _) = self.choix();
+        let (a, mut b) = self.choix();
         let avant = &self.lignes[a.0][..a.1];
+        // Les espaces qui suivent le curseur s'ajouteraient à ce retrait.
+        if avant.iter().any(|c| *c != ' ') {
+            let suite = self.lignes[b.0][b.1..].iter();
+            b.1 += suite.take_while(|c| **c == ' ').count();
+        }
         let mut retrait = avant.iter().take_while(|c| **c == ' ').count();
         if avant.iter().rev().find(|c| **c != ' ') == Some(&':') {
             retrait += RETRAIT;
         }
-        self.ecrire(&format!("\n{}", " ".repeat(retrait)));
+        self.remplacer(a, b, &format!("\n{}", " ".repeat(retrait)));
     }
 
     /// Décale les lignes choisies vers la droite ou vers la gauche.
@@ -2299,6 +2304,26 @@ mod tests {
         assert_eq!(d.texte(), "si vrai:\n    x\n    ");
         d.decaler(false);
         assert_eq!(d.texte(), "si vrai:\n    x\n");
+    }
+
+    #[test]
+    fn le_retrait_ne_s_ajoute_pas_a_celui_qui_suit() {
+        let apres = |texte: &str, place: Place| {
+            let mut d = Document::nouveau(texte);
+            (d.curseur, d.ancre) = (place, place);
+            d.aller_a_la_ligne();
+            (d.texte(), d.curseur)
+        };
+        // Une ligne écrite devant une autre, déjà en retrait.
+        let (texte, curseur) = apres("    exige x    renvoyer x", (0, 11));
+        assert_eq!(
+            (texte.as_str(), curseur),
+            ("    exige x\n    renvoyer x", (1, 4))
+        );
+        assert_eq!(apres("si x:  y", (0, 5)).0, "si x:\n    y");
+        // Au début ou au milieu de son retrait, la ligne descend telle quelle.
+        assert_eq!(apres("    x", (0, 0)).0, "\n    x");
+        assert_eq!(apres("    x", (0, 2)).0, "  \n    x");
     }
 
     #[test]

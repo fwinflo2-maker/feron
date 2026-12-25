@@ -156,6 +156,7 @@ struct Projet<'a> {
     lus: HashMap<PathBuf, Rc<Lu>>,
     depart: &'a Path,
     classes: Option<Rc<membres::Classes>>,
+    piste: membres::Piste,
 }
 
 impl<'a> Projet<'a> {
@@ -168,6 +169,7 @@ impl<'a> Projet<'a> {
             lus: HashMap::new(),
             depart: d.chemin,
             classes: None,
+            piste: membres::Piste::default(),
         }
     }
 

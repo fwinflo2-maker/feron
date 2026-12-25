@@ -9,7 +9,7 @@ use super::{meme_fichier, module_fourni, nom_court, voies, Changement, Lu, Proje
 use crate::erreurs::Etendue;
 use crate::fournis;
 use crate::internes::Methode;
-use crate::symboles::{Donne, Import, Membre, Occurrence, Recepteur, Sorte, Type};
+use crate::symboles::{Ajout, Donne, Emploi, Import, Membre, Occurrence, Recepteur, Sorte, Type};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -34,6 +34,20 @@ const DES_ERREURS: [&str; 2] = ["message", "args"];
 const PAR_UN_TEXTE: [&str; 4] = ["getattr", "hasattr", "setattr", "delattr"];
 /// Un nom n'est pas importé à travers plus de modules que cela.
 const RELAIS_MAX: usize = 16;
+/// `a = b`, `b = c`… : une valeur n'est pas suivie plus loin.
+const DETOURS_MAX: usize = 16;
+/// Au-delà, le programme est trop emmêlé : ce qui reste est inconnu.
+const PAS_MAX: usize = 20_000;
+
+/// Une valeur que l'on est en train de suivre, ou ses éléments.
+type Suivi = (usize, usize, String, bool);
+
+/// Chemin parcouru pour savoir ce qu'est un objet.
+#[derive(Default)]
+pub(super) struct Piste {
+    en_cours: Vec<Suivi>,
+    pas: usize,
+}
 
 /// Ce que désigne un nom employé comme une classe.
 enum Trouve {
@@ -176,6 +190,29 @@ impl Classes {
                 Some((_, Trouve::Python)) | None => Avis::Non,
                 Some(_) => Avis::Doute,
             },
+        }
+    }
+
+    /// Vrai si un objet de cette nature peut avoir les attributs de la famille.
+    fn proche(&self, famille: Option<usize>, nature: Nature) -> bool {
+        match (famille, nature) {
+            (_, Nature::Dehors) => false,
+            (Some(f), Nature::De(r)) => self.liste[r].famille == f,
+            _ => true,
+        }
+    }
+
+    /// Vrai si une autre partie du programme peut changer cette liste.
+    fn fuit(&self, fichier: usize, portee: usize, emploi: &Emploi) -> bool {
+        match emploi {
+            Emploi::Sur => false,
+            Emploi::Fuite => true,
+            // Les fonctions de Feron ne changent pas ce qu'elles reçoivent.
+            Emploi::Donne(f) => self.fichiers[fichier]
+                .1
+                .symboles
+                .chercher(f, portee)
+                .is_some(),
         }
     }
 
@@ -400,7 +437,10 @@ impl Projet<'_> {
         let nom = match type_ {
             Type::Inchange => return None,
             Type::Inconnu => return Some(Nature::Inconnue),
-            Type::Fourni => return Some(Nature::Dehors),
+            Type::Fourni | Type::Liste(..) => return Some(Nature::Dehors),
+            Type::Ajoute(_) => return None,
+            Type::Valeur(nom) => return self.suivre(c, fichier, portee, nom, false),
+            Type::Element(nom) => return self.suivre(c, fichier, portee, nom, true),
             Type::Classe(nom) => nom,
         };
         let trouve = self.classe_nommee(&c.fichiers[fichier].0, portee, nom, RELAIS_MAX);
@@ -414,6 +454,179 @@ impl Projet<'_> {
         })
     }
 
+    /// Ce que contient une valeur de ce type ; rien si elle n'apprend rien.
+    fn elements_du_type(
+        &mut self,
+        c: &Classes,
+        fichier: usize,
+        portee: usize,
+        type_: &Type,
+    ) -> Option<Nature> {
+        match type_ {
+            Type::Inchange => None,
+            Type::Ajoute(t) => self.elements_du_type(c, fichier, portee, t),
+            Type::Valeur(nom) => self.suivre(c, fichier, portee, nom, true),
+            Type::Liste(types, _) => {
+                let mut natures = Vec::new();
+                for t in types {
+                    natures.extend(self.nature_du_type(c, fichier, portee, t));
+                }
+                (!natures.is_empty()).then(|| c.ensemble(natures))
+            }
+            _ => Some(Nature::Inconnue),
+        }
+    }
+
+    /// Ce qu'est `a.b`, ou ce qu'il contient ; rien si on le cherche déjà.
+    fn suivre(
+        &mut self,
+        c: &Classes,
+        fichier: usize,
+        portee: usize,
+        nom: &str,
+        elements: bool,
+    ) -> Option<Nature> {
+        let suivi = (fichier, portee, nom.to_string(), elements);
+        if self.piste.en_cours.contains(&suivi) {
+            return None;
+        }
+        if self.piste.en_cours.len() >= DETOURS_MAX || self.piste.pas >= PAS_MAX {
+            return Some(Nature::Inconnue);
+        }
+        self.piste.pas += 1;
+        self.piste.en_cours.push(suivi);
+        let nature = match elements {
+            true => self.elements_des_noms(c, fichier, portee, nom),
+            false => self.nature_des_noms(c, fichier, portee, nom),
+        };
+        self.piste.en_cours.pop();
+        Some(nature)
+    }
+
+    /// Ce que contient la liste `a.b`, d'après tout ce que le projet y range.
+    fn elements_des_noms(
+        &mut self,
+        c: &Classes,
+        fichier: usize,
+        portee: usize,
+        objet: &str,
+    ) -> Nature {
+        let Some((avant, nom)) = objet.rsplit_once('.') else {
+            return self.elements_de_la_variable(c, fichier, portee, objet);
+        };
+        let famille = match self.nature_des_noms(c, fichier, portee, avant) {
+            Nature::De(r) => Some(c.liste[r].famille),
+            Nature::Inconnue if c.python.is_none() => None,
+            _ => return Nature::Inconnue,
+        };
+        let ecrits = c.ecrits_de(nom, famille);
+        let mut natures = Vec::new();
+        for e in &ecrits {
+            natures.extend(self.elements_du_type(c, e.fichier, e.portee, &e.type_));
+        }
+        let annoncee = ecrits
+            .iter()
+            .any(|e| matches!(e.type_, Type::Liste(_, true)));
+        for (f, (chemin, lu)) in c.fichiers[..c.du_projet].iter().enumerate() {
+            let s = &lu.symboles;
+            for a in s.ajouts.iter().filter(|a| a.nom == nom) {
+                if let Some(nature) = self.avant_l_ajout(c, f, a) {
+                    if c.proche(famille, nature) {
+                        natures.extend(self.elements_du_type(c, f, a.portee, &a.type_));
+                    }
+                }
+            }
+            if annoncee {
+                continue;
+            }
+            for m in s
+                .membres
+                .iter()
+                .filter(|m| m.nom == nom && m.ecrit.is_none())
+            {
+                if c.fuit(f, m.portee, &m.emploi) && c.proche(famille, self.nature(c, f, m)) {
+                    return Nature::Inconnue;
+                }
+            }
+            // Dans le corps de la classe, l'attribut se lit par son seul nom.
+            let lus = s
+                .occurrences
+                .iter()
+                .filter(|o| o.nom == nom && o.ecrite.is_none());
+            for o in lus.filter(|o| c.fuit(f, o.portee, &o.emploi)) {
+                let classe = s.origine(o).and_then(|p| c.rang(chemin, p));
+                if classe.is_some_and(|r| c.proche(famille, Nature::De(r))) {
+                    return Nature::Inconnue;
+                }
+            }
+        }
+        c.ensemble(natures)
+    }
+
+    /// Ce qu'est `a` dans `a.livres.ajouter(x)` ; rien pour `livres.ajouter(x)`.
+    fn avant_l_ajout(&mut self, c: &Classes, fichier: usize, a: &Ajout) -> Option<Nature> {
+        match a.objet.rsplit_once('.') {
+            Some((avant, _)) => Some(self.nature_des_noms(c, fichier, a.portee, avant)),
+            None => a.objet.is_empty().then_some(Nature::Inconnue),
+        }
+    }
+
+    fn elements_de_la_variable(
+        &mut self,
+        c: &Classes,
+        fichier: usize,
+        portee: usize,
+        nom: &str,
+    ) -> Nature {
+        let s = &c.fichiers[fichier].1.symboles;
+        let Some(origine) = s.chercher(nom, portee) else {
+            return Nature::Inconnue;
+        };
+        let siennes = s.occurrences.iter();
+        let siennes = siennes.filter(|o| o.nom == nom && s.origine(o) == Some(origine));
+        let (mut natures, mut annoncee, mut fuit) = (Vec::new(), false, false);
+        for o in siennes {
+            if o.ecrite.is_some() {
+                annoncee |= matches!(o.type_, Type::Liste(_, true));
+                natures.extend(self.elements_du_type(c, fichier, o.portee, &o.type_));
+            } else {
+                fuit |= c.fuit(fichier, o.portee, &o.emploi);
+            }
+        }
+        for a in s.ajouts.iter().filter(|a| a.objet == nom) {
+            if s.chercher(nom, a.portee) == Some(origine) {
+                natures.extend(self.elements_du_type(c, fichier, a.portee, &a.type_));
+            }
+        }
+        // Une variable du module se change aussi depuis un autre fichier.
+        if origine == 0 {
+            for e in c.ecrits.get(nom).into_iter().flatten() {
+                if e.classe.is_none() {
+                    natures.extend(self.elements_du_type(c, e.fichier, e.portee, &e.type_));
+                }
+            }
+            for (f, (_, lu)) in c.fichiers[..c.du_projet].iter().enumerate() {
+                let autre = &lu.symboles;
+                for a in autre.ajouts.iter().filter(|a| a.nom == nom) {
+                    if !matches!(self.avant_l_ajout(c, f, a), None | Some(Nature::De(_))) {
+                        natures.extend(self.elements_du_type(c, f, a.portee, &a.type_));
+                    }
+                }
+                let pris = |i: &Import| i.membre.as_deref() == Some(nom);
+                fuit |= f != fichier && autre.imports.iter().any(pris);
+                for m in autre.membres.iter().filter(|m| m.nom == nom) {
+                    fuit |= m.ecrit.is_none()
+                        && c.fuit(f, m.portee, &m.emploi)
+                        && !matches!(self.nature(c, f, m), Nature::De(_));
+                }
+            }
+        }
+        match fuit && !annoncee {
+            true => Nature::Inconnue,
+            false => c.ensemble(natures),
+        }
+    }
+
     /// Ce qu'est l'objet placé avant le point.
     fn nature(&mut self, c: &Classes, fichier: usize, m: &Membre) -> Nature {
         let (chemin, lu) = &c.fichiers[fichier];
@@ -421,6 +634,10 @@ impl Projet<'_> {
         match &m.recepteur {
             Recepteur::Fourni => Nature::Dehors,
             Recepteur::Autre => Nature::Inconnue,
+            Recepteur::Element(nom) => {
+                let nature = self.suivre(c, fichier, m.portee, nom, true);
+                nature.unwrap_or(Nature::Inconnue)
+            }
             Recepteur::Appel(nom) if nom == "parent" => {
                 let classe = lu.symboles.classe_autour(m.portee);
                 rang(classe.and_then(|p| c.rang(chemin, p)))
@@ -525,19 +742,8 @@ impl Projet<'_> {
 
     /// Ce que contient cet attribut, d'après tout ce que le projet y range.
     fn nature_de_l_attribut(&mut self, c: &Classes, nom: &str, famille: Option<usize>) -> Nature {
-        let ecrits = c.ecrits.get(nom).into_iter().flatten();
-        let mut ecrits: Vec<&Ecrit> = ecrits
-            .filter(|e| match (famille, e.classe) {
-                (Some(f), Some(r)) => c.liste[r].famille == f,
-                _ => true,
-            })
-            .collect();
-        // Feron refuse toute autre valeur dans un attribut dont le type est écrit.
-        if famille.is_some() && ecrits.iter().any(|e| e.garde) {
-            ecrits.retain(|e| e.garde);
-        }
         let mut natures = Vec::new();
-        for e in ecrits {
+        for e in c.ecrits_de(nom, famille) {
             natures.extend(self.nature_du_type(c, e.fichier, e.portee, &e.type_));
         }
         c.ensemble(natures)
@@ -673,10 +879,11 @@ impl Projet<'_> {
                 None => Ok(()),
                 Some(raison) => Err(format!(
                     "dans {}, ligne {}, on ne sait pas de quelle classe est « {ecrit} », et \
-                     {raison} ; indiquez un type, comme (x: {}), ou changez ce nom à la main",
+                     {raison} ; indiquez un type, comme (x: {classe}) ou (l: liste[{classe}]), ou \
+                     changez ce nom à la main",
                     nom_court(chemin),
                     place.ligne,
-                    c.liste[famille].nom,
+                    classe = c.liste[famille].nom,
                 )),
             };
             let montrer = |m: &Membre| match (m.objet.as_str(), m.voisin.as_str()) {
@@ -770,6 +977,22 @@ impl Projet<'_> {
 }
 
 impl Classes {
+    /// Ce que le projet range dans cet attribut.
+    fn ecrits_de(&self, nom: &str, famille: Option<usize>) -> Vec<&Ecrit> {
+        let ecrits = self.ecrits.get(nom).into_iter().flatten();
+        let mut ecrits: Vec<&Ecrit> = ecrits
+            .filter(|e| match (famille, e.classe) {
+                (Some(f), Some(r)) => self.liste[r].famille == f,
+                _ => true,
+            })
+            .collect();
+        // Feron refuse toute autre valeur dans un attribut dont le type est écrit.
+        if famille.is_some() && ecrits.iter().any(|e| e.garde) {
+            ecrits.retain(|e| e.garde);
+        }
+        ecrits
+    }
+
     fn ranger_les_ecrits(&mut self) {
         let mut ecrits: HashMap<String, Vec<Ecrit>> = HashMap::new();
         for (fichier, (chemin, lu)) in self.fichiers.iter().enumerate() {
@@ -964,6 +1187,63 @@ afficher(d.nom, autre(nom=\"Abla\"))
             changes.unwrap()[0].1,
             "fonction f(x):\n    x.feuilleter(1)\n"
         );
+    }
+
+    #[test]
+    fn les_objets_d_une_liste_sont_suivis() {
+        // Disque a aussi « lire » : sans connaître la liste, rien ne changerait.
+        for (essai, programme) in [
+            "livres = [Livre(), Livre()]\npour livre dans livres:\n    livre.lire(1)\n",
+            "livres = []\nlivre = Livre()\nlivres.ajouter(livre)\nafficher(livres)\nlivres[0].lire(1)\n",
+            "fonction f(livres: liste[Livre]):\n    pour chaque livre dans livres:\n        livre.lire(1)\n",
+            "livres: liste[Livre] = []\ngarder = livres\nx = [l.lire(1) pour l dans livres si l.page]\n",
+            "classe Rayon:\n    attribut livres = []\n    fonction poser(soi, livre: Livre):\n        soi.livres.ajouter(livre)\n    fonction tout(soi):\n        pour livre dans soi.livres:\n            livre.lire(1)\n",
+            "livres = [Livre()]\nlivres += [Livre()]\npremier = livres[0]\nautre = premier\nautre.lire(1)\n",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let a = format!("depuis livres importer Livre\n{programme}");
+            let livres = viser(LIVRES, "lire(", 0);
+            let fichiers = [("a.fe", a.as_str()), ("disque.fe", DISQUE), ("livres.fe", &livres)];
+            let changes = essayer(&format!("liste{essai}"), &fichiers, "feuilleter").unwrap();
+            assert_eq!(changes[0].1, a.replace("lire(", "feuilleter("), "{programme}");
+            assert_eq!(changes.len(), 2, "{programme}");
+        }
+    }
+
+    #[test]
+    fn une_liste_melee_ou_partagee_reste_inconnue() {
+        for (essai, programme) in [
+            "livres = [Livre(), Disque()]\n",
+            "livres = [Livre()]\nlivres.ajouter(Disque())\n",
+            "livres = [Livre()]\nlivres[0] = Disque()\n",
+            "livres = [Livre()]\nlivres.insérer(0, Disque())\n",
+            "livres: liste[Livre] = []\nlivres += [Disque()]\n",
+            "livres = [Livre()]\nautres = livres\nautres.ajouter(Disque())\n",
+            "fonction f(l):\n    l.ajouter(Disque())\nlivres = [Livre()]\nf(livres)\n",
+            "livres = []\nlivres = livres\n",
+            "livres = {Livre(): 1}\n",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let a = format!(
+                "depuis livres importer Livre\ndepuis disque importer Disque\n{programme}\
+                 pour livre dans livres:\n    livre.lire(1)\n"
+            );
+            let livres = viser(LIVRES, "lire(", 0);
+            // DISQUE se lance seul : ici, sa classe suffit.
+            let disque = DISQUE.split("disque = ").next().unwrap();
+            let fichiers = [
+                ("a.fe", a.as_str()),
+                ("disque.fe", disque),
+                ("livres.fe", &livres),
+            ];
+            let refus = essayer(&format!("melee{essai}"), &fichiers, "feuilleter");
+            let refus = refus.expect_err(programme);
+            assert!(refus.contains("« livre.lire »"), "{programme}\n{refus}");
+        }
     }
 
     #[test]

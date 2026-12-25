@@ -68,7 +68,7 @@ qui contient le travail. La dernière à télécharger est la 0.8.0, publiée le
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
-| Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : 0.8.0 ; des membres de classe : en développement | suivre les éléments d'une liste typée | |
+| Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : 0.8.0 ; des membres de classe : en développement | suivre les valeurs d'un dictionnaire et ce que renvoie une fonction | |
 | Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | place de marché, 0.4.0 | emploi sur de vrais projets | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : 0.8.0 | emploi sur de vrais projets | |

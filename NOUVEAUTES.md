@@ -8,8 +8,9 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Feron IDE : un bloc se replie et se déplie, par la marge ou par Ctrl+Maj+K. La liste des
   fichiers montre ce qui a changé depuis la dernière version gardée avec Git.
   Une branche se change et se crée sans le terminal, d'un clic sur son nom.
+- Feron IDE : Entrée ne double plus le retrait d'une ligne placée après le curseur.
 - Éditeur : une méthode, un attribut ou un champ de fiche se renomme dans tout le projet, avec
-  les classes liées par l'héritage. Dans le doute, rien n'est changé et la ligne est donnée.
+  les classes liées par l'héritage. Les objets d'une liste sont suivis. Dans le doute, rien n'est changé et la ligne est donnée.
 - Extension VS Code, publiée en préversion et essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
   erreur ; une demande faite pendant le démarrage n'est plus perdue ; « Exécuter » et F5
   enregistrent tous les fichiers Feron changés. Un renommage refusé pour une faute de syntaxe

@@ -26,12 +26,44 @@ pub enum Sorte {
 pub enum Type {
     #[default]
     Inconnu,
-    /// `x += 1` ou `x = rien` : n'apprend rien de plus.
+    /// `x = rien` : n'apprend rien de plus.
     Inchange,
-    /// Une valeur de Feron, écrite telle quelle : `[]`, `"a"`, `12`.
+    /// Une valeur de Feron, écrite telle quelle : `{}`, `"a"`, `12`.
     Fourni,
     /// `x: Livre` ou `x = Livre(...)`, avec le nom tel qu'il est écrit.
     Classe(String),
+    /// Une liste, avec les types de ses éléments. Vrai si le programme les
+    /// annonce : `livres: liste[Livre]`.
+    Liste(Vec<Type>, bool),
+    /// `x += ...` : la valeur garde son type, une liste reçoit des éléments.
+    Ajoute(Box<Type>),
+    /// La valeur de `a.b`.
+    Valeur(String),
+    /// Un élément de `a.b` : `a.b[0]`, `pour x dans a.b`.
+    Element(String),
+}
+
+/// Ce que devient une valeur là où elle est lue.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Emploi {
+    /// Parcourue, comparée, ou l'objet d'une méthode : rien d'autre ne la garde.
+    #[default]
+    Sur,
+    /// Donnée seule ou en premier à cette fonction.
+    Donne(String),
+    /// Rangée, renvoyée ou donnée : une autre variable peut la changer.
+    Fuite,
+}
+
+/// `livres.ajouter(x)` ou `livres[0] = x`
+#[derive(Debug, Clone)]
+pub struct Ajout {
+    /// La liste, comme [`Membre::objet`], et son dernier nom.
+    pub objet: String,
+    pub nom: String,
+    pub portee: usize,
+    /// Ce qu'elle reçoit, sous la forme d'une liste.
+    pub type_: Type,
 }
 
 #[derive(Debug, Clone)]
@@ -42,6 +74,7 @@ pub struct Occurrence {
     /// Présente si le nom reçoit une valeur ici.
     pub ecrite: Option<Sorte>,
     pub type_: Type,
+    pub emploi: Emploi,
     /// Feron refuse toute valeur d'un autre type : `attribut a: texte`.
     pub garde: bool,
 }
@@ -83,6 +116,8 @@ pub enum Recepteur {
     Noms,
     /// `Livre(...)` ou `parent()`
     Appel(String),
+    /// `livres[0]`
+    Element(String),
     /// Un texte ou un dictionnaire écrit tel quel.
     Fourni,
     Autre,
@@ -115,12 +150,15 @@ pub struct Membre {
     pub recepteur: Recepteur,
     /// Ce qu'il reçoit : `objet.nom = valeur`.
     pub ecrit: Option<Type>,
+    pub emploi: Emploi,
 }
 
 /// Aucun module n'est rangé dans autant de dossiers.
 const NOMS_SUIVIS: usize = 64;
 /// Un appel plus long que cela n'est pas relu à l'envers.
 const JETONS_REMONTES: usize = 256;
+/// Une liste écrite avec plus de sortes d'éléments reste inconnue.
+const SORTES_SUIVIES: usize = 16;
 
 #[derive(Debug, Default)]
 pub struct Symboles {
@@ -131,6 +169,7 @@ pub struct Symboles {
     /// Noms donnés dans un appel : `f(nom=1)`.
     pub nommes: Vec<String>,
     pub donnes: Vec<Donne>,
+    pub ajouts: Vec<Ajout>,
     /// Textes du programme qui pourraient être un nom.
     pub textes: Vec<String>,
 }
@@ -285,12 +324,14 @@ impl Lecture<'_> {
         let Nom(nom) = &jeton.genre else {
             return None;
         };
+        let emploi = self.emploi(i);
         self.s.occurrences.push(Occurrence {
             nom: nom.clone(),
             etendue: jeton.etendue,
             portee: self.portee,
             ecrite,
             type_: Type::Inconnu,
+            emploi,
             garde: false,
         });
         Some(self.s.occurrences.len() - 1)
@@ -361,6 +402,11 @@ impl Lecture<'_> {
             fin -= 2;
         }
         match self.chaine(debut) {
+            Some((nom, i))
+                if nom == "liste" && i + 1 < fin && self.fermante(i) == Some(fin - 1) =>
+            {
+                Type::Liste(vec![self.annotation(i + 1, fin - 1)], true)
+            }
             Some((nom, i)) if i == fin || self.est(i, "[") && self.fermante(i) == Some(fin - 1) => {
                 Type::Classe(nom)
             }
@@ -381,14 +427,179 @@ impl Lecture<'_> {
                 | TypeJeton::Format(_)
                 | Mot(MotCle::Vrai | MotCle::Faux),
             ) if seul => Type::Fourni,
-            Some(Symbole("[" | "{")) if self.fermante(debut) == Some(fin - 1) => Type::Fourni,
+            Some(Symbole("[")) if self.fermante(debut) == Some(fin - 1) => {
+                Type::Liste(self.elements(debut + 1, fin - 1), false)
+            }
+            Some(Symbole("{")) if self.fermante(debut) == Some(fin - 1) => Type::Fourni,
             Some(Nom(_)) => match self.chaine(debut) {
+                Some((nom, i)) if i == fin => Type::Valeur(nom),
+                Some((nom, i))
+                    if self.est(i, "[")
+                        && self.fermante(i) == Some(fin - 1)
+                        && self.trouver(i + 1, fin - 1, &[":"]).is_none() =>
+                {
+                    Type::Element(nom)
+                }
                 Some((nom, i)) if self.est(i, "(") && self.fermante(i) == Some(fin - 1) => {
                     Type::Classe(nom)
                 }
                 _ => Type::Inconnu,
             },
             _ => Type::Inconnu,
+        }
+    }
+
+    /// Vrai si la valeur se partage entre plusieurs noms : `a, b` ou `(a, b)`.
+    fn plusieurs(&self, fin: usize) -> bool {
+        !matches!(self.genre(self.pos), Some(Nom(_)))
+            || self.trouver(self.pos, fin, &[","]).is_some()
+    }
+
+    /// Types des éléments écrits entre deux crochets.
+    fn elements(&self, debut: usize, fin: usize) -> Vec<Type> {
+        let mut types = Vec::new();
+        let (mut premier, mut i) = (debut, debut);
+        while i <= fin {
+            match self.genre(i) {
+                Some(Mot(MotCle::Pour)) if i < fin => {
+                    // Les variables de `[x pour x dans l]` n'existent que là.
+                    return vec![match self.type_ecrit(debut, i) {
+                        t @ (Type::Classe(_) | Type::Fourni) => t,
+                        _ => Type::Inconnu,
+                    }];
+                }
+                Some(Symbole("(" | "[" | "{")) if i < fin => match self.fermante(i) {
+                    Some(f) => i = f,
+                    None => return vec![Type::Inconnu],
+                },
+                _ if i == fin || self.est(i, ",") => {
+                    if premier < i {
+                        let type_ = self.type_ecrit(premier, i);
+                        if !types.contains(&type_) {
+                            types.push(type_);
+                        }
+                    }
+                    if types.len() > SORTES_SUIVIES {
+                        return vec![Type::Inconnu];
+                    }
+                    premier = i + 1;
+                }
+                _ => {}
+            }
+            i += 1;
+        }
+        types
+    }
+
+    /// Type de ce que donne `dans livres`, dont le premier mot est en `dans`.
+    fn parcouru(&self, dans: usize) -> Type {
+        let mut fin = dans + 1;
+        while !self.fin_de_ligne(fin) {
+            match self.genre(fin) {
+                Some(Symbole(",")) => return Type::Inconnu,
+                Some(Symbole(":" | ")" | "]" | "}")) => break,
+                Some(Mot(MotCle::Si | MotCle::Pour)) => break,
+                Some(Symbole("(" | "[" | "{")) => match self.fermante(fin) {
+                    Some(f) => fin = f,
+                    None => return Type::Inconnu,
+                },
+                _ => {}
+            }
+            fin += 1;
+        }
+        match self.type_ecrit(dans + 1, fin) {
+            Type::Valeur(nom) => Type::Element(nom),
+            Type::Liste(mut types, _) if types.len() == 1 => types.remove(0),
+            _ => Type::Inconnu,
+        }
+    }
+
+    /// Ce que le programme fait du nom placé en `i`.
+    fn emploi(&self, i: usize) -> Emploi {
+        if self.est(i + 1, "[") {
+            return Emploi::Sur;
+        }
+        if self.est(i + 1, ".") {
+            // `f = livres.ajouter` garde de quoi changer la liste.
+            let appelee = matches!(self.genre(i + 2), Some(Nom(_))) && self.est(i + 3, "(");
+            return if appelee { Emploi::Sur } else { Emploi::Fuite };
+        }
+        let mut debut = i;
+        while self.apres_point(debut) && debut >= 2 && i - debut < 2 * NOMS_SUIVIS {
+            debut -= 2;
+        }
+        let compare = |i: usize| {
+            matches!(
+                self.genre(i),
+                Some(Symbole("==" | "!=" | "<" | ">" | "<=" | ">="))
+            )
+        };
+        let Some(avant) = debut.checked_sub(1).filter(|_| !self.apres_point(debut)) else {
+            return Emploi::Fuite;
+        };
+        match self.genre(avant) {
+            Some(Mot(
+                MotCle::Dans | MotCle::Si | MotCle::SinonSi | MotCle::TantQue | MotCle::Non,
+            )) => Emploi::Sur,
+            _ if compare(avant) || compare(i + 1) => Emploi::Sur,
+            Some(Symbole("(")) if self.est(i + 1, ")") || self.est(i + 1, ",") => {
+                match avant.checked_sub(1).and_then(|f| Some((f, self.genre(f)?))) {
+                    Some((f, Nom(nom))) if !self.apres_point(f) => Emploi::Donne(nom.clone()),
+                    _ => Emploi::Fuite,
+                }
+            }
+            _ => Emploi::Fuite,
+        }
+    }
+
+    /// Retient ce que reçoit la liste nommée en `i`.
+    fn ajouter(&mut self, i: usize, type_: Type) {
+        if let Some(Nom(nom)) = self.genre(i) {
+            let ajout = Ajout {
+                nom: nom.clone(),
+                objet: self.suite_de_noms(i),
+                portee: self.portee,
+                type_: Type::Liste(vec![type_], false),
+            };
+            self.s.ajouts.push(ajout);
+        }
+    }
+
+    /// `livres[0] = x`, dont le nom est en `i`.
+    fn case(&mut self, i: usize) {
+        let Some(fin) = self.fermante(i + 1).filter(|_| self.est(i + 1, "[")) else {
+            return;
+        };
+        if self.est(fin + 1, ".") || self.est(fin + 1, "[") || self.est(fin + 1, "(") {
+            return;
+        }
+        let tranche = self.trouver(i + 2, fin, &[":"]).is_some();
+        let type_ = if tranche {
+            Type::Inconnu
+        } else {
+            self.donne.clone()
+        };
+        self.ajouter(i, type_);
+    }
+
+    /// `livres.ajouter(x)`, dont la méthode est en `i`.
+    fn methode_de_liste(&mut self, i: usize) {
+        let rang = match self.genre(i) {
+            Some(Nom(m)) if m == "ajouter" => 0,
+            Some(Nom(m)) if m == "insérer" => 1,
+            _ => return,
+        };
+        let Some(fin) = self.fermante(i + 1).filter(|_| self.est(i + 1, "(")) else {
+            return;
+        };
+        let mut debut = i + 2;
+        for _ in 0..rang {
+            debut = self.trouver(debut, fin, &[","]).map_or(fin, |v| v + 1);
+        }
+        let suite = self.trouver(debut, fin, &[","]).unwrap_or(fin);
+        let type_ = self.type_ecrit(debut, suite);
+        if let Some(liste) = i.checked_sub(2) {
+            self.ajouter(liste, type_);
         }
     }
 
@@ -399,8 +610,8 @@ impl Lecture<'_> {
             return self.annotation(signe + 1, egal.unwrap_or(fin));
         }
         match self.est(signe, "=") {
-            false => Type::Inchange,
-            true if self.trouver(self.pos, signe, &[","]).is_some() => Type::Inconnu,
+            false => Type::Ajoute(Box::new(self.type_ecrit(signe + 1, fin))),
+            true if self.plusieurs(signe) => Type::Inconnu,
             true => self.type_ecrit(signe + 1, fin),
         }
     }
@@ -428,26 +639,33 @@ impl Lecture<'_> {
         match self.genre(i) {
             Some(Nom(_)) => Recepteur::Noms,
             Some(TypeJeton::Texte(_) | TypeJeton::Format(_) | Symbole("}")) => Recepteur::Fourni,
-            Some(Symbole(")")) => {
-                let mut profondeur = 0;
-                for j in (i.saturating_sub(JETONS_REMONTES)..=i).rev() {
-                    match self.genre(j) {
-                        Some(Symbole(")" | "]" | "}")) => profondeur += 1,
-                        Some(Symbole("(" | "[" | "{")) => profondeur -= 1,
-                        _ => {}
-                    }
-                    if profondeur == 0 {
-                        let appele = j.checked_sub(1).map(|a| self.suite_de_noms(a));
-                        return match appele.filter(|a| !a.is_empty()) {
-                            Some(appele) => Recepteur::Appel(appele),
-                            None => Recepteur::Autre,
-                        };
-                    }
+            Some(Symbole(ferme @ (")" | "]"))) => {
+                let Some(debut) = self.ouvrante(i) else {
+                    return Recepteur::Autre;
+                };
+                let nom = debut.checked_sub(1).map(|a| self.suite_de_noms(a));
+                let tranche = || self.trouver(debut + 1, i, &[":"]).is_some();
+                match nom.filter(|n| !n.is_empty()) {
+                    Some(nom) if *ferme == ")" => Recepteur::Appel(nom),
+                    Some(nom) if !tranche() => Recepteur::Element(nom),
+                    _ => Recepteur::Autre,
                 }
-                Recepteur::Autre
             }
             _ => Recepteur::Autre,
         }
+    }
+
+    /// Place qui ouvre la parenthèse fermée en `i`, si elle est proche.
+    fn ouvrante(&self, i: usize) -> Option<usize> {
+        let mut profondeur = 0;
+        (i.saturating_sub(JETONS_REMONTES)..=i).rev().find(|j| {
+            match self.genre(*j) {
+                Some(Symbole(")" | "]" | "}")) => profondeur += 1,
+                Some(Symbole("(" | "[" | "{")) => profondeur -= 1,
+                _ => {}
+            }
+            profondeur == 0
+        })
     }
 
     fn programme(&mut self) {
@@ -718,11 +936,13 @@ impl Lecture<'_> {
                         let champ = fiche && deux_points;
                         (o.type_, o.garde) = (self.donne.clone(), champ);
                     }
+                    self.case(i);
                 }
                 Some(Nom(_)) if crochets == 0 => {
                     let suivie =
                         self.est(i + 1, ".") || self.est(i + 1, "[") || self.est(i + 1, "(");
                     self.valeur();
+                    self.case(i);
                     if let Some(m) = self.s.membres.last_mut().filter(|_| !suivie) {
                         m.ecrit = Some(self.donne.clone());
                     }
@@ -817,8 +1037,10 @@ impl Lecture<'_> {
                     portee: self.portee,
                     recepteur: self.recepteur(avant),
                     ecrit: None,
+                    emploi: self.emploi(i),
                 };
                 self.s.membres.push(membre);
+                self.methode_de_liste(i);
             }
             Some(TypeJeton::Texte(t)) => {
                 let lettre = |c: char| c.is_alphanumeric() || c == '_';
@@ -843,7 +1065,11 @@ impl Lecture<'_> {
                 while !self.fin_de_ligne(fin) && self.genre(fin) != Some(&Mot(MotCle::Dans)) {
                     fin += 1;
                 }
-                self.recevoir(fin, Type::Inconnu);
+                let type_ = match self.plusieurs(fin) {
+                    true => Type::Inconnu,
+                    false => self.parcouru(fin),
+                };
+                self.recevoir(fin, type_);
             }
             Some(Mot(MotCle::Fonction)) if self.est(i + 1, "(") => self.anonyme(),
             Some(Symbole("(" | "[" | "{")) => self.parenthese(i),
@@ -1090,6 +1316,51 @@ mod tests {
         let source = "n = 2\nl = [n * k pour k dans [n]]\nf = fonction(n): n + 1\nt = (n, l)\n";
         assert_eq!(memes(source, 1, 1), [(1, 1), (2, 6), (2, 25), (4, 6)]);
         assert_eq!(memes(source, 3, 14), [(3, 14), (3, 18)]);
+    }
+
+    #[test]
+    fn ce_que_contient_une_liste() {
+        let source = "a = [Livre(), Livre()]\nb: liste[Livre] = []\nc = a[0]\nd = a[1:]\n\
+                      a += b\na[0] = Disque()\nsoi.l.ajouter(c)\nb.insérer(0, Livre())\n\
+                      pour e dans soi.l:\n    afficher(a)\npour (i, g) dans a:\n    garder(1, a)\n";
+        let s = Symboles::lire(source).unwrap();
+        let classe = |n: &str| Type::Classe(n.into());
+        let livres = |annonce| Type::Liste(vec![classe("Livre")], annonce);
+        let ecrites = s.occurrences.iter().filter(|o| o.ecrite.is_some());
+        let types: Vec<_> = ecrites.map(|o| (o.nom.as_str(), o.type_.clone())).collect();
+        let attendus = [
+            ("a", livres(false)),
+            ("b", livres(true)),
+            ("c", Type::Element("a".into())),
+            ("d", Type::Inconnu),
+            ("a", Type::Ajoute(Box::new(Type::Valeur("b".into())))),
+            ("e", Type::Element("soi.l".into())),
+            ("i", Type::Inconnu),
+            ("g", Type::Inconnu),
+        ];
+        assert_eq!(types, attendus);
+        let ajouts: Vec<_> = (s.ajouts.iter())
+            .map(|a| (a.objet.as_str(), a.type_.clone()))
+            .collect();
+        let un = |t| Type::Liste(vec![t], false);
+        let attendus = [
+            ("a", un(classe("Disque"))),
+            ("soi.l", un(Type::Valeur("c".into()))),
+            ("b", un(classe("Livre"))),
+        ];
+        assert_eq!(ajouts, attendus);
+        let lues = s
+            .occurrences
+            .iter()
+            .filter(|o| o.nom == "a" && o.ecrite.is_none());
+        let emplois: Vec<_> = lues.map(|o| o.emploi.clone()).collect();
+        let (sur, fuite) = (Emploi::Sur, Emploi::Fuite);
+        let donne = Emploi::Donne("afficher".into());
+        // c = a[0], d = a[1:], a[0] = ..., afficher(a), dans a, garder(1, a)
+        assert_eq!(
+            emplois,
+            [sur.clone(), sur.clone(), sur.clone(), donne, sur, fuite]
+        );
     }
 
     #[test]
