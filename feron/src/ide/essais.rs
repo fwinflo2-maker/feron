@@ -404,7 +404,7 @@ fn une_erreur_dans_la_sortie_mene_a_sa_ligne() {
         .get_mut("sortie")
         .unwrap()
         .choisir((l, 4), (l, 4));
-    b.ide.suivre_la_sortie(&mut b.m);
+    b.ide.suivre_la_sortie(&mut b.m, "sortie");
     b.montrer();
     assert_eq!(b.ide.place.0, 2);
 }
@@ -715,6 +715,37 @@ fn un_fichier_qui_n_est_pas_du_texte_reste_intact() {
     assert!(b.ide.onglets.is_empty() && b.ide.message.contains("UTF-8"));
 }
 
+#[test]
+fn le_terminal_execute_de_vraies_commandes() {
+    let mut b = Banc::nouveau(&[("somme.fe", "afficher(40 + 2)\nafficher(1 / 0)\n")]);
+    let ecrit = |b: &Banc| b.ide.terminaux.first().map_or("", |t| &t.texte).to_string();
+    b.faire(Cmd::Terminal);
+    b.attendre("l'invite", |b| ecrit(b).contains("PS "));
+    // Le clavier est déjà dans le terminal, et `feron` y est toujours trouvé.
+    b.ecrire("feron somme.fe\n");
+    b.attendre("le résultat", |b| {
+        ecrit(b).contains("\n42\n") && ecrit(b).contains("ligne 2")
+    });
+    // Une touche de la fenêtre reste à la fenêtre.
+    b.ecrire("$x = 'abc'");
+    b.touche(Touche::Retour);
+    b.touche(Touche::Retour);
+    b.ecrire("d'; \"[$x]\"\n");
+    b.attendre("la correction", |b| ecrit(b).contains("[abd]"));
+    // Un second terminal ne se mélange pas au premier.
+    b.faire(Cmd::NouveauTerminal);
+    assert_eq!((b.ide.terminaux.len(), b.ide.terminal), (2, 1));
+    b.faire(Cmd::Terminal);
+    assert_eq!(b.ide.bas, None);
+    b.faire(Cmd::Terminal);
+    b.appuyer("Fermer ce terminal et ce qu'il exécute");
+    assert_eq!((b.ide.terminaux.len(), b.ide.terminal), (1, 0));
+    // « exit » ferme le dernier, et le panneau avec lui.
+    b.ecrire("exit\n");
+    b.attendre("la fermeture", |b| b.ide.terminaux.is_empty());
+    assert_eq!(b.ide.bas, None);
+}
+
 /// Images de l'IDE, pour la regarder sans l'ouvrir :
 /// `FERON_IMAGES=dossier cargo test --features bureau --bin feron images`.
 #[test]
@@ -744,6 +775,18 @@ fn images() {
         .unwrap();
     };
     garder(&mut b, "1-accueil");
+    b.faire(Cmd::Terminal);
+    b.attendre("l'invite", |b| b.ide.terminaux[0].texte.contains("PS "));
+    b.ecrire("feron facture.fe\n");
+    b.attendre("la facture", |b| b.ide.terminaux[0].texte.contains("37"));
+    b.ecrire("Write-Host 'Bon' -ForegroundColor Green; feron absent.fe\n");
+    b.attendre("l'erreur", |b| {
+        b.ide.terminaux[0].texte.matches("PS ").count() > 2
+    });
+    b.ouvrir("facture.fe");
+    garder(&mut b, "0-terminal");
+    b.faire(Cmd::FermerOnglet);
+    b.faire(Cmd::Terminal);
     b.ouvrir("facture.fe");
     b.placer(7, 0);
     b.ecrire("tot");

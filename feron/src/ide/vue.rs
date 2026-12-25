@@ -1306,6 +1306,7 @@ impl Ide {
             lecture: false,
             liste: self.completion.is_some(),
             miniature: true,
+            ..Editeur::default()
         }));
         v.s(|s| (s.grandir, s.largeur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille)))
     }
@@ -1595,17 +1596,44 @@ impl Ide {
             });
             colonne(vec![mot, repere(choisi)]).cle(cle)
         };
-        let entete = ligne(vec![
+        let mut entete = vec![
             onglet("Sortie", Bas::Sortie, "sortie"),
             onglet(&problemes, Bas::Problemes, "problemes"),
+            onglet("Terminal", Bas::Terminal, "terminal"),
             ressort(),
-            outil("corbeille", "Vider la sortie", Msg::ViderSortie),
-            outil("fermer", "Cacher ce panneau", Msg::CacherBas),
-        ])
-        .s(|s| s.interieur = [0.0, 8.0, 0.0, 6.0]);
+        ];
+        match bas {
+            Bas::Sortie => entete.push(outil("corbeille", "Vider la sortie", Msg::ViderSortie)),
+            Bas::Problemes => {}
+            Bas::Terminal => {
+                if self.terminaux.len() > 1 {
+                    entete.extend(self.terminaux.iter().enumerate().map(|(i, t)| {
+                        let choisi = i == self.terminal;
+                        discret(&t.nom, Msg::VoirTerminal(i)).cle(&t.cle).s(|s| {
+                            (s.taille, s.hauteur) = (Some(12.0), Taille::Points(26.0));
+                            s.couleur = Some(if choisi { "texte" } else { "discret" }.into());
+                            s.fond = choisi.then(|| "relief".into());
+                        })
+                    }));
+                }
+                entete.push(outil(
+                    "plus",
+                    "Nouveau terminal",
+                    Msg::Faire(Cmd::NouveauTerminal),
+                ));
+                entete.push(outil(
+                    "corbeille",
+                    "Fermer ce terminal et ce qu'il exécute",
+                    Msg::FermerTerminal(self.terminal),
+                ));
+            }
+        }
+        entete.push(outil("fermer", "Cacher ce panneau", Msg::CacherBas));
+        let entete = ligne(entete).s(|s| s.interieur = [0.0, 8.0, 0.0, 6.0]);
         let mut b = vec![entete];
         match bas {
             Bas::Sortie => b.push(self.sortie_du_programme()),
+            Bas::Terminal => b.extend(self.terminal_montre().map(|t| self.terminal(t))),
             Bas::Problemes => {
                 let mut lignes = Vec::new();
                 for o in &self.onglets {
@@ -1627,7 +1655,7 @@ impl Ide {
                 b.push(defilant(lignes).s(|s| s.interieur = [4.0, 8.0, 4.0, 8.0]));
             }
         }
-        if let Some(s) = &self.seance {
+        if let Some(s) = self.seance.as_ref().filter(|_| bas != Bas::Terminal) {
             let (nom, aide) = match s.arrete {
                 true => ("Calculer", "Écrivez une expression, puis Entrée"),
                 false => ("Répondre au programme", "Écrivez une réponse, puis Entrée"),
@@ -1656,6 +1684,24 @@ impl Ide {
         v.n.editeur = Some(Rc::new(Editeur {
             colorer: Some(couleurs::sortie),
             lecture: true,
+            ..Editeur::default()
+        }));
+        v.s(|s| {
+            (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille - 1.0))
+        })
+    }
+
+    fn terminal(&self, t: &super::terminal::Fenetre) -> V {
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle(&t.cle)
+            .nom("Terminal")
+            .sur(Msg::Terminal(t.cle.clone()), CHANGEMENT | CURSEUR);
+        v.n.valeur = Valeur::Texte(t.texte.clone());
+        v.n.editeur = Some(Rc::new(Editeur {
+            lecture: true,
+            terminal: true,
+            couleurs: Some(t.couleurs.clone()),
+            curseur: t.ecran.curseur_visible.then(|| t.ecran.place()),
             ..Editeur::default()
         }));
         v.s(|s| {

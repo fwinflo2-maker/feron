@@ -7,6 +7,7 @@
 use crate::arbre::Genre;
 use crate::moteur::{Action, Element, Moteur, Sortie, Touche, Valeur};
 use crate::toile::Rect;
+use std::rc::Rc;
 
 /// Rang de la ligne et de la lettre, à partir de zéro.
 pub type Place = (usize, usize);
@@ -43,6 +44,12 @@ pub struct Editeur {
     pub liste: bool,
     /// Le texte entier, en tout petit, sur le bord droit.
     pub miniature: bool,
+    /// Un terminal : les touches vont au programme, sous la forme qu'il attend.
+    pub terminal: bool,
+    /// Couleurs données avec le texte, au lieu d'être trouvées.
+    pub couleurs: Option<Rc<Couleurs>>,
+    /// Curseur que montre un terminal.
+    pub curseur: Option<Place>,
 }
 
 type Resume<'a> = (
@@ -52,6 +59,9 @@ type Resume<'a> = (
     bool,
     bool,
     bool,
+    bool,
+    &'a Option<Rc<Couleurs>>,
+    Option<Place>,
 );
 
 impl Editeur {
@@ -63,6 +73,9 @@ impl Editeur {
             self.lecture,
             self.liste,
             self.miniature,
+            self.terminal,
+            &self.couleurs,
+            self.curseur,
         )
     }
 }
@@ -690,7 +703,9 @@ impl Moteur {
                 }
             }
             let d = self.documents.get_mut(cle).expect("vient d'être rangé");
-            if d.coloree != Some(d.version) {
+            if let Some(c) = e.noeud.editeur.as_ref().and_then(|e| e.couleurs.as_ref()) {
+                d.couleurs = c.as_ref().clone();
+            } else if d.coloree != Some(d.version) {
                 d.coloree = Some(d.version);
                 let colorer = e.noeud.editeur.as_ref().and_then(|e| e.colorer);
                 d.couleurs = colorer.map(|c| c(&d.texte())).unwrap_or_default();
@@ -811,6 +826,25 @@ impl Moteur {
         if let Some(d) = self.documents.get_mut(cle) {
             d.haut = haut;
         }
+    }
+
+    /// Vrai si les dernières lignes sont visibles.
+    pub fn voit_la_fin(&self, cle: &str) -> bool {
+        let ici = |e: &&Element| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle;
+        let (Some(e), Some(d)) = (self.elements.iter().find(ici), self.documents.get(cle)) else {
+            return true;
+        };
+        let m = self.mesure(e, d);
+        d.haut + m.ligne >= Self::haut_max(&m, d)
+    }
+
+    /// Combien de lettres et de lignes tiennent dans un éditeur.
+    pub fn cases_de(&self, cle: &str) -> Option<(usize, usize)> {
+        let ici = |e: &&Element| e.noeud.genre == Genre::Editeur && Self::cle(e) == cle;
+        let e = self.elements.iter().find(ici)?;
+        let m = self.mesure(e, self.documents.get(cle)?);
+        let cases = ((m.zone.l - BARRE) / m.case) as usize;
+        Some((cases.max(2), ((m.zone.h / m.ligne) as usize).max(1)))
     }
 
     /// Place du curseur dans la fenêtre : gauche, haut, hauteur de ligne.
@@ -962,7 +996,8 @@ impl Moteur {
 
     /// Texte tapé ou collé.
     pub(crate) fn saisir(&mut self, i: usize, ajout: &str, sorties: &mut Vec<Sortie>) {
-        if Self::lecture(&self.elements[i]) {
+        let terminal = self.terminal_actif() == Some(i);
+        if Self::lecture(&self.elements[i]) && !terminal {
             return;
         }
         let propre: String = ajout
@@ -971,7 +1006,75 @@ impl Moteur {
             .map(|c| if c == '\r' { '\n' } else { c })
             .filter(|c| !c.is_control() || matches!(c, '\n' | '\t'))
             .collect();
+        if terminal {
+            return self.demander(i, Action::Changement, Valeur::Texte(propre), sorties);
+        }
         self.agir(i, sorties, |d| d.ecrire(&propre));
+    }
+
+    fn terminal_actif(&self) -> Option<usize> {
+        let i = self.editeur_actif()?;
+        let e = self.elements[i].noeud.editeur.as_ref();
+        e.is_some_and(|e| e.terminal).then_some(i)
+    }
+
+    /// Dans un terminal, la touche va au programme. Restent à la fenêtre les
+    /// touches de fonction et Ctrl+Maj, pour toujours pouvoir en sortir.
+    pub(crate) fn touche_de_terminal(
+        &mut self,
+        t: Touche,
+        maj: bool,
+        ctrl: bool,
+        sorties: &mut Vec<Sortie>,
+    ) -> bool {
+        let Some(i) = self.terminal_actif() else {
+            return false;
+        };
+        let copier = self.document(i).map(|d| (d.choix(), d));
+        if let (Touche::Lettre('c'), true, Some(((a, b), d))) = (t, ctrl, copier) {
+            // Avec un texte choisi, Ctrl+C copie ; sinon il interrompt.
+            if a != b {
+                let extrait = d.extrait(a, b);
+                self.copie = Some(extrait);
+                let cle = Self::cle(&self.elements[i]).to_string();
+                if let Some(d) = self.documents.get_mut(&cle) {
+                    d.ancre = d.curseur;
+                }
+                return true;
+            }
+        }
+        let fleche = |l: char| match (maj, ctrl) {
+            (false, false) => format!("\x1b[{l}"),
+            (maj, ctrl) => format!("\x1b[1;{}{l}", 1 + u8::from(maj) + 4 * u8::from(ctrl)),
+        };
+        let envoi = match t {
+            Touche::Fonction(_) => return false,
+            Touche::Lettre(_) if maj => return false,
+            // Ctrl+J cache le panneau, comme partout ailleurs dans la fenêtre.
+            Touche::Lettre('j') => return false,
+            Touche::Lettre(c @ 'a'..='z') if ctrl => char::from(c as u8 - b'a' + 1).to_string(),
+            Touche::Lettre(_) => return false,
+            Touche::PageHaut | Touche::PageBas if maj => return false,
+            Touche::Entree => "\r".into(),
+            Touche::Tab if maj => "\x1b[Z".into(),
+            Touche::Tab => "\t".into(),
+            Touche::Echap => "\x1b".into(),
+            // Un blanc ordinaire arrive comme une lettre.
+            Touche::Espace => return true,
+            Touche::Retour if ctrl => "\x17".into(),
+            Touche::Retour => "\x7f".into(),
+            Touche::Suppr => "\x1b[3~".into(),
+            Touche::PageHaut => "\x1b[5~".into(),
+            Touche::PageBas => "\x1b[6~".into(),
+            Touche::Haut => fleche('A'),
+            Touche::Bas => fleche('B'),
+            Touche::Droite => fleche('C'),
+            Touche::Gauche => fleche('D'),
+            Touche::Debut => fleche('H'),
+            Touche::Fin => fleche('F'),
+        };
+        self.demander(i, Action::Changement, Valeur::Texte(envoi), sorties);
+        true
     }
 
     /// Vrai si l'éditeur a retenu la touche.
@@ -1280,13 +1383,14 @@ impl Moteur {
                 self.toile.rectangle(trait_, 1.0, t.danger.opacite(o));
             }
         }
-        if actif && !plus.lecture && (premiere..derniere).contains(&d.curseur.0) {
-            let curseur = Rect::new(
-                x(d.curseur).round() - 1.0,
-                y(d.curseur.0) + 2.0,
-                2.0,
-                m.ligne - 4.0,
-            );
+        let place = match plus.terminal {
+            true => plus.curseur,
+            false => (actif && !plus.lecture).then_some(d.curseur),
+        };
+        if let Some(p) = place.filter(|p| (premiere..derniere).contains(&p.0)) {
+            // Sans le clavier, le curseur d'un terminal s'efface à demi.
+            let o = if actif { o } else { o * 0.35 };
+            let curseur = Rect::new(x(p).round() - 1.0, y(p.0) + 2.0, 2.0, m.ligne - 4.0);
             self.toile.rectangle(curseur, 0.0, t.texte.opacite(o));
         }
         self.toile.couper(visible);

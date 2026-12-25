@@ -21,6 +21,7 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Écriture | couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
 | Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois, nouveau nom, plan |
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
+| Terminal | de vraies consoles Windows (Ctrl+Maj+J), où `feron` est toujours trouvé |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
 | Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
 | Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) |
@@ -35,7 +36,7 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 | Bord gauche | fichiers, recherche, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
 | Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
 | À droite | conversation avec un assistant, si une extension en ajoute un |
-| En bas | sortie du programme, problèmes |
+| En bas | sortie du programme, problèmes, terminaux |
 | Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
 
 Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes les
@@ -100,6 +101,7 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
 | `conversation.rs` | échanges avec l'assistant d'une extension |
 | `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
+| `terminal.rs` | terminaux ; leur écran est dans `ecran/src/terminal.rs` |
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
 
@@ -113,7 +115,7 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
-- Pas de terminal. De Git, seule la branche est montrée.
+- De Git, seule la branche est montrée.
 - L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue

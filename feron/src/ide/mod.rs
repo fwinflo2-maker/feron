@@ -18,6 +18,7 @@ mod fichiers;
 mod langage;
 mod seance;
 mod service;
+mod terminal;
 mod vue;
 
 use actions::Effet;
@@ -88,6 +89,8 @@ pub enum Cmd {
     ModeSuivant,
     Cote,
     Bas,
+    Terminal,
+    NouveauTerminal,
     Plan,
     Extensions,
     Conversation,
@@ -99,7 +102,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 49] = [
+pub const COMMANDES: [(Cmd, &str, &str); 51] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -156,6 +159,8 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
         "ctrl+b",
     ),
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
+    (Cmd::Terminal, "Montrer ou cacher le terminal", "ctrl+maj+j"),
+    (Cmd::NouveauTerminal, "Nouveau terminal", ""),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
@@ -180,6 +185,7 @@ pub enum Cote {
 pub enum Bas {
     Sortie,
     Problemes,
+    Terminal,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -220,6 +226,10 @@ pub enum Msg {
     Aller(PathBuf, Place, usize),
     // Exécution.
     Sortie,
+    /// Ce qui est tapé dans un terminal, désigné par sa clé.
+    Terminal(String),
+    VoirTerminal(usize),
+    FermerTerminal(usize),
     ViderSortie,
     Clavier,
     Cadre(usize),
@@ -425,6 +435,7 @@ enum Apres {
     Viser(String),
     Champ(&'static str),
     Fin,
+    FinDe(String),
     FinDuFil,
 }
 
@@ -467,6 +478,10 @@ pub struct Ide {
     pub dialogue: Option<Dialogue>,
     pub message: String,
     pub sortie: String,
+    pub terminaux: Vec<terminal::Fenetre>,
+    /// Rang du terminal montré.
+    pub terminal: usize,
+    numero_de_terminal: usize,
     pub clavier: String,
     pub points: BTreeMap<PathBuf, BTreeSet<usize>>,
     pub seance: Option<Seance>,
@@ -528,6 +543,9 @@ impl Ide {
             bulle: None,
             dialogue: None,
             message: String::new(),
+            terminaux: Vec::new(),
+            terminal: 0,
+            numero_de_terminal: 0,
             sortie: String::new(),
             clavier: String::new(),
             points: BTreeMap::new(),
@@ -967,7 +985,14 @@ impl Ide {
             }
             (Msg::Clavier, Action::Changement) => self.clavier = ecrit,
             (Msg::Clavier, Action::Validation) => self.repondre_au_programme(),
-            (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m),
+            (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m, "sortie"),
+            (Msg::Terminal(cle), Action::Curseur) => self.suivre_la_sortie(m, &cle),
+            (Msg::Terminal(cle), Action::Changement) => {
+                if let Some(t) = self.terminaux.iter().find(|t| t.cle == cle) {
+                    t.taper(&ecrit);
+                    self.apres.push(Apres::FinDe(cle));
+                }
+            }
             (Msg::Champ, Action::Changement) => self.ecrire_dans_le_dialogue(ecrit),
             (Msg::Champ, Action::Validation) => self.valider(m),
             (Msg::Reglage(option), Action::Changement) => self.regler_en_tapant(m, option, ecrit),
@@ -1005,6 +1030,12 @@ impl Ide {
             // Un second clic referme le panneau.
             Msg::VoirCote(c) if self.cote == Some(c) => self.cote = None,
             Msg::VoirCote(c) => self.voir_cote(c),
+            Msg::VoirBas(Bas::Terminal) => self.voir_le_terminal(m),
+            Msg::VoirTerminal(i) => {
+                self.terminal = i;
+                self.viser_le_terminal();
+            }
+            Msg::FermerTerminal(i) => self.fermer_le_terminal(i),
             Msg::VoirBas(b) => self.bas = Some(b),
             Msg::CacherBas => self.bas = None,
             Msg::Mode(mode) => self.changer_mode(mode),
@@ -1246,6 +1277,12 @@ impl Ide {
                     None => Some(Bas::Sortie),
                 }
             }
+            Cmd::Terminal if self.bas == Some(Bas::Terminal) => {
+                self.bas = None;
+                self.revenir_au_code();
+            }
+            Cmd::Terminal => self.voir_le_terminal(m),
+            Cmd::NouveauTerminal => self.nouveau_terminal(m),
             Cmd::Plan => self.voir_cote(Cote::Plan),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
@@ -2059,8 +2096,8 @@ impl Ide {
     }
 
     /// Une erreur montrée dans la sortie mène à sa ligne.
-    fn suivre_la_sortie(&mut self, m: &mut Moteur) {
-        let Some(d) = m.documents.get("sortie") else {
+    fn suivre_la_sortie(&mut self, m: &mut Moteur, cle: &str) {
+        let Some(d) = m.documents.get(cle) else {
             return;
         };
         let (a, b) = d.choix();
@@ -2093,6 +2130,7 @@ impl Ide {
         change |= self.vivre_avec_le_langage(m);
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
+        change |= self.vivre_avec_les_terminaux(m);
         if self.commande.is_none() {
             self.deposes.retain(|(_, dure)| *dure);
         }
@@ -2177,6 +2215,7 @@ impl Ide {
                 Apres::Aller(cle, place, longueur) => m.aller_a(&cle, place, longueur),
                 Apres::Viser(cle) => m.viser_editeur(&cle),
                 Apres::Fin => m.montrer_la_fin("sortie"),
+                Apres::FinDe(cle) => m.montrer_la_fin(&cle),
                 Apres::FinDuFil => m.defiler_a_la_fin("fil"),
                 Apres::Champ(cle) => {
                     let vise = |e: &ecran::moteur::Element| {
@@ -2482,7 +2521,12 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
                 windows::changer_titre(h, &titre);
             }
         }
-        let pause = if ide.travaille() { 30.0 } else { 250.0 };
+        let pause = match ide.terminal_montre() {
+            // Chaque lettre tapée revient du programme : l'attente se verrait.
+            Some(_) => 12.0,
+            None if ide.travaille() => 30.0,
+            None => 250.0,
+        };
         let sorties = windows::attendre(Some(pause));
         change = !sorties.is_empty();
         windows::avec(h, |m| {
