@@ -21,6 +21,14 @@ Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.m
 - `feron verifier` donne des avertissements : formule `toujours` qui modifie quelque chose, méthode
   d'un objet Python dans `tout ou rien`, valeur de départ qui changera à la 1.0, `exact("0.1") == 0.1`.
 
+### Grands entiers
+
+- Un entier n'est plus limité à 64 bits : `2 ** 100` donne 1267650600228229401496703205376, avec ou
+  sans Python. Avant, ce calcul était une erreur, sauf si un module Python était importé.
+- La limite est d'un million de bits, soit environ 301 000 chiffres. Au-delà, c'est une erreur.
+- Ils servent partout où un entier sert : clés, `pourquoi`, formats, JSON, `parallèle`, Python. Un
+  rang, un `intervalle` et un tirage de `hasard` restent sur 64 bits.
+
 ### Exacts
 
 - `diviser` s'emploie sans import.
@@ -31,6 +39,10 @@ Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.m
 - Deux constructeurs dans une classe sont une erreur : le premier disparaissait en silence.
 - Un paramètre annoncé `exact` refuse un `décimal`.
 - `module.K = 9` est refusé si `K` est une constante du module.
+- Un programme qui comptait sur l'erreur « le résultat est trop grand » au-delà de 64 bits reçoit
+  maintenant le résultat.
+- Avec Python, un calcul de Feron qui dépasse 301 000 chiffres devient une erreur. Un entier aussi
+  long venu de Python reste utilisable.
 
 ### Corrections
 

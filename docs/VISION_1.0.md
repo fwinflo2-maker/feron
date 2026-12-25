@@ -463,10 +463,12 @@ une, dans les trois programmes de `docs/vision`. `pourquoi` les nomme toutes, av
 l'essai : les données qui ne changent pas la valeur demandée (le stock de « stylo » n'entre pas dans
 celui de « cahier »), les zéros de départ, les nombres de décimales et les libellés.
 
-**Étape 6, bogues de la partie 9** **[exécuté]** : neuf sur dix sont corrigés, chacun avec un essai. Reste
-le n° 5, le débordement d'un entier selon la présence de Python. Il n'est pas corrigé, car
-`python/essais/tableaux.fe`, présent depuis la 0.3, compte sur `2 ** 100` avec Python. Trois choix :
-garder, faire une erreur partout, ou écrire de grands entiers dans Feron.
+**Étape 6, bogues de la partie 9** **[exécuté]** : les dix sont corrigés, chacun avec un essai. Le n° 5, le
+débordement d'un entier selon la présence de Python, l'est par de grands entiers écrits dans Feron
+(`feron/src/grand.rs`, sans paquet extérieur) : choix validé le 25 décembre 2026. Une erreur partout
+aurait cassé `python/essais/tableaux.fe`, qui compte sur `2 ** 100` depuis la 0.3. 1 740 calculs
+tirés au hasard donnent le même résultat que Python (`feron/tests/grands.txt`). Douze attentes
+d'essais plus anciens disaient « trop grand » au-delà de 64 bits : elles suivent la nouvelle règle.
 
 **Étape 7, exacts** **[exécuté]** : `diviser` sans import, paramètre `exact` contrôlé. La comparaison
 `exact("0.1") == 0.1` garde sa réponse, `faux`, documentée et testée depuis la 0.5 ; `feron verifier`
