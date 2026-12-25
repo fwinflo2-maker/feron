@@ -290,3 +290,10 @@ DOMAINES = {
         ("pytest", 'importer pytest\nafficher(pytest.approx(0.3) == 0.1 + 0.2)', 'vrai'),
     ],
 }  # fmt: skip
+
+# Échecs qui ne viennent pas de Feron, avec leur raison. Elles sont essayées
+# quand même, et jamais comptées comme réussies.
+LIMITES = {
+    ("lightgbm", "macOS"): "demande libomp, à installer à part : brew install libomp",
+    ("gensim", "Python 3.14"): "pas encore de fichier prêt pour cette version",
+}

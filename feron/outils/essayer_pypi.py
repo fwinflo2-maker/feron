@@ -18,7 +18,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from bibliotheques_essayees import DOMAINES
+from bibliotheques_essayees import DOMAINES, LIMITES
 
 RACINE = Path(__file__).resolve().parent.parent
 FERON = RACINE / "target" / "feron" / ("feron.exe" if os.name == "nt" else "feron")
@@ -72,6 +72,11 @@ def commandes(projet, depot):
     fabriquer(depot, "2.0")
     r = feron(projet, "actualiser", **reglages)
     attendre(r[0] == 0 and feron(projet, "essai.fe")[1] == "2.0\n", "actualiser garde l'ancienne", r)
+    r = feron(projet, "installer", "feron-essai==1.0", **reglages)
+    attendre(r[0] == 0 and feron(projet, "essai.fe")[1] == "1.0\n", "la version demandée n'est pas prise", r)
+    r = feron(projet, "actualiser", "feron-essai", **reglages)
+    liste = (projet / "dependances.txt").read_text(encoding="utf-8")
+    attendre(r[0] == 0 and "feron-essai==2.0" in liste, "la liste garde l'ancienne version", (r, liste))
     r = feron(projet, "installer", "PIL", **reglages)
     attendre(r[0] != 0 and "feron installer pillow" in r[2], "l'aide sur le nom manque", r)
     r = feron(projet, "désinstaller", "absente")
@@ -98,9 +103,15 @@ def essayer(projet, nom, source, attendu):
     return None
 
 
+def limite(nom):
+    """La raison d'un échec connu ici, ou rien."""
+    ici = ("macOS" if sys.platform == "darwin" else sys.platform, "Python %d.%d" % sys.version_info[:2])
+    return next((raison for (n, ou), raison in LIMITES.items() if n == nom and ou in ici), None)
+
+
 def essayer_domaine(domaine, choisies):
-    """Les lignes à montrer et les noms qui échouent."""
-    lignes, echecs = [f"\n{domaine}"], []
+    """Les lignes à montrer, les noms qui échouent et ceux dont c'est connu."""
+    lignes, echecs, connus = [f"\n{domaine}"], [], []
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
         for nom, source, attendu in choisies:
             debut = time.monotonic()
@@ -109,10 +120,14 @@ def essayer_domaine(domaine, choisies):
             except subprocess.TimeoutExpired:
                 raison = "délai dépassé"
             lignes.append(f"{'échec  ' if raison else 'réussi '} {nom} ({time.monotonic() - debut:.0f} s)")
-            if raison:
+            if raison and limite(nom):
+                connus.append(nom)
+                lignes.append(f"    limite connue : {limite(nom)}")
+            elif raison:
                 echecs.append(nom)
+            if raison:
                 lignes.append("    " + raison.replace("\n", "\n    "))
-    return lignes, echecs
+    return lignes, echecs, connus
 
 
 def main():
@@ -127,13 +142,16 @@ def main():
         return 0
     choix = {d: [e for e in liste if not noms or e[0] in noms] for d, liste in DOMAINES.items()}
     choix = {d: liste for d, liste in choix.items() if liste}
-    echecs = []
+    echecs, connus = [], []
     with ThreadPoolExecutor(ENSEMBLE) as ensemble:
-        for lignes, rates in ensemble.map(essayer_domaine, choix, choix.values()):
+        for lignes, rates, limites in ensemble.map(essayer_domaine, choix, choix.values()):
             print("\n".join(lignes), flush=True)
             echecs += rates
+            connus += limites
     total = sum(map(len, choix.values()))
-    print(f"\n{total - len(echecs)} bibliothèques réussies sur {total}")
+    print(f"\n{total - len(echecs) - len(connus)} bibliothèques réussies sur {total}")
+    if connus:
+        print("Limites connues : " + ", ".join(connus))
     if echecs:
         print("Échecs : " + ", ".join(echecs))
     return 1 if echecs else 0
