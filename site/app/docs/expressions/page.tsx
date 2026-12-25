@@ -48,7 +48,7 @@ export default function Expressions() {
       <h2>Calculer</h2>
       <p>
         La division <code>/</code> donne toujours un décimal. La division entière <code>//</code> arrondit vers le bas,
-        et le reste <code>%</code> prend le signe du diviseur, comme en Python.
+        et le reste <code>%</code> prend le signe du diviseur.
       </p>
       <Essai>{"afficher(6 / 2, 7 // 2, -7 // 2)\nafficher(7 % 3, -7 % 3)\n2 ** 10"}</Essai>
       <p>Un entier et un décimal se mélangent librement ; le résultat est un décimal.</p>
@@ -60,8 +60,13 @@ export default function Expressions() {
       </p>
       <Essai>{"total = 0.1 + 0.2\nafficher(total, arrondir(total, 2))\nafficher(total == 0.3, absolu(total - 0.3) < 0.000001)"}</Essai>
       <p>
-        Pour de l'argent, comptez en unités entières, par exemple en centimes. Avec Python, le module{" "}
-        <code>decimal</code> calcule sans cet écart.
+        Pour de l'argent, employez un nombre exact : il garde chaque centime, et refuse de se mélanger à un décimal
+        ordinaire.
+      </p>
+
+      <Essai>{'prix = exact("0.10") + exact("0.20")\nafficher(prix, prix == exact("0.30"))\nafficher(diviser(10, 3, 2))\nprix + 0.1'}</Essai>
+      <p>
+        Les arrondis et les factures sont dans <Link href="/docs/metier">Feron Métier</Link>.
       </p>
 
       <h3>Les très grands nombres</h3>
@@ -94,7 +99,7 @@ export default function Expressions() {
       </p>
       <Essai>{'afficher(faux et 1 / 0)\nafficher(rien ou "valeur par défaut")\nnon (3 > 2)'}</Essai>
       <p>
-        Un booléen n'est pas un nombre : <code>vrai + 1</code> est une erreur, alors que Python l'accepte.
+        Un booléen n'est pas un nombre : <code>vrai + 1</code> est une erreur.
       </p>
 
       <h2>Choisir une valeur</h2>

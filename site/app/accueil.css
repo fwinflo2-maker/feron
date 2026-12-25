@@ -308,3 +308,7 @@
   .etabli-programme pre { font-size: 12.5px; }
   .rejoindre .bouton { width: 100%; }
 }
+
+.philo-programme { display: grid; gap: 12px; min-width: 0; }
+.philo-lecture + .suite-liens { margin-top: 32px; }
+.raisons code { font-size: .92em; color: var(--bleu); }

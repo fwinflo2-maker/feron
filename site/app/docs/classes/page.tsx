@@ -2,35 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Essai } from "@/components/Console";
 import { Fautes } from "../_fautes";
+import { SPECIALES } from "../_equivalents";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Classes et objets",
   description: "Créer ses propres types en Feron : attributs, méthodes, héritage, propriétés et méthodes spéciales.",
 };
-
-const SPECIALES = [
-  ["`__créer__`", "`__init__`", "`Classe(...)` : prépare le nouvel objet"],
-  ["`__texte__`", "`__str__`", "`afficher(o)`, `texte(o)`, `f\"{o}\"`"],
-  ["`__représentation__`", "`__repr__`", "L'objet dans une liste ou dans la console"],
-  ["`__longueur__`", "`__len__`", "`longueur(o)`"],
-  ["`__booléen__`", "`__bool__`", "`si o:`"],
-  ["`__appeler__`", "`__call__`", "`o(...)`"],
-  ["`__parcourir__`", "`__iter__`", "`pour x dans o:` ; donne une collection à parcourir"],
-  ["`__contient__`", "`__contains__`", "`x dans o`"],
-  ["`__élément__`", "`__getitem__`", "`o[clé]`"],
-  ["`__changer_élément__`", "`__setitem__`", "`o[clé] = valeur`"],
-  ["`__retirer_élément__`", "`__delitem__`", "`supprimer o[clé]`"],
-  ["`__entrer__`", "`__enter__`", "Le début d'un bloc `avec`"],
-  ["`__sortir__`", "`__exit__`", "La fin d'un bloc `avec`"],
-  ["`__égal__`", "`__eq__`", "`a == b`"],
-  ["`__inférieur__`", "`__lt__`", "`a < b`, `trier`, `minimum`, `maximum`"],
-  ["`__plus__`", "`__add__`", "`a + b`"],
-  ["`__moins__`", "`__sub__`", "`a - b`"],
-  ["`__fois__`", "`__mul__`", "`a * b`"],
-  ["`__divisé__`", "`__truediv__`", "`a / b`"],
-  ["`__opposé__`", "`__neg__`", "`-a`"],
-];
 
 export default function Classes() {
   return (
@@ -125,7 +103,7 @@ pour animal dans [Animal("Ombre"), Chien("Rex"), Chiot("Kiki", 4)]:
 est_un(Chiot("Kiki", 4), Animal)`}</Essai>
       <p>
         Une classe peut hériter de plusieurs classes, séparées par des virgules. Une méthode est cherchée dans la classe,
-        puis dans ses parents, de gauche à droite, dans le même ordre qu'en Python.
+        puis dans ses parents, de gauche à droite. Un parent commun à plusieurs est cherché après eux.
       </p>
 
       <h2>Les propriétés</h2>
@@ -219,11 +197,12 @@ b["Balafon"] = "Engelbert Mveng"
 afficher(longueur(b), "Balafon" dans b, b["Balafon"])
 pour titre dans b:
     afficher(titre)`}</Essai>
-      <h3>La liste, en Feron et en Python</h3>
-      <Tableau titres={["Feron", "Python", "Appelée par"]} lignes={SPECIALES} />
+      <h3>La liste</h3>
+      <Tableau titres={["Méthode", "Appelée par"]} lignes={SPECIALES.map(([feron, , role]) => [feron, role])} />
       <p>
-        Le nom Python fonctionne aussi. Il est nécessaire pour les méthodes qui n'ont pas de nom français, comme{" "}
-        <code>__le__</code> pour <code>{"<="}</code> ou <code>__pow__</code> pour <code>**</code>.{" "}
+        Quelques opérations n'ont pas encore de nom français : <code>__le__</code> pour <code>{"<="}</code>,{" "}
+        <code>__pow__</code> pour <code>**</code>. Les équivalents anglais sont dans{" "}
+        <Link href="/docs/depuis-python">Venir de Python</Link>.{" "}
         <code>__inférieur__</code> suffit pour <code>{"<"}</code>, <code>{">"}</code> et les tris, mais pas pour{" "}
         <code>{"<="}</code>.
       </p>

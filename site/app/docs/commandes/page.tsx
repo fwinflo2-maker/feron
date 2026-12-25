@@ -128,10 +128,15 @@ export default function Commandes() {
 
       <h2>Donner des arguments au programme</h2>
       <p>
-        Ce qui suit le nom du fichier est pour votre programme. Il le lit avec le module Python <code>sys</code> :{" "}
-        <code>sys.argv[1]</code> est le premier argument.
+        Ce qui suit le nom du fichier est pour votre programme. Le module <code>programme</code> donne la liste, en textes.
       </p>
-      <Code langue="texte">{`feron rapport.feron janvier`}</Code>
+      <Code titre="rapport.fe">{`importer programme
+
+arguments = programme.arguments()
+si non arguments:
+    quitter("Précisez un mois : feron rapport.fe janvier")
+afficher("Rapport de", arguments[0])`}</Code>
+      <Code langue="texte" titre="feron rapport.fe janvier">{`Rapport de janvier`}</Code>
 
       <h2>Les codes de sortie</h2>
       <p>Un script ou un service de tests lit ce nombre pour savoir si le programme a réussi.</p>

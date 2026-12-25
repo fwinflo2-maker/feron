@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
+import { Traduction } from "@/components/Traduction";
+import { MOTS_CLES } from "@/lib/site";
+import { AFFICHER, CONVERTIR, COLLECTIONS, NOMBRES, TYPES, LISTES, DICTIONNAIRES, TEXTES, SPECIALES } from "../_equivalents";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -59,13 +62,20 @@ const ABSENTS = [
   ["`f\"{x!r}\"` et `f\"{x=}\"`", "Écrivez le nom et la valeur vous-même"],
 ];
 
+const FONCTIONS = [...AFFICHER, ...CONVERTIR, ...COLLECTIONS, ...NOMBRES, ...TYPES];
+const METHODES = [...TEXTES, ...LISTES, ...DICTIONNAIRES];
+/** Python d'abord, sans les noms qui n'ont pas d'équivalent. */
+const inverser = (lignes: string[][]) => lignes.filter((l) => l[2]).map(([feron, , python]) => [python, feron]);
+
 export default function DepuisPython() {
   return (
     <>
       <h1>Venir de Python</h1>
       <p className="chapo">
-        Si vous lisez Python, vous lisez déjà Feron. Cette page résume ce qui change, puis ce qui n'existe pas.
+        La table de traduction, dans les deux sens : ce qui reste pareil, ce qui change et ce qui n'existe pas.
       </p>
+
+      <Traduction />
 
       <h2>Les mêmes idées, d'autres mots</h2>
       <p>
@@ -73,11 +83,7 @@ export default function DepuisPython() {
         défaut calculées une seule fois : tout cela fonctionne comme en Python.
       </p>
       <Tableau titres={["Python", "Feron"]} lignes={ECRITURES} />
-      <p>
-        La liste complète est dans <Link href="/docs/mots-cles">Mots-clés</Link>,{" "}
-        <Link href="/docs/fonctions-fournies">Fonctions fournies</Link> et, pour les méthodes spéciales, dans{" "}
-        <Link href="/docs/classes">Classes et objets</Link>.
-      </p>
+      <p>Les listes complètes sont à la fin de cette page.</p>
 
       <h3>rien : une valeur, et un bloc vide</h3>
       <p>
@@ -140,6 +146,20 @@ pour nom, note dans trier(notes.éléments()):
         filtrez.
       </p>
       <Essai>{"notes = [12, 9, 17]\nafficher(longueur([n pour n dans notes si n >= 10]))\nsomme([n >= 10 pour n dans notes])"}</Essai>
+
+      <h2>Toutes les correspondances</h2>
+      <h3>Les mots-clés</h3>
+      <Tableau
+        titres={["Python", "Feron"]}
+        lignes={MOTS_CLES.map(([feron, python]) => [python ? "`" + python + "`" : "Aucun", "`" + feron + "`"])}
+      />
+      <h3>Les fonctions</h3>
+      <Tableau titres={["Python", "Feron"]} lignes={inverser(FONCTIONS)} />
+      <h3>Les méthodes des textes, des listes et des dictionnaires</h3>
+      <Tableau titres={["Python", "Feron"]} lignes={inverser(METHODES)} />
+      <h3>Les méthodes spéciales d'une classe</h3>
+      <p>Le nom Python fonctionne aussi dans une classe Feron.</p>
+      <Tableau titres={["Python", "Feron"]} lignes={SPECIALES.map(([feron, python]) => [python, feron])} />
 
       <h2>Passer de Feron à Python</h2>
       <p>

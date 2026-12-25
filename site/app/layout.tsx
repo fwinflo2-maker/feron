@@ -10,11 +10,11 @@ import { Plume } from "@/components/Plume";
 import { ADRESSE } from "@/lib/site";
 
 const DESCRIPTION =
-  "Feron associe une syntaxe française à son propre interpréteur, écrit en Rust. Un langage de programmation à essayer dans le navigateur, sans installation.";
+  "Un langage de programmation en français, écrit en Rust. Il explique ses résultats, tient ses règles et annule ce qui échoue. À essayer dans le navigateur.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(ADRESSE),
-  title: { default: "Feron, le français devient un langage de programmation", template: "%s | Feron" },
+  title: { default: "Feron, le langage en français qui justifie ses résultats", template: "%s | Feron" },
   description: DESCRIPTION,
   // « ./ » : chaque page se déclare à sa propre adresse.
   alternates: { canonical: "./" },

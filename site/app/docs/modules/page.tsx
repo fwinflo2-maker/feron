@@ -104,7 +104,7 @@ lait           600`}</Code>
           Parmi les <Link href="/docs/bibliotheque">modules fournis avec Feron</Link>, sauf si un
           fichier Python du même nom accompagne le programme.
         </li>
-        <li>Parmi les modules de Python : bibliothèque standard et bibliothèques installées.</li>
+        <li>Parmi les bibliothèques externes installées, et les modules livrés avec Python.</li>
       </ol>
       <p>
         Votre fichier passe en premier. Un fichier nommé <code>json.feron</code> cache donc le module <code>json</code>{" "}
@@ -144,7 +144,7 @@ afficher(stock.reste(10, 0))`}</Code>
       </ul>
       <p>
         Le tutoriel <Link href="/docs/premier-projet">Un premier vrai projet</Link> met tout cela en pratique. Pour les
-        modules Python, voir <Link href="/docs/python">Utiliser une bibliothèque</Link>.
+        bibliothèques externes, voir <Link href="/docs/python">Utiliser une bibliothèque</Link>.
       </p>
     </>
   );

@@ -8,17 +8,17 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Mots-clés",
-  description: "Tous les mots-clés français de Feron, leur équivalent Python et leur rôle.",
+  description: "Tous les mots-clés de Feron et leur rôle.",
 };
 
 export default function MotsCles() {
   return (
     <>
       <h1>Mots-clés</h1>
-      <p className="chapo">Les mots qui structurent un programme, avec leur équivalent Python.</p>
+      <p className="chapo">Les mots qui structurent un programme, et ce qu'ils font.</p>
       <Tableau
-        titres={["Feron", "Python", "Rôle"]}
-        lignes={MOTS_CLES.map(([feron, python, role]) => ["`" + feron + "`", python ? "`" + python + "`" : "Aucun", role])}
+        titres={["Mot", "Rôle"]}
+        lignes={MOTS_CLES.map(([feron, , role]) => ["`" + feron + "`", role])}
       />
       <p>
         <code>sinon si</code> et <code>tant que</code> s'écrivent en deux mots mais forment un seul mot-clé. Tous
@@ -61,7 +61,7 @@ sauf      vrai       faux       rien       et         ou         non`}</Code>
       <Fautes
         liste={[
           {
-            titre: "Écrire un mot Python",
+            titre: "Écrire un mot d'un autre langage",
             code: `while vrai:
     afficher(1)`,
             message: `Erreur de syntaxe : « while » n'existe pas en Feron
@@ -70,7 +70,7 @@ sauf      vrai       faux       rien       et         ou         non`}</Code>
 1 | while vrai:
   | ^^^^^
   = aide : écrivez tant que condition:`,
-            texte: "Feron reconnaît les mots de Python et donne leur équivalent.",
+            texte: "Feron reconnaît plusieurs mots anglais et donne leur équivalent.",
           },
           {
             titre: "Prendre un mot réservé comme nom",

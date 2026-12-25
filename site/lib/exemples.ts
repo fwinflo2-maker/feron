@@ -601,7 +601,7 @@ export const PUBLICS: { id: string; qui: string; cas: string; texte: string; exe
     id: "developpeur",
     qui: "Développeur",
     cas: "Compter les pannes d'un site",
-    texte: "Un dictionnaire, un tri par clé, une fonction anonyme : vos habitudes de Python fonctionnent, et la traduction des mots-clés tient sur une page.",
+    texte: "Un dictionnaire, un tri par clé, une fonction anonyme : les outils habituels d'un langage sont là, avec des mots français.",
     exemple: "pannes"
   },
   {

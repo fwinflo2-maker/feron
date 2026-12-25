@@ -12,8 +12,8 @@
     "sortie": "total vaut 5500, ligne 5 : total = total - 500\n├─ car « si quantité > 3 » est vrai, ligne 4\n│  └─ quantité valait 4, ligne 2\n└─ total valait 6000, ligne 3 : total = prix * quantité\n   ├─ prix valait 1500, ligne 1\n   └─ quantité valait 4, ligne 2\n"
   },
   "docs/page.tsx n° 1": {
-    "code": "classe Élève:\n    fonction __créer__(soi, nom, notes):\n        soi.nom = nom\n        soi.notes = notes\n\n    fonction moyenne(soi):\n        retourner somme(soi.notes) / longueur(soi.notes)\n\nclasse_de_sixième = [Élève(\"Awa\", [16, 14]), Élève(\"Boris\", [9, 12])]\npour élève dans classe_de_sixième:\n    afficher(f\"{élève.nom} : {élève.moyenne():.1f}\")",
-    "sortie": "Awa : 15.0\nBoris : 10.5\n"
+    "code": "stock = {\"cahier\": 40, \"règle\": 3}\nprix = {\"cahier\": exact(\"1.99\"), \"règle\": exact(\"0.85\")}\ntoujours valeur = somme([q * prix[a] pour a, q dans stock.éléments()])\n\nfonction livrer(commande):\n    tout ou rien:\n        pour article, quantité dans commande.éléments():\n            stock[article] -= quantité\n            exige stock[article] >= 0, f\"il manque : {article}\"\n\nlivrer({\"cahier\": 10})\nessayer:\n    livrer({\"cahier\": 5, \"règle\": 4})\nsauf comme erreur:\n    afficher(\"Refusé,\", erreur)\n\nafficher(stock)\npourquoi valeur",
+    "sortie": "Refusé, il manque : règle\n{\"cahier\": 30, \"règle\": 3}\nvaleur vaut 62.25, ligne 3 : toujours valeur = somme([q * prix[a] pour a, q dans stock.éléments()])\n├─ stock valait {\"cahier\": 30, \"règle\": 3}, ligne 8 : stock[article] -= quantité\n│  ├─ article valait \"cahier\", 1er tour, ligne 7 : pour article, quantité dans commande.éléments():\n│  │  └─ commande valait {\"cahier\": 10}, valeur donnée, ligne 11 : livrer({\"cahier\": 10})\n│  ├─ stock[\"cahier\"] valait 40, ligne 1\n│  └─ quantité valait 10, 1er tour, ligne 7 : pour article, quantité dans commande.éléments():\n├─ prix[\"cahier\"] valait 1.99, ligne 2\n└─ prix[\"règle\"] valait 0.85, ligne 2\n"
   },
   "docs/avec/page.tsx n° 1": {
     "code": "classe Porte:\n    fonction __créer__(soi, nom):\n        soi.nom = nom\n\n    fonction __entrer__(soi):\n        afficher(\"ouvre\", soi.nom)\n        retourner soi\n\n    fonction __sortir__(soi, genre, erreur, trace):\n        afficher(\"ferme\", soi.nom)\n\navec Porte(\"le garage\") comme p:\n    afficher(\"dans\", p.nom)\nafficher(\"dehors\")",
@@ -138,6 +138,10 @@
   "docs/collections/page.tsx n° 11": {
     "code": "ventes = [\n    (\"Douala\", \"pain\", 18000),\n    (\"Yaoundé\", \"lait\", 30000),\n    (\"Douala\", \"lait\", 21000),\n    (\"Garoua\", \"pain\", 9000),\n]\n\npar_ville = {}\npour ville, produit, montant dans ventes:\n    si non ville dans par_ville:\n        par_ville[ville] = []\n    par_ville[ville].ajouter(montant)\n\nclassement = trier(par_ville.éléments(), clé=fonction(p): somme(p[1]), inverse=vrai)\npour rang, (ville, montants) dans énumérer(classement, 1):\n    afficher(f\"{rang}. {ville:<8} {somme(montants):>6} F en {longueur(montants)} vente(s)\")",
     "sortie": "1. Douala    39000 F en 2 vente(s)\n2. Yaoundé   30000 F en 1 vente(s)\n3. Garoua     9000 F en 1 vente(s)\n"
+  },
+  "docs/comparaison/page.tsx n° 1": {
+    "code": "stock = {\"cahier\": 40, \"règle\": 3}\nprix = {\"cahier\": exact(\"1.99\"), \"règle\": exact(\"0.85\")}\nlignes = []\ntoujours total = somme([q * prix[a] pour a, q dans lignes])\n\nfonction vendre(commande):\n    tout ou rien:\n        pour article, quantité dans commande.éléments():\n            lignes.ajouter((article, quantité))\n            stock[article] -= quantité\n            exige stock[article] >= 0, f\"stock insuffisant : {article}\"\n\nvendre({\"cahier\": 10})\nessayer:\n    vendre({\"cahier\": 5, \"règle\": 4})\nsauf comme erreur:\n    afficher(\"Refusé :\", erreur)\n\nafficher(stock, total)\npourquoi total",
+    "sortie": "Refusé : stock insuffisant : règle\n{\"cahier\": 30, \"règle\": 3} 19.90\ntotal vaut 19.90, ligne 4 : toujours total = somme([q * prix[a] pour a, q dans lignes])\n├─ lignes valait [un tuple de 2 éléments], ligne 9 : lignes.ajouter((article, quantité))\n│  ├─ lignes valait [], ligne 3\n│  ├─ article valait \"cahier\", 1er tour, ligne 8 : pour article, quantité dans commande.éléments():\n│  │  └─ commande valait {\"cahier\": 10}, valeur donnée, ligne 13 : vendre({\"cahier\": 10})\n│  └─ quantité valait 10, 1er tour, ligne 8 : pour article, quantité dans commande.éléments():\n└─ prix[\"cahier\"] valait 1.99, ligne 2\n"
   },
   "docs/comprehensions/page.tsx n° 1": {
     "code": "l = [10, 20, 30, 40, 50]\nafficher(l[1:3], l[-2:], l[::-1])\nafficher(\"2026-12-22\"[:4])\nl[3:100]",
@@ -351,34 +355,39 @@
     "sortie": "0.30000000000000004 0.3\nfaux vrai\n"
   },
   "docs/expressions/page.tsx n° 4": {
+    "code": "prix = exact(\"0.10\") + exact(\"0.20\")\nafficher(prix, prix == exact(\"0.30\"))\nafficher(diviser(10, 3, 2))\nprix + 0.1",
+    "sortie": "0.30 vrai\n3.33\n",
+    "erreur": "Erreur de type : « + » ne mélange pas un exact et un décimal\n  --> essai.fe, ligne 4, colonne 6\n  |\n4 | prix + 0.1\n  |      ^\n  = aide : un décimal est approché ; écrivez l'autre nombre entre guillemets : exact(\"0.1\")"
+  },
+  "docs/expressions/page.tsx n° 5": {
     "code": "9223372036854775807 + 1",
     "sortie": "",
     "valeur": "9223372036854775808"
   },
-  "docs/expressions/page.tsx n° 5": {
+  "docs/expressions/page.tsx n° 6": {
     "code": "afficher(entier(\"42\") + 1, décimal(\"2.5\"), texte(3) + \"e\")\nafficher(entier(2.9), arrondir(2.9))\nafficher(booléen(\"\"), booléen(\"non\"))",
     "sortie": "43 2.5 3e\n2 3\nfaux vrai\n"
   },
-  "docs/expressions/page.tsx n° 6": {
+  "docs/expressions/page.tsx n° 7": {
     "code": "afficher(0 <= 5 < 10)\nafficher(1 == 1.0, 1 == \"1\")\nafficher((2026, 1) < (2026, 3))\n\"abc\" < \"abd\"",
     "sortie": "vrai\nvrai faux\nvrai\n",
     "valeur": "vrai"
   },
-  "docs/expressions/page.tsx n° 7": {
+  "docs/expressions/page.tsx n° 8": {
     "code": "afficher(faux et 1 / 0)\nafficher(rien ou \"valeur par défaut\")\nnon (3 > 2)",
     "sortie": "faux\nvaleur par défaut\n",
     "valeur": "faux"
   },
-  "docs/expressions/page.tsx n° 8": {
+  "docs/expressions/page.tsx n° 9": {
     "code": "pour n dans [0, 1, 7]:\n    afficher(n, \"article\" si n < 2 sinon \"articles\")",
     "sortie": "0 article\n1 article\n7 articles\n"
   },
-  "docs/expressions/page.tsx n° 9": {
+  "docs/expressions/page.tsx n° 10": {
     "code": "(\n    1_000\n    + 200\n    + 30\n)",
     "sortie": "",
     "valeur": "1230"
   },
-  "docs/expressions/page.tsx n° 10": {
+  "docs/expressions/page.tsx n° 11": {
     "code": "à_rendre = 1870\npour pièce dans [500, 100, 50, 10]:\n    nombre = à_rendre // pièce\n    à_rendre = à_rendre % pièce\n    si nombre > 0:\n        afficher(nombre, \"x\", pièce)\nafficher(\"Reste :\", à_rendre)",
     "sortie": "3 x 500\n3 x 100\n1 x 50\n2 x 10\nReste : 0\n"
   },
