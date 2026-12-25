@@ -70,7 +70,7 @@ function preparer(...points) {
 
 const essais = {
   async "le paquet installé s'active sur un fichier .fe"() {
-    const e = vscode.extensions.getExtension("nexus-technologies.feron");
+    const e = vscode.extensions.getExtension("nexus-technologiescorp.feron");
     assert.ok(e, "extension absente");
     const d = await ouvrir("faute.fe");
     assert.equal(d.languageId, "feron");
@@ -230,7 +230,7 @@ const essais = {
 /** Un programme arrêté par le débogueur, pour l'image de la fiche. */
 async function scene(dossier) {
   await ouvrir("boutique.fe");
-  await attendre("activation", () => vscode.extensions.getExtension("nexus-technologies.feron")?.isActive, 30_000);
+  await attendre("activation", () => vscode.extensions.getExtension("nexus-technologiescorp.feron")?.isActive, 30_000);
   preparer(["boutique.fe", 6]);
   await commands.executeCommand("feron.deboguer");
   await arret(0);
@@ -257,7 +257,7 @@ exports.run = async () => {
   noter(`VS Code ${vscode.version}`);
   // Ouvrir un programme réveille l'extension ; les essais commencent après.
   await ouvrir("simple.fe");
-  await attendre("activation", () => vscode.extensions.getExtension("nexus-technologies.feron")?.isActive, 30_000);
+  await attendre("activation", () => vscode.extensions.getExtension("nexus-technologiescorp.feron")?.isActive, 30_000);
   const choisis = Object.entries(essais).filter(([nom]) => new RegExp(process.env.ESSAIS ?? "").test(nom));
   for (const [nom, essai] of choisis) {
     try {
