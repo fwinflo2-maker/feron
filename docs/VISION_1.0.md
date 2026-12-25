@@ -494,3 +494,9 @@ Python le résultat fixé avant le code.
 
 **Non essayé** : les programmes qui demandent numpy, pandas, matplotlib, scikit-learn, TensorFlow, flask ou
 requests, absents de l'ordinateur ; Linux et macOS ; HTTPS, car MinGW manque.
+
+**Étape 10, performance** **[exécuté]** : temps par rapport à la 0.6.0 installée, meilleur de cinq essais,
+sur un seul ordinateur : boucle 0,92 ; appels 0,85 ; objets 0,94 ; exacts 1,10 ; `toujours` enchaînés
+0,98 ; `tout ou rien` sur une liste de 2 000 éléments 0,81 ; boucle suivie par `pourquoi` 1,27. Les deux
+commandes ne viennent pas de la même fabrication : un écart de 10 % ne prouve rien. Le surcoût de
+`pourquoi` vient sans doute des dix parts gardées **[lu]**. Rien ne justifie d'optimiser pour l'instant.
