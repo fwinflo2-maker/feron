@@ -5,7 +5,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Créer un projet",
-  description: "Créer un projet Feron, installer des bibliothèques Python et le partager.",
+  description: "Créer un projet Feron, installer des bibliothèques externes et le partager.",
 };
 
 export default function Projets() {
@@ -18,18 +18,18 @@ export default function Projets() {
       <p>
         Deux projets peuvent demander des versions différentes d'une même bibliothèque. Feron installe donc les
         bibliothèques dans le dossier du projet, sans toucher au reste de l'ordinateur. Pour essayer une idée, un simple
-        fichier <code>.feron</code> suffit.
+        fichier <code>.fe</code> suffit.
       </p>
 
       <h2>Commencer</h2>
       <Code langue="texte">{`feron nouveau mon-projet
 cd mon-projet
-feron principal.feron`}</Code>
+feron principal.fe`}</Code>
       <Tableau
         titres={["Fichier", "Contenu"]}
         lignes={[
-          ["`principal.feron`", "Le programme de départ"],
-          ["`dependances.txt`", "Les bibliothèques Python du projet, vide au départ"],
+          ["`principal.fe`", "Le programme de départ"],
+          ["`dependances.txt`", "Les bibliothèques externes du projet, vide au départ"],
           ["`LISEZMOI.md`", "La présentation du projet"],
           ["`.gitignore`", "Ce que Git doit ignorer, dont le dossier `.venv`"],
         ]}
@@ -63,7 +63,7 @@ feron principal.feron`}</Code>
 
       <h2>Partager le projet</h2>
       <p>
-        Partagez les fichiers <code>.feron</code> et <code>dependances.txt</code>, mais pas <code>.venv</code>, qui est
+        Partagez les fichiers <code>.fe</code> et <code>dependances.txt</code>, mais pas <code>.venv</code>, qui est
         lourd et propre à votre ordinateur. La personne qui reçoit le projet installe tout avec :
       </p>
       <Code langue="texte">{`feron installer`}</Code>
@@ -88,7 +88,7 @@ feron principal.feron`}</Code>
       <h2>Organiser les fichiers</h2>
       <ul>
         <li>
-          Gardez dans <code>principal.feron</code> ce qui démarre le programme, et rangez le reste dans des{" "}
+          Gardez dans <code>principal.fe</code> ce qui démarre le programme, et rangez le reste dans des{" "}
           <Link href="/docs/modules">modules</Link>.
         </li>
         <li>Un module par sujet : les produits, le panier, les rapports.</li>

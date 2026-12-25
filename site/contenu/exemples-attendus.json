@@ -179,6 +179,19 @@
     "code": "saisie = \"\"\"\npain ; 150\n# prix à vérifier\nlait ; 600\n\nhuile;1450\n\"\"\"\n\nlignes = [l.nettoyer() pour l dans saisie.séparer(\"\\n\")]\nutiles = [l.séparer(\";\") pour l dans lignes si l et non l.commence_par(\"#\")]\nprix = {nom.nettoyer(): entier(valeur) pour nom, valeur dans utiles}\n\nafficher(prix)\nafficher(\"Les plus chers :\", trier(prix, clé=fonction(nom): prix[nom])[-2:])",
     "sortie": "{\"pain\": 150, \"lait\": 600, \"huile\": 1450}\nLes plus chers : [\"lait\", \"huile\"]\n"
   },
+  "docs/dates/page.tsx n° 1": {
+    "code": "importer dates\n\nfacture = dates.Date(2026, 1, 31)\néchéance = facture.plus_mois(1)\npaiement = dates.lire(\"15/03/2026\")\n\nafficher(\"Échéance :\", échéance.en_lettres())\nretard = paiement - échéance\nsi retard > 0:\n    afficher(\"Retard :\", retard, \"jours\")",
+    "sortie": "Échéance : samedi 28 février 2026\nRetard : 15 jours\n"
+  },
+  "docs/dates/page.tsx n° 2": {
+    "code": "importer dates\n\ndépart = dates.Date(2026, 11, 30)\npour n dans intervalle(4):\n    échéance = départ.plus_mois(n)\n    afficher(échéance.en_chiffres(), échéance.jour_semaine)",
+    "sortie": "30/11/2026 lundi\n30/12/2026 mercredi\n30/01/2027 samedi\n28/02/2027 dimanche\n"
+  },
+  "docs/dates/page.tsx n° 3": {
+    "code": "importer dates\n\ndates.Date(2026, 2, 30)",
+    "sortie": "",
+    "erreur": "Erreur de valeur : février 2026 n'a pas de jour 30\n   --> dates.fe (fourni avec Feron), ligne 53, colonne 13\n   |\n53 |             échouer(ErreurValeur(f\"{MOIS[mois - 1]} {année} n'a pas de jour {jour}\"))\n   |             ^^^^^^^\n   = dans Date(), appelée à la ligne 3"
+  },
   "docs/decorateurs/page.tsx n° 1": {
     "code": "fonction crier(f):\n    fonction enveloppe(*args, **options):\n        retourner f(*args, **options).majuscules() + \" !\"\n    retourner enveloppe\n\n@crier\nfonction saluer(nom):\n    retourner \"bonjour \" + nom\n\nsaluer(\"Awa\")",
     "sortie": "",
@@ -621,12 +634,33 @@
     "sortie": "total vaut 130, ligne 4 : total = prix * quantité - remise\n├─ prix valait 35, ligne 1\n├─ quantité valait 4, ligne 2\n└─ remise valait 10, ligne 3\n"
   },
   "docs/pourquoi/page.tsx n° 2": {
+    "code": "retenues = {\"santé\": exact(\"12.00\"), \"retraite\": exact(\"165.60\")}\nbrut = exact(\"2400.00\")\ntoujours net = brut - somme(retenues.valeurs())\n\npourquoi net comme raison\nafficher(\"Net à payer :\", net)\nafficher(\"Détail pour le salarié\")\nafficher(raison)",
+    "sortie": "Net à payer : 2222.40\nDétail pour le salarié\nnet vaut 2222.40, ligne 3 : toujours net = brut - somme(retenues.valeurs())\n├─ brut valait 2400.00, ligne 2\n└─ retenues valait {\"santé\": 12.00, \"retraite\": 165.60}, ligne 1\n"
+  },
+  "docs/pourquoi/page.tsx n° 3": {
     "code": "prix = 35\nquantité = 4\ntoujours total = prix * quantité\n\nafficher(total)\nquantité = 10\nafficher(total)",
     "sortie": "140\n350\n"
   },
-  "docs/pourquoi/page.tsx n° 3": {
+  "docs/pourquoi/page.tsx n° 4": {
+    "code": "classe Facture:\n    fonction __créer__(soi):\n        soi.lignes = []\n\n    toujours total = somme([q * prix pour q, prix dans soi.lignes])\n\nf = Facture()\nf.lignes.ajouter((3, exact(\"2.50\")))\nafficher(f.total)\nf.lignes.ajouter((1, exact(\"10.00\")))\nafficher(f.total)",
+    "sortie": "7.50\n17.50\n"
+  },
+  "docs/pourquoi/page.tsx n° 5": {
     "code": "soldes = {\"Awa\": 100, \"Koffi\": 50}\n\ntout ou rien:\n    soldes[\"Koffi\"] += 500\n    échouer(\"solde insuffisant\")\nsauf comme erreur:\n    afficher(\"Annulé :\", erreur)\n\nafficher(soldes)",
     "sortie": "Annulé : solde insuffisant\n{\"Awa\": 100, \"Koffi\": 50}\n"
+  },
+  "docs/pourquoi/page.tsx n° 6": {
+    "code": "comptes = {\"caisse\": exact(\"100.00\"), \"banque\": exact(\"50.00\")}\n\nfonction virer(source, cible, montant):\n    tout ou rien:\n        comptes[source] -= montant\n        comptes[cible] += montant\n        exige comptes[source] >= 0, f\"solde insuffisant : {source}\"\n\npour montant dans [exact(\"30.00\"), exact(\"500.00\")]:\n    essayer:\n        virer(\"caisse\", \"banque\", montant)\n        afficher(\"Viré :\", montant)\n    sauf comme erreur:\n        afficher(\"Refusé :\", erreur)\n\nafficher(comptes)",
+    "sortie": "Viré : 30.00\nRefusé : solde insuffisant : caisse\n{\"caisse\": 70.00, \"banque\": 80.00}\n"
+  },
+  "docs/pourquoi/page.tsx n° 7": {
+    "code": "stock = {\"riz\": 5}\n\ntout ou rien:\n    essayer:\n        stock[\"riz\"] -= 8\n        exige stock[\"riz\"] >= 0, \"stock insuffisant\"\n    sauf comme erreur:\n        afficher(\"Erreur :\", erreur)\n\nafficher(stock)",
+    "sortie": "Erreur : stock insuffisant\n{\"riz\": -3}\n"
+  },
+  "docs/pourquoi/page.tsx n° 8": {
+    "code": "toujours total = 2 + 3\ntotal = 10",
+    "sortie": "",
+    "erreur": "Erreur de type : « total » suit toujours sa formule : il ne reçoit pas d'autre valeur\n  --> essai.fe, ligne 2, colonne 1\n  |\n2 | total = 10\n  | ^^^^^\n  = aide : changez les valeurs dont il dépend, ou redonnez-lui une formule : toujours total = ..."
   },
   "docs/textes/page.tsx n° 1": {
     "code": "afficher(\"L'aile \" + 'du \"F\"')\nafficher(\"-\" * 20)",
