@@ -20,7 +20,11 @@ export default function Pourquoi() {
       <Essai>{apercu.pourquoi.code}</Essai>
       <p>
         L'explication vient de ce qui s'est vraiment passé : chaque affectation, chaque condition, avec sa ligne. Elle
-        s'arrête à 6 niveaux et 25 lignes.
+        s'arrête à 6 niveaux et 40 lignes (25 jusqu'à la 0.6.0).
+      </p>
+      <p className="note">
+        Ces trois instructions sont renforcées dans la <Link href="/docs/version-0-7">0.7.0, en préparation</Link>. Les programmes
+        de cette page s'exécutent déjà avec elle.
       </p>
       <ul>
         <li>
@@ -32,6 +36,10 @@ export default function Pourquoi() {
           réponse trouvée.
         </li>
         <li>Ce qui se passe dans une bibliothèque Python n'est pas suivi.</li>
+        <li>
+          À partir de la 0.7.0, une somme montre ses 10 dernières parts, et <code>pourquoi total comme raison</code> range la
+          réponse dans une variable.
+        </li>
       </ul>
 
       <h2>toujours : une formule à jour</h2>
@@ -47,6 +55,10 @@ export default function Pourquoi() {
       <p>
         Si une erreur sort du bloc, les variables, les listes, les dictionnaires et les objets redeviennent ce qu'ils
         étaient. Sans <code>sauf</code>, l'erreur continue ensuite son chemin.
+      </p>
+      <p>
+        À partir de la 0.7.0, ce qu'une fonction Python a changé dans une valeur de Feron est remis aussi. Un objet propre à
+        Python ne l'est pas.
       </p>
       <p>
         Ce qui a quitté la mémoire ne revient pas : un texte affiché, un fichier écrit, une requête envoyée. Pour rattraper

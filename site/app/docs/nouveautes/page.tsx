@@ -13,11 +13,45 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.7.0, en préparation</h2>
+      <p>
+        Cette version n'est pas encore publiée : les fichiers à télécharger sont ceux de la 0.6.0. Les programmes de ce site
+        s'exécutent déjà avec elle.
+      </p>
+      <ul>
+        <li>
+          <Link href="/docs/pourquoi">pourquoi</Link> montre les 10 dernières parts d'une somme, répond sur l'expression écrite
+          et ne change plus rien en mémoire. <code>pourquoi net comme raison</code> range la réponse.
+        </li>
+        <li>
+          <code>tout ou rien</code> remet aussi ce qu'une fonction Python a changé dans une valeur de Feron.
+        </li>
+        <li>
+          <code>feron verifier</code> donne des avertissements, par exemple pour une formule <code>toujours</code> qui modifie
+          quelque chose.
+        </li>
+        <li>
+          Un entier peut dépasser 64 bits, avec ou sans Python, jusqu'à environ 301 000 chiffres.
+        </li>
+        <li>
+          <code>diviser</code> s'emploie sans import.
+        </li>
+        <li>
+          De nouvelles commandes pour les bibliothèques Python : <code>feron désinstaller</code>, <code>feron lister</code>,{" "}
+          <code>feron actualiser</code> et <code>feron pip</code>. <code>feron aide</code> explique une commande ou un mot.
+        </li>
+        <li>Des corrections, et quelques programmes à modifier.</li>
+      </ul>
+      <p>
+        La page <Link href="/docs/version-0-7">La version 0.7, en préparation</Link> donne les exemples, les limites et les
+        programmes à corriger.
+      </p>
+
       <h2>Feron 0.6.0, décembre 2026</h2>
       <p>Une fenêtre pour écrire et dessiner des programmes, et moins de recours à Python.</p>
       <ul>
         <li>
-          <Link href="/docs/ide">Feron IDE</Link>, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en
+          <Link href="/docs/ide">Feron IDE</Link>, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en
           glissant ses éléments. Un clic sur un bouton du dessin propose ce qu'il peut faire aux autres, et le code s'écrit.
           Des extensions s'y installent, dont une pour parler avec Claude Code à côté du programme.
         </li>
@@ -34,7 +68,7 @@ export default function Nouveautes() {
           Les fuseaux horaires dans <code>dates</code>, et les fichiers en octets dans <code>fichiers</code>.
         </li>
         <li>
-          Un moteur plus rapide : sur l'ordinateur des mesures, 2,7 fois pour les boucles et 1,6 fois pour les appels de
+          Un moteur plus rapide : sur l'ordinateur des mesures, 2,7 fois pour les boucles et 1,6 fois pour les appels de
           fonction.
         </li>
       </ul>
@@ -57,7 +91,7 @@ export default function Nouveautes() {
       <h3>Langage</h3>
       <ul>
         <li>
-          Un vocabulaire revu : <code>renvoyer</code>, <code>rattraper</code>, <code>x est un Livre</code>. Les anciens mots
+          Un vocabulaire revu : <code>renvoyer</code>, <code>rattraper</code>, <code>x est un Livre</code>. Les anciens mots
           marchent toujours.
         </li>
         <li>
@@ -85,7 +119,7 @@ export default function Nouveautes() {
       </ul>
       <h3>À savoir</h3>
       <p>
-        Un programme qui crée énormément d'objets peut demander 20 à 30 % de temps en plus : c'est le prix de la mémoire
+        Un programme qui crée énormément d'objets peut demander 20 à 30 % de temps en plus : c'est le prix de la mémoire
         libérée.
       </p>
 

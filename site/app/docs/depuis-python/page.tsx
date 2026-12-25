@@ -31,7 +31,7 @@ const ECRITURES = [
 ];
 
 const DIFFERENCES = [
-  ["Entiers", "Taille illimitée", "64 bits, avec une erreur au-delà. Dans un programme qui utilise Python, la limite disparaît"],
+  ["Entiers", "Taille illimitée", "Environ 301 000 chiffres à partir de la 0.7.0, en préparation. Jusqu'à la 0.6.0, 64 bits, sauf dans un programme qui utilise Python. Au-delà, une erreur"],
   ["Booléens et nombres", "`True + 1` vaut 2", "Erreur de type, et `vrai == 1` est faux"],
   ["Infini", "`1e308 * 10` vaut `inf`", "Erreur de calcul"],
   ["Arrondi", "`round(2.5)` vaut 2", "`arrondir(2.5)` vaut 3"],
