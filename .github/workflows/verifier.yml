@@ -80,6 +80,73 @@ jobs:
           feron="$PWD/target/feron/feron"
           for projet in gestion galerie; do (cd ../applications/$projet && "$feron" tester); done
 
+  versions:
+    name: Un seul Feron, Python 3.9 à 3.15 (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        id: v39
+        with:
+          python-version: "3.9"
+      - uses: actions/setup-python@v7
+        id: v310
+        with:
+          python-version: "3.10"
+      - uses: actions/setup-python@v7
+        id: v311
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-python@v7
+        id: v312
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-python@v7
+        id: v314
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-python@v7
+        id: v315
+        with:
+          python-version: "3.15"
+      - uses: actions/setup-python@v7
+        id: v313
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # Compilé une fois : le pont emploie l'interface stable de Python, le même
+      # fichier doit donc se charger partout.
+      - run: python outils/assembler.py
+      - name: Chaque version de Python
+        env:
+          PYTHONS: |
+            ${{ steps.v39.outputs.python-path }}
+            ${{ steps.v310.outputs.python-path }}
+            ${{ steps.v311.outputs.python-path }}
+            ${{ steps.v312.outputs.python-path }}
+            ${{ steps.v313.outputs.python-path }}
+            ${{ steps.v314.outputs.python-path }}
+            ${{ steps.v315.outputs.python-path }}
+        run: |
+          echecs=""
+          while IFS= read -r python; do
+            [ -n "$python" ] || continue
+            version=$("$python" -c 'import platform; print(platform.python_version())')
+            echo "::group::Python $version"
+            "$python" -m pip install --quiet --only-binary :all: numpy requests < /dev/null || echo "bibliothèques absentes pour $version"
+            "$python" -X utf8 outils/essayer.py && "$python" -X utf8 outils/essayer_debogueur.py || echecs="$echecs $version"
+            echo "::endgroup::"
+          done <<< "$PYTHONS"
+          [ -z "$echecs" ] || { echo "Échec avec Python$echecs"; exit 1; }
+
   editeur:
     name: Extension VS Code
     runs-on: ubuntu-latest
