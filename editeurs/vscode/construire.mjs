@@ -9,13 +9,13 @@ const p = JSON.parse(lire("package.json"));
 const xml = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const depot = p.repository.url;
-const mots = [...p.keywords, ...p.contributes.languages.flatMap((l) => l.extensions.map((e) => `__ext_${e.slice(1)}`))];
+const mots = [...p.keywords, "debuggers", ...p.contributes.languages.flatMap((l) => l.extensions.map((e) => `__ext_${e.slice(1)}`))];
 const liens = { Source: depot, Getstarted: depot, GitHub: depot, Support: p.bugs.url, Learn: p.homepage };
 
 const manifeste = `<?xml version="1.0" encoding="utf-8"?>
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
   <Metadata>
-    <Identity Language="fr" Id="${xml(p.name)}" Version="${xml(p.version)}" Publisher="${xml(p.publisher)}"/>
+    <Identity Language="en-US" Id="${xml(p.name)}" Version="${xml(p.version)}" Publisher="${xml(p.publisher)}"/>
     <DisplayName>${xml(p.displayName)}</DisplayName>
     <Description xml:space="preserve">${xml(p.description)}</Description>
     <Tags>${xml(mots.join(","))}</Tags>
@@ -23,6 +23,8 @@ const manifeste = `<?xml version="1.0" encoding="utf-8"?>
     <GalleryFlags>${p.preview ? "Public Preview" : "Public"}</GalleryFlags>
     <Properties>
       <Property Id="Microsoft.VisualStudio.Code.Engine" Value="${xml(p.engines.vscode)}"/>
+      <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value="workspace"/>
+      <Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true"/>
 ${Object.entries(liens)
   .map(([nom, url]) => `      <Property Id="Microsoft.VisualStudio.Services.Links.${nom}" Value="${xml(url)}"/>`)
   .join("\n")}

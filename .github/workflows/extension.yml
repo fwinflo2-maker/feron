@@ -9,12 +9,9 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 env:
   FERON_VERSION: 0.8.0
-  # Fabrication à prendre tant que cette version n'est pas publiée.
-  FABRICATION: 51779328089
   VSCODE: 1.151.0
   GH_TOKEN: ${{ github.token }}
 
@@ -41,8 +38,7 @@ jobs:
         run: |
           mkdir recu feron-pret vscode
           nom="feron-$FERON_VERSION-${{ matrix.feron }}.${{ matrix.archive }}"
-          gh release download "v$FERON_VERSION" -p "$nom" -D recu ||
-            gh run download "$FABRICATION" -n "${{ matrix.feron }}" -D recu
+          gh release download "v$FERON_VERSION" -p "$nom" -D recu
           archive=$(find recu -name "$nom" | head -1)
           case "$nom" in *.zip) 7z x -y -oferon-pret "$archive" > /dev/null ;; *) tar -xzf "$archive" -C feron-pret ;; esac
           feron=$(find "$PWD/feron-pret" -type f \( -name feron -o -name feron.exe \) | head -1)

@@ -236,6 +236,9 @@ async function scene(dossier) {
   await arret(0);
   await commands.executeCommand("workbench.view.debug");
   await commands.executeCommand("workbench.action.closeAuxiliaryBar");
+  await commands.executeCommand("workbench.debug.action.focusVariablesView");
+  await commands.executeCommand("list.focusFirst");
+  await commands.executeCommand("list.expand");
   await commands.executeCommand("workbench.debug.action.focusRepl");
   await pause(1000);
   await commands.executeCommand("type", { text: "pourquoi réduction" });

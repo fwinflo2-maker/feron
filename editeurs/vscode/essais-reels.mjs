@@ -118,7 +118,11 @@ async function photographier() {
   const taille = { width: 1200, height: 720, deviceScaleFactor: 1.5, mobile: false };
   await dire("Emulation.setDeviceMetricsOverride", taille);
   await pause(1500);
-  const { data } = await dire("Page.captureScreenshot", { format: "png" });
+  const { data } = await dire("Page.captureScreenshot", {
+    format: "png",
+    // Sans la barre de titre, qui annonce un VS Code d'essai.
+    clip: { x: 0, y: 36, width: taille.width, height: taille.height - 36, scale: 1 },
+  });
   writeFileSync(capture, Buffer.from(data, "base64"));
   writeFileSync(join(base, "fini"), "");
 }
