@@ -5,6 +5,7 @@ use super::actions::{en_phrase, propositions, Effet};
 use super::conversation::{morceaux, Morceau, Propos};
 use super::dessin::{Chemin, Piece};
 use super::fichiers::contenu;
+use super::git::{Change, Depot as DepotGit, Difference};
 use super::seance::Variable;
 use super::*;
 use ecran::arbre::{
@@ -676,6 +677,7 @@ impl Ide {
                 "recherche",
                 nom_de_commande(Cmd::ChercherProjet),
             ),
+            (Cote::Git, "branche", nom_de_commande(Cmd::Git)),
             (Cote::Plan, "plan", nom_de_commande(Cmd::Plan)),
             (Cote::Debogueur, "débogueur", "Débogueur".to_string()),
             (
@@ -740,8 +742,14 @@ impl Ide {
             b.push(
                 ligne(vec![
                     icone("branche", 14.0, "discret"),
-                    petit(nom).s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
+                    petit(match self.nombre_de_changes() {
+                        0 => nom.clone(),
+                        n => format!("{nom} · {n}"),
+                    })
+                    .s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
                 ])
+                .sur(Msg::VoirCote(Cote::Git), CLIC)
+                .nom(format!("Versions du projet, branche {nom}"))
                 .s(|s| (s.espace, s.interieur) = (4.0, [0.0, 0.0, 0.0, 8.0])),
             );
         }
@@ -791,6 +799,24 @@ impl Ide {
         let (titre, outils) = match c {
             Cote::Fichiers => (nom.as_str(), self.outils_des_fichiers()),
             Cote::Recherche => ("Recherche", Vec::new()),
+            Cote::Git => (
+                "Versions",
+                match &self.depot {
+                    DepotGit::Pret(_) => vec![
+                        outil(
+                            "descendre",
+                            "Recevoir les versions du dépôt distant (git pull)",
+                            Msg::GitAuTerminal("git pull"),
+                        ),
+                        outil(
+                            "monter",
+                            "Envoyer les versions au dépôt distant (git push)",
+                            Msg::GitAuTerminal("git push"),
+                        ),
+                    ],
+                    _ => Vec::new(),
+                },
+            ),
             Cote::Plan => ("Plan", Vec::new()),
             Cote::Debogueur => ("Débogueur", Vec::new()),
             Cote::Extensions => (
@@ -813,6 +839,7 @@ impl Ide {
         match c {
             Cote::Fichiers => b.push(self.fichiers()),
             Cote::Recherche => self.recherche_projet(&mut b),
+            Cote::Git => b.push(self.versions()),
             Cote::Plan => b.push(self.plan_du_fichier()),
             Cote::Debogueur => b.push(self.debogueur()),
             Cote::Extensions => b.push(self.panneau_des_extensions()),
@@ -911,6 +938,181 @@ impl Ide {
             b.push(carte(e, Some(installer), Vec::new()));
         }
         defilant(b).cle("extensions")
+    }
+
+    /// Le panneau des versions : ce qui a changé, et de quoi le garder.
+    fn versions(&self) -> V {
+        let etat = match &self.depot {
+            DepotGit::Pret(e) => e,
+            DepotGit::Inconnu => return vide("Lecture du projet…"),
+            DepotGit::SansGit => {
+                return vide("Le programme Git n'est pas installé. Il garde les versions d'un projet : installez-le, puis rouvrez l'IDE.")
+            }
+            DepotGit::Aucun(raison) => {
+                let mut b = vec![vide(
+                    "Ce projet ne garde pas encore ses versions. Git permet de revenir en arrière et de voir ce qui a changé.",
+                )];
+                // Un refus de Git n'est pas une absence : il faut le lire.
+                if !raison.contains("not a git repository") {
+                    b.push(vide(raison));
+                }
+                b.push(
+                    colonne(vec![variante(
+                        bouton("Garder les versions de ce projet", Msg::CreerDepot),
+                        "principal",
+                    )])
+                    .s(|s| s.interieur = [0.0, 10.0, 6.0, 10.0]),
+                );
+                return colonne(b).grandir();
+            }
+        };
+        let (prets, autres): (Vec<&Change>, Vec<&Change>) =
+            etat.changes.iter().partition(|c| c.prepare);
+        let garder = match (prets.len(), autres.len()) {
+            (0, 0) => "Rien à garder".to_string(),
+            (0, _) => "Tout garder dans une version".into(),
+            (1, _) => "Garder le changement préparé".into(),
+            (n, _) => format!("Garder les {n} changements préparés"),
+        };
+        let mut b = vec![colonne(vec![
+            champ(
+                "Ce qui a changé",
+                &self.message_de_version,
+                "Ce qui a changé, en une ligne",
+                Msg::MessageDeVersion,
+            )
+            .cle("message-de-version"),
+            variante(
+                bouton(&garder, Msg::Faire(Cmd::GarderVersion)).cle("garder"),
+                "principal",
+            ),
+        ])
+        .s(|s| (s.espace, s.interieur) = (8.0, [2.0, 10.0, 6.0, 10.0]))];
+        if let Some((avance, retard)) = etat.ecart.filter(|e| *e != (0, 0)) {
+            b.push(vide(&format!(
+                "{avance} version(s) à envoyer, {retard} à recevoir."
+            )));
+        }
+        let mut lignes = Vec::new();
+        for (titre, groupe, prets) in [
+            ("Préparés pour la prochaine version", &prets, true),
+            ("Changements", &autres, false),
+        ] {
+            if groupe.is_empty() {
+                continue;
+            }
+            let tous = groupe.iter().map(|c| c.chemin.clone()).collect();
+            let (signe, dit) = match prets {
+                true => ("fermer", "Tout retirer de la prochaine version"),
+                false => ("plus", "Tout préparer pour la prochaine version"),
+            };
+            lignes.push(ligne(vec![
+                titre_de_partie(&format!("{titre} ({})", groupe.len()))
+                    .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                outil(signe, dit, Msg::Preparer(tous, !prets)),
+            ]));
+            lignes.extend(groupe.iter().map(|c| self.change(c)));
+        }
+        if lignes.is_empty() {
+            lignes.push(vide("Rien n'a changé depuis la dernière version."));
+        }
+        b.push(
+            defilant(lignes)
+                .cle("changes")
+                .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0]),
+        );
+        colonne(b).grandir()
+    }
+
+    fn change(&self, c: &Change) -> V {
+        let nom = c.chemin.rsplit('/').next().unwrap_or(&c.chemin);
+        let dossier = c
+            .chemin
+            .strip_suffix(nom)
+            .unwrap_or("")
+            .trim_end_matches('/');
+        let couleur = match c.sorte {
+            'A' | '?' => "succès",
+            'D' | 'U' => "danger",
+            _ => "alerte",
+        };
+        let mut dedans = vec![
+            signe_de_fichier(nom),
+            court(nom),
+            petit(dossier).s(|s| {
+                (s.grandir, s.largeur, s.abreger) = (1.0, Taille::Points(0.0), true);
+            }),
+        ];
+        let cote =
+            |v: V| v.s(|s| (s.largeur, s.hauteur) = (Taille::Points(22.0), Taille::Points(20.0)));
+        if c.prepare {
+            dedans.push(cote(outil(
+                "fermer",
+                format!("Retirer « {nom} » de la prochaine version"),
+                Msg::Preparer(vec![c.chemin.clone()], false),
+            )));
+        } else {
+            if c.sorte != 'U' {
+                dedans.push(cote(outil(
+                    "corbeille",
+                    format!("Abandonner les changements de « {nom} »"),
+                    Msg::Abandonner(c.clone()),
+                )));
+            }
+            dedans.push(cote(outil(
+                "plus",
+                format!("Préparer « {nom} »"),
+                Msg::Preparer(vec![c.chemin.clone()], true),
+            )));
+        }
+        // Même largeur partout : les boutons restent alignés d'une ligne à l'autre.
+        dedans.push(petit(c.mot()).s(|s| {
+            (s.couleur, s.largeur) = (Some(couleur.into()), Taille::Points(58.0));
+        }));
+        rang(
+            dedans,
+            Msg::Differer(c.clone()),
+            &format!("Voir ce qui a changé dans {}, {}", c.chemin, c.mot()),
+            false,
+        )
+        .cle(format!("change-{}-{}", c.prepare, c.chemin))
+    }
+
+    fn vue_de_la_difference(&self, d: &Difference) -> V {
+        let ajoutees = d.lignes.iter().filter(|l| l.1).count();
+        let compte = |t: String, couleur: &str| {
+            petit(t).s(|s| (s.gras, s.couleur) = (true, Some(couleur.into())))
+        };
+        let tete = ligne(vec![
+            court(&d.titre).s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+            compte(format!("+{ajoutees}"), "succès"),
+            compte(format!("−{}", d.lignes.len() - ajoutees), "danger"),
+            outil(
+                "fermer",
+                "Fermer la comparaison (Échap)",
+                Msg::FermerDifference,
+            ),
+        ])
+        .s(|s| (s.espace, s.interieur) = (10.0, [4.0, 8.0, 4.0, 14.0]));
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle("difference")
+            .nom(&d.titre);
+        v.n.valeur = Valeur::Texte(d.texte.clone());
+        v.n.editeur = Some(Rc::new(Editeur {
+            colorer: d
+                .feron
+                .then_some(couleurs::programme as fn(&str) -> ecran::editeur::Couleurs),
+            lecture: true,
+            miniature: true,
+            teintes: d.lignes.clone(),
+            ..Editeur::default()
+        }));
+        let v = v.s(|s| {
+            (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille))
+        });
+        colonne(vec![tete, separateur(), v])
+            .cle("comparaison")
+            .s(|s| (s.grandir, s.hauteur) = (1.0, Taille::Points(0.0)))
     }
 
     fn plan_du_fichier(&self) -> V {
@@ -1065,8 +1267,9 @@ impl Ide {
         if !self.onglets.is_empty() {
             b.push(self.rangee_d_onglets());
         }
-        match self.onglet() {
-            Some(o) => {
+        match (&self.difference, self.onglet()) {
+            (Some(d), _) => b.push(self.vue_de_la_difference(d)),
+            (None, Some(o)) => {
                 b.push(self.fil_d_ariane(o));
                 if o.conflit {
                     let i = self.actif;
@@ -1097,7 +1300,7 @@ impl Ide {
                         (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
                 }));
             }
-            None => b.push(self.accueil()),
+            (None, None) => b.push(self.accueil()),
         }
         if let Some(bas) = self.bas {
             let bornes = (HAUTEUR_MIN, (self.fenetre.1 - 260.0).max(HAUTEUR_MIN));
@@ -1306,6 +1509,7 @@ impl Ide {
             lecture: false,
             liste: self.completion.is_some(),
             miniature: true,
+            marques: o.touchees.clone(),
             ..Editeur::default()
         }));
         v.s(|s| (s.grandir, s.largeur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille)))
@@ -2288,6 +2492,25 @@ impl Ide {
                     variante(bouton("Mettre à la corbeille", Msg::Accepter), "danger"),
                 ]));
                 ("Supprimer", b)
+            }
+            Dialogue::Abandonner(c) => {
+                let quoi = match c.sorte {
+                    '?' => "Ce fichier neuf ira à la corbeille.",
+                    _ => "Le fichier reviendra à son état précédent. Celui d'aujourd'hui ira à la corbeille.",
+                };
+                let question = format!("Abandonner les changements de « {} » ?", c.chemin);
+                let b = vec![
+                    titre(&question),
+                    texte(quoi),
+                    boutons(vec![
+                        renoncer(),
+                        variante(
+                            bouton("Abandonner ces changements", Msg::Accepter),
+                            "danger",
+                        ),
+                    ]),
+                ];
+                ("Abandonner", b)
             }
             Dialogue::Fermer(_) | Dialogue::Quitter => {
                 let quoi = match d {

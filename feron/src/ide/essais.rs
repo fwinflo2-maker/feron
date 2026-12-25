@@ -746,6 +746,113 @@ fn le_terminal_execute_de_vraies_commandes() {
     assert_eq!(b.ide.bas, None);
 }
 
+/// Un projet sous Git, avec une première version. L'auteur est donné ici :
+/// l'essai ne dépend pas des réglages de la machine.
+fn sous_git(fichiers: &[(&str, &str)]) -> Banc {
+    let b = Banc::nouveau(fichiers);
+    for a in [
+        &["init", "-q", "-b", "principale"][..],
+        &["config", "user.name", "Essai"],
+        &["config", "user.email", "essai@exemple.test"],
+        &["config", "core.autocrlf", "false"],
+        &["config", "commit.gpgsign", "false"],
+        &["add", "-A"],
+        &["commit", "-q", "-m", "départ"],
+    ] {
+        lire_git(&b, a);
+    }
+    b
+}
+
+fn lire_git(b: &Banc, a: &[&str]) -> String {
+    let s = std::process::Command::new("git")
+        .args(a)
+        .current_dir(&b.dossier)
+        .output()
+        .unwrap();
+    assert!(
+        s.status.success(),
+        "{a:?} : {}",
+        String::from_utf8_lossy(&s.stderr)
+    );
+    String::from_utf8_lossy(&s.stdout).trim().to_string()
+}
+
+fn changes(b: &Banc) -> Vec<(String, char, bool)> {
+    match &b.ide.depot {
+        git::Depot::Pret(e) => (e.changes.iter())
+            .map(|c| (c.chemin.clone(), c.sorte, c.prepare))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn garder_une_version_avec_git() {
+    let mut b = sous_git(&[("a.fe", "x = 1\ny = 2\n"), ("b.fe", "z = 3\n")]);
+    b.ouvrir("a.fe");
+    b.attendre("la version gardée", |b| {
+        b.ide.onglet().unwrap().base.is_some()
+    });
+    assert!(b.ide.onglet().unwrap().touchees.is_empty());
+    // Une ligne changée se marque pendant la frappe, avant d'enregistrer.
+    b.placer(1, 0);
+    b.ecrire("neuf = 5\n");
+    assert_eq!(b.ide.onglet().unwrap().touchees, [1]);
+    b.faire(Cmd::Enregistrer);
+    std::fs::write(b.dossier.join("été [1].fe"), "e = 1\n").unwrap();
+    b.faire(Cmd::Git);
+    b.attendre("les changements", |b| changes(b).len() == 2);
+    // La différence, puis le retour au code.
+    b.appuyer("Voir ce qui a changé dans a.fe, modifié");
+    b.attendre("la différence", |b| b.ide.difference.is_some());
+    let d = b.ide.difference.clone().unwrap();
+    assert_eq!(
+        (d.texte.as_str(), &d.lignes[..]),
+        ("x = 1\nneuf = 5\ny = 2", &[(1, true)][..])
+    );
+    b.touche(Touche::Echap);
+    assert_eq!(b.ide.difference, None);
+    // Seul ce qui est préparé entre dans la version, même avec un nom à crochets.
+    b.appuyer("Préparer « été [1].fe »");
+    b.attendre("la préparation", |b| changes(b).iter().any(|c| c.2));
+    b.faire(Cmd::GarderVersion);
+    assert!(b.ide.message.contains("en une ligne"), "{}", b.ide.message);
+    let i = b.trouver(|e| e.noeud.cle.as_deref() == Some("message-de-version"));
+    b.cliquer(i);
+    b.ecrire("L'été arrive");
+    b.touche(Touche::Entree);
+    b.attendre("la version", |b| {
+        b.ide.message.starts_with("Version gardée")
+    });
+    assert_eq!(lire_git(&b, &["log", "-1", "--format=%s"]), "L'été arrive");
+    b.attendre("le reste", |b| changes(b) == [("a.fe".into(), 'M', false)]);
+    assert_eq!(b.ide.message_de_version, "");
+    // Sans rien de préparé, tout entre dans la version.
+    let i = b.trouver(|e| e.noeud.cle.as_deref() == Some("message-de-version"));
+    b.cliquer(i);
+    b.ecrire("le reste");
+    b.appuyer("Tout garder dans une version");
+    b.attendre("la seconde version", |b| {
+        matches!(b.ide.depot, git::Depot::Pret(_)) && changes(b).is_empty()
+    });
+    assert_eq!(lire_git(&b, &["status", "--porcelain"]), "");
+    assert_eq!(lire_git(&b, &["rev-list", "--count", "HEAD"]), "3");
+}
+
+#[test]
+fn un_projet_sans_versions_peut_en_garder() {
+    let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
+    b.faire(Cmd::Git);
+    b.attendre("la réponse de Git", |b| {
+        matches!(b.ide.depot, git::Depot::Aucun(_))
+    });
+    b.appuyer("Garder les versions de ce projet");
+    b.attendre("le dépôt", |b| {
+        changes(b) == [("a.fe".into(), '?', false)]
+    });
+}
+
 /// Images de l'IDE, pour la regarder sans l'ouvrir :
 /// `FERON_IMAGES=dossier cargo test --features bureau --bin feron images`.
 #[test]
@@ -787,6 +894,21 @@ fn images() {
     garder(&mut b, "0-terminal");
     b.faire(Cmd::FermerOnglet);
     b.faire(Cmd::Terminal);
+    let mut g = sous_git(&[("facture.fe", source), ("client.fe", vue)]);
+    g.ouvrir("facture.fe");
+    g.attendre("la version gardée", |b| {
+        b.ide.onglet().unwrap().base.is_some()
+    });
+    g.placer(2, 0);
+    g.ecrire("    exige prix >= 0\n");
+    g.faire(Cmd::Enregistrer);
+    std::fs::write(g.dossier.join("notes.txt"), "à faire\n").unwrap();
+    g.faire(Cmd::Git);
+    g.attendre("les changements", |b| changes(b).len() == 2);
+    garder(&mut g, "0-versions");
+    g.appuyer("Voir ce qui a changé dans facture.fe, modifié");
+    g.attendre("la différence", |b| b.ide.difference.is_some());
+    garder(&mut g, "0-difference");
     b.ouvrir("facture.fe");
     b.placer(7, 0);
     b.ecrire("tot");

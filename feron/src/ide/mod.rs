@@ -11,10 +11,12 @@ mod actions;
 mod conversation;
 mod couleurs;
 mod dessin;
+mod differences;
 #[cfg(test)]
 mod essais;
 mod extensions;
 mod fichiers;
+mod git;
 mod langage;
 mod seance;
 mod service;
@@ -91,6 +93,8 @@ pub enum Cmd {
     Bas,
     Terminal,
     NouveauTerminal,
+    Git,
+    GarderVersion,
     Plan,
     Extensions,
     Conversation,
@@ -102,7 +106,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 51] = [
+pub const COMMANDES: [(Cmd, &str, &str); 53] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -161,6 +165,8 @@ pub const COMMANDES: [(Cmd, &str, &str); 51] = [
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
     (Cmd::Terminal, "Montrer ou cacher le terminal", "ctrl+maj+j"),
     (Cmd::NouveauTerminal, "Nouveau terminal", ""),
+    (Cmd::Git, "Versions du projet", "ctrl+maj+v"),
+    (Cmd::GarderVersion, "Garder une version du projet", ""),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
@@ -176,6 +182,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 51] = [
 pub enum Cote {
     Fichiers,
     Recherche,
+    Git,
     Plan,
     Debogueur,
     Extensions,
@@ -224,6 +231,16 @@ pub enum Msg {
     MotProjet,
     Trouve(usize),
     Aller(PathBuf, Place, usize),
+    // Versions, avec Git.
+    MessageDeVersion,
+    Preparer(Vec<String>, bool),
+    Differer(git::Change),
+    Abandonner(git::Change),
+    FermerDifference,
+    CreerDepot,
+    /// Une commande de Git, tapée dans un terminal : il sait demander un mot
+    /// de passe.
+    GitAuTerminal(&'static str),
     // Exécution.
     Sortie,
     /// Ce qui est tapé dans un terminal, désigné par sa clé.
@@ -320,6 +337,7 @@ pub enum Dialogue {
         quoi: Promesse,
     },
     Supprimer(PathBuf),
+    Abandonner(git::Change),
     /// Fermer cet onglet perdrait ses changements.
     Fermer(usize),
     Quitter,
@@ -353,6 +371,9 @@ pub struct Onglet {
     pub mode: Mode,
     pub dessin: Result<Dessin, Refus>,
     pub choisi: Chemin,
+    /// Le texte que garde la dernière version, et les lignes qui en diffèrent.
+    pub base: Option<String>,
+    pub touchees: Vec<usize>,
     /// Réglage en cours de frappe, peut-être pas encore valable.
     pub frappe: Option<(String, String)>,
 }
@@ -364,6 +385,13 @@ impl Onglet {
 
     pub fn nom(&self) -> String {
         nom_de(&self.chemin)
+    }
+
+    fn comparer_a_la_base(&mut self) {
+        self.touchees = match &self.base {
+            Some(b) => differences::touchees(b, &self.texte),
+            None => Vec::new(),
+        };
     }
 
     pub fn piece(&self) -> Option<&Piece> {
@@ -464,6 +492,13 @@ pub struct Ide {
     pub hauteur: Option<f32>,
     /// Branche Git du dossier.
     pub branche: Option<String>,
+    pub depot: git::Depot,
+    pub difference: Option<git::Difference>,
+    pub message_de_version: String,
+    questions: Vec<Receiver<git::Reponse>>,
+    git_regarde: bool,
+    version_en_cours: bool,
+    tour: usize,
     pub theme: usize,
     pub taille: f32,
     pub fenetre: (f32, f32),
@@ -531,6 +566,13 @@ impl Ide {
             largeur: 260.0,
             hauteur: None,
             branche: None,
+            depot: git::Depot::Inconnu,
+            difference: None,
+            message_de_version: String::new(),
+            questions: Vec::new(),
+            git_regarde: false,
+            version_en_cours: false,
+            tour: 0,
             theme: SOMBRE,
             taille: 14.0,
             fenetre: (1280.0, 800.0),
@@ -578,6 +620,10 @@ impl Ide {
         self.dossier = std::path::absolute(&dossier).unwrap_or(dossier);
         self.deplies.clear();
         self.visee = None;
+        self.depot = git::Depot::Inconnu;
+        self.difference = None;
+        self.questions.clear();
+        (self.git_regarde, self.version_en_cours) = (false, false);
         self.projet = ChercheProjet::default();
         // Une conversation porte sur un projet : la suivante repart de rien.
         self.nouvelle_conversation();
@@ -612,6 +658,7 @@ impl Ide {
             || self.commande.is_some()
             || self.causerie.as_ref().is_some_and(Conversation::attend)
             || self.projet.flux.is_some()
+            || !self.questions.is_empty()
             || self.langage.attend()
     }
 
@@ -676,6 +723,8 @@ impl Ide {
             },
             choisi: Vec::new(),
             frappe: None,
+            base: None,
+            touchees: Vec::new(),
             chemin,
         });
         self.montrer_onglet(self.onglets.len() - 1);
@@ -688,6 +737,8 @@ impl Ide {
         self.bulle = None;
         self.message.clear();
         self.plan.clear();
+        self.difference = None;
+        self.regarder_git();
         if let Some(o) = self.onglets.get(self.actif) {
             self.visee = Some(o.chemin.clone());
             if o.mode != Mode::Dessin {
@@ -786,6 +837,7 @@ impl Ide {
         o.version += 1;
         o.a_dire = o.feron;
         o.frappe = None;
+        o.comparer_a_la_base();
         if o.mode != Mode::Code {
             self.relire_le_dessin(i);
         }
@@ -881,7 +933,9 @@ impl Ide {
             }
         }
         if nom == "échap" {
-            if self.bulle.take().is_none() && self.cherche.take().is_some() {
+            if self.difference.take().is_some() {
+                self.revenir_au_code();
+            } else if self.bulle.take().is_none() && self.cherche.take().is_some() {
                 self.revenir_au_code();
             }
             return;
@@ -983,6 +1037,8 @@ impl Ide {
                     self.hauteur = Some(v);
                 }
             }
+            (Msg::MessageDeVersion, Action::Changement) => self.message_de_version = ecrit,
+            (Msg::MessageDeVersion, Action::Validation) => self.garder_une_version(),
             (Msg::Clavier, Action::Changement) => self.clavier = ecrit,
             (Msg::Clavier, Action::Validation) => self.repondre_au_programme(),
             (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m, "sortie"),
@@ -1063,6 +1119,20 @@ impl Ide {
             }
             Msg::Aller(chemin, place, longueur) => self.aller(m, &chemin, place, longueur),
             Msg::ViderSortie => self.sortie.clear(),
+            Msg::Preparer(chemins, oui) => self.preparer(chemins, oui),
+            Msg::Differer(c) => self.voir_la_difference(c),
+            Msg::Abandonner(c) => self.demander_a_abandonner(c),
+            Msg::FermerDifference => {
+                self.difference = None;
+                self.revenir_au_code();
+            }
+            Msg::CreerDepot => self.creer_un_depot(),
+            Msg::GitAuTerminal(ordre) => {
+                self.nouveau_terminal(m);
+                if let Some(t) = self.terminaux.last() {
+                    t.taper(&format!("{ordre}\n"));
+                }
+            }
             Msg::Cadre(i) => self.voir_cadre(m, i),
             Msg::Variable(chemin) => {
                 if let Some(s) = &mut self.seance {
@@ -1149,6 +1219,7 @@ impl Ide {
         match c {
             Cote::Recherche => self.apres.push(Apres::Champ("mot-projet")),
             Cote::Plan => self.demander_le_plan(),
+            Cote::Git => self.regarder_git(),
             Cote::Extensions => drop(self.relire_les_extensions()),
             Cote::Fichiers | Cote::Debogueur => {}
         }
@@ -1283,6 +1354,9 @@ impl Ide {
             }
             Cmd::Terminal => self.voir_le_terminal(m),
             Cmd::NouveauTerminal => self.nouveau_terminal(m),
+            Cmd::Git => self.voir_cote(Cote::Git),
+            Cmd::GarderVersion if self.git_montre() => self.garder_une_version(),
+            Cmd::GarderVersion => self.voir_cote(Cote::Git),
             Cmd::Plan => self.voir_cote(Cote::Plan),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
@@ -1581,6 +1655,7 @@ impl Ide {
                 }
             }
             Some(Dialogue::Supprimer(chemin)) => self.supprimer(m, &chemin),
+            Some(Dialogue::Abandonner(c)) => self.abandonner(m, &c),
             Some(Dialogue::Fermer(i)) => {
                 if self.enregistrer(i) {
                     self.fermer(m, i);
@@ -2131,6 +2206,7 @@ impl Ide {
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
         change |= self.vivre_avec_les_terminaux(m);
+        change |= self.vivre_avec_git();
         if self.commande.is_none() {
             self.deposes.retain(|(_, dure)| *dure);
         }
@@ -2175,6 +2251,11 @@ impl Ide {
             self.controle = Instant::now();
             change |= self.relire_le_dossier();
             change |= self.regarder_le_disque(m);
+            // Sans panneau ouvert, un coup d'œil de temps en temps suffit.
+            self.tour += 1;
+            if self.git_montre() || self.tour % 5 == 1 {
+                self.regarder_git();
+            }
             // Un logiciel vient peut-être d'être installé.
             if self.cote == Some(Cote::Extensions) || self.causerie_visible {
                 change |= self.relire_les_extensions();

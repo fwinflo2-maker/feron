@@ -50,6 +50,10 @@ pub struct Editeur {
     pub couleurs: Option<Rc<Couleurs>>,
     /// Curseur que montre un terminal.
     pub curseur: Option<Place>,
+    /// Lignes sur fond de couleur : ajoutées (vrai) ou retirées.
+    pub teintes: Vec<(usize, bool)>,
+    /// Lignes marquées d'un trait dans la marge : elles ont changé.
+    pub marques: Vec<usize>,
 }
 
 type Resume<'a> = (
@@ -62,6 +66,7 @@ type Resume<'a> = (
     bool,
     &'a Option<Rc<Couleurs>>,
     Option<Place>,
+    (&'a Vec<(usize, bool)>, &'a Vec<usize>),
 );
 
 impl Editeur {
@@ -76,6 +81,7 @@ impl Editeur {
             self.terminal,
             &self.couleurs,
             self.curseur,
+            (&self.teintes, &self.marques),
         )
     }
 }
@@ -1278,6 +1284,21 @@ impl Moteur {
         if let Some(l) = plus.arret.filter(|l| (premiere..derniere).contains(l)) {
             let ici = Rect::new(r.x, y(l), r.l, m.ligne);
             self.toile.rectangle(ici, 0.0, t.alerte.opacite(o * 0.22));
+        }
+        for (l, ajoutee) in &plus.teintes {
+            if (premiere..derniere).contains(l) {
+                let encre = if *ajoutee { t.succes } else { t.danger };
+                let ici = Rect::new(r.x, y(*l), r.l, m.ligne);
+                self.toile.rectangle(ici, 0.0, encre.opacite(o * 0.16));
+                let bord = Rect::new(r.x, y(*l), 3.0, m.ligne);
+                self.toile.rectangle(bord, 0.0, encre.opacite(o));
+            }
+        }
+        for l in &plus.marques {
+            if (premiere..=derniere).contains(l) {
+                let bord = Rect::new(m.zone.x - 9.0, y(*l), 3.0, m.ligne);
+                self.toile.rectangle(bord, 1.0, t.info.opacite(o));
+            }
         }
         for l in plus
             .points
