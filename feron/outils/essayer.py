@@ -55,6 +55,21 @@ def presente(nom):
     return importlib.util.find_spec({"scikit-learn": "sklearn"}.get(nom, nom)) is not None
 
 
+def publie(programme):
+    """Ce que le programme doit afficher. Si `pourquoi` en dit plus depuis la
+    version publiée, « .explication » le montre : seules les branches d'une
+    explication ont le droit de différer de « .attendu »."""
+    attendu = programme.with_suffix(".attendu").read_text(encoding="utf-8")
+    nouvelle = programme.with_suffix(".explication")
+    if not nouvelle.exists():
+        return attendu
+    texte = nouvelle.read_text(encoding="utf-8")
+    resultats = [[l for l in t.splitlines() if l[:1] not in ("├", "│", "└", " ")] for t in (texte, attendu)]
+    if resultats[0] != resultats[1]:
+        raise SystemExit(f"{nouvelle} change un résultat, pas seulement une explication")
+    return texte
+
+
 def main():
     options = {a for a in sys.argv[1:] if a.startswith("--")}
     choisis = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -75,11 +90,11 @@ def main():
             if "--ecrire" in options:
                 attendu.write_text(obtenu, encoding="utf-8", newline="\n")
                 print(f"écrit   {p.stem}")
-            elif obtenu == attendu.read_text(encoding="utf-8"):
+            elif obtenu == publie(p):
                 print(f"réussi  {p.stem}")
             else:
                 echecs += 1
-                print(f"ÉCHEC   {p.stem}\n--- obtenu\n{obtenu}--- attendu\n{attendu.read_text(encoding='utf-8')}")
+                print(f"ÉCHEC   {p.stem}\n--- obtenu\n{obtenu}--- attendu\n{publie(p)}")
     print(f"{len(a_faire) - echecs} programmes réussis sur {len(a_faire)}")
     return 1 if echecs or not a_faire else 0
 

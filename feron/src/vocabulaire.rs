@@ -318,7 +318,10 @@ pub(crate) fn traduire(jetons: &mut Vec<Jeton>, bornes: &mut Vec<(usize, usize)>
                     | TypeJeton::Mot(_)
                     | TypeJeton::Symbole("{" | "~" | "..."),
                 ) => true,
-                Some(TypeJeton::Symbole("(" | "[" | "-" | "+")) => !pris,
+                // `renvoyer - x` seul sur sa ligne ne servirait à rien : même si
+                // le programme a une variable « renvoyer », c'est un retour.
+                Some(TypeJeton::Symbole("-" | "+")) => true,
+                Some(TypeJeton::Symbole("(" | "[")) => !pris,
                 Some(TypeJeton::NouvelleLigne | TypeJeton::Fin) | None => !pris,
                 _ => false,
             };

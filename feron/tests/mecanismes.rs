@@ -93,6 +93,8 @@ l[2] vaut 9, ligne 3 : l[1] = x
 └─ x valait 9, ligne 2
 l[1] vaut 1, ligne 1
 l[0] vaut 0, ligne 5 : l.insérer(0, y)
+├─ l valait [1, 9], ligne 3 : l[1] = x
+│  └─ x valait 9, ligne 2
 └─ y valait 0, ligne 4",
     );
 }
@@ -104,6 +106,7 @@ fn pourquoi_apres_un_ajout_en_place() {
         "
 l[0] vaut 1, ligne 1
 l[1] vaut 2, ligne 3 : l += [x]
+├─ l valait [1], ligne 1
 └─ x valait 2, ligne 2",
     );
 }
@@ -178,7 +181,7 @@ fn pourquoi_ne_change_rien() {
 c.plus() vaut 1, ligne 6 : renvoyer soi.n
 └─ soi.n valait 1, ligne 5 : soi.n += 1
    └─ soi.n valait 0, ligne 3
-c.n vaut 0, ligne 3 : soi.n = 0
+c.n vaut 0, ligne 3
 0",
     );
 }
@@ -250,14 +253,8 @@ fn pourquoi_compte_les_parts_qu_il_ne_montre_pas() {
     assert_eq!(lignes.len(), 13, "{sortie}");
     assert!(lignes[1].contains("au départ, t valait 0"), "{sortie}");
     assert!(lignes[2].ends_with("et 12 autres avant"), "{sortie}");
-    assert!(
-        lignes[3].contains("la 13e fois, i valait 12"),
-        "{sortie}"
-    );
-    assert!(
-        lignes[12].contains("la 22e fois, i valait 21"),
-        "{sortie}"
-    );
+    assert!(lignes[3].contains("la 13e fois, i valait 12"), "{sortie}");
+    assert!(lignes[12].contains("la 22e fois, i valait 21"), "{sortie}");
 }
 
 /// Deux clés remplies par la même instruction ont chacune leurs parts.
@@ -519,5 +516,243 @@ fn tout_ou_rien_avertit_des_objets_python() {
         "{}",
         avertissements[0]
     );
-    assert!(avertissements[0].contains("ligne 6"), "{}", avertissements[0]);
+    assert!(
+        avertissements[0].contains("ligne 6"),
+        "{}",
+        avertissements[0]
+    );
+}
+
+// ------------------------------------- critère de sortie de la 1.0
+
+/// Le texte juste, le texte faux, et la valeur fausse telle qu'elle s'affiche.
+type Faute = (&'static str, &'static str, &'static str);
+
+/// Dans les trois programmes de `docs/vision`, une valeur fausse introduite
+/// n'importe où dans les données est nommée par `pourquoi`, avec sa ligne.
+#[test]
+fn une_donnee_fausse_est_nommee() {
+    // Le programme, ce que demande `pourquoi`, puis chaque donnée faussée.
+    let essais: [(&str, &str, &[Faute]); 3] = [
+        (
+            "paie.fe",
+            "net",
+            &[
+                ("exact(\"0.0050\")", "exact(\"0.0051\")", "0.0051"),
+                ("exact(\"0.0690\")", "exact(\"0.0960\")", "0.0960"),
+                ("exact(\"0.0315\")", "exact(\"0.0351\")", "0.0351"),
+                (
+                    "0.0690\"), exact(\"3925.00\")",
+                    "0.0690\"), exact(\"2925.00\")",
+                    "2925.00",
+                ),
+                (
+                    "0.0315\"), exact(\"3925.00\")",
+                    "0.0315\"), exact(\"2952.00\")",
+                    "2952.00",
+                ),
+                ("exact(\"999999.00\")", "exact(\"999.00\")", "999.00"),
+                ("exact(\"151.67\")", "exact(\"115.67\")", "115.67"),
+                ("exact(\"159.67\")", "exact(\"195.67\")", "195.67"),
+                ("exact(\"18.50\")", "exact(\"15.80\")", "15.80"),
+                ("exact(\"1.25\")", "exact(\"1.52\")", "1.52"),
+            ],
+        ),
+        (
+            "stock.fe",
+            "stock[\"cahier\"]",
+            &[
+                ("\"cahier\": 40", "\"cahier\": 47", "47"),
+                ("\"cahier\": 10", "\"cahier\": 17", "17"),
+            ],
+        ),
+        (
+            "facture.fe",
+            "ttc",
+            &[
+                ("\"Cahier\", 12", "\"Cahier\", 21", "21"),
+                ("exact(\"1.99\")", "exact(\"1.09\")", "1.09"),
+                (
+                    "1.99\"), exact(\"0.20\")",
+                    "1.99\"), exact(\"0.02\")",
+                    "0.02",
+                ),
+                ("\"Livre\", 3", "\"Livre\", 33", "33"),
+                ("exact(\"14.90\")", "exact(\"41.90\")", "41.90"),
+                ("exact(\"0.055\")", "exact(\"0.055555\")", "0.055555"),
+                ("\"Stylo\", 25", "\"Stylo\", 52", "52"),
+                ("exact(\"0.45\")", "exact(\"0.54\")", "0.54"),
+                (
+                    "0.45\"), exact(\"0.20\")",
+                    "0.45\"), exact(\"0.21\")",
+                    "0.21",
+                ),
+                ("\"Gomme\", 2", "\"Gomme\", 22", "22"),
+                ("exact(\"0.80\")", "exact(\"8.00\")", "8.00"),
+                (
+                    "0.80\"), exact(\"0.20\")",
+                    "0.80\"), exact(\"0.10\")",
+                    "0.10",
+                ),
+            ],
+        ),
+    ];
+    let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join("../docs/vision");
+    let mut manques = Vec::new();
+    for (programme, question, fautes) in essais {
+        let juste = fs::read_to_string(dossier.join(programme)).unwrap();
+        for (bon, faux, valeur) in fautes {
+            assert_eq!(juste.matches(bon).count(), 1, "{programme} : {bon}");
+            let ligne = juste[..juste.find(bon).unwrap()].lines().count().max(1);
+            let (sortie, erreur) = executer(&juste.replace(bon, faux));
+            assert_eq!(erreur, None, "{programme} : {faux}");
+            let explication = sortie.split(&format!("{question} vaut")).nth(1).unwrap();
+            let nommee = explication.lines().any(|l| {
+                let place = l.contains(&format!("ligne {ligne} "))
+                    || l.ends_with(&format!("ligne {ligne}"));
+                place && l.contains(valeur)
+            });
+            if !nommee {
+                manques.push(format!(
+                    "{programme}, ligne {ligne} : {faux}\n{explication}"
+                ));
+            }
+        }
+    }
+    assert!(manques.is_empty(), "{}", manques.join("\n\n"));
+}
+
+// ------------------------------------- bogues et finitions de l'audit
+
+#[test]
+fn quitter_ne_se_laisse_pas_retenir() {
+    let (sortie, erreur) = executer(
+        "fonction f():\n    essayer:\n        quitter(7)\n    finalement:\n        renvoyer 1\nafficher(f())",
+    );
+    assert_eq!(sortie, "");
+    assert!(
+        matches!(erreur, Some((Genre::Interruption, ..))),
+        "{erreur:?}"
+    );
+}
+
+#[test]
+fn n_est_pas_dans_un_texte_formate() {
+    affiche(
+        "a = 1\nafficher(f\"{a n'est pas 2} {a} {'x'}\", f\"{a} n'est pas\")",
+        "vrai 1 x 1 n'est pas",
+    );
+}
+
+/// Un `+=` refusé ne laisse rien derrière lui.
+#[test]
+fn un_ajout_refuse_ne_change_rien() {
+    affiche(
+        "classe C:\n    attribut constant l = [\"a\"]\n    attribut t: liste[texte] = [\"b\"]\nc = C()\nu = ([1],)\n\
+         pour f dans [fonction(): c.l]:\n    rien\n\
+         essayer:\n    c.l += [\"x\"]\nsauf:\n    afficher(c.l)\n\
+         essayer:\n    c.t += [3]\nsauf:\n    afficher(c.t)\n\
+         essayer:\n    u[0] += [2]\nsauf:\n    afficher(u)\nc.t += [\"d\"]\nafficher(c.t)",
+        "[\"a\"]\n[\"b\"]\n([1],)\n[\"b\", \"d\"]",
+    );
+}
+
+#[test]
+fn les_signes_moins() {
+    affiche(
+        "x = -9223372036854775808\nafficher(x, x + 1, 3 - 1)",
+        "-9223372036854775808 -9223372036854775807 2",
+    );
+    echoue("x = 1 - 9223372036854775808", 1, "trop grand");
+    echoue("x = -9223372036854775808 ** 1", 1, "trop grand");
+    affiche(
+        "renvoyer = 10\nfonction f(x):\n    renvoyer -x\nafficher(f(3), renvoyer - 1)",
+        "-3 9",
+    );
+    affiche(
+        "fonction f(a):\n    exige -a > 0\n    renvoyer a\nafficher(f(-1))",
+        "-1",
+    );
+    echoue(
+        "fonction f(a):\n    exiger a > 0\nf(1)",
+        2,
+        "après « exiger »",
+    );
+}
+
+#[test]
+fn un_nom_de_python_peut_etre_annonce() {
+    affiche("list: liste = [1]\nafficher(list)", "[1]");
+    echoue("si vrai:\n    rien\nelse: x = 1", 3, "else");
+}
+
+#[test]
+fn une_classe_a_un_seul_constructeur() {
+    echoue(
+        "classe C:\n    constructeur(soi):\n        soi.a = 1\n    constructeur(soi, x):\n        soi.a = x",
+        4,
+        "deux constructeurs",
+    );
+}
+
+#[test]
+fn un_exact_ne_recoit_pas_un_decimal() {
+    affiche(
+        "fonction f(x: exact, y: exact | rien = rien):\n    renvoyer x\nafficher(f(3), f(exact(\"1.5\")), diviser(10, 3, 2))\n\
+         afficher(exact(\"0.5\") == 0.5, exact(\"0.2\") == 0.1, exact(2) != 2.0)",
+        "3 1.5 3.33\nvrai faux faux",
+    );
+    echoue(
+        "fonction f(x: exact):\n    renvoyer x\nf(0.1)",
+        3,
+        "attend exact pour « x »",
+    );
+    // La réponse est juste, mais elle surprend : `verifier` le dit.
+    affiche("afficher(exact(\"0.1\") == 0.1)", "faux");
+    let source = "x = exact(\"0.1\")\nafficher(x == 0.1, 0.1 != x, x == 0.5, x == exact(\"0.1\"))\nsi x == 0.2:\n    rien\n";
+    let (erreurs, avertissements) = bilan("piege", &[("p.fe", source)]);
+    assert!(erreurs.is_empty(), "{erreurs:#?}");
+    assert_eq!(avertissements.len(), 3, "{avertissements:#?}");
+    affiche("depuis métier importer diviser\nimporter métier\nafficher(diviser(1, 3, 1), métier.diviser(1, 3, 2))\ndiviser = 4\nafficher(diviser)", "0.3 0.33\n4");
+}
+
+#[test]
+fn verifier_annonce_les_valeurs_de_depart() {
+    let source = "fonction f(l=[], k=3, z=exact(\"1\"), t=longueur(\"a\")):\n    renvoyer l\nf()\n";
+    let (erreurs, avertissements) = bilan("depart", &[("p.fe", source)]);
+    assert!(erreurs.is_empty(), "{erreurs:#?}");
+    assert_eq!(avertissements.len(), 2, "{avertissements:#?}");
+    assert!(
+        avertissements[0].contains("de départ de « l »"),
+        "{}",
+        avertissements[0]
+    );
+}
+
+#[test]
+fn la_constante_d_un_module_reste_constante() {
+    let racine = projet(
+        "constante",
+        &[("tarif.fe", "constante TVA = 20\nautre = 1\n")],
+    );
+    let programme = racine.join("p.fe");
+    for (geste, attendu) in [
+        (
+            "tarif.TVA = 9",
+            "« TVA » est une constante du module « tarif »",
+        ),
+        (
+            "supprimer tarif.TVA",
+            "« TVA » est une constante du module « tarif »",
+        ),
+        ("tarif.autre = 2\nafficher(tarif.autre)", "2"),
+    ] {
+        fs::write(&programme, format!("importer tarif\n{geste}\n")).unwrap();
+        let fait = std::process::Command::new(env!("CARGO_BIN_EXE_feron"))
+            .arg(&programme)
+            .output()
+            .unwrap();
+        let texte = String::from_utf8_lossy(&[fait.stdout, fait.stderr].concat()).into_owned();
+        assert!(texte.contains(attendu), "{geste}\n{texte}");
+    }
 }

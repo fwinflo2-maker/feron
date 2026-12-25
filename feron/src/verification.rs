@@ -20,6 +20,7 @@ use crate::monde::{
 use crate::parser::nom_affiche;
 use crate::portee::resoudre;
 use crate::types::Types;
+use crate::veille::{rend_des_objets, Veille};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -43,6 +44,8 @@ pub struct Reglages {
 pub struct Bilan {
     /// Les mêmes erreurs, par fichier, avant leur mise en forme.
     pub details: Vec<(PathBuf, Vec<Erreur>)>,
+    /// Et les mêmes avertissements.
+    pub conseils: Vec<(PathBuf, Vec<Erreur>)>,
     /// Erreurs mises en forme, dans l'ordre des fichiers et des lignes.
     pub erreurs: Vec<String>,
     /// Ce qui s'exécute, mais ne fait sans doute pas ce qui est voulu.
@@ -63,8 +66,8 @@ pub fn commander(chemin: &str, types: bool, python: ModulesPython) -> i32 {
         Ok(bilan) => bilan,
         Err(message) => return signaler(&message),
     };
-    for erreur in &bilan.erreurs {
-        signaler(&format!("{erreur}\n"));
+    for texte in bilan.erreurs.iter().chain(&bilan.avertissements) {
+        signaler(&format!("{texte}\n"));
     }
     if !bilan.ignores.is_empty() {
         signaler(&format!(
@@ -84,7 +87,11 @@ pub fn commander(chemin: &str, types: bool, python: ModulesPython) -> i32 {
             compter(bilan.fichiers_fautifs, "fichier"),
         ));
     }
-    let resume = format!("{verifies}, aucune erreur trouvée");
+    // Un avertissement n'empêche rien : la vérification réussit.
+    let resume = match bilan.avertissements.len() {
+        0 => format!("{verifies}, aucune erreur trouvée"),
+        n => format!("{verifies}, aucune erreur, {}", compter(n, "avertissement")),
+    };
     match io::Write::write_all(&mut io::stdout(), format!("{resume}\n").as_bytes()) {
         Ok(()) => SUCCES,
         Err(_) => ECHEC,
@@ -527,13 +534,20 @@ impl<'a> Projet<'a> {
             if self.types {
                 self.types(rang, &mut erreurs);
             }
+            let mut conseils = self.veiller(rang, &mut erreurs);
             erreurs.sort_by_key(|e| (e.etendue.ligne, e.etendue.colonne));
+            conseils.sort_by_key(|e| (e.etendue.ligne, e.etendue.colonne));
             bilan.fichiers_fautifs += usize::from(!erreurs.is_empty());
             let source = &fichier.source;
             let textes = erreurs
                 .iter()
                 .map(|e| e.afficher(&source.texte, &source.nom));
             bilan.erreurs.extend(textes);
+            let textes = conseils
+                .iter()
+                .map(|e| e.afficher(&source.texte, &source.nom));
+            bilan.avertissements.extend(textes);
+            bilan.conseils.push((fichier.chemin.clone(), conseils));
             bilan.details.push((fichier.chemin.clone(), erreurs));
         }
         bilan
@@ -561,6 +575,39 @@ impl<'a> Projet<'a> {
                 _ => {}
             }
         });
+    }
+
+    /// Cherche ce qui trompe `toujours` et `tout ou rien`. Renvoie les
+    /// avertissements.
+    fn veiller(&self, rang: usize, erreurs: &mut Vec<Erreur>) -> Vec<Erreur> {
+        let fichier = &self.fichiers[rang];
+        let Ok(programme) = &fichier.programme else {
+            return Vec::new();
+        };
+        let python = |m: &str| {
+            matches!(fichier.situer(m), Lieu::Inconnu | Lieu::Local) && rend_des_objets(m)
+        };
+        let definition = |module: &str, nom: &str| {
+            let Lieu::Feron(Some(chemin)) = fichier.situer(module) else {
+                return false;
+            };
+            let origine = self
+                .rangs
+                .get(&chemin)
+                .and_then(|r| self.definition(*r, nom, 0));
+            matches!(origine, Some(Origine::Fonction(_) | Origine::Classe(_)))
+        };
+        let mut veille = Veille::nouvelle(&python, &definition);
+        parcourir(programme, &mut |vu, _| {
+            if let Vu::Definie(d) = vu {
+                if d.parametres.first().is_some_and(|p| &*p.nom == "soi") {
+                    veille.methodes.insert(d.nom[..].into());
+                }
+            }
+        });
+        veille.programme(programme);
+        erreurs.append(&mut veille.erreurs);
+        veille.avertissements
     }
 
     fn noms(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
@@ -1030,6 +1077,8 @@ enum Vu<'a> {
     /// `nom: type = valeur`
     Annotee(&'a Variable, &'a Expression, &'a Expression),
     Definie(&'a Definition),
+    /// Toute expression, avant ce qu'elle contient.
+    Lit(&'a Expression),
     Importe(&'a str, Etendue),
     ImporteNom(&'a str, &'a str, Etendue),
 }
@@ -1084,6 +1133,20 @@ fn parcourir<'a>(programme: &'a Bloc, voir: Voir<'_, 'a>) {
     .bloc(programme);
 }
 
+/// Montre une expression et toutes celles qu'elle contient.
+pub(crate) fn expressions<'a>(x: &'a Expression, voir: &mut dyn FnMut(&'a Expression)) {
+    let mut trier = |vu: Vu<'a>, _: Garde<'a>| {
+        if let Vu::Lit(x) = vu {
+            voir(x);
+        }
+    };
+    Parcours {
+        voir: &mut trier,
+        garde: Garde::default(),
+    }
+    .expression(x);
+}
+
 struct Parcours<'v, 'a> {
     voir: Voir<'v, 'a>,
     garde: Garde<'a>,
@@ -1102,8 +1165,12 @@ impl<'a> Parcours<'_, 'a> {
 
     fn action(&mut self, action: &'a Action, e: Etendue) {
         match action {
-            Action::Expression(x) | Action::Retourner(Some(x)) | Action::Pourquoi(x) => {
+            Action::Expression(x) | Action::Retourner(Some(x)) => self.expression(x),
+            Action::Pourquoi(x, v) => {
                 self.expression(x);
+                if let Some(v) = v {
+                    self.montrer(Vu::Ecrite(v, Origine::Autre));
+                }
             }
             Action::Toujours(v, d) => {
                 self.definition(d);
@@ -1314,6 +1381,7 @@ impl<'a> Parcours<'_, 'a> {
 
     fn expression(&mut self, x: &'a Expression) {
         let e = x.etendue;
+        self.montrer(Vu::Lit(x));
         match &x.noeud {
             Noeud::Entier(_)
             | Noeud::Decimal(_)

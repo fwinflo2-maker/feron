@@ -49,6 +49,7 @@ pub mod symboles;
 mod types;
 mod unicode;
 pub mod valeurs;
+mod veille;
 pub mod verification;
 pub mod vocabulaire;
 pub mod zoneinfo;

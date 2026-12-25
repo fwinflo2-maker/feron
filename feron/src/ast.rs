@@ -50,7 +50,8 @@ pub enum Action {
     /// `toujours x = formule` : la formule est relue à chaque usage.
     Toujours(Variable, Rc<Definition>),
     /// `pourquoi x` : montre d'où vient une valeur.
-    Pourquoi(Expression),
+    /// `pourquoi x`, ou `pourquoi x comme raison`
+    Pourquoi(Expression, Option<Variable>),
     Essayer(Box<Essai>),
     Avec(Vec<(Expression, Option<Cible>)>, Bloc),
     Importer(Vec<Importation>),
@@ -123,6 +124,8 @@ pub enum Cible {
 pub struct Variable {
     pub nom: Rc<str>,
     pub adresse: Adresse,
+    /// Déclarée avec `constante`.
+    pub constante: bool,
 }
 
 /// Emplacement d'une variable, calculé une fois par [`crate::portee`] :
@@ -506,6 +509,7 @@ impl Variable {
         Self {
             nom: nom.into(),
             adresse: Adresse::Inconnue,
+            constante: false,
         }
     }
 }
@@ -765,7 +769,10 @@ impl Instruction {
                 e.iter().map(Expression::arbre).collect::<Vec<_>>(),
             ),
             Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
-            Action::Pourquoi(e) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Pourquoi(e, None) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Pourquoi(e, Some(v)) => {
+                Arbre::nouveau(format!("pourquoi, comme {}", v.nom), vec![e.arbre()])
+            }
             Action::Exiger(c) => c.arbre(),
             Action::Garantir(g) => {
                 let mut arbre = bloc("corps", &g.corps);

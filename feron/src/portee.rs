@@ -9,6 +9,7 @@ use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Expression, Morceau,
     Noeud, Sorte, Source, Variable,
 };
+use crate::internes::Interne;
 use crate::valeurs::Valeur;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
@@ -22,12 +23,17 @@ pub struct Globales {
     pub valeurs: Vec<Option<Valeur>>,
     /// Nombre de valeurs fournies par Feron, placées au début.
     fournies: usize,
+    /// Noms que le programme déclare avec `constante`.
+    pub constantes: HashSet<Rc<str>>,
+    /// Fonctions de ce module qui sont aussi fournies partout : `diviser`.
+    pub natives: HashSet<Rc<str>>,
 }
 
 /// Vrai si ce nom désigne encore ce que Feron fournit : un module peut définir
 /// sa propre fonction `copier`.
 fn est_fournie(nom: &str, v: &Valeur) -> bool {
     match v {
+        Valeur::Interne(Interne::DiviserExact) => nom == "diviser",
         Valeur::Interne(i) => i.nom() == nom,
         Valeur::Classe(c) => c.fournie && *c.nom == *nom,
         _ => false,
@@ -60,7 +66,7 @@ impl Globales {
         let rang = *self.rangs.get(nom)?;
         self.valeurs[rang]
             .as_ref()
-            .filter(|v| rang >= self.fournies || !est_fournie(nom, v))
+            .filter(|v| rang >= self.fournies || self.natives.contains(nom) || !est_fournie(nom, v))
     }
 
     /// Noms définis par le module lui-même.
@@ -68,9 +74,9 @@ impl Globales {
         self.rangs
             .iter()
             .filter(|(nom, r)| {
-                self.valeurs[**r]
-                    .as_ref()
-                    .is_some_and(|v| **r >= self.fournies || !est_fournie(nom, v))
+                self.valeurs[**r].as_ref().is_some_and(|v| {
+                    **r >= self.fournies || self.natives.contains(*nom) || !est_fournie(nom, v)
+                })
             })
             .map(|(nom, _)| nom.as_ref())
     }
@@ -229,7 +235,13 @@ fn bloc(instructions: &mut Bloc, voir: &mut dyn FnMut(Visite)) {
                 bloc(corps, voir);
             }
             Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
-            Action::Retourner(Some(e)) | Action::Pourquoi(e) => expression(e, voir),
+            Action::Retourner(Some(e)) => expression(e, voir),
+            Action::Pourquoi(e, v) => {
+                expression(e, voir);
+                if let Some(v) = v {
+                    voir(Visite::Ecrite(v));
+                }
+            }
             Action::Toujours(v, d) => {
                 definition(d, voir);
                 voir(Visite::Ecrite(v));
@@ -496,7 +508,7 @@ fn hauteur(instructions: &Bloc) -> usize {
                 .unwrap_or(0),
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
-            Action::Retourner(Some(e)) | Action::Pourquoi(e) => e.hauteur,
+            Action::Retourner(Some(e)) | Action::Pourquoi(e, _) => e.hauteur,
             Action::Exiger(c) => hauteur_contrat(c),
             Action::Garantir(g) => g
                 .contrats
@@ -577,6 +589,9 @@ impl Portee<'_> {
             Visite::Lue(v) | Visite::Ecrite(v) => {
                 let connue = self.fonction.as_ref().and_then(|f| f.get(&v.nom)).copied();
                 v.adresse = connue.unwrap_or_else(|| Adresse::Globale(self.globales.rang(&v.nom)));
+                if v.constante && matches!(v.adresse, Adresse::Globale(_)) {
+                    self.globales.constantes.insert(v.nom.clone());
+                }
             }
             Visite::Fonction(d) => self.definition(d),
             Visite::Faite(_) => {}

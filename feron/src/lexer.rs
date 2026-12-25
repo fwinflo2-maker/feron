@@ -526,6 +526,21 @@ impl Lexer {
         self.debut_ligne = self.pos;
     }
 
+    /// Vrai sur l'apostrophe de « n'est pas », qui n'ouvre pas un texte.
+    fn dans_n_est_pas(&self) -> bool {
+        let est_lettre = |c: &char| c.is_alphanumeric() || *c == '_';
+        let avant = &self.car[self.debut_ligne..self.pos];
+        let seul = avant
+            .split_last()
+            .is_some_and(|(n, reste)| *n == 'n' && !reste.last().is_some_and(est_lettre));
+        let suite: String = self.car[self.pos + 1..].iter().take(40).collect();
+        seul && suite.strip_prefix("est").is_some_and(|s| {
+            let pas = s.trim_start_matches([' ', '\t']);
+            let apres = pas.strip_prefix("pas").map(|s| s.chars().next());
+            pas.len() < s.len() && apres.is_some_and(|c| !c.as_ref().is_some_and(est_lettre))
+        })
+    }
+
     /// Lit `expression}` ou `expression:format}` après une accolade ouvrante.
     fn valeur_formatee(&mut self, guillemet: char) -> Result<Fragment, Erreur> {
         let debut = self.pos;
@@ -537,6 +552,7 @@ impl Lexer {
                 (_, c) if c == guillemet => break,
                 (Some(q), c) if c == q => texte = None,
                 (Some(_), _) => {}
+                (None, '\'') if self.dans_n_est_pas() => {}
                 (None, '"' | '\'') => texte = Some(c),
                 (None, '(' | '[' | '{') => ouverts += 1,
                 (None, '}') if ouverts == 0 => {
@@ -701,16 +717,20 @@ impl Lexer {
         } else {
             match texte.parse::<i64>() {
                 Ok(n) => TypeJeton::Entier(n),
-                Err(_) => {
-                    return Err(
-                        Erreur::nouvelle(Genre::Lexicale, "cet entier est trop grand", e)
-                            .avec_aide(format!("le plus grand entier est {}", i64::MAX)),
-                    )
+                // L'analyseur vérifie que ce « - » est bien un signe.
+                Err(_) if texte == "9223372036854775808" && self.suit_un_moins() => {
+                    TypeJeton::Entier(i64::MIN)
                 }
+                Err(_) => return Err(entier_trop_grand(e)),
             }
         };
         self.ajouter(genre, e);
         Ok(())
+    }
+
+    fn suit_un_moins(&self) -> bool {
+        let dernier = self.jetons.last().map(|j| &j.genre);
+        dernier == Some(&TypeJeton::Symbole("-"))
     }
 
     fn lire_mot(&mut self) -> String {
@@ -840,6 +860,11 @@ fn fermant(ouvrant: &str) -> &'static str {
         "[" => "]",
         _ => "}",
     }
+}
+
+pub(crate) fn entier_trop_grand(e: Etendue) -> Erreur {
+    Erreur::nouvelle(Genre::Lexicale, "cet entier est trop grand", e)
+        .avec_aide(format!("le plus grand entier est {}", i64::MAX))
 }
 
 #[cfg(test)]

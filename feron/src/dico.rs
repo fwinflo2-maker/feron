@@ -39,6 +39,12 @@ pub enum Cle {
     Interne(Interne),
 }
 
+impl std::hash::Hash for Cle {
+    fn hash<H: std::hash::Hasher>(&self, etat: &mut H) {
+        etat.write_u32(self.empreinte());
+    }
+}
+
 impl Cle {
     /// `None` si la valeur peut changer (liste, dictionnaire) ou n'a pas
     /// d'égalité utile : elle ne peut pas servir de clé.

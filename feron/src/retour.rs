@@ -9,9 +9,11 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Flux};
 use crate::monde::Module;
 use crate::raisons::{Histoire, Raison};
-use crate::valeurs::{Case, Classe, Dico, Dictionnaire, Liste, Objet, Resultat, Table, Valeur};
+use crate::valeurs::{
+    Case, Classe, Dico, Dictionnaire, Forme, Liste, Objet, Resultat, Table, Valeur,
+};
 use std::collections::hash_map::Entry;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 /// Contenu d'une valeur avant sa première modification dans le bloc.
@@ -179,16 +181,23 @@ impl Evaluateur {
         if self.garder_contenu(v, e)? {
             return Ok(());
         }
-        Err(Erreur::nouvelle(
-            Genre::Type,
-            format!(
-                "« tout ou rien » ne saurait pas remettre {} comme avant",
-                v.article()
+        let (qui, aide) = match self.monde.question.get() {
+            true => (
+                "pourquoi",
+                "une question ne change rien : rangez d'abord le résultat dans une variable",
             ),
-            e,
-        )
-        .avec_aide("modifiez cet objet Python après le bloc, ou travaillez sur une copie")
-        .into())
+            false => (
+                "tout ou rien",
+                "modifiez cet objet Python après le bloc, ou travaillez sur une copie",
+            ),
+        };
+        let message = format!(
+            "« {qui} » ne saurait pas remettre {} comme avant",
+            v.article()
+        );
+        Err(Erreur::nouvelle(Genre::Type, message, e)
+            .avec_aide(aide)
+            .into())
     }
 
     /// Comme [`Evaluateur::garder`], pour un appel dont on ignore l'effet :
@@ -201,19 +210,63 @@ impl Evaluateur {
         Ok(())
     }
 
+    /// À appeler avant de donner des valeurs à une fonction Python, dont on
+    /// ignore ce qu'elle en fait : leur contenu est gardé, à toute profondeur.
+    #[inline]
+    pub(crate) fn garder_donnees(&mut self, d: &Donnees, e: Etendue) -> Resultat<()> {
+        if self.monde.niveau.get() == 0 {
+            return Ok(());
+        }
+        let nommes = d.nommes.iter().map(|(_, v)| v);
+        self.garder_en_profondeur(d.positions.iter().chain(nommes).cloned().collect(), e)
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn garder_en_profondeur(&mut self, mut reste: Vec<Valeur>, e: Etendue) -> Resultat<()> {
+        // Une collection peut se contenir elle-même.
+        let mut vues = HashSet::new();
+        while let Some(v) = reste.pop() {
+            let adresse = adresse_de(&v);
+            if adresse.is_some_and(|a| !vues.insert(a)) {
+                continue;
+            }
+            // Un module ou une classe se donne pour être employé, pas modifié.
+            if let (Some(_), Valeur::Classe(_) | Valeur::Module(_)) = (adresse, &v) {
+                continue;
+            }
+            if adresse.is_some() && !self.garder_contenu(&v, e)? {
+                continue;
+            }
+            match (&v, v.ailleurs(), self.pont()) {
+                (Valeur::Objet(_), Some(x), Some(pont)) => {
+                    reste.push(situe(pont.attribut(x, "__dict__"), e)?);
+                }
+                (_, Some(x), Some(pont)) => match situe(pont.forme(x, false), e)? {
+                    Forme::Liste(valeurs) => reste.extend(valeurs),
+                    Forme::Dictionnaire(paires) => reste.extend(paires.into_iter().map(|p| p.1)),
+                    Forme::Texte(_) => {}
+                },
+                (Valeur::Liste(l), ..) => reste.extend(l.0.borrow().iter().cloned()),
+                (Valeur::Tuple(t), ..) => reste.extend(t.0.iter().cloned()),
+                (Valeur::Dictionnaire(d), ..) => {
+                    reste.extend(d.0.borrow().paires().map(|(_, v)| v.clone()));
+                }
+                (Valeur::Objet(o), ..) => {
+                    reste.extend(o.attributs.borrow().0.iter().map(|(_, v)| v.clone()));
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
     /// Faux si Feron ne sait pas copier cette valeur.
     #[inline(never)]
     fn garder_contenu(&mut self, v: &Valeur, e: Etendue) -> Resultat<bool> {
-        let adresse: *const () = match (v, v.ailleurs()) {
-            // La même liste, vue de Feron ou de Python, n'a qu'une adresse.
-            (_, Some(Valeur::Externe(x))) => x.0.adresse(),
-            (Valeur::Liste(l), _) => Rc::as_ptr(l).cast(),
-            (Valeur::Dictionnaire(d), _) => Rc::as_ptr(d).cast(),
-            (Valeur::Objet(o), _) => Rc::as_ptr(o).cast(),
-            (Valeur::Classe(c), _) => Rc::as_ptr(c).cast(),
-            (Valeur::Module(m), _) => Rc::as_ptr(m).cast(),
-            // Le reste ne se modifie pas : l'opération dira elle-même pourquoi.
-            _ => return Ok(true),
+        // Le reste ne se modifie pas : l'opération dira elle-même pourquoi.
+        let Some(adresse) = adresse_de(v) else {
+            return Ok(true);
         };
         let deja = |s: &Vec<Sauvegarde>| s.last().is_some_and(|s| s.contains_key(&adresse));
         if deja(&self.monde.sauvegardes.borrow()) {
@@ -293,6 +346,20 @@ impl Evaluateur {
         self.methode_de(x, completer, Donnees::simples(vec![contenu]), e)?;
         Ok(())
     }
+}
+
+/// Adresse d'une valeur que l'on peut modifier.
+fn adresse_de(v: &Valeur) -> Option<*const ()> {
+    Some(match (v, v.ailleurs()) {
+        // La même liste, vue de Feron ou de Python, n'a qu'une adresse.
+        (_, Some(Valeur::Externe(x))) => x.0.adresse(),
+        (Valeur::Liste(l), _) => Rc::as_ptr(l).cast(),
+        (Valeur::Dictionnaire(d), _) => Rc::as_ptr(d).cast(),
+        (Valeur::Objet(o), _) => Rc::as_ptr(o).cast(),
+        (Valeur::Classe(c), _) => Rc::as_ptr(c).cast(),
+        (Valeur::Module(m), _) => Rc::as_ptr(m).cast(),
+        _ => return None,
+    })
 }
 
 /// Remet les variables d'un module. Celles apparues depuis perdent leur valeur.

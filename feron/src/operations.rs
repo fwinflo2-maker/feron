@@ -13,6 +13,7 @@ use crate::valeurs::{
     ecrire, egal, ordre, Cle, Forme, Intervalle, Resultat, Secours, Valeur, ELEMENTS_MAX, TEXTE_MAX,
 };
 use std::cmp::Ordering;
+use std::ops::Range;
 use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
@@ -396,19 +397,22 @@ impl Evaluateur {
         objet: &Valeur,
         r: &Valeur,
         e: Etendue,
-    ) -> Resultat<()> {
+    ) -> Resultat<Range<usize>> {
+        let mut rangs = 0..0;
         if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
             self.garder(objet, e)?;
-            return situe(pont.changer_element(objet, r, None), e);
+            return situe(pont.changer_element(objet, r, None), e).map(|()| rangs);
         }
         self.garder(objet, e)?;
         let retirees: Vec<Valeur> = match (objet, r) {
             (Valeur::Liste(l), Valeur::Tranche(bornes)) => {
                 let (a, b) = simple(bornes, l.0.borrow().len(), e)?;
+                rangs = a..b;
                 l.0.borrow_mut().drain(a..b).collect()
             }
             (Valeur::Liste(l), _) => {
                 let place = rang_entier(r, l.0.borrow().len(), e)?;
+                rangs = place..place + 1;
                 vec![l.0.borrow_mut().remove(place)]
             }
             (Valeur::Dictionnaire(d), _) => {
@@ -421,11 +425,11 @@ impl Evaluateur {
                 return self
                     .appeler_speciale(autre, "__delitem__", std::slice::from_ref(r), e)
                     .unwrap_or_else(|| Err(sans_element(autre, e)))
-                    .map(drop)
+                    .map(|_| rangs)
             }
         };
         drop(retirees);
-        Ok(())
+        Ok(rangs)
     }
 
     #[inline(never)]
@@ -942,7 +946,7 @@ fn exacts(op: OpBinaire, a: &Valeur, b: &Valeur, e: Etendue) -> Option<Result<Va
     Some(calcul.map(Valeur::exact).map_err(|f| faute_exacte(f, e)))
 }
 
-const MELANGE: &str =
+pub(crate) const MELANGE: &str =
     "un décimal est approché ; écrivez l'autre nombre entre guillemets : exact(\"0.1\")";
 
 pub(crate) fn faute_exacte(faute: Faute, e: Etendue) -> Erreur {
@@ -958,7 +962,7 @@ pub(crate) fn faute_exacte(faute: Faute, e: Etendue) -> Erreur {
         ),
         Faute::SansFin => (
             "cette division ne tombe pas juste",
-            "dites comment l'arrondir : depuis métier importer diviser, puis diviser(a, b, 2)",
+            "dites comment l'arrondir : diviser(a, b, 2)",
         ),
     };
     Erreur::nouvelle(Genre::Calcul, message, e).avec_aide(aide)

@@ -23,6 +23,22 @@ fn fichier_temporaire(nom: &str, contenu: &[u8]) -> PathBuf {
     chemin
 }
 
+/// Ce qu'un programme publié doit afficher. La sortie de sa version reste dans
+/// « .attendu » ; si `pourquoi` en dit plus depuis, « .explication » le montre.
+/// Seules les branches d'une explication ont le droit de différer.
+fn publie(chemin: &Path, attendu: String) -> String {
+    let Ok(nouvelle) = fs::read(chemin.with_extension("explication")) else {
+        return attendu;
+    };
+    let nouvelle = texte(&nouvelle);
+    let resultats = |t: &str| -> Vec<String> {
+        let branche = |l: &&str| !l.starts_with(['├', '│', '└', ' ']);
+        t.lines().filter(branche).map(str::to_string).collect()
+    };
+    assert_eq!(resultats(&nouvelle), resultats(&attendu), "{chemin:?}");
+    nouvelle
+}
+
 /// Exécute les programmes d'un dossier et compare ce qu'ils affichent.
 fn comparer(dossier: &str) -> usize {
     let dossier = Path::new(env!("CARGO_MANIFEST_DIR")).join(dossier);
@@ -36,7 +52,11 @@ fn comparer(dossier: &str) -> usize {
             let sortie = feron(&[chemin.to_str().unwrap()]);
             assert!(sortie.status.success(), "{}", texte(&sortie.stderr));
             let attendu = fs::read(chemin.with_extension("attendu")).unwrap();
-            assert_eq!(texte(&sortie.stdout), texte(&attendu), "{chemin:?}");
+            assert_eq!(
+                texte(&sortie.stdout),
+                publie(&chemin, texte(&attendu)),
+                "{chemin:?}"
+            );
             nombre += 1;
         }
     }

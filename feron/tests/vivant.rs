@@ -339,7 +339,7 @@ r vaut 10.0, ligne 6 : r = taxe(base)
    │  └─ montant valait 20, valeur donnée, ligne 6 : r = taxe(base)
    │     └─ base valait 20, ligne 5
    ├─ montant valait 20, valeur donnée, ligne 6 : r = taxe(base)
-   └─ taux valait 0.5",
+   └─ taux valait 0.5, valeur par défaut, ligne 1 : fonction taxe(montant, taux=0.5):",
     );
 }
 
@@ -350,7 +350,17 @@ fn pourquoi_resume_les_boucles() {
         "
 t vaut 499500, ligne 3 : t += i (1000 fois)
 ├─ au départ, t valait 0, ligne 1
-└─ la dernière fois, i valait 999, 1000e tour, ligne 2 : pour i dans intervalle(1000):",
+├─ et 990 autres avant
+├─ la 991e fois, i valait 990, 991e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 992e fois, i valait 991, 992e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 993e fois, i valait 992, 993e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 994e fois, i valait 993, 994e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 995e fois, i valait 994, 995e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 996e fois, i valait 995, 996e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 997e fois, i valait 996, 997e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 998e fois, i valait 997, 998e tour, ligne 2 : pour i dans intervalle(1000):
+├─ la 999e fois, i valait 998, 999e tour, ligne 2 : pour i dans intervalle(1000):
+└─ la 1000e fois, i valait 999, 1000e tour, ligne 2 : pour i dans intervalle(1000):",
     );
 }
 

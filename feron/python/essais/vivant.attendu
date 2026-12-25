@@ -8,4 +8,4 @@ annulé : raté
 {"total": 3}
 [8]
 total vaut 7, ligne 54 : toujours total = somme(l)
-└─ l valait une liste, ligne 9
+└─ l valait une liste (partage avec Python, changements non suivis), ligne 9
