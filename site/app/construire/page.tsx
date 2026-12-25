@@ -80,7 +80,7 @@ export default function Construire() {
         <section className="suite-univers" id="outils">
           <h2>L'état des outils.</h2>
           <p>Programmer tous les jours demande plus qu'un langage. Voici ce qui est publié, ce qui s'écrit et ce qui manque.</p>
-          <div className="tableau outils">
+          <div className="tableau outils" tabIndex={0} role="region" aria-label="Les outils de Feron">
             <table>
               <thead>
                 <tr>
