@@ -41,6 +41,7 @@ L'analyse, l'aide au survol, la complétion et `feron vocabulaire` s'en servent.
 | `x est un T`, `x n'est pas un T` | `est_instance(x, T)`, gardé | expérimental |
 | `importer a depuis m` | `depuis m importer a`, gardé | expérimental |
 | `constante TVA = 0.2` | rien d'équivalent | expérimental |
+| `modifie total` | un dictionnaire ou un objet | expérimental, en développement |
 | `fiche Client:` | une classe qui ne fait que garder et vérifier des données ; voir [Langue](LANGUE.md) | prototype |
 | `hérite de`, `respecte`, `attribut`, `constructeur`, `propriété`… | voir [Objets](OBJETS.md) | expérimental |
 

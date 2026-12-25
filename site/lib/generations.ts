@@ -181,11 +181,11 @@ export const GENERATIONS: Generation[] = [
     developpement: [
       { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
       { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt" },
+      { texte: "Un catalogue : un paquet écrit en Feron s'ajoute par son nom, sans son adresse" },
       { texte: "Une extension VS Code qui se sert de ces outils. Il reste à l'essayer dans un vrai VS Code" },
     ],
     avenir: [
       { texte: "L'essai de l'extension et du débogueur dans un vrai VS Code, puis leur publication" },
-      { texte: "Un catalogue de paquets, quand il y aura assez de paquets" },
     ],
     difficultes: "Un paquet a les mêmes droits que le programme qui l'emploie, et rien ne signe son auteur. Des extensions branchées dans le moteur demanderaient des règles de sécurité : elles restent à l'étude.",
     criteres: [

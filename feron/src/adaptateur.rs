@@ -223,7 +223,7 @@ impl Adaptateur {
                 return true;
             }
             "continue" | "next" | "stepIn" | "stepOut" | "stackTrace" | "scopes" | "variables"
-            | "evaluate"
+            | "evaluate" | "setVariable"
                 if self.arrete =>
             {
                 // Le programme répondra lui-même.
@@ -237,9 +237,8 @@ impl Adaptateur {
                 return false;
             }
             "evaluate" => self.saisir(&demande),
-            "continue" | "next" | "stepIn" | "stepOut" | "stackTrace" | "scopes" | "variables" => {
-                Err("le programme n'est pas arrêté".into())
-            }
+            "continue" | "next" | "stepIn" | "stepOut" | "stackTrace" | "scopes" | "variables"
+            | "setVariable" => Err("le programme n'est pas arrêté".into()),
             autre => Err(format!("demande inconnue : {autre}")),
         };
         self.repondre(&demande, resultat);
@@ -575,6 +574,7 @@ fn capacites() -> J {
         ("supportsConfigurationDoneRequest", J::Oui(true)),
         ("supportsConditionalBreakpoints", J::Oui(true)),
         ("supportsEvaluateForHovers", J::Oui(true)),
+        ("supportsSetVariable", J::Oui(true)),
         ("supportsTerminateRequest", J::Oui(true)),
         (
             "exceptionBreakpointFilters",

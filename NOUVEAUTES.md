@@ -3,7 +3,15 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## Prochaine version
+## En développement
+
+- `modifie total`, au début d'une fonction : elle change la variable du programme ou de la
+  fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
+- Éditeur : un renommage change tous les fichiers du dossier, imports compris. Dans le
+  doute, rien n'est changé et la raison est donnée.
+- Débogueur : une variable, un élément de liste ou un attribut se change pendant un arrêt.
+- Module `cobol` : `REDEFINES`, une même zone lue de plusieurs façons.
+- Catalogue : un paquet écrit en Feron s'ajoute et se cherche par son nom, sans son adresse.
 
 ### Feron IDE
 
@@ -11,8 +19,8 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Les versions du projet, avec Git : changements, comparaison, version gardée, retour en arrière.
 - Les changements d'un assistant se relisent fichier par fichier, puis se gardent ou s'annulent.
 - Plusieurs curseurs, parenthèses reliées, titre des blocs gardé en haut, menus.
-- Renommer et trouver les emplois suivent un nom dans tout le projet. Le renommage se fait partout
-  ou nulle part. Ils servent aussi dans VS Code.
+- « Trouver les emplois » suit un nom dans tout le projet, et sert aussi dans VS Code.
+- Une bibliothèque s'installe depuis le menu Lancer.
 - Un installateur à part, Feron IDE, avec Feron et Python dedans.
 
 ## 0.7.0, décembre 2026

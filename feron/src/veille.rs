@@ -41,6 +41,9 @@ pub(crate) struct Veille<'a> {
     /// Méthodes écrites dans le fichier : un nom comme « ajouter » n'y dit
     /// rien de ce qu'elles font.
     pub methodes: HashSet<Rc<str>>,
+    /// Variables qu'une fonction peut changer avec `modifie` : leur contenu
+    /// n'est jamais certain.
+    pub empruntees: HashSet<Rc<str>>,
     connues: Connues,
     /// Variables du programme, vues d'une fonction.
     globales: Connues,
@@ -60,6 +63,7 @@ impl<'a> Veille<'a> {
             python,
             definition,
             methodes: HashSet::new(),
+            empruntees: HashSet::new(),
             connues: Connues::new(),
             globales: Connues::new(),
             atomiques: 0,
@@ -209,6 +213,7 @@ impl<'a> Veille<'a> {
             }
             Action::Annotation(_, _, None)
             | Action::Retourner(None)
+            | Action::Emprunter(_)
             | Action::Arreter
             | Action::Continuer => {}
         }
@@ -350,7 +355,7 @@ impl<'a> Veille<'a> {
             }
             return;
         }
-        match valeur {
+        match valeur.filter(|_| !self.empruntees.contains(&v.nom)) {
             Some(nature) => drop(self.connues.insert(v.nom.clone(), nature)),
             None => drop(self.connues.remove(&v.nom)),
         }

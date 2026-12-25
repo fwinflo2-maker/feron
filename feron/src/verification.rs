@@ -407,20 +407,27 @@ enum Origine<'a> {
 struct Carte<'a> {
     /// Les valeurs successives, dans l'ordre du texte.
     origines: HashMap<&'a str, Vec<Origine<'a>>>,
+    /// Noms qui reçoivent une valeur hors de toute fonction. Une fonction peut
+    /// changer une variable avec `modifie`, pas la créer.
+    crees: HashSet<&'a str>,
 }
 
 impl<'a> Carte<'a> {
     fn nouvelle(fichier: &'a Fichier) -> Option<Self> {
         let programme = fichier.programme.as_ref().ok()?;
         let mut origines: HashMap<&str, Vec<Origine>> = HashMap::new();
-        parcourir(programme, &mut |vu, _| {
+        let mut crees = HashSet::new();
+        parcourir(programme, &mut |vu, garde| {
             if let Vu::Ecrite(variable, origine) = vu {
                 if matches!(variable.adresse, Adresse::Globale(_)) {
                     origines.entry(&*variable.nom).or_default().push(origine);
+                    if garde.fonction.is_none() {
+                        crees.insert(&*variable.nom);
+                    }
                 }
             }
         });
-        Some(Self { origines })
+        Some(Self { origines, crees })
     }
 
     /// Origine d'un nom qui n'a jamais qu'une seule valeur.
@@ -603,6 +610,12 @@ impl<'a> Projet<'a> {
                 if d.parametres.first().is_some_and(|p| &*p.nom == "soi") {
                     veille.methodes.insert(d.nom[..].into());
                 }
+                for i in &d.corps {
+                    if let Action::Emprunter(variables) = &i.action {
+                        let noms = variables.iter().map(|v| v.nom.clone());
+                        veille.empruntees.extend(noms);
+                    }
+                }
             }
         });
         veille.programme(programme);
@@ -616,7 +629,7 @@ impl<'a> Projet<'a> {
             return;
         };
         let connu = |nom: &str| {
-            carte.origines.contains_key(nom)
+            carte.crees.contains(nom)
                 || fichier.fournis.contains(nom)
                 || self.ajouts.contains(&(rang, nom))
         };
@@ -624,7 +637,7 @@ impl<'a> Projet<'a> {
             Vu::Lue(v, e) => {
                 let globale = matches!(v.adresse, Adresse::Globale(_));
                 if globale && !garde.nom && !v.nom.starts_with('·') && !connu(&v.nom) {
-                    let noms = carte.origines.keys().copied();
+                    let noms = carte.crees.iter().copied();
                     let noms = noms.chain(fichier.fournis.iter().map(|n| &**n));
                     let locaux = garde.fonction.into_iter().flat_map(|d| &d.locales);
                     let locaux = locaux.map(|n| &**n).filter(|n| !n.starts_with('·'));
@@ -1309,6 +1322,9 @@ impl<'a> Parcours<'_, 'a> {
                 }
             }
             Action::Exiger(c) => self.contrat(c),
+            Action::Emprunter(variables) => {
+                variables.iter().for_each(|v| self.montrer(Vu::Lue(v, e)));
+            }
             Action::Garantir(g) => {
                 self.bloc(&g.corps);
                 self.montrer(Vu::Ecrite(&g.resultat, Origine::Autre));

@@ -2,7 +2,7 @@ name: Vérifier
 
 on:
   push:
-    branches: [main, "phase-*"]
+    branches: [main, "phase-*", reunion, "ide-*"]
   pull_request:
 
 permissions:

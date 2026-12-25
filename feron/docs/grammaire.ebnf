@@ -10,7 +10,8 @@
      finalement                devant « : », après un bloc essayer ou sauf ;
      exige, garantit           devant une condition, en début d'instruction
                                (expérimental) ;
-     renvoyer, constante       en début d'instruction (expérimental) ;
+     renvoyer, constante,
+     modifie                   en début d'instruction (expérimental) ;
      rattraper, enfin          comme « sauf » et « finalement » (expérimental) ;
      chaque                    après « pour » (expérimental) ;
      pas, est                  après une valeur (expérimental) ;
@@ -35,6 +36,7 @@ simple       = expression
              | "exige" expression [ "," expression ]      (* message facultatif *)
              | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
              | "constante" NOM [ ":" expression ] "=" valeurs
+             | "modifie" NOM { "," NOM }                  (* directement dans une fonction *)
              | ( "retourner" | "renvoyer" ) [ valeurs ]                (* dans une fonction *)
              | "arrêter" | "continuer"                (* dans une boucle *)
              | importer | depuis | importer_de ;

@@ -185,7 +185,7 @@ fn dialogue_complet() {
     for (colonne, nom, raison) in [
         (1, "doubler", "modifierait le programme"),
         (1, "si", "ne peut pas être un nom"),
-        (18, "autre", "vient d'un autre module"),
+        (18, "doubler", "déjà un sens"),
     ] {
         let refus = e.a(
             "rename",
@@ -223,9 +223,81 @@ fn dialogue_complet() {
         "{plan}"
     );
 
+    // Le fichier fermé change aussi, à partir d'un emploi ou de l'import.
+    for (ligne, colonne) in [(0, 25), (9, 18), (10, 32)] {
+        let noms = e.a(
+            "rename",
+            &principal,
+            ligne,
+            colonne,
+            r#","newName":"soutenir""#,
+        );
+        assert_eq!(noms.matches("soutenir").count(), 4, "{noms}");
+        assert!(noms.contains("outils.fe"), "{noms}");
+        assert!(
+            noms.contains(r#""start":{"line":1,"character":9}"#),
+            "{noms}"
+        );
+    }
+
     e.demander("shutdown", "null");
     e.prevenir("exit", "null");
     assert!(e.serveur.wait().unwrap().success());
+}
+
+#[test]
+fn un_nom_se_renomme_dans_les_autres_fichiers() {
+    let ici = dossier("renommer");
+    let ecrire = |nom: &str, t: &str| std::fs::write(ici.join(nom), t).unwrap();
+    ecrire("calcul.fe", "fonction total(x):\n    renvoyer x\n");
+    ecrire(
+        "entier.fe",
+        "importer calcul comme c\nafficher(c.total(1), \"total\")\n",
+    );
+    // Un nom importé passe par ce fichier vers le suivant.
+    ecrire("relais.fe", "depuis calcul importer total\n");
+    ecrire(
+        "loin.fe",
+        "depuis relais importer total comme t\nafficher(t(1))\n",
+    );
+    ecrire("autre.fe", "importer calcul\ntotal = 1\nafficher(total)\n");
+    let calcul = uri(&ici.join("calcul.fe"));
+    let mut e = Editeur::ouvrir();
+    e.ecrire(&calcul, "fonction total(x):\n    renvoyer x\n");
+    let noms = e.a("rename", &calcul, 0, 10, r#","newName":"due""#);
+    assert_eq!(noms.matches(r#""newText":"due""#).count(), 4, "{noms}");
+    for f in ["calcul.fe", "entier.fe", "relais.fe", "loin.fe"] {
+        assert!(noms.contains(f), "{f} : {noms}");
+    }
+    assert!(!noms.contains("autre.fe"), "{noms}");
+    // Les emplois, ce fichier d'abord, à partir de n'importe lequel.
+    let places = e.a("references", &calcul, 0, 10, "");
+    assert_eq!(places.matches(r#""uri""#).count(), 4, "{places}");
+    let premier = places.find("calcul.fe").unwrap();
+    assert!(premier < places.find("entier.fe").unwrap(), "{places}");
+    let entier = uri(&ici.join("entier.fe"));
+    e.ecrire(
+        &entier,
+        "importer calcul comme c\nafficher(c.total(1), \"total\")\n",
+    );
+    let places = e.a("references", &entier, 1, 13, "");
+    assert_eq!(places.matches(r#""uri""#).count(), 4, "{places}");
+    // Un nom fourni par Feron ne se suit que dans ce fichier.
+    let places = e.a("references", &entier, 1, 2, "");
+    assert!(!places.contains("calcul.fe"), "{places}");
+    // Un nom déjà pris dans l'autre fichier, puis un fichier illisible.
+    ecrire(
+        "relais.fe",
+        "due = 5\ndepuis calcul importer total\nafficher(due, total)\n",
+    );
+    let refus = e.a("rename", &calcul, 0, 10, r#","newName":"due""#);
+    assert!(
+        refus.contains("modifierait") && refus.contains("relais.fe"),
+        "{refus}"
+    );
+    ecrire("relais.fe", "depuis calcul importer total\nsi (\n");
+    let refus = e.a("rename", &calcul, 0, 10, r#","newName":"due""#);
+    assert!(refus.contains("corrigez d'abord"), "{refus}");
 }
 
 #[test]

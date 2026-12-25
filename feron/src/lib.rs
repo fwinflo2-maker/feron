@@ -43,6 +43,7 @@ mod raisons;
 mod ramasseur;
 pub mod rechargement;
 pub mod rejeu;
+mod renommage;
 pub mod repl;
 pub mod reseau;
 mod retour;

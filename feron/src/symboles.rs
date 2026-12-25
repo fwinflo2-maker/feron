@@ -37,6 +37,8 @@ pub struct Portee {
     /// Place de la définition dans les occurrences.
     pub definition: Option<usize>,
     pub derniere_ligne: usize,
+    /// Noms du dehors que `modifie` annonce.
+    pub empruntes: Vec<String>,
 }
 
 /// `depuis module importer nom` ou `importer module`.
@@ -45,8 +47,26 @@ pub struct Import {
     pub module: String,
     /// Nom pris dans le module, s'il n'est pas importé en entier.
     pub membre: Option<String>,
+    /// Place de ce nom dans l'import.
+    pub place: Option<Etendue>,
     /// Nom qu'il porte dans ce programme.
     pub nom: String,
+    /// Module tel qu'il est écrit : `a.b`, même si le programme reçoit `a`.
+    pub entier: String,
+    /// `comme` lui donne un autre nom.
+    pub renomme: bool,
+}
+
+/// `objet.nom`
+#[derive(Debug, Clone)]
+pub struct Membre {
+    /// Tout ce qui précède : `a.b` dans `a.b.nom`. Vide si ce n'est pas une
+    /// suite de noms.
+    pub objet: String,
+    /// Dernier nom avant le point.
+    pub voisin: String,
+    pub nom: String,
+    pub place: Etendue,
 }
 
 #[derive(Debug, Default)]
@@ -54,8 +74,7 @@ pub struct Symboles {
     pub occurrences: Vec<Occurrence>,
     pub portees: Vec<Portee>,
     pub imports: Vec<Import>,
-    /// `objet.membre` : les deux noms et la place du second.
-    pub membres: Vec<(String, String, Etendue)>,
+    pub membres: Vec<Membre>,
     /// Noms donnés dans un appel : `f(nom=1)`.
     pub nommes: Vec<String>,
 }
@@ -94,6 +113,9 @@ impl Symboles {
     }
 
     fn ecrit(&self, nom: &str, portee: usize) -> bool {
+        if self.portees[portee].empruntes.iter().any(|n| n == nom) {
+            return false;
+        }
         self.occurrences
             .iter()
             .any(|o| o.portee == portee && o.ecrite.is_some() && o.nom == nom)
@@ -199,6 +221,7 @@ impl Lecture<'_> {
             classe,
             definition,
             derniere_ligne: 0,
+            empruntes: Vec::new(),
         });
         self.s.portees.len() - 1
     }
@@ -284,6 +307,17 @@ impl Lecture<'_> {
                     self.noter(self.pos, Some(Sorte::Variable));
                     self.pos += 1;
                     self.valeurs(fin);
+                    return None;
+                }
+                "modifie" if nommee => {
+                    for i in self.pos + 1..fin {
+                        if let Some(Nom(nom)) = self.genre(i) {
+                            let nom = nom.to_string();
+                            self.s.portees[self.portee].empruntes.push(nom);
+                            self.noter(i, None);
+                        }
+                    }
+                    self.pos = fin;
                     return None;
                 }
                 "propriété" if nommee && interne => return Some(self.fonction(fin)),
@@ -449,6 +483,23 @@ impl Lecture<'_> {
         i > 0 && self.est(i - 1, ".")
     }
 
+    /// `a.b.c`, dont le dernier nom est en `fin`. Vide après `f().` ou `t[0].`.
+    fn suite_de_noms(&self, fin: usize) -> String {
+        let (mut noms, mut i) = (Vec::new(), fin);
+        while let Some(Nom(nom)) = self.genre(i) {
+            noms.push(nom.as_str());
+            if !self.apres_point(i) {
+                noms.reverse();
+                return noms.join(".");
+            }
+            match i.checked_sub(2) {
+                Some(avant) => i = avant,
+                None => break,
+            }
+        }
+        String::new()
+    }
+
     /// `(a, b: entier = 1, *reste)` ; les noms vont dans `interieur`.
     fn parametres(&mut self, interieur: usize) {
         if !self.est(self.pos, "(") {
@@ -488,8 +539,13 @@ impl Lecture<'_> {
         self.pos += 1;
         match self.jetons.get(i).map(|j| &j.genre) {
             Some(Nom(nom)) if self.apres_point(i) => {
-                if let Some(Nom(objet)) = i.checked_sub(2).and_then(|o| self.genre(o)) {
-                    let membre = (objet.clone(), nom.clone(), self.jetons[i].etendue);
+                if let Some(Nom(voisin)) = i.checked_sub(2).and_then(|o| self.genre(o)) {
+                    let membre = Membre {
+                        objet: self.suite_de_noms(i - 2),
+                        voisin: voisin.clone(),
+                        nom: nom.clone(),
+                        place: self.jetons[i].etendue,
+                    };
                     self.s.membres.push(membre);
                 }
             }
@@ -619,11 +675,15 @@ impl Lecture<'_> {
             };
             let membre = Some(membre.clone());
             self.pos += 1;
+            let renomme = self.genre(self.pos) == Some(&Mot(MotCle::Comme));
             let nom = self.recu(premier, Sorte::Importe);
             self.s.imports.push(Import {
                 module: module.clone(),
                 membre,
+                place: Some(self.jetons[premier].etendue),
                 nom,
+                entier: module.clone(),
+                renomme,
             });
         }
         self.pos = fin;
@@ -638,17 +698,22 @@ impl Lecture<'_> {
             self.pos += 1;
             let premier = self.pos;
             let module = self.chemin();
+            let entier = module.clone();
+            let renomme = self.genre(self.pos) == Some(&Mot(MotCle::Comme));
             let nom = self.recu(premier, Sorte::Module);
             // `importer a.b` donne `a`.
-            let entier = nom != module.split('.').next().unwrap_or_default();
-            let module = match (entier, module.split_once('.')) {
+            let autre = nom != module.split('.').next().unwrap_or_default();
+            let module = match (autre, module.split_once('.')) {
                 (false, Some((debut, _))) => debut.to_string(),
                 _ => module,
             };
             self.s.imports.push(Import {
                 module,
                 membre: None,
+                place: None,
                 nom,
+                entier,
+                renomme,
             });
         }
     }
@@ -664,11 +729,15 @@ impl Lecture<'_> {
             };
             let membre = Some(membre.clone());
             self.pos += 1;
+            let renomme = self.genre(self.pos) == Some(&Mot(MotCle::Comme));
             let nom = self.recu(premier, Sorte::Importe);
             self.s.imports.push(Import {
                 module: module.clone(),
                 membre,
+                place: Some(self.jetons[premier].etendue),
                 nom,
+                entier: module.clone(),
+                renomme,
             });
         }
     }
@@ -696,6 +765,13 @@ mod tests {
         assert_eq!(memes(source, 1, 1), [(1, 1), (5, 10)]);
         assert_eq!(memes(source, 3, 5), [(3, 5), (4, 18)]);
         assert_eq!(memes(source, 2, 12), [(2, 12), (3, 9), (4, 22)]);
+    }
+
+    #[test]
+    fn modifie_designe_la_variable_du_dehors() {
+        let source = "x = 1\nfonction f():\n    modifie x\n    x += 1\nf()\nafficher(x)\n";
+        assert_eq!(memes(source, 1, 1), [(1, 1), (3, 13), (4, 5), (6, 10)]);
+        assert_eq!(memes(source, 4, 5), memes(source, 1, 1));
     }
 
     #[test]

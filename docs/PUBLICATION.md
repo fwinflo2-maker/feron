@@ -15,7 +15,7 @@
 ### Avant la 1.0
 
 1. Stabiliser la grammaire fondamentale et documenter chaque règle.
-2. Arrêter la liste des changements incompatibles prévus, puis la terminer.
+2. Arrêter la [liste des changements incompatibles](COMPATIBILITE.md) prévus, puis la terminer.
 3. Geler la syntaxe pendant la préparation finale. Une version candidate
    (`1.0.0-rc.1`) ouvre le gel ; on n'y corrige que des défauts. S'il faut
    quand même changer la syntaxe, une nouvelle version candidate rouvre le gel.

@@ -5,7 +5,9 @@
 //! questions quand le programme est arrêté. Sans débogueur, rien d'ici ne
 //! s'exécute : les crochets de `pourquoi`, déjà présents, servent aux deux.
 
-use crate::ast::{Action, Adresse, Definition, Instruction, Parametre, Place, Sorte, Source};
+use crate::ast::{
+    Action, Adresse, Definition, Instruction, Parametre, Place, Sorte, Source, Variable,
+};
 use crate::commande::ECHEC;
 use crate::dialogue::{
     champ, champ_liste, champ_nombre, champ_oui, champ_texte, comprendre, ecrire_message,
@@ -17,7 +19,7 @@ use crate::fournis;
 use crate::modele::Modele;
 use crate::monde::Module;
 use crate::parser::nom_affiche;
-use crate::raisons::resumer;
+use crate::raisons::{resumer, Membre};
 use crate::valeurs::{Case, Fonction, Resultat, Valeur};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -88,7 +90,8 @@ struct Cadre {
 enum Vue {
     Locales(usize),
     Globales(usize),
-    Valeur(Valeur),
+    /// Le contenu d'une valeur, et l'appel où elle a été montrée.
+    Valeur(usize, Valeur),
 }
 
 struct Etat {
@@ -248,6 +251,13 @@ impl Debogueur {
         let cadres = self.cadres.borrow();
         let rang = rang.or_else(|| cadres.len().checked_sub(1))?;
         cadres.get(rang).map(|c| (rang, c.clone()))
+    }
+
+    /// Ce que désigne le numéro donné par l'éditeur.
+    fn vue(&self, demande: &Valeur) -> Result<Vue, String> {
+        champ_nombre(demande, "arguments.variablesReference")
+            .and_then(|n| self.etat.borrow().vues.get(n.checked_sub(1)?).cloned())
+            .ok_or_else(|| "cette valeur n'est plus visible : le programme a continué".into())
     }
 
     /// Numéro que l'éditeur emploiera pour voir le contenu ; 0 s'il n'y en a
@@ -547,6 +557,7 @@ impl Evaluateur {
                     "scopes" => self.portees(d, demande),
                     "variables" => self.variables(d, demande),
                     "evaluate" => self.calculer_pour_l_editeur(d, demande),
+                    "setVariable" => self.changer_pour_l_editeur(d, demande),
                     "points" | "erreurs" => {
                         d.noter(demande);
                         return false;
@@ -625,14 +636,13 @@ impl Evaluateur {
     }
 
     fn variables(&mut self, d: &Rc<Debogueur>, demande: &Valeur) -> Result<J, String> {
-        let vue = champ_nombre(demande, "arguments.variablesReference")
-            .and_then(|n| d.etat.borrow().vues.get(n.checked_sub(1)?).cloned())
-            .ok_or("cette valeur n'est plus visible : le programme a continué")?;
+        let vue = d.vue(demande)?;
         let debut = champ_nombre(demande, "arguments.start").unwrap_or(0);
         let nombre = champ_nombre(demande, "arguments.count")
             .filter(|n| *n > 0)
             .unwrap_or(MONTRES);
         let mut note = None;
+        let (Vue::Locales(appel) | Vue::Globales(appel) | Vue::Valeur(appel, _)) = vue;
         let (contenu, total): (Vec<(String, Valeur)>, usize) = match vue {
             Vue::Locales(rang) => {
                 let (_, cadre) = d.cadre(Some(rang)).ok_or("cet appel est terminé")?;
@@ -660,13 +670,13 @@ impl Evaluateur {
                 let n = valeurs.len();
                 (valeurs.into_iter().skip(debut).take(nombre).collect(), n)
             }
-            Vue::Valeur(v) => contenu(&v, debut, nombre),
+            Vue::Valeur(_, v) => contenu(&v, debut, nombre),
         };
         let reste = total.saturating_sub(debut + contenu.len());
         let mut montrees: Vec<J> = Vec::new();
         for (nom, v) in contenu {
             let mut champs = vec![("name", texte(nom))];
-            champs.extend(self.decrire(d, &v, "value"));
+            champs.extend(self.decrire(d, appel, &v, "value"));
             montrees.push(J::Objet(champs));
         }
         if reste > 0 && champ(demande, "arguments.count").is_none() {
@@ -686,6 +696,7 @@ impl Evaluateur {
     fn decrire(
         &mut self,
         d: &Rc<Debogueur>,
+        appel: usize,
         v: &Valeur,
         nom: &'static str,
     ) -> Vec<(&'static str, J)> {
@@ -707,7 +718,7 @@ impl Evaluateur {
                 "variablesReference",
                 J::Nombre(match total {
                     0 => 0,
-                    _ => d.numeroter(Vue::Valeur(v.clone())),
+                    _ => d.numeroter(Vue::Valeur(appel, v.clone())),
                 }),
             ),
         ];
@@ -741,7 +752,89 @@ impl Evaluateur {
             ]));
         }
         let valeur = self.demander_au_cadre(d, rang, ecrit, |_, v| Ok(v.clone()))?;
-        Ok(J::Objet(self.decrire(d, &valeur, "result")))
+        let (appel, _) = d.cadre(rang).ok_or("cet appel est terminé")?;
+        Ok(J::Objet(self.decrire(d, appel, &valeur, "result")))
+    }
+
+    /// L'utilisateur a tapé une autre valeur dans la liste des variables. Elle
+    /// est rangée comme par une affectation : ce que le programme refuserait
+    /// est refusé ici aussi.
+    fn changer_pour_l_editeur(&mut self, d: &Rc<Debogueur>, demande: &Valeur) -> Result<J, String> {
+        let vue = d.vue(demande)?;
+        let nom = champ_texte(demande, "arguments.name").unwrap_or_default();
+        let ecrit = champ_texte(demande, "arguments.value").unwrap_or_default();
+        let ecrit = ecrit.trim();
+        let (Vue::Locales(appel) | Vue::Globales(appel) | Vue::Valeur(appel, _)) = vue;
+        let (_, cadre) = d.cadre(Some(appel)).ok_or("cet appel est terminé")?;
+        // Le nom est cherché avant le calcul : une erreur ne change rien.
+        let ou = match vue {
+            Vue::Locales(_) => {
+                let (visibles, _) = self.locales_de(&cadre);
+                let adresse = cadre.adresses().remove(nom.as_str());
+                Ou::Variable(adresse.filter(|_| visibles.iter().any(|(n, _)| **n == *nom)))
+            }
+            Vue::Globales(_) => {
+                let globales = cadre.module.globales.borrow();
+                let visible = globales
+                    .propre(&nom)
+                    .is_some_and(|v| !v.est_definition() && !nom.starts_with('·'));
+                if visible && globales.constantes.contains(nom.as_str()) {
+                    return Err(format!("« {nom} » est une constante"));
+                }
+                Ou::Variable(globales.adresse(&nom).filter(|_| visible))
+            }
+            Vue::Valeur(_, objet) => {
+                let rang = rang_de(&objet, &nom)?;
+                Ou::Membre(objet, rang)
+            }
+        };
+        let valeur = self.demander_au_cadre(d, Some(appel), ecrit, |_, v| Ok(v.clone()))?;
+        let ici = cadre.ici;
+        let avant = (
+            std::mem::replace(&mut self.base, cadre.base),
+            std::mem::replace(&mut self.cases, cadre.cases),
+            std::mem::replace(&mut self.module, cadre.module),
+            std::mem::replace(&mut self.modele, cadre.modele),
+        );
+        d.occupe.set(true);
+        let montre = match &ou {
+            Ou::Variable(_) => format!("{nom} = {ecrit}"),
+            Ou::Membre(Valeur::Objet(_), _) => format!("….{nom} = {ecrit}"),
+            Ou::Membre(..) => format!("…{nom} = {ecrit}"),
+        };
+        self.imposer_le_debogueur(montre.clone());
+        let fait = match ou {
+            Ou::Variable(None) => Err(format!("« {nom} » n'a pas de valeur ici")),
+            Ou::Variable(Some(adresse)) => {
+                let variable = Variable {
+                    nom: nom.as_str().into(),
+                    adresse,
+                    constante: false,
+                };
+                let garde = match adresse {
+                    Adresse::Locale(_) => Ok(()),
+                    _ => self.garder_variable(&variable, ici),
+                };
+                garde
+                    .and_then(|()| self.donner(&variable, valeur.clone(), ici))
+                    .map_err(|e| e.message)
+            }
+            Ou::Membre(objet, None) => {
+                let nom: Rc<str> = nom.as_str().into();
+                self.changer_attribut(&objet, &nom, Some(valeur.clone()), ici)
+                    .map(|()| self.noter_membre_change(&objet, Membre::Attribut(&nom), montre))
+                    .map_err(|e| e.message)
+            }
+            Ou::Membre(objet, Some(rang)) => self
+                .changer_element(&objet, &rang, valeur.clone(), ici)
+                .map(|()| self.noter_membre_change(&objet, Membre::Element(&rang), montre))
+                .map_err(|e| e.message),
+        };
+        self.fin_imposee();
+        d.occupe.set(false);
+        (self.base, self.cases, self.module, self.modele) = avant;
+        fait?;
+        Ok(J::Objet(self.decrire(d, appel, &valeur, "value")))
     }
 
     /// Analyse une expression tapée dans l'éditeur.
@@ -758,7 +851,7 @@ impl Evaluateur {
         match (programme.pop(), programme.is_empty()) {
             (Some(seule), true) if matches!(seule.action, Action::Expression(_)) => Ok(seule),
             _ => Err(
-                "écrivez une seule expression : le débogueur calcule, il ne change pas les variables"
+                "écrivez une seule expression ; pour changer une variable, passez par la liste des variables"
                     .into(),
             ),
         }
@@ -852,6 +945,45 @@ impl Evaluateur {
         d.occupe.set(false);
         (self.base, self.cases, self.module, self.modele) = avant;
         reponse.map_err(|e| e.message)
+    }
+}
+
+/// Ce que l'éditeur demande de changer.
+enum Ou {
+    /// Sans adresse, la variable ne se change pas d'ici.
+    Variable(Option<Adresse>),
+    /// Un élément, ou sans rang l'attribut d'un objet.
+    Membre(Valeur, Option<Valeur>),
+}
+
+/// Rang ou clé de l'élément que [`contenu`] a montré sous ce nom.
+fn rang_de(objet: &Valeur, nom: &str) -> Result<Option<Valeur>, String> {
+    let perdu = || format!("« {nom} » n'est plus dans cette valeur");
+    match objet {
+        Valeur::Objet(o) => {
+            let attributs = o.attributs.borrow();
+            let connu = attributs.0.iter().any(|(n, _)| **n == *nom);
+            connu.then_some(None).ok_or_else(perdu)
+        }
+        Valeur::Liste(_) => {
+            let rang = nom.strip_prefix('[').and_then(|n| n.strip_suffix(']'));
+            let rang = rang.and_then(|n| n.parse().ok()).ok_or_else(perdu)?;
+            Ok(Some(Valeur::Entier(rang)))
+        }
+        Valeur::Dictionnaire(d) => {
+            let d = d.0.borrow();
+            let mut memes = d
+                .paires()
+                .map(|(c, _)| c)
+                .filter(|c| format!("[{}]", resumer(c, false)) == nom);
+            match (memes.next(), memes.next()) {
+                (Some(seule), None) => Ok(Some(seule.clone())),
+                (None, _) => Err(perdu()),
+                // Deux longues clés s'écrivent pareil une fois coupées.
+                _ => Err(format!("plusieurs clés s'écrivent « {nom} »")),
+            }
+        }
+        autre => Err(format!("{} ne se modifie pas", autre.article())),
     }
 }
 

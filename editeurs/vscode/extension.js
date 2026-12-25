@@ -59,6 +59,7 @@ async function demarrer() {
   try {
     await nouveau.demander("initialize", {
       processId: process.pid,
+      rootUri: vscode.workspace.workspaceFolders?.[0]?.uri.toString() ?? null,
       capabilities: {},
       initializationOptions: { types: reglage("types") },
     });

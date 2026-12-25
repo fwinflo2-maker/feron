@@ -97,7 +97,23 @@ afficher(compte.traiter("comptes.dat", noter, taille=2), vus)
 fn descriptions_refusees() {
     let mut programme = String::from("importer cobol\n");
     let cas = [
-        ("05 A PIC X. 05 B REDEFINES A PIC 9.", "REDEFINES"),
+        ("05 A PIC X. 05 B REDEFINES A PIC 9.", "REDEFINES) : A, B"),
+        ("05 A PIC X. 05 B REDEFINES A PIC 99.", "occupe 2 octets"),
+        (
+            "05 A PIC X. 05 B PIC X. 05 C REDEFINES A PIC X.",
+            "juste avant",
+        ),
+        ("05 G. 10 A PIC X. 05 B REDEFINES A PIC X.", "juste avant"),
+        ("05 B REDEFINES A PIC X.", "juste avant"),
+        (
+            "05 FILLER PIC X. 05 B REDEFINES FILLER PIC X.",
+            "juste avant",
+        ),
+        ("05 A PIC X OCCURS 2. 05 B REDEFINES A PIC XX.", "OCCURS"),
+        (
+            "01 A. 05 X PIC X. 01 B REDEFINES A. 05 Y PIC X.",
+            "un seul enregistrement",
+        ),
         ("05 A PIC 9(4) COMP-5.", "COMP-5"),
         ("05 A COMP-1.", "COMP-1"),
         ("05 A PIC 9 SYNC.", "SYNC"),
@@ -198,6 +214,110 @@ afficher(simple.écrire({"NOM": "Zoé", "PRIX": exact("12.5")}))
     for (ligne, mots) in lignes.iter().zip(attendu) {
         assert!(ligne.contains(mots), "{ligne} / {mots}");
     }
+}
+
+/// Trois sortes d'opérations dans un même fichier : la première lettre dit
+/// comment lire les huit octets qui suivent.
+#[test]
+fn places_partagees() {
+    let ici = dossier("redefines");
+    let octets = [
+        &b"C000123  ."[..],
+        b"V\x01\x23\x45\x0CEUR .",
+        b"V\x00\x00\x99\x9DXAF .",
+        b"Abonjour!.",
+    ]
+    .concat();
+    std::fs::write(ici.join("ops.dat"), &octets).unwrap();
+    std::fs::write(ici.join("abime.dat"), b"C000123  .CABCDEF  .").unwrap();
+    let affiche = sortie(
+        &ici,
+        r#"
+importer cobol, fichiers
+description = """
+       01  OPERATION.
+           05  GENRE          PIC X.
+           05  DETAIL         PIC X(8).
+           05  CHEQUE REDEFINES DETAIL.
+               10  NUMERO     PIC 9(6).
+           05  FILLER REDEFINES CHEQUE.
+               10  MONTANT    PIC S9(5)V99 COMP-3.
+               10  DEVISE     PIC X(3).
+           05  FIN            PIC X.
+"""
+fonction selon(op):
+    renvoyer {"C": "CHEQUE", "V": ["montant"], "A": "DETAIL"}[op["GENRE"]]
+
+virement = cobol.Enregistrement(description, "latin-1", vues=["MONTANT"])
+afficher(virement.largeur, virement.places())
+afficher(virement.écrire({"GENRE": "V", "MONTANT": exact("1234.5"), "DEVISE": "EUR", "FIN": "."}) == fichiers.lire_octets("ops.dat", 10, 10))
+
+mixte = cobol.Enregistrement(description, "latin-1", vues=selon)
+afficher(mixte.places())
+tous = mixte.lire_fichier("ops.dat")
+pour op dans tous:
+    afficher(op)
+mixte.écrire_fichier("copie.dat", tous)
+afficher(mixte.lire(fichiers.lire_octets("ops.dat", 30, 10)) == tous[3])
+
+fonction essai(action):
+    essayer:
+        afficher("ACCEPTÉ", action())
+    sauf Erreur comme e:
+        afficher(e)
+essai(fonction(): mixte.lire_fichier("abime.dat"))
+essai(fonction(): cobol.Enregistrement(description, "latin-1"))
+essai(fonction(): cobol.Enregistrement(description, "latin-1", vues=["DETAIL", "CHEQUE"]))
+essai(fonction(): cobol.Enregistrement(description, "latin-1", vues=["FIN"]))
+essai(fonction(): cobol.Enregistrement(description, "latin-1", vues=fonction(op): 3).lire_fichier("ops.dat"))
+"#,
+    );
+    let attendu = [
+        r#"10 {"GENRE": (0, 1), "MONTANT": (1, 5), "DEVISE": (5, 8), "FIN": (9, 10)}"#,
+        "vrai",
+        r#"{"GENRE": (0, 1), "FIN": (9, 10)}"#,
+        r#"{"GENRE": "C", "CHEQUE": {"NUMERO": 123}, "FIN": "."}"#,
+        r#"{"GENRE": "V", "MONTANT": 1234.50, "DEVISE": "EUR", "FIN": "."}"#,
+        r#"{"GENRE": "V", "MONTANT": -9.99, "DEVISE": "XAF", "FIN": "."}"#,
+        r#"{"GENRE": "A", "DETAIL": "bonjour!", "FIN": "."}"#,
+        "vrai",
+        "enregistrement 2 : « NUMERO » : 41 42 43 44 45 46 n'est pas un nombre",
+        "(REDEFINES) : DETAIL, CHEQUE, MONTANT",
+        "(REDEFINES) : DETAIL, CHEQUE, MONTANT",
+        "« FIN » ne désigne aucune place partagée",
+        "attend un nom ou une liste de noms, pas entier",
+    ];
+    let lignes: Vec<&str> = affiche.lines().collect();
+    assert_eq!(lignes.len(), attendu.len(), "{affiche}");
+    for (ligne, mots) in lignes.iter().zip(attendu) {
+        assert!(ligne.contains(mots), "{ligne} / {mots}");
+    }
+    assert_eq!(std::fs::read(ici.join("copie.dat")).unwrap(), octets);
+}
+
+/// Un choix dans un autre, et dans un groupe répété.
+#[test]
+fn places_partagees_imbriquees() {
+    let affiche = sortie(
+        &dossier("redefines-imbriques"),
+        r#"
+importer cobol
+forme = cobol.Enregistrement("""
+    05 LIGNES OCCURS 2.
+       10 A PIC X(4).
+       10 B REDEFINES A.
+          15 C PIC XX.
+          15 D REDEFINES C PIC 99.
+          15 E PIC 9.
+""", "latin-1", vues=["B", "D"])
+octets = [49, 50, 51, 32, 52, 53, 54, 32]
+afficher(forme.lire(octets), forme.écrire(forme.lire(octets)) == octets)
+"#,
+    );
+    assert_eq!(
+        affiche,
+        "{\"LIGNES\": [{\"B\": {\"D\": 12, \"E\": 3}}, {\"B\": {\"D\": 45, \"E\": 6}}]} vrai\n"
+    );
 }
 
 /// La partie en Rust ne fait pas confiance à la forme qu'on lui donne.
