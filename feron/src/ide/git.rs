@@ -6,6 +6,7 @@
 use super::differences::{comparer, Sorte};
 use super::{nom_de, Cote, Dialogue, Ide};
 use ecran::{windows, Moteur};
+use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -39,6 +40,30 @@ pub struct Etat {
     pub changes: Vec<Change>,
     /// Versions à envoyer, et à recevoir ; rien sans dépôt distant suivi.
     pub ecart: Option<(usize, usize)>,
+    /// Où est le dossier ouvert dans le dépôt : « site/ », ou rien.
+    pub prefixe: String,
+    /// La lettre de chaque fichier changé, et des dossiers qui en contiennent.
+    pub signes: HashMap<String, char>,
+}
+
+impl Etat {
+    fn signer(&mut self) {
+        // Un conflit se voit avant un changement, et un changement avant un ajout.
+        let force = |s: char| match s {
+            'U' => 2,
+            'A' | '?' => 0,
+            _ => 1,
+        };
+        for c in &self.changes {
+            let dossiers = c.chemin.match_indices('/').map(|(i, _)| &c.chemin[..i]);
+            for nom in dossiers.chain([c.chemin.as_str()]) {
+                let signe = self.signes.entry(nom.into()).or_insert(c.sorte);
+                if force(c.sorte) > force(*signe) {
+                    *signe = c.sorte;
+                }
+            }
+        }
+    }
 }
 
 /// Ce que Git a répondu à la dernière question.
@@ -185,11 +210,15 @@ fn lire_l_etat(ecrit: &str) -> Etat {
 }
 
 fn regarder(dossier: &Path) -> Depot {
-    let racine = match git(dossier, &["rev-parse", "--show-toplevel"], None) {
+    let demande = ["rev-parse", "--show-toplevel", "--show-prefix"];
+    let lieu = match git(dossier, &demande, None) {
         Err(_) => return Depot::SansGit,
         Ok(s) if !s.bon => return Depot::Aucun(s.faute),
-        Ok(s) => PathBuf::from(String::from_utf8_lossy(&s.ecrit).trim()),
+        Ok(s) => String::from_utf8_lossy(&s.ecrit).into_owned(),
     };
+    let mut lieu = lieu.lines();
+    let racine = PathBuf::from(lieu.next().unwrap_or_default());
+    let prefixe = lieu.next().unwrap_or_default().to_string();
     let demande = [
         "status",
         "--porcelain=v1",
@@ -198,10 +227,15 @@ fn regarder(dossier: &Path) -> Depot {
         "--untracked-files=all",
     ];
     match git(&racine, &demande, None) {
-        Ok(s) if s.bon => Depot::Pret(Etat {
-            racine,
-            ..lire_l_etat(&String::from_utf8_lossy(&s.ecrit))
-        }),
+        Ok(s) if s.bon => {
+            let mut etat = Etat {
+                racine,
+                prefixe,
+                ..lire_l_etat(&String::from_utf8_lossy(&s.ecrit))
+            };
+            etat.signer();
+            Depot::Pret(etat)
+        }
         Ok(s) => Depot::Aucun(s.faute),
         Err(_) => Depot::SansGit,
     }
@@ -446,6 +480,20 @@ impl Ide {
             }
         }
         change
+    }
+
+    /// La lettre de Git pour un fichier du dossier ouvert, ou pour un dossier
+    /// qui contient des changements.
+    pub fn signe(&self, chemin: &Path) -> Option<char> {
+        let Depot::Pret(e) = &self.depot else {
+            return None;
+        };
+        if e.signes.is_empty() {
+            return None;
+        }
+        let ici = chemin.strip_prefix(&self.dossier).ok()?;
+        let ici = ici.to_string_lossy().replace('\\', "/");
+        e.signes.get(&format!("{}{ici}", e.prefixe)).copied()
     }
 
     /// Combien de fichiers ont changé.

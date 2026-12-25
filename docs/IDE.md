@@ -17,8 +17,8 @@ feron ide essai.fe      ouvre un fichier et son dossier
 
 | Partie | Contenu |
 | --- | --- |
-| Fichiers | arborescence, onglets, création, renommage, corbeille, fichiers changés par un autre programme |
-| Écriture | plusieurs curseurs (Ctrl+Maj+D, Ctrl+Maj+M), parenthèses reliées, titre des blocs gardé en haut, couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
+| Fichiers | arborescence, couleur de ce qui a changé depuis la dernière version, onglets, création, renommage, corbeille, fichiers changés par un autre programme |
+| Écriture | plusieurs curseurs (Ctrl+Maj+D, Ctrl+Maj+M), parenthèses reliées, titre des blocs gardé en haut, blocs qui se replient (Ctrl+Maj+K), couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
 | Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois et nouveau nom dans tout le projet, retour à l'endroit précédent, plan |
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
 | Terminal | de vraies consoles Windows (Ctrl+Maj+J), où `feron` est toujours trouvé |
@@ -44,6 +44,14 @@ Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes l
 commandes, et Maj+F1 leurs raccourcis. Une icône dit son nom quand la souris s'y
 arrête. Les panneaux se règlent en tirant leur bord, et gardent leur taille d'une
 fois à l'autre. Quatre thèmes : sombre au départ, papier, contraste et clair.
+
+Un bloc se replie par le chevron qui apparaît à gauche de sa première ligne, et se rouvre
+par le même chevron ou par ses trois points. Rien n'y est caché longtemps : y aller, par une
+recherche, une erreur ou l'arrêt du débogueur, le rouvre.
+
+Dans la liste des fichiers, avec Git : bleu et « M » pour un fichier modifié, vert et « N »
+pour un nouveau, rouge et « C » pour un conflit. Un point marque un dossier qui en contient.
+L'orange reste pour ce qui n'est pas enregistré, et le rouge avec un nombre pour les erreurs.
 
 ## Dessiner
 
@@ -121,6 +129,7 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 - Git doit être installé. Les branches se changent dans le terminal.
 - L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
+- Les blocs repliés ne sont pas retenus d'une séance à l'autre.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
 - Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre

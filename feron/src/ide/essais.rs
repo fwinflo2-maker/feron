@@ -953,6 +953,79 @@ fn garder_une_version_avec_git() {
 }
 
 #[test]
+fn l_arbre_montre_ce_qui_a_change() {
+    let mut b = sous_git(&[("a.fe", "x = 1\n"), ("b.fe", "y = 2\n")]);
+    let projet = b.dossier.join("projet");
+    std::fs::create_dir_all(projet.join("été")).unwrap();
+    std::fs::write(projet.join("c.fe"), "z = 3\n").unwrap();
+    std::fs::write(projet.join("été/d.fe"), "t = 4\n").unwrap();
+    lire_git(&b, &["add", "-A"]);
+    lire_git(&b, &["commit", "-q", "-m", "suite"]);
+    std::fs::write(projet.join("été/d.fe"), "t = 5\n").unwrap();
+    std::fs::write(projet.join("neuf.fe"), "").unwrap();
+    std::fs::write(b.dossier.join("b.fe"), "y = 3\n").unwrap();
+    b.faire(Cmd::Git);
+    b.attendre("les changements", |b| changes(b).len() == 3);
+    let signe = |b: &Banc, nom: &str| b.ide.signe(&b.dossier.join(nom));
+    assert_eq!(signe(&b, "a.fe"), None);
+    assert_eq!(signe(&b, "b.fe"), Some('M'));
+    // Un changement l'emporte sur un ajout dans la couleur d'un dossier.
+    assert_eq!(signe(&b, "projet"), Some('M'));
+    assert_eq!(signe(&b, "projet/neuf.fe"), Some('?'));
+    b.ide.cote = Some(Cote::Fichiers);
+    b.montrer();
+    b.trouver(|e| e.noeud.texte == "M");
+    b.trouver(|e| e.noeud.texte == "•");
+    // Un dossier au milieu du dépôt garde les bons noms.
+    b.ide.changer_dossier(projet.clone());
+    b.faire(Cmd::Git);
+    b.attendre("les changements du sous-dossier", |b| {
+        b.ide.signe(&projet.join("neuf.fe")) == Some('?')
+    });
+    assert_eq!(b.ide.signe(&projet.join("été")), Some('M'));
+    assert_eq!(b.ide.signe(&projet.join("c.fe")), None);
+}
+
+#[test]
+fn replier_les_blocs() {
+    let texte = "si vrai:\n    x = 1\n    y = 2\nz = 3\n";
+    let mut b = Banc::nouveau(&[("a.fe", texte)]);
+    b.ouvrir("a.fe");
+    let plis = |b: &Banc| b.m.documents[&b.ide.onglet().unwrap().cle].plis();
+    b.placer(2, 4);
+    b.faire(Cmd::Replier);
+    assert_eq!((plis(&b), b.ide.place), (1, (0, 8)));
+    // Bas saute le bloc ; écrire ailleurs le laisse replié et le texte entier.
+    b.touche(Touche::Bas);
+    assert_eq!(b.ide.place.0, 3);
+    b.touche(Touche::Fin);
+    b.ecrire("0");
+    assert_eq!(b.texte(), texte.replace("z = 3", "z = 30"));
+    assert_eq!(plis(&b), 1);
+    // Aller à une ligne cachée la montre.
+    b.placer(1, 0);
+    assert_eq!((plis(&b), b.ide.place), (0, (1, 0)));
+    b.faire(Cmd::ToutReplier);
+    assert_eq!(plis(&b), 1);
+    b.faire(Cmd::ToutDeplier);
+    assert_eq!(plis(&b), 0);
+    // Le chevron, juste avant le texte ; un clic plus à gauche pose un point.
+    b.placer(0, 0);
+    let (bord, y, h) = b.ide.curseur;
+    let y = y + h / 2.0;
+    for (x, attendu) in [
+        (bord - 10.0, (1, 0)),
+        (bord - 10.0, (0, 0)),
+        (bord - 50.0, (0, 1)),
+    ] {
+        b.donner(Entree::Bas(x, y));
+        b.donner(Entree::Haut(x, y));
+        let points: usize = b.ide.points.values().map(BTreeSet::len).sum();
+        assert_eq!((plis(&b), points), attendu);
+    }
+}
+
+#[test]
 fn un_projet_sans_versions_peut_en_garder() {
     let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
     b.faire(Cmd::Git);
@@ -1018,6 +1091,10 @@ fn images() {
     g.faire(Cmd::Git);
     g.attendre("les changements", |b| changes(b).len() == 2);
     garder(&mut g, "0-versions");
+    g.faire(Cmd::Cote);
+    g.faire(Cmd::Cote);
+    garder(&mut g, "0-arbre");
+    g.faire(Cmd::Git);
     let long: String = (1..30)
         .map(|n| format!("        x{n} = [n, (n, {n})]\n"))
         .collect();
@@ -1026,6 +1103,7 @@ fn images() {
             "long.fe",
             &format!("classe Facture:\n    fonction total(soi, n):\n{long}"),
         ),
+        ("facture.fe", source),
         ("client.json", "{}"),
         ("ventes.csv", "a;b\n"),
         ("logo.png", ""),
@@ -1039,6 +1117,12 @@ fn images() {
         t.faire(Cmd::MotSuivant);
     }
     garder(&mut t, "0-blocs");
+    t.ouvrir("facture.fe");
+    t.faire(Cmd::ToutReplier);
+    let i = t.trouver(|e| e.noeud.genre == Genre::Editeur);
+    let (x, y) = t.centre(i);
+    t.donner(Entree::Souris(x, y));
+    garder(&mut t, "0-plis");
     g.appuyer("Modifier");
     garder(&mut g, "0-menu");
     g.touche(Touche::Echap);

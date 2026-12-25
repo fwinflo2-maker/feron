@@ -99,6 +99,9 @@ pub enum Cmd {
     Bibliotheque,
     MotSuivant,
     MotsPareils,
+    Replier,
+    ToutReplier,
+    ToutDeplier,
     Revenir,
     Repartir,
     Plan,
@@ -112,7 +115,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 58] = [
+pub const COMMANDES: [(Cmd, &str, &str); 61] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -151,6 +154,9 @@ pub const COMMANDES: [(Cmd, &str, &str); 58] = [
         "Choisir partout le même mot",
         "ctrl+maj+m",
     ),
+    (Cmd::Replier, "Replier le bloc, ou le déplier", "ctrl+maj+k"),
+    (Cmd::ToutReplier, "Replier tous les blocs", "ctrl+maj+u"),
+    (Cmd::ToutDeplier, "Déplier tous les blocs", "ctrl+maj+a"),
     (Cmd::Formater, "Mettre en page le fichier", "ctrl+maj+i"),
     (Cmd::Completer, "Proposer une suite", "ctrl+espace"),
     (Cmd::Aide, "Expliquer le mot", "f1"),
@@ -227,6 +233,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
         &[
             &[Cmd::Cote, Cmd::Bas, Cmd::ModeSuivant],
             &[Cmd::Git, Cmd::Plan, Cmd::Extensions, Cmd::Conversation],
+            &[Cmd::Replier, Cmd::ToutReplier, Cmd::ToutDeplier],
             &[Cmd::Agrandir, Cmd::Reduire, Cmd::Theme],
         ],
     ),
@@ -940,6 +947,7 @@ impl Ide {
                 let nom = o.nom();
                 self.dire(format!("« {nom} » est enregistré"));
                 self.relire_le_dossier();
+                self.regarder_git();
                 true
             }
             Err(raison) => {
@@ -1444,16 +1452,24 @@ impl Ide {
             Cmd::Dupliquer => self.dupliquer_piece(m),
             Cmd::Revenir => self.voyager(m, true),
             Cmd::Repartir => self.voyager(m, false),
-            Cmd::MotSuivant | Cmd::MotsPareils if self.code_visible() => {
+            Cmd::MotSuivant
+            | Cmd::MotsPareils
+            | Cmd::Replier
+            | Cmd::ToutReplier
+            | Cmd::ToutDeplier
+                if self.code_visible() =>
+            {
                 let geste = match commande {
                     Cmd::MotSuivant => Document::choisir_le_suivant,
+                    Cmd::Replier => Document::replier,
+                    Cmd::ToutReplier => Document::tout_replier,
+                    Cmd::ToutDeplier => Document::tout_deplier,
                     _ => Document::choisir_les_pareils,
                 };
                 if let Some(o) = self.onglets.get(self.actif) {
                     m.modifier(&o.cle, geste);
                 }
             }
-            Cmd::MotSuivant | Cmd::MotsPareils => {}
             Cmd::Formater | Cmd::Completer | Cmd::Aide | Cmd::Definition | Cmd::References => {
                 self.interroger(commande);
             }

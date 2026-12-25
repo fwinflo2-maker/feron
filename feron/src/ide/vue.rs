@@ -1254,11 +1254,18 @@ impl Ide {
                     true => icone("dossier", 15.0, "info"),
                     false => signe_de_fichier(&e.nom),
                 };
-                // La couleur dit ce qui reste à enregistrer, ou à corriger.
+                // La couleur dit ce qui reste à corriger ou à enregistrer, puis
+                // ce qui a changé depuis la dernière version.
+                let git = self.signe(&e.chemin).map(|s| match s {
+                    'A' | '?' => ("N", "succès"),
+                    'U' => ("C", "danger"),
+                    'R' | 'C' => ("R", "info"),
+                    _ => ("M", "info"),
+                });
                 let couleur = match ouvert {
                     Some(o) if !o.fautes.is_empty() => Some("danger"),
                     Some(o) if o.modifie() => Some("alerte"),
-                    _ => None,
+                    _ => git.map(|g| g.1),
                 };
                 let mut dedans = vec![
                     marge(e.profondeur as f32 * 14.0),
@@ -1273,6 +1280,10 @@ impl Ide {
                     dedans.push(
                         petit(o.fautes.len().to_string()).s(|s| s.couleur = Some("danger".into())),
                     );
+                }
+                if let Some((lettre, couleur)) = git {
+                    let signe = if e.dossier { "•" } else { lettre };
+                    dedans.push(petit(signe).s(|s| s.couleur = Some(couleur.into())));
                 }
                 rang(
                     dedans,
