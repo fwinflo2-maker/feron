@@ -41,17 +41,19 @@ jobs:
         run: |
           target/feron/feron python
           target/feron/feron -c $'importer json, sqlite3, ssl\nafficher(json.dumps({"a": 1}))'
-      - name: Créer l'installateur Windows
+      - name: Créer les installateurs Windows, Feron et Feron IDE
         if: runner.os == 'Windows'
         run: |
           command -v iscc || choco install innosetup --no-progress -y
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          PATH="$PATH:/c/Program Files (x86)/Inno Setup 6" MSYS_NO_PATHCONV=1 iscc "/DVersion=$version" outils/installateur.iss
+          for script in installateur installateur-ide; do
+            PATH="$PATH:/c/Program Files (x86)/Inno Setup 6" MSYS_NO_PATHCONV=1 iscc "/DVersion=$version" outils/$script.iss
+          done
       - name: Essayer l'installateur
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $fichier = (Get-ChildItem target/archives/*installateur*.exe).FullName
+          $fichier = (Get-ChildItem target/archives/feron-[0-9]*installateur*.exe).FullName
           Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           & "$env:LOCALAPPDATA\Programs\Feron\feron.exe" python
           if ($LASTEXITCODE) { exit 1 }
@@ -59,6 +61,35 @@ jobs:
           foreach ($attendu in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Feron IDE.lnk") {
             if (-not (Test-Path $attendu)) { Write-Output "absent : $attendu"; exit 1 }
           }
+      - name: Essayer l'installateur de Feron IDE
+        # Après celui de Feron : les deux vivent côte à côte, et retirer l'IDE
+        # laisse Feron entier.
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fichier = (Get-ChildItem target/archives/feron-ide-*installateur*.exe).FullName
+          Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $ide = "$env:LOCALAPPDATA\Programs\Feron IDE"
+          & "$ide\feron.exe" python
+          if ($LASTEXITCODE) { exit 1 }
+          $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+          foreach ($attendu in "$ide\feron-ide.exe", "$menu\Feron IDE\Feron IDE.lnk") {
+            if (-not (Test-Path $attendu)) { Write-Output "absent : $attendu"; exit 1 }
+          }
+          # La fenêtre s'ouvre et reste ouverte.
+          $avant = (Get-Process feron -ErrorAction SilentlyContinue).Id
+          Start-Process "$ide\feron-ide.exe"
+          Start-Sleep 8
+          $ouverts = Get-Process feron -ErrorAction SilentlyContinue | Where-Object { $_.Id -notin $avant -and $_.MainWindowHandle -ne 0 }
+          if (-not $ouverts) { Write-Output "la fenêtre ne s'ouvre pas"; exit 1 }
+          Get-Process feron | Where-Object { $_.Id -notin $avant } | Stop-Process -Force
+          Start-Sleep 2
+          Start-Process "$ide\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          foreach ($reste in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$menu\Feron IDE.lnk") {
+            if (-not (Test-Path $reste)) { Write-Output "perdu : $reste"; exit 1 }
+          }
+          $ouvre = (Get-Item "HKCU:\Software\Classes\.fe").GetValue("")
+          if ($ouvre -ne "Feron.Programme") { Write-Output ".fe s'ouvre avec : $ouvre"; exit 1 }
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.nom }}
@@ -81,7 +112,7 @@ jobs:
       - name: Créer la version, ou la compléter
         run: |
           ls -l archives
-          ls archives/*installateur-windows-x64.exe archives/*linux-x64*
+          ls archives/feron-[0-9]*installateur-windows-x64.exe archives/feron-ide-*installateur-windows-x64.exe archives/*linux-x64*
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" archives/* --clobber
           else
