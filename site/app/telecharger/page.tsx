@@ -56,7 +56,7 @@ export default function PageTelecharger() {
           </table>
         </div>
         <p>
-          Les versions précédentes et le code source sont dans <a href={`${DEPOT}/releases`}>le dépôt</a>.
+          Le code source est dans <a href={DEPOT}>le dépôt</a>.
         </p>
       </div>
     </div>
