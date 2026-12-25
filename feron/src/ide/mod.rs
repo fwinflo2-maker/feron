@@ -1072,9 +1072,9 @@ impl Ide {
             }
         }
         if nom == "échap" {
-            if self.difference.take().is_some() {
-                self.revenir_au_code();
-            } else if self.bulle.take().is_none() && self.cherche.take().is_some() {
+            if self.difference.take().is_some()
+                || (self.bulle.take().is_none() && self.cherche.take().is_some())
+            {
                 self.revenir_au_code();
             }
             return;
