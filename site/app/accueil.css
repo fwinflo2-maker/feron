@@ -214,12 +214,12 @@
   @media (prefers-reduced-motion: no-preference) {
     /* Trois gestes, dans l'ordre : chaque verbe s'allume après le précédent. */
     .atelier-tete h2 { view-timeline: --verbes; }
-    .atelier-tete h2 span { animation: allumer linear both; animation-timeline: --verbes; animation-range: entry 60% cover 22%; }
+    .atelier-tete h2 span { animation: verbe-allume linear both; animation-timeline: --verbes; animation-range: entry 60% cover 22%; }
     .atelier-tete h2 span:nth-child(2) { animation-range: cover 22% cover 32%; }
     .atelier-tete h2 span:nth-child(3) { animation-range: cover 32% cover 42%; }
   }
 }
-@keyframes allumer { from { color: #3f5f92; } }
+@keyframes verbe-allume { from { color: #3f5f92; } }
 .atelier-tete p, .atelier-note { color: #d3e0f0; }
 .atelier-note { margin-top: 18px; font-size: 15.5px; }
 .atelier-vif a:not(.discret) { color: #9fd8ec; }
