@@ -1,0 +1,180 @@
+// Essaie l'accueil dans un navigateur : interactions, débordements, erreurs,
+// accessibilité, mouvement réduit, sans script. Les captures vont dans captures/.
+import { mkdirSync, writeFileSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { chromium } from "playwright";
+
+const SITE = "http://localhost:3100";
+const DOSSIER = new URL("captures/", import.meta.url).pathname;
+mkdirSync(DOSSIER, { recursive: true });
+const fautes = [];
+const notes = [];
+const verifier = (vrai, texte) => (vrai ? notes.push(`bon  ${texte}`) : fautes.push(texte));
+
+const navigateur = await chromium.launch();
+
+async function ouvrir(options, chemin = "/") {
+  const contexte = await navigateur.newContext({ locale: "fr-FR", ...options });
+  const page = await contexte.newPage();
+  const nom = `${options.viewport.width}${chemin}`;
+  page.on("console", (m) => m.type() === "error" && fautes.push(`${nom} console : ${m.text()}`));
+  page.on("pageerror", (e) => fautes.push(`${nom} erreur : ${e.message}`));
+  await page.goto(SITE + chemin, { waitUntil: "load" });
+  return page;
+}
+
+async function debordement(page, nom) {
+  const r = await page.evaluate(() => {
+    const large = document.documentElement.clientWidth;
+    const coupables = [...document.querySelectorAll("main *")]
+      .filter((e) => {
+        const b = e.getBoundingClientRect();
+        if (b.width === 0 || b.right <= large + 1) return false;
+        for (let p = e.parentElement; p; p = p.parentElement) if (getComputedStyle(p).overflowX !== "visible") return false;
+        return true;
+      })
+      .slice(0, 4)
+      .map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className}`);
+    return { trop: document.documentElement.scrollWidth - large, coupables };
+  });
+  verifier(r.trop <= 0, `${nom} : largeur de page (${r.trop} px de trop) ${r.coupables.join(", ")}`);
+}
+
+const SECTIONS = {
+  ouverture: ".hero",
+  lecture: "#philosophie",
+  pourquoi: "#instruction-pourquoi",
+  toujours: "#instruction-toujours",
+  "tout-ou-rien": "#instruction-tout-ou-rien",
+  emplois: "#capacites",
+  console: ".atelier-vif",
+  moteur: "#architecture",
+  bibliotheques: "#bibliotheques",
+  createur: "#createur",
+  generations: "#avenir",
+  commencer: ".commencer",
+  rejoindre: ".rejoindre",
+};
+
+// 1. Chaque section, à cinq largeurs, une fois les animations finies.
+await Promise.all(
+  [[375, 812], [768, 1024], [1024, 768], [1440, 900], [1920, 1080]].map(async ([width, height]) => {
+    const page = await ouvrir({ viewport: { width, height }, reducedMotion: "reduce" });
+    for (const [nom, choix] of Object.entries(SECTIONS)) {
+      const bloc = page.locator(choix).first();
+      await bloc.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(250);
+      await bloc.screenshot({ path: `${DOSSIER}${width}-${nom}.png` });
+    }
+    await debordement(page, String(width));
+    if (width === 375 || width === 1440) {
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+      for (const v of violations) fautes.push(`${width} accessibilité ${v.id} : ${v.nodes.slice(0, 5).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
+    }
+    await page.context().close();
+  }),
+);
+
+// 2. Les interactions, avec les animations.
+{
+  const page = await ouvrir({ viewport: { width: 1440, height: 900 } });
+  const essai = async (nom, faire) => {
+    try {
+      await faire();
+      notes.push(`bon  ${nom}`);
+    } catch (e) {
+      fautes.push(`${nom} : ${e.message.split("\n")[0]}`);
+    }
+  };
+  const photo = (nom) => page.screenshot({ path: `${DOSSIER}vif-${nom}.png` });
+  const texte = (choix, attendu) => page.waitForFunction(([c, a]) => document.querySelector(c)?.textContent.includes(a), [choix, attendu], { timeout: 20000 });
+  const curseur = (bloc, nom, valeur) => page.locator(`${bloc} .reglage`, { hasText: nom }).locator("input").fill(String(valeur));
+
+  await page.waitForTimeout(2500);
+  await photo("ouverture-debut");
+  await essai("ouverture : une ligne citée s'éclaire", () => page.waitForSelector(".citable[data-vive]", { timeout: 25000 }));
+  await photo("ouverture-citee");
+
+  await essai("lecture : un particulier à 600 suit la deuxième règle", async () => {
+    await page.locator(".face-a-face").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "particulier" }).click();
+    await curseur(".face-a-face", "montant", 600);
+    await texte(".lecture-essai strong", "60");
+    await page.waitForSelector(".lecture-regle li:nth-child(2)[data-vive]");
+  });
+  await essai("pourquoi : la remontée se joue puis suit les curseurs", async () => {
+    await page.locator(".remontee").scrollIntoViewIfNeeded();
+    await page.waitForSelector('.remontee[data-temps="1"]', { timeout: 8000 });
+    await photo("pourquoi-execution");
+    await page.waitForSelector('.remontee[data-temps="3"]', { timeout: 15000 });
+    await curseur(".remontee", "heures", 100);
+    await texte(".noeud[data-racine] strong", "972");
+    await page.locator(".noeud", { hasText: "brut" }).first().hover();
+    await page.waitForTimeout(500);
+    await photo("pourquoi-brut");
+  });
+  await essai("toujours : le total suit, la copie reste", async () => {
+    await page.locator(".toujours").scrollIntoViewIfNeeded();
+    await curseur(".toujours", "quantité", 10);
+    await texte(".mesure[data-lie] strong", "120");
+    await texte(".mesure:not([data-lie]) strong", "36");
+  });
+  await essai("tout ou rien : sans protection, le stock reste faux", async () => {
+    await page.locator(".rien").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Sans", exact: true }).click();
+    await texte(".moments [aria-current]", "à moitié");
+    await texte(".stock [data-moins] strong", "-1");
+    await photo("rien-sans");
+    await page.getByRole("button", { name: "Avec tout ou rien" }).click();
+    await texte(".moments [aria-current]", "redevenu entier");
+  });
+  await essai("emplois : un essai change la réponse", async () => {
+    await page.getByRole("button", { name: "Débutant adulte" }).click();
+    await page.getByRole("button", { name: "Loyer plus cher" }).click();
+    await texte(".emploi-reponse pre", "moins de 10 %");
+  });
+  await essai("moteur : chaque étape se montre", async () => {
+    await page.locator(".moteur").scrollIntoViewIfNeeded();
+    for (const i of [0, 1, 2, 3, 4, 5]) {
+      await page.locator(".moteur-rail button").nth(i).click();
+      await page.waitForSelector(`.moteur[data-etape="${i}"]`);
+      await page.waitForTimeout(1000);
+      await page.locator(".moteur").screenshot({ path: `${DOSSIER}vif-moteur-${i}.png` });
+    }
+    await page.locator(".moteur-choix button").nth(2).click();
+    await page.waitForSelector('.moteur[data-etape="5"]', { timeout: 20000 });
+  });
+  await essai("générations : une version filtre les réalisations", async () => {
+    await page.locator(".trajectoires").scrollIntoViewIfNeeded();
+    await page.locator(".trajet-nom").nth(2).click();
+    await page.waitForTimeout(500);
+    await page.locator("#avenir").screenshot({ path: `${DOSSIER}vif-generations-innovation.png` });
+    await page.locator(".trajet[data-choisi] .etape button").first().click();
+    await texte(".trajectoire h4", "Publié dans la");
+  });
+  await essai("clavier : le nœud ciblé se voit", async () => {
+    await page.locator(".noeud").nth(1).focus();
+    await texte(".remontee-phrase", "ligne");
+  });
+  await page.context().close();
+}
+
+// 3. Sans script, la page dit déjà tout ; les autres pages tiennent toujours.
+{
+  const page = await ouvrir({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
+  verifier((await page.locator(".noeud[data-vu]").count()) === 5, "sans script : les cinq valeurs de la paie sont là");
+  verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
+  await page.context().close();
+}
+for (const chemin of ["/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-9", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+  const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
+  verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
+  await debordement(page, chemin);
+  await page.context().close();
+}
+await navigateur.close();
+
+const bilan = [`${fautes.length} faute(s)`, ...fautes.map((f) => `FAUTE ${f}`), ...notes].join("\n");
+writeFileSync(`${DOSSIER}bilan.txt`, bilan);
+console.log(bilan);
+process.exitCode = fautes.length ? 1 : 0;

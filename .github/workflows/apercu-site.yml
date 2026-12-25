@@ -1,0 +1,51 @@
+name: Aperçu du site
+
+# Construit le site, le sert, essaie l'accueil dans un vrai navigateur et rend
+# des captures à regarder. Rien ne se construit sur l'ordinateur de l'auteur.
+on:
+  push:
+    branches: ["site-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apercu-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apercu:
+    name: Accueil essayé et photographié
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: site
+      - run: npm run types
+        working-directory: site
+      - run: npm run exemples
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      - name: Installer le navigateur
+        working-directory: .github/apercu
+        run: |
+          npm init -y > /dev/null
+          npm install --no-save playwright @axe-core/playwright
+          npx playwright install --with-deps chromium
+      - name: Essayer l'accueil
+        run: |
+          (cd site && npx next start -p 3100 > ../serveur.txt 2>&1 &)
+          timeout 60 bash -c 'until curl -sf http://localhost:3100 > /dev/null; do sleep 1; done'
+          node .github/apercu/apercu.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: apercu
+          path: |
+            .github/apercu/captures
+            serveur.txt
