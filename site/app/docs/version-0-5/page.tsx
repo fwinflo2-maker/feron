@@ -154,7 +154,7 @@ afficher(2 dans a, longueur(a.union([3, 4])))`}</Code>
       </p>
       <p>
         Il suit aussi les programmes en plusieurs fichiers. Il ne change pas les variables. Une extension VS Code
-        l'emploie avec F5 ; elle n'a été essayée qu'avec un éditeur simulé et n'est pas encore publiée.
+        l'emploie avec F5 ; elle a été publiée plus tard, avec la 0.8.
       </p>
 
       <h2>Feron UI, un premier moteur d'interfaces</h2>

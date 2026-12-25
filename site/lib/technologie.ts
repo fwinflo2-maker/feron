@@ -112,7 +112,7 @@ export const AXES: Axe[] = [
     present:
       "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. Elle met aussi le code en forme, lance les tests et sert un débogueur aux éditeurs.",
     suite: [
-      { etat: "developpement", texte: "Une extension VS Code, écrite et essayée avec un éditeur simulé, pas encore publiée." },
+      { etat: "developpement", texte: "Une extension VS Code, publiée en préversion et essayée sous Windows et Linux." },
     ],
     lien: { href: "/construire#outils", titre: "La feuille de route des outils" },
   },
@@ -126,14 +126,14 @@ export const OUTILS: Outil[] = [
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
   { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier, un dépôt Git ou le catalogue (0.8.0)" },
   { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; réseau et calcul parallèle depuis la 0.6.0, expérimentaux" },
-  { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
-  { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
+  { nom: "Coloration du code", etat: "developpement", present: "Sur ce site et dans l'extension VS Code" },
+  { nom: "Extension VS Code", etat: "developpement", present: "Publiée en préversion ; essayée dans VS Code sous Windows et Linux" },
   { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },
-  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; l'extension qui l'emploie n'est pas encore publiée" },
+  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage, employée par l'extension VS Code" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
   { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
   { nom: "Feron IDE", etat: "developpement", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre ; depuis la 0.6.0, expérimental, sous Windows" },
-  { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; essayé avec un éditeur simulé" },
+  { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; sert dans Feron IDE et dans VS Code" },
 ];
 
 type Etape = { nom: string; etat: Etat; raison: string; contenu: string; critere: string };
@@ -181,7 +181,7 @@ export const ETAPES: Etape[] = [
   {
     nom: "Déboguer",
     etat: "developpement",
-    raison: "Le chantier le plus long. Le débogueur est publié et sert dans Feron IDE ; reste à l'essayer dans VS Code.",
+    raison: "Le chantier le plus long. Le débogueur est publié et sert dans Feron IDE et dans VS Code ; reste à l'employer sur de vrais projets.",
     contenu: "Points d'arrêt, pas à pas et valeurs des variables dans l'éditeur, avec le protocole DAP.",
     critere: "Suivre un programme en plusieurs fichiers sans y ajouter un seul `afficher`.",
   },

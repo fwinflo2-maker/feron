@@ -5,7 +5,7 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-- Extension VS Code, essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
+- Extension VS Code, publiée en préversion et essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
   erreur ; une demande faite pendant le démarrage n'est plus perdue ; « Exécuter » et F5
   enregistrent tous les fichiers Feron changés. Un renommage refusé pour une faute de syntaxe
   donne la faute et sa ligne.

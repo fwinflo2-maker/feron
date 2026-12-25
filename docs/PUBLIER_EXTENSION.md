@@ -1,6 +1,6 @@
 # Publier l'extension VS Code
 
-L'extension n'est pas encore publiée. Le paquet se fabrique avec :
+L'extension est [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron) depuis le 25 décembre 2026. Le paquet se fabrique avec :
 
     cd editeurs/vscode
     node construire.mjs
