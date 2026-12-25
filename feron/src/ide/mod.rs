@@ -18,6 +18,7 @@ mod extensions;
 mod fichiers;
 mod git;
 mod langage;
+mod relecture;
 mod seance;
 mod service;
 mod terminal;
@@ -95,6 +96,11 @@ pub enum Cmd {
     NouveauTerminal,
     Git,
     GarderVersion,
+    Bibliotheque,
+    MotSuivant,
+    MotsPareils,
+    Revenir,
+    Repartir,
     Plan,
     Extensions,
     Conversation,
@@ -106,7 +112,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 53] = [
+pub const COMMANDES: [(Cmd, &str, &str); 58] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -135,12 +141,24 @@ pub const COMMANDES: [(Cmd, &str, &str); 53] = [
         "ctrl+k",
     ),
     (Cmd::Dupliquer, "Dupliquer la ligne ou l'élément", "ctrl+d"),
+    (
+        Cmd::MotSuivant,
+        "Choisir aussi le même mot plus loin",
+        "ctrl+maj+d",
+    ),
+    (
+        Cmd::MotsPareils,
+        "Choisir partout le même mot",
+        "ctrl+maj+m",
+    ),
     (Cmd::Formater, "Mettre en page le fichier", "ctrl+maj+i"),
     (Cmd::Completer, "Proposer une suite", "ctrl+espace"),
     (Cmd::Aide, "Expliquer le mot", "f1"),
     (Cmd::Definition, "Aller à la définition", "f12"),
+    (Cmd::Revenir, "Revenir à l'endroit précédent", "ctrl+maj+b"),
+    (Cmd::Repartir, "Repartir à l'endroit suivant", "ctrl+maj+h"),
     (Cmd::References, "Trouver les emplois", "maj+f12"),
-    (Cmd::Renommer, "Renommer partout dans le fichier", "f2"),
+    (Cmd::Renommer, "Renommer partout dans le projet", "f2"),
     (Cmd::ErreurSuivante, "Erreur suivante", "f8"),
     (Cmd::Executer, "Exécuter", "f5"),
     (Cmd::Deboguer, "Déboguer, ou continuer", "f6"),
@@ -150,6 +168,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 53] = [
     (Cmd::Entrer, "Entrer dans l'appel", "f11"),
     (Cmd::Sortir, "Sortir de l'appel", "maj+f11"),
     (Cmd::Pause, "Mettre en pause", ""),
+    (Cmd::Bibliotheque, "Installer une bibliothèque", ""),
     (Cmd::Tester, "Lancer les essais du projet", "f7"),
     (Cmd::Verifier, "Vérifier tout le projet", "maj+f7"),
     (
@@ -176,6 +195,60 @@ pub const COMMANDES: [(Cmd, &str, &str); 53] = [
     (Cmd::Palette, "Toutes les commandes", "ctrl+maj+p"),
     (Cmd::Raccourcis, "Raccourcis du clavier", "maj+f1"),
     (Cmd::Quitter, "Quitter", "ctrl+q"),
+];
+
+/// Les menus du haut. Un trait sépare deux groupes.
+pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
+    (
+        "Fichier",
+        &[
+            &[
+                Cmd::NouveauFichier,
+                Cmd::NouveauDessin,
+                Cmd::NouveauDossier,
+                Cmd::NouveauProjet,
+            ],
+            &[Cmd::OuvrirFichier, Cmd::OuvrirDossier],
+            &[Cmd::Enregistrer, Cmd::EnregistrerTout, Cmd::GarderVersion],
+            &[Cmd::FermerOnglet, Cmd::Quitter],
+        ],
+    ),
+    (
+        "Modifier",
+        &[
+            &[Cmd::Annuler, Cmd::Retablir],
+            &[Cmd::Chercher, Cmd::ChercherProjet],
+            &[Cmd::MotSuivant, Cmd::MotsPareils],
+            &[Cmd::Dupliquer, Cmd::Commenter, Cmd::Formater, Cmd::Renommer],
+        ],
+    ),
+    (
+        "Affichage",
+        &[
+            &[Cmd::Cote, Cmd::Bas, Cmd::ModeSuivant],
+            &[Cmd::Git, Cmd::Plan, Cmd::Extensions, Cmd::Conversation],
+            &[Cmd::Agrandir, Cmd::Reduire, Cmd::Theme],
+        ],
+    ),
+    (
+        "Aller",
+        &[
+            &[Cmd::Revenir, Cmd::Repartir],
+            &[Cmd::Definition, Cmd::References],
+            &[Cmd::AllerLigne, Cmd::ErreurSuivante],
+            &[Cmd::OngletSuivant, Cmd::OngletPrecedent],
+        ],
+    ),
+    (
+        "Lancer",
+        &[
+            &[Cmd::Executer, Cmd::Deboguer, Cmd::Arreter],
+            &[Cmd::PointArret, Cmd::PasSuivant, Cmd::Entrer, Cmd::Sortir],
+            &[Cmd::Tester, Cmd::Verifier, Cmd::Bibliotheque],
+            &[Cmd::Terminal, Cmd::NouveauTerminal],
+            &[Cmd::Palette, Cmd::Raccourcis],
+        ],
+    ),
 ];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -206,6 +279,8 @@ pub enum Mode {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Msg {
     Faire(Cmd),
+    /// Ouvre un menu du haut, ou ferme celui qui l'est.
+    Menu(Option<usize>),
     Entree(PathBuf, bool),
     NommerEntree,
     SupprimerEntree,
@@ -275,6 +350,10 @@ pub enum Msg {
     NouvelleConversation,
     FermerCauserie,
     Permis(usize),
+    /// Un fichier changé par l'assistant, à relire.
+    Relire(usize),
+    /// Le garder ou l'annuler ; tous, sans rang.
+    Juger(Option<usize>, bool),
     Joindre,
     /// Un début de demande, à compléter.
     Amorce(&'static str),
@@ -303,6 +382,7 @@ pub enum Saisie {
     Projet(PathBuf),
     Nom(PathBuf),
     Ligne,
+    Bibliotheque,
     Symbole(String),
     /// Ce que demande une commande d'extension.
     Question(String, usize),
@@ -509,6 +589,11 @@ pub struct Ide {
     pub projet: ChercheProjet,
     pub plan: Vec<(String, usize, usize, bool)>,
     pub completion: Option<Completion>,
+    /// Menu du haut qui est ouvert.
+    pub menu: Option<usize>,
+    /// Endroits quittés, puis ceux dont on est revenu.
+    quittes: Vec<(PathBuf, Place)>,
+    revenus: Vec<(PathBuf, Place)>,
     pub bulle: Option<Bulle>,
     pub dialogue: Option<Dialogue>,
     pub message: String,
@@ -582,6 +667,9 @@ impl Ide {
             projet: ChercheProjet::default(),
             plan: Vec::new(),
             completion: None,
+            menu: None,
+            quittes: Vec::new(),
+            revenus: Vec::new(),
             bulle: None,
             dialogue: None,
             message: String::new(),
@@ -750,6 +838,54 @@ impl Ide {
 
     /// Montre une place dans un fichier.
     pub fn aller(&mut self, m: &mut Moteur, chemin: &Path, place: Place, longueur: usize) {
+        self.noter_l_endroit();
+        self.viser(m, chemin, place, longueur);
+    }
+
+    fn endroit(&self) -> Option<(PathBuf, Place)> {
+        Some((self.onglet()?.chemin.clone(), self.place))
+    }
+
+    /// Retient l'endroit que l'on quitte, pour pouvoir y revenir.
+    fn noter_l_endroit(&mut self) {
+        let Some(ici) = self.endroit() else { return };
+        let meme = |p: &(PathBuf, Place)| p.0 == ici.0 && p.1 .0 == ici.1 .0;
+        if !self.quittes.last().is_some_and(meme) {
+            self.quittes.push(ici);
+        }
+        if self.quittes.len() > 100 {
+            self.quittes.remove(0);
+        }
+        self.revenus.clear();
+    }
+
+    fn voyager(&mut self, m: &mut Moteur, arriere: bool) {
+        let ici = self.endroit();
+        loop {
+            let pile = match arriere {
+                true => &mut self.quittes,
+                false => &mut self.revenus,
+            };
+            let Some((chemin, place)) = pile.pop() else {
+                return self.dire("Il n'y a pas d'autre endroit où aller");
+            };
+            // Un fichier supprimé depuis, ou l'endroit où l'on est déjà.
+            if !chemin.is_file()
+                || ici
+                    .as_ref()
+                    .is_some_and(|i| i.0 == chemin && i.1 .0 == place.0)
+            {
+                continue;
+            }
+            match arriere {
+                true => self.revenus.extend(ici),
+                false => self.quittes.extend(ici),
+            }
+            return self.viser(m, &chemin, place, 0);
+        }
+    }
+
+    fn viser(&mut self, m: &mut Moteur, chemin: &Path, place: Place, longueur: usize) {
         if !self.ouvrir(m, chemin) {
             return;
         }
@@ -903,6 +1039,9 @@ impl Ide {
     }
 
     fn raccourci(&mut self, m: &mut Moteur, nom: &str) {
+        if self.menu.take().is_some() && nom == "échap" {
+            return;
+        }
         if let Some(d) = &mut self.dialogue {
             if let Dialogue::Choix { rang, .. } = d {
                 match nom {
@@ -963,7 +1102,18 @@ impl Ide {
             Valeur::Texte(t) => t.clone(),
             _ => String::new(),
         };
+        self.menu = match message {
+            Msg::Menu(i) if i != self.menu => i,
+            _ => None,
+        };
+        if matches!(
+            message,
+            Msg::Onglet(_) | Msg::Ouvrir(_) | Msg::Entree(_, false)
+        ) {
+            self.noter_l_endroit();
+        }
         match (message, action) {
+            (Msg::Menu(_), _) => {}
             // Le message dit de quel fichier il vient : l'onglet montré a pu
             // changer entre la frappe et maintenant.
             (Msg::Editeur(cle), Action::Changement) => {
@@ -1133,6 +1283,8 @@ impl Ide {
                     t.taper(&format!("{ordre}\n"));
                 }
             }
+            Msg::Relire(i) => self.relire_une_retouche(i),
+            Msg::Juger(i, garder) => self.juger(i, garder),
             Msg::Cadre(i) => self.voir_cadre(m, i),
             Msg::Variable(chemin) => {
                 if let Some(s) = &mut self.seance {
@@ -1231,6 +1383,7 @@ impl Ide {
         match commande {
             Cmd::NouveauFichier => self.demander(Saisie::Fichier(self.dossier_vise(), false), ""),
             Cmd::NouveauDessin => self.demander(Saisie::Fichier(self.dossier_vise(), true), ""),
+            Cmd::Bibliotheque => self.demander(Saisie::Bibliotheque, ""),
             Cmd::NouveauDossier => self.demander(Saisie::Dossier(self.dossier_vise()), ""),
             Cmd::NouveauProjet => self.demander(Saisie::Projet(self.dossier.clone()), ""),
             Cmd::OuvrirFichier => {
@@ -1289,6 +1442,18 @@ impl Ide {
                 self.ecrire(m, self.actif, Document::dupliquer)
             }
             Cmd::Dupliquer => self.dupliquer_piece(m),
+            Cmd::Revenir => self.voyager(m, true),
+            Cmd::Repartir => self.voyager(m, false),
+            Cmd::MotSuivant | Cmd::MotsPareils if self.code_visible() => {
+                let geste = match commande {
+                    Cmd::MotSuivant => Document::choisir_le_suivant,
+                    _ => Document::choisir_les_pareils,
+                };
+                if let Some(o) = self.onglets.get(self.actif) {
+                    m.modifier(&o.cle, geste);
+                }
+            }
+            Cmd::MotSuivant | Cmd::MotsPareils => {}
             Cmd::Formater | Cmd::Completer | Cmd::Aide | Cmd::Definition | Cmd::References => {
                 self.interroger(commande);
             }
@@ -1758,6 +1923,19 @@ impl Ide {
                 if let Some(o) = self.onglet() {
                     self.apres
                         .push(Apres::Aller(o.cle.clone(), (ligne - 1, 0), 0));
+                }
+            }
+            Saisie::Bibliotheque => {
+                // Le nom part dans un terminal : rien d'autre qu'un nom n'y passe.
+                let permis = |c: char| c.is_ascii_alphanumeric() || " ._-[]=".contains(c);
+                if texte.is_empty() || !texte.chars().all(permis) || texte.starts_with('-') {
+                    return Err("écrivez un nom de bibliothèque, comme pandas".into());
+                }
+                self.nouveau_terminal(m);
+                if let Some(t) = self.terminaux.last() {
+                    let noms: Vec<String> =
+                        texte.split_whitespace().map(|n| format!("'{n}'")).collect();
+                    t.taper(&format!("feron installer {}\n", noms.join(" ")));
                 }
             }
             Saisie::Symbole(_) => self.demander_le_renommage(texte),
@@ -2396,7 +2574,8 @@ impl Ide {
                 .is_some_and(|c| nom(c) || matches!(c, ')' | ']' | '"'));
         let ecrit = matches!(d.encre(), Some(Encre::Texte | Encre::Commentaire));
         let commence = avant.get(debut).is_some_and(|c| !c.is_ascii_digit());
-        if ecrit || !(commence || point && debut == c) {
+        // Avec plusieurs curseurs, une suite choisie ne s'écrirait qu'à un seul.
+        if ecrit || d.plusieurs() || !(commence || point && debut == c) {
             self.completion = None;
             return;
         }

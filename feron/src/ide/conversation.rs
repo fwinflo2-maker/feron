@@ -5,6 +5,7 @@
 //! stream-json`. Le numéro de conversation qu'il donne relie les messages.
 
 use super::extensions::{trouver, Echange, Resultat};
+use super::relecture::{Depart, Retouche};
 use super::{est_un_programme, Apres, Commande, Ide};
 use ecran::Moteur;
 use feron::dialogue::{champ_liste, champ_oui, champ_texte, comprendre};
@@ -41,6 +42,10 @@ pub struct Conversation {
     reste: String,
     fautes: String,
     repondu: bool,
+    /// Le projet avant la réponse en cours.
+    depart: Option<Depart>,
+    /// Fichiers changés, à garder ou à annuler.
+    pub retouches: Vec<Retouche>,
 }
 
 impl Conversation {
@@ -57,6 +62,8 @@ impl Conversation {
             reste: String::new(),
             fautes: String::new(),
             repondu: false,
+            depart: None,
+            retouches: Vec::new(),
         }
     }
 
@@ -75,6 +82,12 @@ impl Conversation {
         let dit = std::mem::take(&mut self.en_cours);
         if !dit.trim().is_empty() {
             self.noter(Propos::Lui(dit));
+        }
+    }
+
+    fn compter_les_retouches(&mut self, dossier: &Path) {
+        if let Some(d) = self.depart.take() {
+            self.retouches = d.comparer(dossier);
         }
     }
 
@@ -97,6 +110,7 @@ impl Conversation {
         let ligne = std::mem::take(&mut self.reste);
         self.entendre(&ligne, dossier);
         self.commande = None;
+        self.compter_les_retouches(dossier);
         self.poser_la_reponse();
         if !self.repondu {
             let dit = self.fautes.trim();
@@ -361,8 +375,12 @@ impl Ide {
 
     pub(super) fn nouvelle_conversation(&mut self) {
         if let Some(c) = &mut self.causerie {
-            // L'ancienne s'arrête avec le programme qui y répondait.
+            // L'ancienne s'arrête avec le programme qui y répondait ; ce qu'il a
+            // changé reste à relire.
+            c.commande = None;
+            c.compter_les_retouches(&self.dossier);
             *c = Conversation {
+                retouches: std::mem::take(&mut c.retouches),
                 mode: c.mode,
                 joindre: c.joindre,
                 saisie: std::mem::take(&mut c.saisie),
@@ -375,6 +393,7 @@ impl Ide {
     pub(super) fn se_taire(&mut self) {
         if let Some(c) = self.causerie.as_mut().filter(|c| c.attend()) {
             c.commande = None;
+            c.compter_les_retouches(&self.dossier);
             c.reste.clear();
             c.poser_la_reponse();
             c.noter(Propos::Note("Arrêté".into()));
@@ -393,6 +412,8 @@ impl Ide {
         if !self.enregistrer_tout() {
             return self.dire("Un fichier ne s'enregistre pas : rien n'est envoyé");
         }
+        // Ce qui n'a pas été jugé avant une nouvelle demande est gardé.
+        let depart = Depart::retenir(&self.dossier);
         let lance = self.lancer_l_assistant(&demande);
         let Some(c) = &mut self.causerie else { return };
         match lance {
@@ -402,6 +423,13 @@ impl Ide {
                 c.fautes.clear();
                 c.repondu = false;
                 c.noter(Propos::Moi(demande));
+                c.retouches.clear();
+                if depart.is_none() {
+                    c.noter(Propos::Note(
+                        "Ce projet est trop grand pour montrer ici ce que l'assistant change : le panneau des versions le montre.".into(),
+                    ));
+                }
+                c.depart = depart;
             }
             // Ce qui est écrit reste dans le champ.
             Err(raison) => c.noter(Propos::Faute(raison)),

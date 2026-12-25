@@ -6,6 +6,7 @@ use super::conversation::{morceaux, Morceau, Propos};
 use super::dessin::{Chemin, Piece};
 use super::fichiers::contenu;
 use super::git::{Change, Depot as DepotGit, Difference};
+use super::relecture::Retouche;
 use super::seance::Variable;
 use super::*;
 use ecran::arbre::{
@@ -119,6 +120,9 @@ fn variante(mut v: V, nom: &str) -> V {
     v
 }
 
+/// Largeur d'un nom de menu, la même pour tous : le menu s'ouvre dessous.
+const LARGEUR_MENU: f32 = 68.0;
+
 fn discret(t: &str, msg: Msg) -> V {
     variante(bouton(t, msg), "discret")
 }
@@ -210,9 +214,34 @@ fn poignee(nom: &str, msg: Msg, valeur: f32, bornes: (f32, f32)) -> V {
 }
 
 fn signe_de_fichier(nom: &str) -> V {
-    match est_un_programme(Path::new(nom)) {
-        true => icone("feron", 15.0, "texte"),
-        false => icone("document", 15.0, "discret"),
+    if est_un_programme(Path::new(nom)) {
+        return icone("feron", 15.0, "texte");
+    }
+    let (dessin, _, couleur) = sorte_de_fichier(nom);
+    icone(dessin, 15.0, couleur)
+}
+
+/// L'icône d'un fichier, ce qu'il contient et sa couleur.
+fn sorte_de_fichier(nom: &str) -> (&'static str, &'static str, &'static str) {
+    let fin = nom.rsplit('.').next().unwrap_or("").to_lowercase();
+    match fin.as_str() {
+        "json" => ("données", "JSON", "alerte"),
+        "toml" => ("données", "TOML", "alerte"),
+        "yaml" | "yml" => ("données", "YAML", "alerte"),
+        "csv" | "tsv" => ("tableau", "Tableau", "succès"),
+        "xlsx" | "xls" | "ods" => ("tableau", "Classeur", "succès"),
+        "db" | "sqlite" => ("tableau", "Base de données", "succès"),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "ico" | "bmp" | "svg" => {
+            ("image", "Image", "info")
+        }
+        "py" => ("code", "Python", "info"),
+        "js" | "ts" => ("code", "JavaScript", "alerte"),
+        "rs" => ("code", "Rust", "danger"),
+        "html" | "css" | "xml" => ("code", "Page web", "accent"),
+        "sql" => ("code", "SQL", "succès"),
+        "ps1" | "bat" | "cmd" | "sh" => ("commandes", "Commandes", "discret"),
+        "md" => ("document", "Markdown", "info"),
+        _ => ("document", "Texte", "discret"),
     }
 }
 
@@ -566,6 +595,7 @@ impl Ide {
         .grandir();
         let mut tout = vec![fenetre];
         tout.extend(self.propositions());
+        tout.extend(self.menu_ouvert());
         tout.extend(self.explication());
         tout.extend(self.dialogue.as_ref().map(|d| self.vue_du_dialogue(d)));
         let mut messages = Vec::new();
@@ -575,6 +605,35 @@ impl Ide {
     }
 
     /// En haut : le projet, la recherche, puis ce qui lance un programme.
+    /// Le menu ouvert, et derrière lui de quoi le fermer d'un clic ailleurs.
+    fn menu_ouvert(&self) -> Vec<V> {
+        let Some(i) = self.menu.filter(|i| *i < MENUS.len()) else {
+            return Vec::new();
+        };
+        let ailleurs = colonne(Vec::new())
+            .sur(Msg::Menu(None), CLIC)
+            .nom("Fermer le menu")
+            .cle("ailleurs")
+            .s(|s| s.absolu = Some([Some(42.0), Some(0.0), Some(0.0), Some(0.0)]));
+        let mut lignes = Vec::new();
+        for groupe in MENUS[i].1 {
+            if !lignes.is_empty() {
+                lignes.push(separateur());
+            }
+            for c in *groupe {
+                let (_, nom, touches) = COMMANDES.iter().find(|(x, ..)| x == c).expect("connue");
+                lignes.push(rang(
+                    vec![court(nom).grandir(), petit(en_touches(touches))],
+                    Msg::Faire(*c),
+                    nom,
+                    false,
+                ));
+            }
+        }
+        let x = 38.0 + i as f32 * (LARGEUR_MENU + 4.0);
+        vec![ailleurs, pose(lignes, x, 40.0, 370.0).cle("menu")]
+    }
+
     fn barre(&self) -> V {
         let cote = |b: Vec<V>, place| {
             ligne(b).s(|s| {
@@ -586,7 +645,23 @@ impl Ide {
             .icone("déplié")
             .nom("Ouvrir un autre dossier")
             .s(|s| (s.gras, s.hauteur) = (true, Taille::Points(28.0)));
-        let gauche = vec![icone("feron", 20.0, "texte"), projet];
+        let mut gauche = vec![icone("feron", 20.0, "texte")];
+        let large = self.fenetre.0 >= 1000.0;
+        if large {
+            gauche.extend(MENUS.iter().enumerate().map(|(i, (nom, _))| {
+                allume(discret(nom, Msg::Menu(Some(i))), self.menu == Some(i))
+                    .cle(format!("menu-{i}"))
+                    .s(|s| {
+                        (s.largeur, s.hauteur) =
+                            (Taille::Points(LARGEUR_MENU), Taille::Points(28.0));
+                        s.interieur = [0.0; 4];
+                    })
+            }));
+        }
+        // Étroite, la fenêtre garde le projet ; très large, elle a les deux.
+        if !large || self.fenetre.0 >= 1500.0 {
+            gauche.push(projet);
+        }
         // Un champ en apparence : la vraie saisie s'ouvre par-dessus.
         let l = (self.fenetre.0 * 0.32).clamp(200.0, 460.0);
         let chercher = ligne(vec![
@@ -775,12 +850,17 @@ impl Ide {
                     self.place.1 + 1
                 )));
             }
-            b.push(petit(if o.crlf {
-                "UTF-8, lignes Windows"
-            } else {
-                "UTF-8"
+            b.push(petit(match o.crlf {
+                true => "UTF-8, CRLF",
+                false => "UTF-8, LF",
             }));
-            b.push(petit(if o.feron { "Feron" } else { "Texte" }));
+            if o.feron {
+                b.push(petit("Retrait : 4 espaces"));
+            }
+            b.push(petit(match o.feron {
+                true => "Feron",
+                false => sorte_de_fichier(&o.nom()).1,
+            }));
         }
         let theme = THEMES[self.theme].nom;
         b.push(
@@ -1567,6 +1647,9 @@ impl Ide {
         b.push(defilant(fil).cle("fil").s(|s| {
             (s.espace, s.interieur) = (12.0, [8.0, 14.0, 12.0, 14.0]);
         }));
+        if !c.retouches.is_empty() && !c.attend() {
+            b.push(self.relecture(&c.retouches));
+        }
         if let Some(logiciel) = e.logiciel.as_ref().filter(|_| absent) {
             b.push(
                 colonne(vec![
@@ -1587,6 +1670,61 @@ impl Ide {
         colonne(b)
             .cle("conversation")
             .s(|s| s.largeur = Taille::Points(l))
+    }
+
+    /// Ce que l'assistant a changé, à garder ou à annuler.
+    fn relecture(&self, retouches: &[Retouche]) -> V {
+        let titre = match retouches.len() {
+            1 => "1 fichier changé".to_string(),
+            n => format!("{n} fichiers changés"),
+        };
+        let mini = |t: &str, msg| {
+            bouton(t, msg).s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(26.0)))
+        };
+        let mut b = vec![ligne(vec![
+            court(&titre).s(|s| (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0))),
+            mini("Tout annuler", Msg::Juger(None, false)),
+            variante(mini("Tout garder", Msg::Juger(None, true)), "principal"),
+        ])
+        .s(|s| (s.espace, s.interieur) = (6.0, [0.0, 0.0, 4.0, 8.0]))];
+        let compte = |t: String, couleur: &str| petit(t).s(|s| s.couleur = Some(couleur.into()));
+        let lignes = retouches.iter().enumerate().map(|(i, r)| {
+            let nom = nom_de(&r.chemin);
+            rang(
+                vec![
+                    signe_de_fichier(&nom),
+                    court(&nom).s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                    petit(r.mot()),
+                    compte(format!("+{}", r.ajoutees), "succès"),
+                    compte(format!("−{}", r.retirees), "danger"),
+                    outil(
+                        "fermer",
+                        format!("Annuler les changements de « {nom} »"),
+                        Msg::Juger(Some(i), false),
+                    ),
+                    outil(
+                        "valide",
+                        format!("Garder les changements de « {nom} »"),
+                        Msg::Juger(Some(i), true),
+                    ),
+                ],
+                Msg::Relire(i),
+                &format!("Relire {nom}"),
+                false,
+            )
+            .cle(format!("retouche-{}", r.chemin.display()))
+            .s(|s| s.interieur = [1.0, 0.0, 1.0, 8.0])
+        });
+        // Une longue liste défile, et laisse voir la conversation.
+        let liste = colonne(lignes.collect()).cle("retouches").s(|s| {
+            s.defiler = true;
+            s.hauteur = Taille::Points(28.0 * retouches.len().min(5) as f32);
+        });
+        b.push(liste);
+        colonne(b).cle("relecture").s(|s| {
+            s.interieur = [8.0, 10.0, 8.0, 6.0];
+            (s.fond, s.rayon) = (Some("surface".into()), Some(0.0));
+        })
     }
 
     /// Ce qu'on voit avant le premier message.
@@ -2332,7 +2470,10 @@ impl Ide {
                     Saisie::Projet(_) => ("Nouveau projet", "Nom du projet", "Créer"),
                     Saisie::Nom(_) => ("Renommer", "Nouveau nom", "Renommer"),
                     Saisie::Ligne => ("Aller à une ligne", "Numéro", "Aller"),
-                    Saisie::Symbole(_) => ("Renommer dans ce fichier", "Nouveau nom", "Renommer"),
+                    Saisie::Bibliotheque => ("Installer une bibliothèque", "pandas", "Installer"),
+                    Saisie::Symbole(_) => {
+                        ("Renommer dans tout le projet", "Nouveau nom", "Renommer")
+                    }
                     Saisie::Question(id, n) => {
                         largeur = 560.0;
                         let e = self.extensions.iter().find(|e| e.id == *id);

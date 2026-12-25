@@ -359,6 +359,118 @@ fn erreurs_suites_et_definitions() {
 }
 
 #[test]
+fn renommer_dans_tout_le_projet() {
+    let mut b = Banc::nouveau(&[
+        ("outils.fe", "fonction total(x):\n    renvoyer x\n"),
+        ("a.fe", "importer outils\n\nafficher(outils.total(1))\n"),
+        (
+            "b.fe",
+            "depuis outils importer total\n\nafficher(total(2))\n",
+        ),
+        ("c.fe", "total = 3\nafficher(total)\n"),
+    ]);
+    b.ouvrir("b.fe");
+    b.ouvrir("outils.fe");
+    b.placer(0, 11);
+    b.faire(Cmd::References);
+    b.attendre("les emplois", |b| b.ide.projet.trouves.len() == 4);
+    b.faire(Cmd::Renommer);
+    b.ide.ecrire_dans_le_dialogue("somme_due".into());
+    b.montrer();
+    b.touche(Touche::Entree);
+    b.attendre("le nouveau nom", |b| b.texte().contains("somme_due"));
+    assert_eq!(b.ide.message, "4 places renommées dans 3 fichiers");
+    assert_eq!(
+        b.lire("a.fe"),
+        "importer outils\n\nafficher(outils.somme_due(1))\n"
+    );
+    assert_eq!(
+        b.lire("b.fe"),
+        "depuis outils importer somme_due\n\nafficher(somme_due(2))\n"
+    );
+    assert_eq!(
+        b.lire("outils.fe"),
+        "fonction somme_due(x):\n    renvoyer x\n"
+    );
+    // Le même mot, sans rapport, ne bouge pas.
+    assert_eq!(b.lire("c.fe"), "total = 3\nafficher(total)\n");
+}
+
+#[test]
+fn les_menus_du_haut() {
+    let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
+    b.ouvrir("a.fe");
+    b.appuyer("Modifier");
+    assert_eq!(b.ide.menu, Some(1));
+    b.appuyer("Affichage");
+    b.appuyer("Fermer le menu");
+    assert_eq!(b.ide.menu, None);
+    b.appuyer("Modifier");
+    b.touche(Touche::Echap);
+    assert_eq!(b.ide.menu, None);
+    b.appuyer("Modifier");
+    b.appuyer("Mettre en commentaire, ou l'enlever");
+    assert_eq!((b.texte(), b.ide.menu), ("# x = 1\n", None));
+    // Chaque commande n'est rangée qu'à un endroit.
+    let mut vues = Vec::new();
+    for c in MENUS.iter().flat_map(|m| m.1.iter().flat_map(|g| g.iter())) {
+        assert!(!vues.contains(c), "{c:?}");
+        vues.push(*c);
+    }
+}
+
+#[test]
+fn revenir_a_l_endroit_precedent() {
+    let mut b = Banc::nouveau(&[
+        ("a.fe", "fonction f():\n    rien\n\n\nf()\n"),
+        ("b.fe", "y = 1\n"),
+    ]);
+    b.ouvrir("a.fe");
+    b.placer(4, 0);
+    b.faire(Cmd::Definition);
+    b.attendre("la définition", |b| b.ide.place.0 == 0);
+    b.faire(Cmd::Revenir);
+    b.montrer();
+    assert_eq!(b.ide.place, (4, 0));
+    b.faire(Cmd::Repartir);
+    b.montrer();
+    assert_eq!(b.ide.place.0, 0);
+    b.faire(Cmd::Repartir);
+    assert!(b.ide.message.contains("pas d'autre endroit"));
+}
+
+#[test]
+fn ecrire_a_plusieurs_endroits() {
+    let mut b = Banc::nouveau(&[("a.fe", "prix = 1\nafficher(prix)\n")]);
+    b.ouvrir("a.fe");
+    b.placer(0, 2);
+    b.faire(Cmd::MotSuivant);
+    b.faire(Cmd::MotSuivant);
+    b.ecrire("coût");
+    assert_eq!(b.texte(), "coût = 1\nafficher(coût)\n");
+    b.faire(Cmd::MotsPareils);
+    b.touche(Touche::Suppr);
+    assert_eq!(b.texte(), " = 1\nafficher()\n");
+    b.faire(Cmd::Annuler);
+    assert_eq!(b.texte(), "coût = 1\nafficher(coût)\n");
+}
+
+#[test]
+fn installer_une_bibliotheque_refuse_autre_chose_qu_un_nom() {
+    let mut b = Banc::nouveau(&[]);
+    for faux in ["", "a; calc", "-r liste.txt", "a|b", "$(x)", "a'b"] {
+        b.faire(Cmd::Bibliotheque);
+        b.ide.ecrire_dans_le_dialogue(faux.into());
+        b.montrer();
+        b.touche(Touche::Entree);
+        assert!(
+            b.ide.dialogue.is_some() && b.ide.terminaux.is_empty(),
+            "{faux}"
+        );
+    }
+}
+
+#[test]
 fn mettre_en_page() {
     let mut b = Banc::nouveau(&[("a.fe", "x=1\nafficher( x )\n")]);
     b.ouvrir("a.fe");
@@ -906,6 +1018,30 @@ fn images() {
     g.faire(Cmd::Git);
     g.attendre("les changements", |b| changes(b).len() == 2);
     garder(&mut g, "0-versions");
+    let long: String = (1..30)
+        .map(|n| format!("        x{n} = [n, (n, {n})]\n"))
+        .collect();
+    let mut t = Banc::nouveau(&[
+        (
+            "long.fe",
+            &format!("classe Facture:\n    fonction total(soi, n):\n{long}"),
+        ),
+        ("client.json", "{}"),
+        ("ventes.csv", "a;b\n"),
+        ("logo.png", ""),
+        ("lisez.md", "# A\n"),
+    ]);
+    t.ouvrir("long.fe");
+    t.placer(26, 13);
+    t.faire(Cmd::Bas);
+    t.placer(26, 13);
+    for _ in 0..4 {
+        t.faire(Cmd::MotSuivant);
+    }
+    garder(&mut t, "0-blocs");
+    g.appuyer("Modifier");
+    garder(&mut g, "0-menu");
+    g.touche(Touche::Echap);
     g.appuyer("Voir ce qui a changé dans facture.fe, modifié");
     g.attendre("la différence", |b| b.ide.difference.is_some());
     garder(&mut g, "0-difference");
@@ -1429,6 +1565,12 @@ si demande == "échoue":
     afficher('{"type": "result", "is_error": true, "result": "Compte à relier", "session_id": "s-1"}')
 sinon si demande == "tombe":
     afficher(1 / 0)
+sinon si demande == "change":
+    importer fichiers
+    fichiers.écrire("a.fe", "a = 1\nb = 20\nc = 3\n")
+    fichiers.écrire("neuf.fe", "n = 1\n")
+    fichiers.écrire("z.fe", "z = 9\n")
+    afficher('{"type": "result", "is_error": false, "result": "Fait", "session_id": "s-1"}')
 sinon si demande == "attends":
     morceau("Un début")
     # Demander vide aussi ce qui attend d'être écrit.
@@ -1548,6 +1690,49 @@ fn parler_avec_un_assistant() {
     // Repartir de rien.
     b.appuyer("Commencer une autre conversation");
     assert!(b.fil().is_empty());
+}
+
+#[test]
+fn les_changements_de_l_assistant_se_relisent() {
+    let mut b = Banc::avec_un_assistant();
+    std::fs::write(b.dossier.join("z.fe"), "z = 1\n").unwrap();
+    b.ouvrir("a.fe");
+    b.faire(Cmd::Conversation);
+    b.parler("change");
+    b.attendre_la_reponse();
+    let retouches = |b: &Banc| -> Vec<(String, &str, usize, usize)> {
+        let r = &b.ide.causerie.as_ref().unwrap().retouches;
+        r.iter()
+            .map(|r| (nom_de(&r.chemin), r.mot(), r.ajoutees, r.retirees))
+            .collect()
+    };
+    assert_eq!(
+        retouches(&b),
+        [
+            ("a.fe".into(), "modifié", 2, 1),
+            ("neuf.fe".into(), "nouveau", 1, 0),
+            ("z.fe".into(), "modifié", 1, 1)
+        ],
+        "{:?}",
+        b.fil()
+    );
+    // Voir, puis annuler un seul fichier : l'onglet ouvert suit.
+    b.montrer();
+    b.appuyer("Relire a.fe");
+    let d = b.ide.difference.clone().unwrap();
+    assert_eq!(d.texte, "a = 1\nb = 2\nb = 20\nc = 3");
+    assert_eq!(d.lignes, [(1, false), (2, true), (3, true)]);
+    b.appuyer("Annuler les changements de « a.fe »");
+    assert_eq!(b.lire("a.fe"), "a = 1\nb = 2\n");
+    b.attendre("l'onglet", |b| b.texte() == "a = 1\nb = 2\n");
+    // Un fichier changé depuis n'est pas écrasé.
+    std::fs::write(b.dossier.join("z.fe"), "z = 100\n").unwrap();
+    b.appuyer("Annuler les changements de « z.fe »");
+    assert_eq!(b.lire("z.fe"), "z = 100\n");
+    assert!(b.ide.message.contains("encore changé"), "{}", b.ide.message);
+    b.appuyer("Tout garder");
+    assert!(retouches(&b).is_empty());
+    assert_eq!(b.lire("neuf.fe"), "n = 1\n");
 }
 
 #[test]
