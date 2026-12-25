@@ -45,6 +45,8 @@ pub struct Bilan {
     pub details: Vec<(PathBuf, Vec<Erreur>)>,
     /// Erreurs mises en forme, dans l'ordre des fichiers et des lignes.
     pub erreurs: Vec<String>,
+    /// Ce qui s'exécute, mais ne fait sans doute pas ce qui est voulu.
+    pub avertissements: Vec<String>,
     pub fichiers: usize,
     pub fichiers_fautifs: usize,
     /// Modules Python impossibles à chercher, faute de Python.

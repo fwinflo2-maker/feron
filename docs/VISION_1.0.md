@@ -1,7 +1,8 @@
 # Vision de Feron 1.0
 
-**Proposition, à valider.** Relevé du 25 décembre 2026 sur la 0.6.0 (`ea9c253`). Rien n'a été
-modifié dans le langage.
+**Décisions validées le 25 décembre 2026** : les dix recommandations de la partie 8 sont retenues.
+Les parties 1 à 6 et 9 décrivent la 0.6.0 (`ea9c253`), avant tout changement ; l'avancement est en
+partie 11.
 
 Le but : que Feron soit le meilleur choix sur un terrain précis, les programmes qui
 **justifient leurs résultats** et **ne laissent rien à moitié fait** : paie, comptabilité,
@@ -439,3 +440,15 @@ Chaque étape finit avec toutes les suites vertes. Rien n'est publié sans ton a
 
 **Critère de sortie** : dans chacun des trois programmes de `docs/vision`, une valeur fausse introduite
 n'importe où dans les données est nommée par `pourquoi`, avec sa ligne.
+
+## 11. Avancement
+
+**Étape 1, tests de conformité** **[exécuté]** : `feron/tests/mecanismes.rs`, 30 essais tirés de la
+partie 7. Avec le code de la 0.6.0, 9 réussissent et 21 échouent :
+
+- `pourquoi`, 17 échecs : explication fausse après une suppression, un `+=` ou une clé exacte ; parts
+  d'une somme ; valeur de l'expression écrite ; question qui modifie ; lignes incomplètes ; suite
+  coupée sans le dire ; réponse impossible à ranger.
+- `toujours`, 3 échecs : nom repris par une fonction, une classe ou un import ; `feron verifier` muet.
+- `tout ou rien`, 1 échec : méthode d'un objet Python non annoncée. `python/essais/annulation.fe`
+  montre aussi que ce que Python change dans une valeur de Feron n'est pas remis.
