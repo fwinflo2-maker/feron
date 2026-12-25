@@ -18,12 +18,14 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Partie | Contenu |
 | --- | --- |
 | Fichiers | arborescence, onglets, création, renommage, corbeille, fichiers changés par un autre programme |
-| Écriture | couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
-| Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois, nouveau nom, plan |
+| Écriture | plusieurs curseurs (Ctrl+Maj+D, Ctrl+Maj+M), parenthèses reliées, titre des blocs gardé en haut, couleurs, annulation, recherche et remplacement, recherche dans le projet, commentaires, mise en page |
+| Aide | erreurs pendant la frappe, suites possibles, explication d'un mot, définition, emplois et nouveau nom dans tout le projet, retour à l'endroit précédent, plan |
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
+| Terminal | de vraies consoles Windows (Ctrl+Maj+J), où `feron` est toujours trouvé |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
+| Versions | avec Git : fichiers changés, comparaison, version gardée, retour en arrière, lignes changées dans la marge |
 | Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
-| Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) |
+| Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) ; ce qu'il change se relit, se garde ou s'annule |
 
 ## La fenêtre
 
@@ -31,11 +33,11 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 
 | Zone | Ce qu'on y trouve |
 | --- | --- |
-| En haut | projet ouvert, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
-| Bord gauche | fichiers, recherche, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
+| En haut | menus, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
+| Bord gauche | fichiers, recherche, versions, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
 | Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
 | À droite | conversation avec un assistant, si une extension en ajoute un |
-| En bas | sortie du programme, problèmes |
+| En bas | sortie du programme, problèmes, terminaux |
 | Dernière ligne | état, branche Git, erreurs, place du curseur, thème |
 
 Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes les
@@ -100,6 +102,9 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
 | `conversation.rs` | échanges avec l'assistant d'une extension |
 | `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
+| `relecture.rs` | changements d'un assistant, à garder ou à annuler |
+| `git.rs`, `differences.rs` | versions du projet, comparaison de deux textes |
+| `terminal.rs` | terminaux ; leur écran est dans `ecran/src/terminal.rs` |
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
 
@@ -113,11 +118,13 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
-- Pas de terminal. De Git, seule la branche est montrée.
+- Git doit être installé. Les branches se changent dans le terminal.
 - L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
 - Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre
   fenêtre ou lire un fichier s'écrit dans le code.
-- Renommer agit dans un seul fichier.
+- Renommer s'arrête sans rien changer si un fichier du projet qui emploie le nom ne se lit pas.
+  Les membres d'une classe ne se renomment pas encore.
+- La relecture des changements d'un assistant s'arrête à 3000 fichiers et 24 Mo par projet.

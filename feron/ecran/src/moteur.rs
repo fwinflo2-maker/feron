@@ -904,6 +904,9 @@ impl Moteur {
             self.anime = true;
             return;
         }
+        if self.touche_de_terminal(t, maj, ctrl, sorties) {
+            return;
+        }
         if let Some(i) = self.editeur_actif() {
             if self.touche_d_editeur(i, t, maj, ctrl, sorties) {
                 return;

@@ -359,6 +359,118 @@ fn erreurs_suites_et_definitions() {
 }
 
 #[test]
+fn renommer_dans_tout_le_projet() {
+    let mut b = Banc::nouveau(&[
+        ("outils.fe", "fonction total(x):\n    renvoyer x\n"),
+        ("a.fe", "importer outils\n\nafficher(outils.total(1))\n"),
+        (
+            "b.fe",
+            "depuis outils importer total\n\nafficher(total(2))\n",
+        ),
+        ("c.fe", "total = 3\nafficher(total)\n"),
+    ]);
+    b.ouvrir("b.fe");
+    b.ouvrir("outils.fe");
+    b.placer(0, 11);
+    b.faire(Cmd::References);
+    b.attendre("les emplois", |b| b.ide.projet.trouves.len() == 4);
+    b.faire(Cmd::Renommer);
+    b.ide.ecrire_dans_le_dialogue("somme_due".into());
+    b.montrer();
+    b.touche(Touche::Entree);
+    b.attendre("le nouveau nom", |b| b.texte().contains("somme_due"));
+    assert_eq!(b.ide.message, "4 places renommées dans 3 fichiers");
+    assert_eq!(
+        b.lire("a.fe"),
+        "importer outils\n\nafficher(outils.somme_due(1))\n"
+    );
+    assert_eq!(
+        b.lire("b.fe"),
+        "depuis outils importer somme_due\n\nafficher(somme_due(2))\n"
+    );
+    assert_eq!(
+        b.lire("outils.fe"),
+        "fonction somme_due(x):\n    renvoyer x\n"
+    );
+    // Le même mot, sans rapport, ne bouge pas.
+    assert_eq!(b.lire("c.fe"), "total = 3\nafficher(total)\n");
+}
+
+#[test]
+fn les_menus_du_haut() {
+    let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
+    b.ouvrir("a.fe");
+    b.appuyer("Modifier");
+    assert_eq!(b.ide.menu, Some(1));
+    b.appuyer("Affichage");
+    b.appuyer("Fermer le menu");
+    assert_eq!(b.ide.menu, None);
+    b.appuyer("Modifier");
+    b.touche(Touche::Echap);
+    assert_eq!(b.ide.menu, None);
+    b.appuyer("Modifier");
+    b.appuyer("Mettre en commentaire, ou l'enlever");
+    assert_eq!((b.texte(), b.ide.menu), ("# x = 1\n", None));
+    // Chaque commande n'est rangée qu'à un endroit.
+    let mut vues = Vec::new();
+    for c in MENUS.iter().flat_map(|m| m.1.iter().flat_map(|g| g.iter())) {
+        assert!(!vues.contains(c), "{c:?}");
+        vues.push(*c);
+    }
+}
+
+#[test]
+fn revenir_a_l_endroit_precedent() {
+    let mut b = Banc::nouveau(&[
+        ("a.fe", "fonction f():\n    rien\n\n\nf()\n"),
+        ("b.fe", "y = 1\n"),
+    ]);
+    b.ouvrir("a.fe");
+    b.placer(4, 0);
+    b.faire(Cmd::Definition);
+    b.attendre("la définition", |b| b.ide.place.0 == 0);
+    b.faire(Cmd::Revenir);
+    b.montrer();
+    assert_eq!(b.ide.place, (4, 0));
+    b.faire(Cmd::Repartir);
+    b.montrer();
+    assert_eq!(b.ide.place.0, 0);
+    b.faire(Cmd::Repartir);
+    assert!(b.ide.message.contains("pas d'autre endroit"));
+}
+
+#[test]
+fn ecrire_a_plusieurs_endroits() {
+    let mut b = Banc::nouveau(&[("a.fe", "prix = 1\nafficher(prix)\n")]);
+    b.ouvrir("a.fe");
+    b.placer(0, 2);
+    b.faire(Cmd::MotSuivant);
+    b.faire(Cmd::MotSuivant);
+    b.ecrire("coût");
+    assert_eq!(b.texte(), "coût = 1\nafficher(coût)\n");
+    b.faire(Cmd::MotsPareils);
+    b.touche(Touche::Suppr);
+    assert_eq!(b.texte(), " = 1\nafficher()\n");
+    b.faire(Cmd::Annuler);
+    assert_eq!(b.texte(), "coût = 1\nafficher(coût)\n");
+}
+
+#[test]
+fn installer_une_bibliotheque_refuse_autre_chose_qu_un_nom() {
+    let mut b = Banc::nouveau(&[]);
+    for faux in ["", "a; calc", "-r liste.txt", "a|b", "$(x)", "a'b"] {
+        b.faire(Cmd::Bibliotheque);
+        b.ide.ecrire_dans_le_dialogue(faux.into());
+        b.montrer();
+        b.touche(Touche::Entree);
+        assert!(
+            b.ide.dialogue.is_some() && b.ide.terminaux.is_empty(),
+            "{faux}"
+        );
+    }
+}
+
+#[test]
 fn mettre_en_page() {
     let mut b = Banc::nouveau(&[("a.fe", "x=1\nafficher( x )\n")]);
     b.ouvrir("a.fe");
@@ -404,7 +516,7 @@ fn une_erreur_dans_la_sortie_mene_a_sa_ligne() {
         .get_mut("sortie")
         .unwrap()
         .choisir((l, 4), (l, 4));
-    b.ide.suivre_la_sortie(&mut b.m);
+    b.ide.suivre_la_sortie(&mut b.m, "sortie");
     b.montrer();
     assert_eq!(b.ide.place.0, 2);
 }
@@ -715,6 +827,144 @@ fn un_fichier_qui_n_est_pas_du_texte_reste_intact() {
     assert!(b.ide.onglets.is_empty() && b.ide.message.contains("UTF-8"));
 }
 
+#[test]
+fn le_terminal_execute_de_vraies_commandes() {
+    let mut b = Banc::nouveau(&[("somme.fe", "afficher(40 + 2)\nafficher(1 / 0)\n")]);
+    let ecrit = |b: &Banc| b.ide.terminaux.first().map_or("", |t| &t.texte).to_string();
+    b.faire(Cmd::Terminal);
+    b.attendre("l'invite", |b| ecrit(b).contains("PS "));
+    // Le clavier est déjà dans le terminal, et `feron` y est toujours trouvé.
+    b.ecrire("feron somme.fe\n");
+    b.attendre("le résultat", |b| {
+        ecrit(b).contains("\n42\n") && ecrit(b).contains("ligne 2")
+    });
+    // Une touche de la fenêtre reste à la fenêtre.
+    b.ecrire("$x = 'abc'");
+    b.touche(Touche::Retour);
+    b.touche(Touche::Retour);
+    b.ecrire("d'; \"[$x]\"\n");
+    b.attendre("la correction", |b| ecrit(b).contains("[abd]"));
+    // Un second terminal ne se mélange pas au premier.
+    b.faire(Cmd::NouveauTerminal);
+    assert_eq!((b.ide.terminaux.len(), b.ide.terminal), (2, 1));
+    b.faire(Cmd::Terminal);
+    assert_eq!(b.ide.bas, None);
+    b.faire(Cmd::Terminal);
+    b.appuyer("Fermer ce terminal et ce qu'il exécute");
+    assert_eq!((b.ide.terminaux.len(), b.ide.terminal), (1, 0));
+    // « exit » ferme le dernier, et le panneau avec lui.
+    b.ecrire("exit\n");
+    b.attendre("la fermeture", |b| b.ide.terminaux.is_empty());
+    assert_eq!(b.ide.bas, None);
+}
+
+/// Un projet sous Git, avec une première version. L'auteur est donné ici :
+/// l'essai ne dépend pas des réglages de la machine.
+fn sous_git(fichiers: &[(&str, &str)]) -> Banc {
+    let b = Banc::nouveau(fichiers);
+    for a in [
+        &["init", "-q", "-b", "principale"][..],
+        &["config", "user.name", "Essai"],
+        &["config", "user.email", "essai@exemple.test"],
+        &["config", "core.autocrlf", "false"],
+        &["config", "commit.gpgsign", "false"],
+        &["add", "-A"],
+        &["commit", "-q", "-m", "départ"],
+    ] {
+        lire_git(&b, a);
+    }
+    b
+}
+
+fn lire_git(b: &Banc, a: &[&str]) -> String {
+    let s = std::process::Command::new("git")
+        .args(a)
+        .current_dir(&b.dossier)
+        .output()
+        .unwrap();
+    assert!(
+        s.status.success(),
+        "{a:?} : {}",
+        String::from_utf8_lossy(&s.stderr)
+    );
+    String::from_utf8_lossy(&s.stdout).trim().to_string()
+}
+
+fn changes(b: &Banc) -> Vec<(String, char, bool)> {
+    match &b.ide.depot {
+        git::Depot::Pret(e) => (e.changes.iter())
+            .map(|c| (c.chemin.clone(), c.sorte, c.prepare))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+#[test]
+fn garder_une_version_avec_git() {
+    let mut b = sous_git(&[("a.fe", "x = 1\ny = 2\n"), ("b.fe", "z = 3\n")]);
+    b.ouvrir("a.fe");
+    b.attendre("la version gardée", |b| {
+        b.ide.onglet().unwrap().base.is_some()
+    });
+    assert!(b.ide.onglet().unwrap().touchees.is_empty());
+    // Une ligne changée se marque pendant la frappe, avant d'enregistrer.
+    b.placer(1, 0);
+    b.ecrire("neuf = 5\n");
+    assert_eq!(b.ide.onglet().unwrap().touchees, [1]);
+    b.faire(Cmd::Enregistrer);
+    std::fs::write(b.dossier.join("été [1].fe"), "e = 1\n").unwrap();
+    b.faire(Cmd::Git);
+    b.attendre("les changements", |b| changes(b).len() == 2);
+    // La différence, puis le retour au code.
+    b.appuyer("Voir ce qui a changé dans a.fe, modifié");
+    b.attendre("la différence", |b| b.ide.difference.is_some());
+    let d = b.ide.difference.clone().unwrap();
+    assert_eq!(
+        (d.texte.as_str(), &d.lignes[..]),
+        ("x = 1\nneuf = 5\ny = 2", &[(1, true)][..])
+    );
+    b.touche(Touche::Echap);
+    assert_eq!(b.ide.difference, None);
+    // Seul ce qui est préparé entre dans la version, même avec un nom à crochets.
+    b.appuyer("Préparer « été [1].fe »");
+    b.attendre("la préparation", |b| changes(b).iter().any(|c| c.2));
+    b.faire(Cmd::GarderVersion);
+    assert!(b.ide.message.contains("en une ligne"), "{}", b.ide.message);
+    let i = b.trouver(|e| e.noeud.cle.as_deref() == Some("message-de-version"));
+    b.cliquer(i);
+    b.ecrire("L'été arrive");
+    b.touche(Touche::Entree);
+    b.attendre("la version", |b| {
+        b.ide.message.starts_with("Version gardée")
+    });
+    assert_eq!(lire_git(&b, &["log", "-1", "--format=%s"]), "L'été arrive");
+    b.attendre("le reste", |b| changes(b) == [("a.fe".into(), 'M', false)]);
+    assert_eq!(b.ide.message_de_version, "");
+    // Sans rien de préparé, tout entre dans la version.
+    let i = b.trouver(|e| e.noeud.cle.as_deref() == Some("message-de-version"));
+    b.cliquer(i);
+    b.ecrire("le reste");
+    b.appuyer("Tout garder dans une version");
+    b.attendre("la seconde version", |b| {
+        matches!(b.ide.depot, git::Depot::Pret(_)) && changes(b).is_empty()
+    });
+    assert_eq!(lire_git(&b, &["status", "--porcelain"]), "");
+    assert_eq!(lire_git(&b, &["rev-list", "--count", "HEAD"]), "3");
+}
+
+#[test]
+fn un_projet_sans_versions_peut_en_garder() {
+    let mut b = Banc::nouveau(&[("a.fe", "x = 1\n")]);
+    b.faire(Cmd::Git);
+    b.attendre("la réponse de Git", |b| {
+        matches!(b.ide.depot, git::Depot::Aucun(_))
+    });
+    b.appuyer("Garder les versions de ce projet");
+    b.attendre("le dépôt", |b| {
+        changes(b) == [("a.fe".into(), '?', false)]
+    });
+}
+
 /// Images de l'IDE, pour la regarder sans l'ouvrir :
 /// `FERON_IMAGES=dossier cargo test --features bureau --bin feron images`.
 #[test]
@@ -744,6 +994,57 @@ fn images() {
         .unwrap();
     };
     garder(&mut b, "1-accueil");
+    b.faire(Cmd::Terminal);
+    b.attendre("l'invite", |b| b.ide.terminaux[0].texte.contains("PS "));
+    b.ecrire("feron facture.fe\n");
+    b.attendre("la facture", |b| b.ide.terminaux[0].texte.contains("37"));
+    b.ecrire("Write-Host 'Bon' -ForegroundColor Green; feron absent.fe\n");
+    b.attendre("l'erreur", |b| {
+        b.ide.terminaux[0].texte.matches("PS ").count() > 2
+    });
+    b.ouvrir("facture.fe");
+    garder(&mut b, "0-terminal");
+    b.faire(Cmd::FermerOnglet);
+    b.faire(Cmd::Terminal);
+    let mut g = sous_git(&[("facture.fe", source), ("client.fe", vue)]);
+    g.ouvrir("facture.fe");
+    g.attendre("la version gardée", |b| {
+        b.ide.onglet().unwrap().base.is_some()
+    });
+    g.placer(2, 0);
+    g.ecrire("    exige prix >= 0\n");
+    g.faire(Cmd::Enregistrer);
+    std::fs::write(g.dossier.join("notes.txt"), "à faire\n").unwrap();
+    g.faire(Cmd::Git);
+    g.attendre("les changements", |b| changes(b).len() == 2);
+    garder(&mut g, "0-versions");
+    let long: String = (1..30)
+        .map(|n| format!("        x{n} = [n, (n, {n})]\n"))
+        .collect();
+    let mut t = Banc::nouveau(&[
+        (
+            "long.fe",
+            &format!("classe Facture:\n    fonction total(soi, n):\n{long}"),
+        ),
+        ("client.json", "{}"),
+        ("ventes.csv", "a;b\n"),
+        ("logo.png", ""),
+        ("lisez.md", "# A\n"),
+    ]);
+    t.ouvrir("long.fe");
+    t.placer(26, 13);
+    t.faire(Cmd::Bas);
+    t.placer(26, 13);
+    for _ in 0..4 {
+        t.faire(Cmd::MotSuivant);
+    }
+    garder(&mut t, "0-blocs");
+    g.appuyer("Modifier");
+    garder(&mut g, "0-menu");
+    g.touche(Touche::Echap);
+    g.appuyer("Voir ce qui a changé dans facture.fe, modifié");
+    g.attendre("la différence", |b| b.ide.difference.is_some());
+    garder(&mut g, "0-difference");
     b.ouvrir("facture.fe");
     b.placer(7, 0);
     b.ecrire("tot");
@@ -1264,6 +1565,12 @@ si demande == "échoue":
     afficher('{"type": "result", "is_error": true, "result": "Compte à relier", "session_id": "s-1"}')
 sinon si demande == "tombe":
     afficher(1 / 0)
+sinon si demande == "change":
+    importer fichiers
+    fichiers.écrire("a.fe", "a = 1\nb = 20\nc = 3\n")
+    fichiers.écrire("neuf.fe", "n = 1\n")
+    fichiers.écrire("z.fe", "z = 9\n")
+    afficher('{"type": "result", "is_error": false, "result": "Fait", "session_id": "s-1"}')
 sinon si demande == "attends":
     morceau("Un début")
     # Demander vide aussi ce qui attend d'être écrit.
@@ -1383,6 +1690,49 @@ fn parler_avec_un_assistant() {
     // Repartir de rien.
     b.appuyer("Commencer une autre conversation");
     assert!(b.fil().is_empty());
+}
+
+#[test]
+fn les_changements_de_l_assistant_se_relisent() {
+    let mut b = Banc::avec_un_assistant();
+    std::fs::write(b.dossier.join("z.fe"), "z = 1\n").unwrap();
+    b.ouvrir("a.fe");
+    b.faire(Cmd::Conversation);
+    b.parler("change");
+    b.attendre_la_reponse();
+    let retouches = |b: &Banc| -> Vec<(String, &str, usize, usize)> {
+        let r = &b.ide.causerie.as_ref().unwrap().retouches;
+        r.iter()
+            .map(|r| (nom_de(&r.chemin), r.mot(), r.ajoutees, r.retirees))
+            .collect()
+    };
+    assert_eq!(
+        retouches(&b),
+        [
+            ("a.fe".into(), "modifié", 2, 1),
+            ("neuf.fe".into(), "nouveau", 1, 0),
+            ("z.fe".into(), "modifié", 1, 1)
+        ],
+        "{:?}",
+        b.fil()
+    );
+    // Voir, puis annuler un seul fichier : l'onglet ouvert suit.
+    b.montrer();
+    b.appuyer("Relire a.fe");
+    let d = b.ide.difference.clone().unwrap();
+    assert_eq!(d.texte, "a = 1\nb = 2\nb = 20\nc = 3");
+    assert_eq!(d.lignes, [(1, false), (2, true), (3, true)]);
+    b.appuyer("Annuler les changements de « a.fe »");
+    assert_eq!(b.lire("a.fe"), "a = 1\nb = 2\n");
+    b.attendre("l'onglet", |b| b.texte() == "a = 1\nb = 2\n");
+    // Un fichier changé depuis n'est pas écrasé.
+    std::fs::write(b.dossier.join("z.fe"), "z = 100\n").unwrap();
+    b.appuyer("Annuler les changements de « z.fe »");
+    assert_eq!(b.lire("z.fe"), "z = 100\n");
+    assert!(b.ide.message.contains("encore changé"), "{}", b.ide.message);
+    b.appuyer("Tout garder");
+    assert!(retouches(&b).is_empty());
+    assert_eq!(b.lire("neuf.fe"), "n = 1\n");
 }
 
 #[test]

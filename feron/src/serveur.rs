@@ -20,7 +20,7 @@ use crate::valeurs::Valeur;
 use crate::verification::{verifier_avec, ModulesPython, Reglages};
 use crate::vocabulaire;
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -559,15 +559,49 @@ impl Serveur<'_> {
         ]))
     }
 
+    /// Les emplois dans tout le projet, ou dans ce seul fichier quand le nom
+    /// ne se suit pas avec certitude.
     fn references(&self, params: &Valeur) -> Option<J> {
-        let (document, o) = self.nom(params)?;
-        let places = document.symboles.memes(o).into_iter().map(|o| {
-            J::Objet(vec![
-                ("uri", texte(document.uri.as_str())),
-                ("range", document.zone(o.etendue)),
-            ])
+        let place = |uri: &str, zone: J| J::Objet(vec![("uri", texte(uri)), ("range", zone)]);
+        let document = self.document(params)?;
+        let (ligne, colonne) = document.place(params)?;
+        let trouves = renommage::emplois(&Demande {
+            chemin: &document.chemin,
+            ligne,
+            colonne,
+            nouveau: "",
+            racine: self.racine.as_deref(),
+            ouverts: &self.ouverts(),
+        });
+        let Ok(mut trouves) = trouves else {
+            let (_, o) = self.nom(params)?;
+            let ici = document.symboles.memes(o).into_iter();
+            let places = ici.map(|o| place(&document.uri, document.zone(o.etendue)));
+            return Some(J::Liste(places.collect()));
+        };
+        // Le fichier regardé vient en premier.
+        trouves.sort_by_key(|c| !meme_fichier(&c.chemin, &document.chemin));
+        let places = trouves.iter().flat_map(|c| {
+            let uri = self.uri_de(&c.chemin);
+            let zones = c.places.iter().map(|e| zone(&c.texte, *e));
+            zones.map(|z| place(&uri, z)).collect::<Vec<_>>()
         });
         Some(J::Liste(places.collect()))
+    }
+
+    /// Textes en cours d'écriture dans l'éditeur.
+    fn ouverts(&self) -> HashMap<PathBuf, String> {
+        let documents = self.documents.values();
+        documents
+            .map(|d| (d.chemin.clone(), d.texte.clone()))
+            .collect()
+    }
+
+    /// Adresse d'un fichier, telle que l'éditeur l'a donnée s'il est ouvert.
+    fn uri_de(&self, chemin: &Path) -> String {
+        let mut documents = self.documents.values();
+        let ouvert = documents.find(|d| meme_fichier(&d.chemin, chemin));
+        ouvert.map_or_else(|| vers_uri(chemin), |d| d.uri.clone())
     }
 
     fn plan(&self, params: &Valeur) -> Option<J> {
@@ -611,21 +645,16 @@ impl Serveur<'_> {
         let nouveau = champ_texte(params, "newName").ok_or("nouveau nom manquant")?;
         let document = self.document(params).ok_or("document inconnu")?;
         let (ligne, colonne) = document.place(params).ok_or("place inconnue")?;
-        let textes = self.documents.values();
         let changements = renommage::renommer(&Demande {
             chemin: &document.chemin,
             ligne,
             colonne,
             nouveau: &nouveau,
             racine: self.racine.as_deref(),
-            ouverts: &textes
-                .map(|d| (d.chemin.clone(), d.texte.clone()))
-                .collect(),
+            ouverts: &self.ouverts(),
         })?;
         let fichiers = changements.into_iter().map(|c| {
-            let mut documents = self.documents.values();
-            let ouvert = documents.find(|d| meme_fichier(&d.chemin, &c.chemin));
-            let uri = ouvert.map_or_else(|| vers_uri(&c.chemin), |d| d.uri.clone());
+            let uri = self.uri_de(&c.chemin);
             let places = c.places.iter().map(|e| {
                 J::Objet(vec![
                     ("range", zone(&c.texte, *e)),

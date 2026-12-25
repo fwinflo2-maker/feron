@@ -1,0 +1,11 @@
+# Les quatre opérations, la division entière, le reste et la puissance.
+afficher(2 + 3 * 4)
+afficher((2 + 3) * 4)
+afficher(7 / 2, 7 // 2, 7 % 2)
+afficher(2 ** 10)
+
+# Entre parenthèses, une expression peut occuper plusieurs lignes.
+afficher(
+    1_000_000
+    + 0.5
+)

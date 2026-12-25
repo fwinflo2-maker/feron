@@ -166,8 +166,13 @@ impl Ide {
             match Service::lancer(&self.feron, "serveur", &self.dossier) {
                 Ok(s) => {
                     self.langage.service = Some(s);
-                    self.langage
-                        .demander("initialize", vec![("capabilities", J::Objet(Vec::new()))]);
+                    self.langage.demander(
+                        "initialize",
+                        vec![
+                            ("capabilities", J::Objet(Vec::new())),
+                            ("rootUri", texte(vers_uri(&self.dossier))),
+                        ],
+                    );
                     self.langage.dire("initialized", Vec::new());
                 }
                 Err(e) => {
@@ -317,6 +322,12 @@ impl Ide {
     }
 
     pub(super) fn demander_le_renommage(&mut self, nouveau: &str) {
+        // Un autre onglet a pu changer sans que le serveur le sache.
+        for o in self.onglets.iter_mut().filter(|o| o.feron) {
+            if std::mem::take(&mut o.a_dire) {
+                self.langage.accorder(&o.chemin, &o.texte, o.version);
+            }
+        }
         let Some(o) = self.onglets.get(self.actif) else {
             return;
         };
@@ -374,14 +385,24 @@ impl Ide {
                 }
             }
             Demande::References => {
-                let d = Document::nouveau(&self.onglets[i].texte);
+                let mut lus: Vec<(PathBuf, Document)> = Vec::new();
                 let trouves: Vec<Trouve> = champ_liste(v, "result")
                     .iter()
                     .filter_map(|r| {
-                        let place = vers_place(&d, r, "range.start")?;
-                        let fin = vers_place(&d, r, "range.end")?;
+                        let chemin = vers_chemin(&champ_texte(r, "uri")?)?;
+                        if !lus.iter().any(|l| l.0 == chemin) {
+                            let ouvert = self.onglets.iter().find(|o| o.chemin == chemin);
+                            let contenu = match ouvert {
+                                Some(o) => o.texte.clone(),
+                                None => fichiers::lire(&chemin).ok()?.texte,
+                            };
+                            lus.push((chemin.clone(), Document::nouveau(&contenu)));
+                        }
+                        let d = &lus.iter().find(|l| l.0 == chemin)?.1;
+                        let place = vers_place(d, r, "range.start")?;
+                        let fin = vers_place(d, r, "range.end")?;
                         Some(Trouve {
-                            chemin: vers_chemin(&champ_texte(r, "uri")?)?,
+                            chemin,
                             place,
                             longueur: fin.1.saturating_sub(place.1),
                             extrait: d.ligne(place.0).trim().to_string(),
@@ -391,7 +412,8 @@ impl Ide {
                 match trouves.first() {
                     None => self.dire("Aucun emploi trouvé"),
                     Some(t) => {
-                        let mot: String = d
+                        let mot: String = lus[0]
+                            .1
                             .ligne(t.place.0)
                             .chars()
                             .skip(t.place.1)
@@ -420,31 +442,69 @@ impl Ide {
                 }
             }
             Demande::Renommer => {
-                let uri = vers_uri(&self.onglets[i].chemin);
-                let changements = match champ(v, "result.changes") {
-                    Some(Valeur::Dictionnaire(d)) => {
-                        d.0.borrow().paires().find_map(|(c, v)| match (c, v) {
-                            (Valeur::Texte(c), Valeur::Liste(l)) if c.as_str() == uri => {
-                                Some(l.0.borrow().clone())
+                let mut fichiers = Vec::new();
+                if let Some(Valeur::Dictionnaire(d)) = champ(v, "result.changes") {
+                    for (c, v) in d.0.borrow().paires() {
+                        if let (Valeur::Texte(uri), Valeur::Liste(l)) = (c, v) {
+                            if let Some(chemin) = vers_chemin(uri.as_str()) {
+                                fichiers.push((chemin, l.0.borrow().clone()));
                             }
-                            _ => None,
-                        })
+                        }
                     }
-                    _ => None,
-                };
-                let changements = changements.unwrap_or_default();
-                self.ecrire(m, i, |d| changer(d, &changements));
-                self.dire(match changements.len() {
-                    0 => "Rien à renommer".into(),
-                    n => format!(
-                        "{n} place{} renommée{}",
-                        if n > 1 { "s" } else { "" },
-                        if n > 1 { "s" } else { "" }
-                    ),
-                });
+                }
+                match self.changer_les_fichiers(m, &fichiers) {
+                    Err(e) => self.dire(format!("Rien n'est renommé : {e}")),
+                    Ok(0) => self.dire("Rien à renommer"),
+                    Ok(n) => {
+                        let s = if n > 1 { "s" } else { "" };
+                        let ou = match fichiers.len() {
+                            1 => String::new(),
+                            f => format!(" dans {f} fichiers"),
+                        };
+                        self.dire(format!("{n} place{s} renommée{s}{ou}"));
+                    }
+                }
             }
         }
         true
+    }
+
+    /// Change plusieurs fichiers, tous ou aucun. Un onglet se change comme par une
+    /// frappe ; un fichier fermé s'écrit sur le disque.
+    fn changer_les_fichiers(
+        &mut self,
+        m: &mut Moteur,
+        fichiers: &[(PathBuf, Vec<Valeur>)],
+    ) -> Result<usize, String> {
+        let mut fermes = Vec::new();
+        for (chemin, changements) in fichiers {
+            if self.onglets.iter().any(|o| o.chemin == *chemin) {
+                continue;
+            }
+            let lu = fichiers::lire(chemin)?;
+            let mut d = Document::nouveau(&lu.texte);
+            changer(&mut d, changements);
+            fermes.push((chemin, d.texte(), lu));
+        }
+        for (rang, (chemin, neuf, lu)) in fermes.iter().enumerate() {
+            if let Err(e) = fichiers::ecrire(chemin, neuf, lu.crlf, lu.bom) {
+                for (chemin, _, lu) in &fermes[..rang] {
+                    fichiers::ecrire(chemin, &lu.texte, lu.crlf, lu.bom)?;
+                }
+                return Err(e);
+            }
+        }
+        for (chemin, changements) in fichiers {
+            if let Some(i) = self.onglets.iter().position(|o| o.chemin == *chemin) {
+                let propre = !self.onglets[i].modifie();
+                self.ecrire(m, i, |d| changer(d, changements));
+                // Les fichiers fermés sont déjà sur le disque : celui-ci les suit.
+                if propre && fichiers.len() > 1 {
+                    self.enregistrer(i);
+                }
+            }
+        }
+        Ok(fichiers.iter().map(|f| f.1.len()).sum())
     }
 
     fn aller_a_la_zone(&mut self, m: &mut Moteur, chemin: &Path, v: &Valeur) {

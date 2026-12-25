@@ -15,6 +15,9 @@
 mod acces;
 pub mod arbre;
 mod champ;
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub mod console;
 pub mod depot;
 mod disposition;
 pub mod editeur;
@@ -23,6 +26,7 @@ pub mod moteur;
 mod peinture;
 pub mod png;
 pub mod police;
+pub mod terminal;
 pub mod theme;
 pub mod toile;
 #[cfg(windows)]

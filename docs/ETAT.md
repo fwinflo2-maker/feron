@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 25 décembre 2026, pour la version 0.7.0, publiée le même jour. La
+Relevé du 25 décembre 2026, pour la version 0.8.0, publiée le même jour. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -18,7 +18,7 @@ chose d'extérieur), **non implémenté**.
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones, éléments ajoutés à une liste après coup |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
-| Fichiers COBOL, module `cobol` | expérimental | 0.6.0 | `REDEFINES` en développement ; essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
+| Fichiers COBOL, module `cobol` | expérimental | 0.6.0 ; `REDEFINES` : 0.8.0 | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
 | Nombre décimal exact, module `métier` | expérimental | 0.5.0 | états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
 | Mémoire, ramasseur de cycles | opérationnel | 0.5.0 | un cercle qui passe par Python attend la fin du programme |
@@ -37,13 +37,13 @@ chose d'extérieur), **non implémenté**.
 | --- | --- | --- | --- |
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
-| Serveur de langage | opérationnel | 0.5.0 | renommage dans tout le projet : en développement ; membres de classe |
-| Extension VS Code | en développement | 0.5.0 | essayée dans VS Code 1.151 sous Windows (15 essais) ; pas encore publiée |
+| Serveur de langage | opérationnel | 0.5.0 | renommer les membres de classe |
+| Extension VS Code | en développement | 0.5.0 | essayée dans VS Code 1.151 sous Windows et Linux (15 essais) ; pas encore publiée |
 | Paquets | partiel | oui | pas de registre ni de signature |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
 | Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
-| Débogueur | expérimental | 0.5.0 | essayé par un éditeur factice ; changer une variable : en développement |
+| Débogueur | expérimental | 0.5.0 | essayé dans VS Code 1.151, pas encore sur de vrais projets |
 | [Feron IDE](IDE.md) | expérimental | 0.6.0 | Windows seulement ; employé par ses seuls essais |
 
 ## Domaines d'application

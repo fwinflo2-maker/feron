@@ -11,13 +11,17 @@ mod actions;
 mod conversation;
 mod couleurs;
 mod dessin;
+mod differences;
 #[cfg(test)]
 mod essais;
 mod extensions;
 mod fichiers;
+mod git;
 mod langage;
+mod relecture;
 mod seance;
 mod service;
+mod terminal;
 mod vue;
 
 use actions::Effet;
@@ -88,6 +92,15 @@ pub enum Cmd {
     ModeSuivant,
     Cote,
     Bas,
+    Terminal,
+    NouveauTerminal,
+    Git,
+    GarderVersion,
+    Bibliotheque,
+    MotSuivant,
+    MotsPareils,
+    Revenir,
+    Repartir,
     Plan,
     Extensions,
     Conversation,
@@ -99,7 +112,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 49] = [
+pub const COMMANDES: [(Cmd, &str, &str); 58] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -128,12 +141,24 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
         "ctrl+k",
     ),
     (Cmd::Dupliquer, "Dupliquer la ligne ou l'élément", "ctrl+d"),
+    (
+        Cmd::MotSuivant,
+        "Choisir aussi le même mot plus loin",
+        "ctrl+maj+d",
+    ),
+    (
+        Cmd::MotsPareils,
+        "Choisir partout le même mot",
+        "ctrl+maj+m",
+    ),
     (Cmd::Formater, "Mettre en page le fichier", "ctrl+maj+i"),
     (Cmd::Completer, "Proposer une suite", "ctrl+espace"),
     (Cmd::Aide, "Expliquer le mot", "f1"),
     (Cmd::Definition, "Aller à la définition", "f12"),
+    (Cmd::Revenir, "Revenir à l'endroit précédent", "ctrl+maj+b"),
+    (Cmd::Repartir, "Repartir à l'endroit suivant", "ctrl+maj+h"),
     (Cmd::References, "Trouver les emplois", "maj+f12"),
-    (Cmd::Renommer, "Renommer partout dans le fichier", "f2"),
+    (Cmd::Renommer, "Renommer partout dans le projet", "f2"),
     (Cmd::ErreurSuivante, "Erreur suivante", "f8"),
     (Cmd::Executer, "Exécuter", "f5"),
     (Cmd::Deboguer, "Déboguer, ou continuer", "f6"),
@@ -143,6 +168,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
     (Cmd::Entrer, "Entrer dans l'appel", "f11"),
     (Cmd::Sortir, "Sortir de l'appel", "maj+f11"),
     (Cmd::Pause, "Mettre en pause", ""),
+    (Cmd::Bibliotheque, "Installer une bibliothèque", ""),
     (Cmd::Tester, "Lancer les essais du projet", "f7"),
     (Cmd::Verifier, "Vérifier tout le projet", "maj+f7"),
     (
@@ -156,6 +182,10 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
         "ctrl+b",
     ),
     (Cmd::Bas, "Montrer ou cacher le panneau du bas", "ctrl+j"),
+    (Cmd::Terminal, "Montrer ou cacher le terminal", "ctrl+maj+j"),
+    (Cmd::NouveauTerminal, "Nouveau terminal", ""),
+    (Cmd::Git, "Versions du projet", "ctrl+maj+v"),
+    (Cmd::GarderVersion, "Garder une version du projet", ""),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
@@ -167,10 +197,65 @@ pub const COMMANDES: [(Cmd, &str, &str); 49] = [
     (Cmd::Quitter, "Quitter", "ctrl+q"),
 ];
 
+/// Les menus du haut. Un trait sépare deux groupes.
+pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
+    (
+        "Fichier",
+        &[
+            &[
+                Cmd::NouveauFichier,
+                Cmd::NouveauDessin,
+                Cmd::NouveauDossier,
+                Cmd::NouveauProjet,
+            ],
+            &[Cmd::OuvrirFichier, Cmd::OuvrirDossier],
+            &[Cmd::Enregistrer, Cmd::EnregistrerTout, Cmd::GarderVersion],
+            &[Cmd::FermerOnglet, Cmd::Quitter],
+        ],
+    ),
+    (
+        "Modifier",
+        &[
+            &[Cmd::Annuler, Cmd::Retablir],
+            &[Cmd::Chercher, Cmd::ChercherProjet],
+            &[Cmd::MotSuivant, Cmd::MotsPareils],
+            &[Cmd::Dupliquer, Cmd::Commenter, Cmd::Formater, Cmd::Renommer],
+        ],
+    ),
+    (
+        "Affichage",
+        &[
+            &[Cmd::Cote, Cmd::Bas, Cmd::ModeSuivant],
+            &[Cmd::Git, Cmd::Plan, Cmd::Extensions, Cmd::Conversation],
+            &[Cmd::Agrandir, Cmd::Reduire, Cmd::Theme],
+        ],
+    ),
+    (
+        "Aller",
+        &[
+            &[Cmd::Revenir, Cmd::Repartir],
+            &[Cmd::Definition, Cmd::References],
+            &[Cmd::AllerLigne, Cmd::ErreurSuivante],
+            &[Cmd::OngletSuivant, Cmd::OngletPrecedent],
+        ],
+    ),
+    (
+        "Lancer",
+        &[
+            &[Cmd::Executer, Cmd::Deboguer, Cmd::Arreter],
+            &[Cmd::PointArret, Cmd::PasSuivant, Cmd::Entrer, Cmd::Sortir],
+            &[Cmd::Tester, Cmd::Verifier, Cmd::Bibliotheque],
+            &[Cmd::Terminal, Cmd::NouveauTerminal],
+            &[Cmd::Palette, Cmd::Raccourcis],
+        ],
+    ),
+];
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cote {
     Fichiers,
     Recherche,
+    Git,
     Plan,
     Debogueur,
     Extensions,
@@ -180,6 +265,7 @@ pub enum Cote {
 pub enum Bas {
     Sortie,
     Problemes,
+    Terminal,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -193,6 +279,8 @@ pub enum Mode {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Msg {
     Faire(Cmd),
+    /// Ouvre un menu du haut, ou ferme celui qui l'est.
+    Menu(Option<usize>),
     Entree(PathBuf, bool),
     NommerEntree,
     SupprimerEntree,
@@ -218,8 +306,22 @@ pub enum Msg {
     MotProjet,
     Trouve(usize),
     Aller(PathBuf, Place, usize),
+    // Versions, avec Git.
+    MessageDeVersion,
+    Preparer(Vec<String>, bool),
+    Differer(git::Change),
+    Abandonner(git::Change),
+    FermerDifference,
+    CreerDepot,
+    /// Une commande de Git, tapée dans un terminal : il sait demander un mot
+    /// de passe.
+    GitAuTerminal(&'static str),
     // Exécution.
     Sortie,
+    /// Ce qui est tapé dans un terminal, désigné par sa clé.
+    Terminal(String),
+    VoirTerminal(usize),
+    FermerTerminal(usize),
     ViderSortie,
     Clavier,
     Cadre(usize),
@@ -248,6 +350,10 @@ pub enum Msg {
     NouvelleConversation,
     FermerCauserie,
     Permis(usize),
+    /// Un fichier changé par l'assistant, à relire.
+    Relire(usize),
+    /// Le garder ou l'annuler ; tous, sans rang.
+    Juger(Option<usize>, bool),
     Joindre,
     /// Un début de demande, à compléter.
     Amorce(&'static str),
@@ -276,6 +382,7 @@ pub enum Saisie {
     Projet(PathBuf),
     Nom(PathBuf),
     Ligne,
+    Bibliotheque,
     Symbole(String),
     /// Ce que demande une commande d'extension.
     Question(String, usize),
@@ -310,6 +417,7 @@ pub enum Dialogue {
         quoi: Promesse,
     },
     Supprimer(PathBuf),
+    Abandonner(git::Change),
     /// Fermer cet onglet perdrait ses changements.
     Fermer(usize),
     Quitter,
@@ -343,6 +451,9 @@ pub struct Onglet {
     pub mode: Mode,
     pub dessin: Result<Dessin, Refus>,
     pub choisi: Chemin,
+    /// Le texte que garde la dernière version, et les lignes qui en diffèrent.
+    pub base: Option<String>,
+    pub touchees: Vec<usize>,
     /// Réglage en cours de frappe, peut-être pas encore valable.
     pub frappe: Option<(String, String)>,
 }
@@ -354,6 +465,13 @@ impl Onglet {
 
     pub fn nom(&self) -> String {
         nom_de(&self.chemin)
+    }
+
+    fn comparer_a_la_base(&mut self) {
+        self.touchees = match &self.base {
+            Some(b) => differences::touchees(b, &self.texte),
+            None => Vec::new(),
+        };
     }
 
     pub fn piece(&self) -> Option<&Piece> {
@@ -425,6 +543,7 @@ enum Apres {
     Viser(String),
     Champ(&'static str),
     Fin,
+    FinDe(String),
     FinDuFil,
 }
 
@@ -453,6 +572,13 @@ pub struct Ide {
     pub hauteur: Option<f32>,
     /// Branche Git du dossier.
     pub branche: Option<String>,
+    pub depot: git::Depot,
+    pub difference: Option<git::Difference>,
+    pub message_de_version: String,
+    questions: Vec<Receiver<git::Reponse>>,
+    git_regarde: bool,
+    version_en_cours: bool,
+    tour: usize,
     pub theme: usize,
     pub taille: f32,
     pub fenetre: (f32, f32),
@@ -463,10 +589,19 @@ pub struct Ide {
     pub projet: ChercheProjet,
     pub plan: Vec<(String, usize, usize, bool)>,
     pub completion: Option<Completion>,
+    /// Menu du haut qui est ouvert.
+    pub menu: Option<usize>,
+    /// Endroits quittés, puis ceux dont on est revenu.
+    quittes: Vec<(PathBuf, Place)>,
+    revenus: Vec<(PathBuf, Place)>,
     pub bulle: Option<Bulle>,
     pub dialogue: Option<Dialogue>,
     pub message: String,
     pub sortie: String,
+    pub terminaux: Vec<terminal::Fenetre>,
+    /// Rang du terminal montré.
+    pub terminal: usize,
+    numero_de_terminal: usize,
     pub clavier: String,
     pub points: BTreeMap<PathBuf, BTreeSet<usize>>,
     pub seance: Option<Seance>,
@@ -516,6 +651,13 @@ impl Ide {
             largeur: 260.0,
             hauteur: None,
             branche: None,
+            depot: git::Depot::Inconnu,
+            difference: None,
+            message_de_version: String::new(),
+            questions: Vec::new(),
+            git_regarde: false,
+            version_en_cours: false,
+            tour: 0,
             theme: SOMBRE,
             taille: 14.0,
             fenetre: (1280.0, 800.0),
@@ -525,9 +667,15 @@ impl Ide {
             projet: ChercheProjet::default(),
             plan: Vec::new(),
             completion: None,
+            menu: None,
+            quittes: Vec::new(),
+            revenus: Vec::new(),
             bulle: None,
             dialogue: None,
             message: String::new(),
+            terminaux: Vec::new(),
+            terminal: 0,
+            numero_de_terminal: 0,
             sortie: String::new(),
             clavier: String::new(),
             points: BTreeMap::new(),
@@ -560,6 +708,10 @@ impl Ide {
         self.dossier = std::path::absolute(&dossier).unwrap_or(dossier);
         self.deplies.clear();
         self.visee = None;
+        self.depot = git::Depot::Inconnu;
+        self.difference = None;
+        self.questions.clear();
+        (self.git_regarde, self.version_en_cours) = (false, false);
         self.projet = ChercheProjet::default();
         // Une conversation porte sur un projet : la suivante repart de rien.
         self.nouvelle_conversation();
@@ -594,6 +746,7 @@ impl Ide {
             || self.commande.is_some()
             || self.causerie.as_ref().is_some_and(Conversation::attend)
             || self.projet.flux.is_some()
+            || !self.questions.is_empty()
             || self.langage.attend()
     }
 
@@ -658,6 +811,8 @@ impl Ide {
             },
             choisi: Vec::new(),
             frappe: None,
+            base: None,
+            touchees: Vec::new(),
             chemin,
         });
         self.montrer_onglet(self.onglets.len() - 1);
@@ -670,6 +825,8 @@ impl Ide {
         self.bulle = None;
         self.message.clear();
         self.plan.clear();
+        self.difference = None;
+        self.regarder_git();
         if let Some(o) = self.onglets.get(self.actif) {
             self.visee = Some(o.chemin.clone());
             if o.mode != Mode::Dessin {
@@ -681,6 +838,54 @@ impl Ide {
 
     /// Montre une place dans un fichier.
     pub fn aller(&mut self, m: &mut Moteur, chemin: &Path, place: Place, longueur: usize) {
+        self.noter_l_endroit();
+        self.viser(m, chemin, place, longueur);
+    }
+
+    fn endroit(&self) -> Option<(PathBuf, Place)> {
+        Some((self.onglet()?.chemin.clone(), self.place))
+    }
+
+    /// Retient l'endroit que l'on quitte, pour pouvoir y revenir.
+    fn noter_l_endroit(&mut self) {
+        let Some(ici) = self.endroit() else { return };
+        let meme = |p: &(PathBuf, Place)| p.0 == ici.0 && p.1 .0 == ici.1 .0;
+        if !self.quittes.last().is_some_and(meme) {
+            self.quittes.push(ici);
+        }
+        if self.quittes.len() > 100 {
+            self.quittes.remove(0);
+        }
+        self.revenus.clear();
+    }
+
+    fn voyager(&mut self, m: &mut Moteur, arriere: bool) {
+        let ici = self.endroit();
+        loop {
+            let pile = match arriere {
+                true => &mut self.quittes,
+                false => &mut self.revenus,
+            };
+            let Some((chemin, place)) = pile.pop() else {
+                return self.dire("Il n'y a pas d'autre endroit où aller");
+            };
+            // Un fichier supprimé depuis, ou l'endroit où l'on est déjà.
+            if !chemin.is_file()
+                || ici
+                    .as_ref()
+                    .is_some_and(|i| i.0 == chemin && i.1 .0 == place.0)
+            {
+                continue;
+            }
+            match arriere {
+                true => self.revenus.extend(ici),
+                false => self.quittes.extend(ici),
+            }
+            return self.viser(m, &chemin, place, 0);
+        }
+    }
+
+    fn viser(&mut self, m: &mut Moteur, chemin: &Path, place: Place, longueur: usize) {
         if !self.ouvrir(m, chemin) {
             return;
         }
@@ -768,6 +973,7 @@ impl Ide {
         o.version += 1;
         o.a_dire = o.feron;
         o.frappe = None;
+        o.comparer_a_la_base();
         if o.mode != Mode::Code {
             self.relire_le_dessin(i);
         }
@@ -833,6 +1039,9 @@ impl Ide {
     }
 
     fn raccourci(&mut self, m: &mut Moteur, nom: &str) {
+        if self.menu.take().is_some() && nom == "échap" {
+            return;
+        }
         if let Some(d) = &mut self.dialogue {
             if let Dialogue::Choix { rang, .. } = d {
                 match nom {
@@ -863,7 +1072,9 @@ impl Ide {
             }
         }
         if nom == "échap" {
-            if self.bulle.take().is_none() && self.cherche.take().is_some() {
+            if self.difference.take().is_some()
+                || (self.bulle.take().is_none() && self.cherche.take().is_some())
+            {
                 self.revenir_au_code();
             }
             return;
@@ -891,7 +1102,18 @@ impl Ide {
             Valeur::Texte(t) => t.clone(),
             _ => String::new(),
         };
+        self.menu = match message {
+            Msg::Menu(i) if i != self.menu => i,
+            _ => None,
+        };
+        if matches!(
+            message,
+            Msg::Onglet(_) | Msg::Ouvrir(_) | Msg::Entree(_, false)
+        ) {
+            self.noter_l_endroit();
+        }
         match (message, action) {
+            (Msg::Menu(_), _) => {}
             // Le message dit de quel fichier il vient : l'onglet montré a pu
             // changer entre la frappe et maintenant.
             (Msg::Editeur(cle), Action::Changement) => {
@@ -965,9 +1187,18 @@ impl Ide {
                     self.hauteur = Some(v);
                 }
             }
+            (Msg::MessageDeVersion, Action::Changement) => self.message_de_version = ecrit,
+            (Msg::MessageDeVersion, Action::Validation) => self.garder_une_version(),
             (Msg::Clavier, Action::Changement) => self.clavier = ecrit,
             (Msg::Clavier, Action::Validation) => self.repondre_au_programme(),
-            (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m),
+            (Msg::Sortie, Action::Curseur) => self.suivre_la_sortie(m, "sortie"),
+            (Msg::Terminal(cle), Action::Curseur) => self.suivre_la_sortie(m, &cle),
+            (Msg::Terminal(cle), Action::Changement) => {
+                if let Some(t) = self.terminaux.iter().find(|t| t.cle == cle) {
+                    t.taper(&ecrit);
+                    self.apres.push(Apres::FinDe(cle));
+                }
+            }
             (Msg::Champ, Action::Changement) => self.ecrire_dans_le_dialogue(ecrit),
             (Msg::Champ, Action::Validation) => self.valider(m),
             (Msg::Reglage(option), Action::Changement) => self.regler_en_tapant(m, option, ecrit),
@@ -1005,6 +1236,12 @@ impl Ide {
             // Un second clic referme le panneau.
             Msg::VoirCote(c) if self.cote == Some(c) => self.cote = None,
             Msg::VoirCote(c) => self.voir_cote(c),
+            Msg::VoirBas(Bas::Terminal) => self.voir_le_terminal(m),
+            Msg::VoirTerminal(i) => {
+                self.terminal = i;
+                self.viser_le_terminal();
+            }
+            Msg::FermerTerminal(i) => self.fermer_le_terminal(i),
             Msg::VoirBas(b) => self.bas = Some(b),
             Msg::CacherBas => self.bas = None,
             Msg::Mode(mode) => self.changer_mode(mode),
@@ -1032,6 +1269,22 @@ impl Ide {
             }
             Msg::Aller(chemin, place, longueur) => self.aller(m, &chemin, place, longueur),
             Msg::ViderSortie => self.sortie.clear(),
+            Msg::Preparer(chemins, oui) => self.preparer(chemins, oui),
+            Msg::Differer(c) => self.voir_la_difference(c),
+            Msg::Abandonner(c) => self.demander_a_abandonner(c),
+            Msg::FermerDifference => {
+                self.difference = None;
+                self.revenir_au_code();
+            }
+            Msg::CreerDepot => self.creer_un_depot(),
+            Msg::GitAuTerminal(ordre) => {
+                self.nouveau_terminal(m);
+                if let Some(t) = self.terminaux.last() {
+                    t.taper(&format!("{ordre}\n"));
+                }
+            }
+            Msg::Relire(i) => self.relire_une_retouche(i),
+            Msg::Juger(i, garder) => self.juger(i, garder),
             Msg::Cadre(i) => self.voir_cadre(m, i),
             Msg::Variable(chemin) => {
                 if let Some(s) = &mut self.seance {
@@ -1118,6 +1371,7 @@ impl Ide {
         match c {
             Cote::Recherche => self.apres.push(Apres::Champ("mot-projet")),
             Cote::Plan => self.demander_le_plan(),
+            Cote::Git => self.regarder_git(),
             Cote::Extensions => drop(self.relire_les_extensions()),
             Cote::Fichiers | Cote::Debogueur => {}
         }
@@ -1129,6 +1383,7 @@ impl Ide {
         match commande {
             Cmd::NouveauFichier => self.demander(Saisie::Fichier(self.dossier_vise(), false), ""),
             Cmd::NouveauDessin => self.demander(Saisie::Fichier(self.dossier_vise(), true), ""),
+            Cmd::Bibliotheque => self.demander(Saisie::Bibliotheque, ""),
             Cmd::NouveauDossier => self.demander(Saisie::Dossier(self.dossier_vise()), ""),
             Cmd::NouveauProjet => self.demander(Saisie::Projet(self.dossier.clone()), ""),
             Cmd::OuvrirFichier => {
@@ -1187,6 +1442,18 @@ impl Ide {
                 self.ecrire(m, self.actif, Document::dupliquer)
             }
             Cmd::Dupliquer => self.dupliquer_piece(m),
+            Cmd::Revenir => self.voyager(m, true),
+            Cmd::Repartir => self.voyager(m, false),
+            Cmd::MotSuivant | Cmd::MotsPareils if self.code_visible() => {
+                let geste = match commande {
+                    Cmd::MotSuivant => Document::choisir_le_suivant,
+                    _ => Document::choisir_les_pareils,
+                };
+                if let Some(o) = self.onglets.get(self.actif) {
+                    m.modifier(&o.cle, geste);
+                }
+            }
+            Cmd::MotSuivant | Cmd::MotsPareils => {}
             Cmd::Formater | Cmd::Completer | Cmd::Aide | Cmd::Definition | Cmd::References => {
                 self.interroger(commande);
             }
@@ -1246,6 +1513,15 @@ impl Ide {
                     None => Some(Bas::Sortie),
                 }
             }
+            Cmd::Terminal if self.bas == Some(Bas::Terminal) => {
+                self.bas = None;
+                self.revenir_au_code();
+            }
+            Cmd::Terminal => self.voir_le_terminal(m),
+            Cmd::NouveauTerminal => self.nouveau_terminal(m),
+            Cmd::Git => self.voir_cote(Cote::Git),
+            Cmd::GarderVersion if self.git_montre() => self.garder_une_version(),
+            Cmd::GarderVersion => self.voir_cote(Cote::Git),
             Cmd::Plan => self.voir_cote(Cote::Plan),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
@@ -1544,6 +1820,7 @@ impl Ide {
                 }
             }
             Some(Dialogue::Supprimer(chemin)) => self.supprimer(m, &chemin),
+            Some(Dialogue::Abandonner(c)) => self.abandonner(m, &c),
             Some(Dialogue::Fermer(i)) => {
                 if self.enregistrer(i) {
                     self.fermer(m, i);
@@ -1646,6 +1923,19 @@ impl Ide {
                 if let Some(o) = self.onglet() {
                     self.apres
                         .push(Apres::Aller(o.cle.clone(), (ligne - 1, 0), 0));
+                }
+            }
+            Saisie::Bibliotheque => {
+                // Le nom part dans un terminal : rien d'autre qu'un nom n'y passe.
+                let permis = |c: char| c.is_ascii_alphanumeric() || " ._-[]=".contains(c);
+                if texte.is_empty() || !texte.chars().all(permis) || texte.starts_with('-') {
+                    return Err("écrivez un nom de bibliothèque, comme pandas".into());
+                }
+                self.nouveau_terminal(m);
+                if let Some(t) = self.terminaux.last() {
+                    let noms: Vec<String> =
+                        texte.split_whitespace().map(|n| format!("'{n}'")).collect();
+                    t.taper(&format!("feron installer {}\n", noms.join(" ")));
                 }
             }
             Saisie::Symbole(_) => self.demander_le_renommage(texte),
@@ -2059,8 +2349,8 @@ impl Ide {
     }
 
     /// Une erreur montrée dans la sortie mène à sa ligne.
-    fn suivre_la_sortie(&mut self, m: &mut Moteur) {
-        let Some(d) = m.documents.get("sortie") else {
+    fn suivre_la_sortie(&mut self, m: &mut Moteur, cle: &str) {
+        let Some(d) = m.documents.get(cle) else {
             return;
         };
         let (a, b) = d.choix();
@@ -2093,6 +2383,8 @@ impl Ide {
         change |= self.vivre_avec_le_langage(m);
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
+        change |= self.vivre_avec_les_terminaux(m);
+        change |= self.vivre_avec_git();
         if self.commande.is_none() {
             self.deposes.retain(|(_, dure)| *dure);
         }
@@ -2137,6 +2429,11 @@ impl Ide {
             self.controle = Instant::now();
             change |= self.relire_le_dossier();
             change |= self.regarder_le_disque(m);
+            // Sans panneau ouvert, un coup d'œil de temps en temps suffit.
+            self.tour += 1;
+            if self.git_montre() || self.tour % 5 == 1 {
+                self.regarder_git();
+            }
             // Un logiciel vient peut-être d'être installé.
             if self.cote == Some(Cote::Extensions) || self.causerie_visible {
                 change |= self.relire_les_extensions();
@@ -2177,6 +2474,7 @@ impl Ide {
                 Apres::Aller(cle, place, longueur) => m.aller_a(&cle, place, longueur),
                 Apres::Viser(cle) => m.viser_editeur(&cle),
                 Apres::Fin => m.montrer_la_fin("sortie"),
+                Apres::FinDe(cle) => m.montrer_la_fin(&cle),
                 Apres::FinDuFil => m.defiler_a_la_fin("fil"),
                 Apres::Champ(cle) => {
                     let vise = |e: &ecran::moteur::Element| {
@@ -2276,7 +2574,8 @@ impl Ide {
                 .is_some_and(|c| nom(c) || matches!(c, ')' | ']' | '"'));
         let ecrit = matches!(d.encre(), Some(Encre::Texte | Encre::Commentaire));
         let commence = avant.get(debut).is_some_and(|c| !c.is_ascii_digit());
-        if ecrit || !(commence || point && debut == c) {
+        // Avec plusieurs curseurs, une suite choisie ne s'écrirait qu'à un seul.
+        if ecrit || d.plusieurs() || !(commence || point && debut == c) {
             self.completion = None;
             return;
         }
@@ -2482,7 +2781,12 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
                 windows::changer_titre(h, &titre);
             }
         }
-        let pause = if ide.travaille() { 30.0 } else { 250.0 };
+        let pause = match ide.terminal_montre() {
+            // Chaque lettre tapée revient du programme : l'attente se verrait.
+            Some(_) => 12.0,
+            None if ide.travaille() => 30.0,
+            None => 250.0,
+        };
         let sorties = windows::attendre(Some(pause));
         change = !sorties.is_empty();
         windows::avec(h, |m| {

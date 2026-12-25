@@ -1,0 +1,65 @@
+# Bibliothèque standard
+importer json, os, re, sys, math
+depuis datetime importer date, timedelta
+depuis collections importer Counter, defaultdict, namedtuple
+depuis dataclasses importer dataclass, asdict
+depuis pathlib importer Path
+depuis functools importer lru_cache, reduce
+
+d = {"nom": "Awa", "notes": [12, 15.5, rien, vrai], "tuple": (1, 2)}
+t = json.dumps(d, ensure_ascii=faux, indent=2)
+afficher(t)
+e = json.loads(t)
+afficher(e, e["notes"][1], e.clés())
+e["notes"].ajouter(3)
+afficher(e["notes"], longueur(e["notes"]))
+afficher(math.sqrt(16), math.factorial(25), re.findall(r"\d+", "a1b22"))
+afficher(date(2026, 1, 31) + timedelta(days=1), Counter("abracadabra").most_common(2))
+g = defaultdict(liste)
+g["a"].ajouter(1)
+afficher(g, __name__)
+
+@dataclass
+classe Point:
+    x: entier
+    y: entier = 0
+
+    fonction norme(soi):
+        retourner (soi.x ** 2 + soi.y ** 2) ** 0.5
+
+p = Point(3, 4)
+afficher(p, p.norme(), asdict(p), p == Point(3, 4), Point(1))
+
+@lru_cache(maxsize=rien)
+fonction fib(n):
+    "Suite de Fibonacci"
+    si n < 2:
+        retourner n
+    retourner fib(n - 1) + fib(n - 2)
+
+afficher(fib(80), fib.cache_info(), fib.__doc__, fib.__name__)
+afficher(reduce(fonction(a, b): a * b, [1, 2, 3, 4]), [x + 1 pour x dans [1, 2]], trier(["bb", "a"], clé=longueur))
+l = [3, 1, 2]
+l.sort(key=fonction(x): -x)
+afficher(l, l.trier(), l)
+P = namedtuple("P", ["a", "b"])
+q = P(1, b=2)
+afficher(q, q.a, q[1])
+avec ouvrir("essai.txt", "w") comme f:
+    f.write("été\nfin\n")
+avec ouvrir("essai.txt") comme f:
+    pour ligne dans f:
+        afficher(ligne.strip())
+afficher(Path("essai.txt").read_text(encoding="utf-8").nettoyer(), os.path.exists("rien"))
+essayer:
+    ouvrir("absent.txt")
+sauf ErreurFichier comme e:
+    afficher(e, "/", e.message)
+essayer:
+    json.loads("{")
+sauf ErreurValeur comme e:
+    afficher(e)
+essayer:
+    json.loads("{")
+sauf json.JSONDecodeError comme e:
+    afficher(e.lineno, e)

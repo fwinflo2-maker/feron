@@ -64,6 +64,14 @@ pub fn renommer(d: &Demande) -> Result<Vec<Changement>, String> {
     Ok(changements)
 }
 
+/// Toutes les places du nom sous le curseur, sans rien changer. `nouveau` n'est
+/// pas lu.
+pub fn emplois(d: &Demande) -> Result<Vec<Changement>, String> {
+    let mut projet = Projet::nouveau(d);
+    let cible = projet.designer(d)?;
+    projet.changer(&cible)
+}
+
 /// Vrai si les deux chemins mènent au même fichier.
 pub fn meme_fichier(a: &Path, b: &Path) -> bool {
     let reel = |p: &Path| std::fs::canonicalize(p).ok();

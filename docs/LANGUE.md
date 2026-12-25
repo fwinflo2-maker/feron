@@ -24,7 +24,7 @@ comptages du corpus et des applications sont des mesures.
 | Constat | Exemple | Suite |
 | --- | --- | --- |
 | Une classe de données répète chaque champ quatre fois ou plus | attribut, paramètre, `soi.x = x`, égalité, texte | prototype `fiche` |
-| Aucun mot ne change une variable du module depuis une fonction | il fallait un dictionnaire ou un objet | `modifie`, en développement |
+| Aucun mot ne change une variable du module depuis une fonction | il fallait un dictionnaire ou un objet | `modifie`, expérimental |
 | Pas de choix multiple | `si signe == … sinon si …` | proposition `selon`, reportée |
 | Type des collections emprunté | `liste[entier]` | idée : `liste de entier` |
 | Genre des mots | `x est un liste` | idée ; dans les noms fournis, seul `est_un(x, liste)` évite la faute |

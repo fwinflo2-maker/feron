@@ -5,6 +5,8 @@ use super::actions::{en_phrase, propositions, Effet};
 use super::conversation::{morceaux, Morceau, Propos};
 use super::dessin::{Chemin, Piece};
 use super::fichiers::contenu;
+use super::git::{Change, Depot as DepotGit, Difference};
+use super::relecture::Retouche;
 use super::seance::Variable;
 use super::*;
 use ecran::arbre::{
@@ -118,6 +120,9 @@ fn variante(mut v: V, nom: &str) -> V {
     v
 }
 
+/// Largeur d'un nom de menu, la même pour tous : le menu s'ouvre dessous.
+const LARGEUR_MENU: f32 = 68.0;
+
 fn discret(t: &str, msg: Msg) -> V {
     variante(bouton(t, msg), "discret")
 }
@@ -209,9 +214,34 @@ fn poignee(nom: &str, msg: Msg, valeur: f32, bornes: (f32, f32)) -> V {
 }
 
 fn signe_de_fichier(nom: &str) -> V {
-    match est_un_programme(Path::new(nom)) {
-        true => icone("feron", 15.0, "texte"),
-        false => icone("document", 15.0, "discret"),
+    if est_un_programme(Path::new(nom)) {
+        return icone("feron", 15.0, "texte");
+    }
+    let (dessin, _, couleur) = sorte_de_fichier(nom);
+    icone(dessin, 15.0, couleur)
+}
+
+/// L'icône d'un fichier, ce qu'il contient et sa couleur.
+fn sorte_de_fichier(nom: &str) -> (&'static str, &'static str, &'static str) {
+    let fin = nom.rsplit('.').next().unwrap_or("").to_lowercase();
+    match fin.as_str() {
+        "json" => ("données", "JSON", "alerte"),
+        "toml" => ("données", "TOML", "alerte"),
+        "yaml" | "yml" => ("données", "YAML", "alerte"),
+        "csv" | "tsv" => ("tableau", "Tableau", "succès"),
+        "xlsx" | "xls" | "ods" => ("tableau", "Classeur", "succès"),
+        "db" | "sqlite" => ("tableau", "Base de données", "succès"),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "ico" | "bmp" | "svg" => {
+            ("image", "Image", "info")
+        }
+        "py" => ("code", "Python", "info"),
+        "js" | "ts" => ("code", "JavaScript", "alerte"),
+        "rs" => ("code", "Rust", "danger"),
+        "html" | "css" | "xml" => ("code", "Page web", "accent"),
+        "sql" => ("code", "SQL", "succès"),
+        "ps1" | "bat" | "cmd" | "sh" => ("commandes", "Commandes", "discret"),
+        "md" => ("document", "Markdown", "info"),
+        _ => ("document", "Texte", "discret"),
     }
 }
 
@@ -565,6 +595,7 @@ impl Ide {
         .grandir();
         let mut tout = vec![fenetre];
         tout.extend(self.propositions());
+        tout.extend(self.menu_ouvert());
         tout.extend(self.explication());
         tout.extend(self.dialogue.as_ref().map(|d| self.vue_du_dialogue(d)));
         let mut messages = Vec::new();
@@ -574,6 +605,35 @@ impl Ide {
     }
 
     /// En haut : le projet, la recherche, puis ce qui lance un programme.
+    /// Le menu ouvert, et derrière lui de quoi le fermer d'un clic ailleurs.
+    fn menu_ouvert(&self) -> Vec<V> {
+        let Some(i) = self.menu.filter(|i| *i < MENUS.len()) else {
+            return Vec::new();
+        };
+        let ailleurs = colonne(Vec::new())
+            .sur(Msg::Menu(None), CLIC)
+            .nom("Fermer le menu")
+            .cle("ailleurs")
+            .s(|s| s.absolu = Some([Some(42.0), Some(0.0), Some(0.0), Some(0.0)]));
+        let mut lignes = Vec::new();
+        for groupe in MENUS[i].1 {
+            if !lignes.is_empty() {
+                lignes.push(separateur());
+            }
+            for c in *groupe {
+                let (_, nom, touches) = COMMANDES.iter().find(|(x, ..)| x == c).expect("connue");
+                lignes.push(rang(
+                    vec![court(nom).grandir(), petit(en_touches(touches))],
+                    Msg::Faire(*c),
+                    nom,
+                    false,
+                ));
+            }
+        }
+        let x = 38.0 + i as f32 * (LARGEUR_MENU + 4.0);
+        vec![ailleurs, pose(lignes, x, 40.0, 370.0).cle("menu")]
+    }
+
     fn barre(&self) -> V {
         let cote = |b: Vec<V>, place| {
             ligne(b).s(|s| {
@@ -585,7 +645,23 @@ impl Ide {
             .icone("déplié")
             .nom("Ouvrir un autre dossier")
             .s(|s| (s.gras, s.hauteur) = (true, Taille::Points(28.0)));
-        let gauche = vec![icone("feron", 20.0, "texte"), projet];
+        let mut gauche = vec![icone("feron", 20.0, "texte")];
+        let large = self.fenetre.0 >= 1000.0;
+        if large {
+            gauche.extend(MENUS.iter().enumerate().map(|(i, (nom, _))| {
+                allume(discret(nom, Msg::Menu(Some(i))), self.menu == Some(i))
+                    .cle(format!("menu-{i}"))
+                    .s(|s| {
+                        (s.largeur, s.hauteur) =
+                            (Taille::Points(LARGEUR_MENU), Taille::Points(28.0));
+                        s.interieur = [0.0; 4];
+                    })
+            }));
+        }
+        // Étroite, la fenêtre garde le projet ; très large, elle a les deux.
+        if !large || self.fenetre.0 >= 1500.0 {
+            gauche.push(projet);
+        }
         // Un champ en apparence : la vraie saisie s'ouvre par-dessus.
         let l = (self.fenetre.0 * 0.32).clamp(200.0, 460.0);
         let chercher = ligne(vec![
@@ -676,6 +752,7 @@ impl Ide {
                 "recherche",
                 nom_de_commande(Cmd::ChercherProjet),
             ),
+            (Cote::Git, "branche", nom_de_commande(Cmd::Git)),
             (Cote::Plan, "plan", nom_de_commande(Cmd::Plan)),
             (Cote::Debogueur, "débogueur", "Débogueur".to_string()),
             (
@@ -740,8 +817,14 @@ impl Ide {
             b.push(
                 ligne(vec![
                     icone("branche", 14.0, "discret"),
-                    petit(nom).s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
+                    petit(match self.nombre_de_changes() {
+                        0 => nom.clone(),
+                        n => format!("{nom} · {n}"),
+                    })
+                    .s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
                 ])
+                .sur(Msg::VoirCote(Cote::Git), CLIC)
+                .nom(format!("Versions du projet, branche {nom}"))
                 .s(|s| (s.espace, s.interieur) = (4.0, [0.0, 0.0, 0.0, 8.0])),
             );
         }
@@ -767,12 +850,17 @@ impl Ide {
                     self.place.1 + 1
                 )));
             }
-            b.push(petit(if o.crlf {
-                "UTF-8, lignes Windows"
-            } else {
-                "UTF-8"
+            b.push(petit(match o.crlf {
+                true => "UTF-8, CRLF",
+                false => "UTF-8, LF",
             }));
-            b.push(petit(if o.feron { "Feron" } else { "Texte" }));
+            if o.feron {
+                b.push(petit("Retrait : 4 espaces"));
+            }
+            b.push(petit(match o.feron {
+                true => "Feron",
+                false => sorte_de_fichier(&o.nom()).1,
+            }));
         }
         let theme = THEMES[self.theme].nom;
         b.push(
@@ -791,6 +879,24 @@ impl Ide {
         let (titre, outils) = match c {
             Cote::Fichiers => (nom.as_str(), self.outils_des_fichiers()),
             Cote::Recherche => ("Recherche", Vec::new()),
+            Cote::Git => (
+                "Versions",
+                match &self.depot {
+                    DepotGit::Pret(_) => vec![
+                        outil(
+                            "descendre",
+                            "Recevoir les versions du dépôt distant (git pull)",
+                            Msg::GitAuTerminal("git pull"),
+                        ),
+                        outil(
+                            "monter",
+                            "Envoyer les versions au dépôt distant (git push)",
+                            Msg::GitAuTerminal("git push"),
+                        ),
+                    ],
+                    _ => Vec::new(),
+                },
+            ),
             Cote::Plan => ("Plan", Vec::new()),
             Cote::Debogueur => ("Débogueur", Vec::new()),
             Cote::Extensions => (
@@ -813,6 +919,7 @@ impl Ide {
         match c {
             Cote::Fichiers => b.push(self.fichiers()),
             Cote::Recherche => self.recherche_projet(&mut b),
+            Cote::Git => b.push(self.versions()),
             Cote::Plan => b.push(self.plan_du_fichier()),
             Cote::Debogueur => b.push(self.debogueur()),
             Cote::Extensions => b.push(self.panneau_des_extensions()),
@@ -911,6 +1018,181 @@ impl Ide {
             b.push(carte(e, Some(installer), Vec::new()));
         }
         defilant(b).cle("extensions")
+    }
+
+    /// Le panneau des versions : ce qui a changé, et de quoi le garder.
+    fn versions(&self) -> V {
+        let etat = match &self.depot {
+            DepotGit::Pret(e) => e,
+            DepotGit::Inconnu => return vide("Lecture du projet…"),
+            DepotGit::SansGit => {
+                return vide("Le programme Git n'est pas installé. Il garde les versions d'un projet : installez-le, puis rouvrez l'IDE.")
+            }
+            DepotGit::Aucun(raison) => {
+                let mut b = vec![vide(
+                    "Ce projet ne garde pas encore ses versions. Git permet de revenir en arrière et de voir ce qui a changé.",
+                )];
+                // Un refus de Git n'est pas une absence : il faut le lire.
+                if !raison.contains("not a git repository") {
+                    b.push(vide(raison));
+                }
+                b.push(
+                    colonne(vec![variante(
+                        bouton("Garder les versions de ce projet", Msg::CreerDepot),
+                        "principal",
+                    )])
+                    .s(|s| s.interieur = [0.0, 10.0, 6.0, 10.0]),
+                );
+                return colonne(b).grandir();
+            }
+        };
+        let (prets, autres): (Vec<&Change>, Vec<&Change>) =
+            etat.changes.iter().partition(|c| c.prepare);
+        let garder = match (prets.len(), autres.len()) {
+            (0, 0) => "Rien à garder".to_string(),
+            (0, _) => "Tout garder dans une version".into(),
+            (1, _) => "Garder le changement préparé".into(),
+            (n, _) => format!("Garder les {n} changements préparés"),
+        };
+        let mut b = vec![colonne(vec![
+            champ(
+                "Ce qui a changé",
+                &self.message_de_version,
+                "Ce qui a changé, en une ligne",
+                Msg::MessageDeVersion,
+            )
+            .cle("message-de-version"),
+            variante(
+                bouton(&garder, Msg::Faire(Cmd::GarderVersion)).cle("garder"),
+                "principal",
+            ),
+        ])
+        .s(|s| (s.espace, s.interieur) = (8.0, [2.0, 10.0, 6.0, 10.0]))];
+        if let Some((avance, retard)) = etat.ecart.filter(|e| *e != (0, 0)) {
+            b.push(vide(&format!(
+                "{avance} version(s) à envoyer, {retard} à recevoir."
+            )));
+        }
+        let mut lignes = Vec::new();
+        for (titre, groupe, prets) in [
+            ("Préparés pour la prochaine version", &prets, true),
+            ("Changements", &autres, false),
+        ] {
+            if groupe.is_empty() {
+                continue;
+            }
+            let tous = groupe.iter().map(|c| c.chemin.clone()).collect();
+            let (signe, dit) = match prets {
+                true => ("fermer", "Tout retirer de la prochaine version"),
+                false => ("plus", "Tout préparer pour la prochaine version"),
+            };
+            lignes.push(ligne(vec![
+                titre_de_partie(&format!("{titre} ({})", groupe.len()))
+                    .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                outil(signe, dit, Msg::Preparer(tous, !prets)),
+            ]));
+            lignes.extend(groupe.iter().map(|c| self.change(c)));
+        }
+        if lignes.is_empty() {
+            lignes.push(vide("Rien n'a changé depuis la dernière version."));
+        }
+        b.push(
+            defilant(lignes)
+                .cle("changes")
+                .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0]),
+        );
+        colonne(b).grandir()
+    }
+
+    fn change(&self, c: &Change) -> V {
+        let nom = c.chemin.rsplit('/').next().unwrap_or(&c.chemin);
+        let dossier = c
+            .chemin
+            .strip_suffix(nom)
+            .unwrap_or("")
+            .trim_end_matches('/');
+        let couleur = match c.sorte {
+            'A' | '?' => "succès",
+            'D' | 'U' => "danger",
+            _ => "alerte",
+        };
+        let mut dedans = vec![
+            signe_de_fichier(nom),
+            court(nom),
+            petit(dossier).s(|s| {
+                (s.grandir, s.largeur, s.abreger) = (1.0, Taille::Points(0.0), true);
+            }),
+        ];
+        let cote =
+            |v: V| v.s(|s| (s.largeur, s.hauteur) = (Taille::Points(22.0), Taille::Points(20.0)));
+        if c.prepare {
+            dedans.push(cote(outil(
+                "fermer",
+                format!("Retirer « {nom} » de la prochaine version"),
+                Msg::Preparer(vec![c.chemin.clone()], false),
+            )));
+        } else {
+            if c.sorte != 'U' {
+                dedans.push(cote(outil(
+                    "corbeille",
+                    format!("Abandonner les changements de « {nom} »"),
+                    Msg::Abandonner(c.clone()),
+                )));
+            }
+            dedans.push(cote(outil(
+                "plus",
+                format!("Préparer « {nom} »"),
+                Msg::Preparer(vec![c.chemin.clone()], true),
+            )));
+        }
+        // Même largeur partout : les boutons restent alignés d'une ligne à l'autre.
+        dedans.push(petit(c.mot()).s(|s| {
+            (s.couleur, s.largeur) = (Some(couleur.into()), Taille::Points(58.0));
+        }));
+        rang(
+            dedans,
+            Msg::Differer(c.clone()),
+            &format!("Voir ce qui a changé dans {}, {}", c.chemin, c.mot()),
+            false,
+        )
+        .cle(format!("change-{}-{}", c.prepare, c.chemin))
+    }
+
+    fn vue_de_la_difference(&self, d: &Difference) -> V {
+        let ajoutees = d.lignes.iter().filter(|l| l.1).count();
+        let compte = |t: String, couleur: &str| {
+            petit(t).s(|s| (s.gras, s.couleur) = (true, Some(couleur.into())))
+        };
+        let tete = ligne(vec![
+            court(&d.titre).s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+            compte(format!("+{ajoutees}"), "succès"),
+            compte(format!("−{}", d.lignes.len() - ajoutees), "danger"),
+            outil(
+                "fermer",
+                "Fermer la comparaison (Échap)",
+                Msg::FermerDifference,
+            ),
+        ])
+        .s(|s| (s.espace, s.interieur) = (10.0, [4.0, 8.0, 4.0, 14.0]));
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle("difference")
+            .nom(&d.titre);
+        v.n.valeur = Valeur::Texte(d.texte.clone());
+        v.n.editeur = Some(Rc::new(Editeur {
+            colorer: d
+                .feron
+                .then_some(couleurs::programme as fn(&str) -> ecran::editeur::Couleurs),
+            lecture: true,
+            miniature: true,
+            teintes: d.lignes.clone(),
+            ..Editeur::default()
+        }));
+        let v = v.s(|s| {
+            (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille))
+        });
+        colonne(vec![tete, separateur(), v])
+            .cle("comparaison")
+            .s(|s| (s.grandir, s.hauteur) = (1.0, Taille::Points(0.0)))
     }
 
     fn plan_du_fichier(&self) -> V {
@@ -1065,8 +1347,9 @@ impl Ide {
         if !self.onglets.is_empty() {
             b.push(self.rangee_d_onglets());
         }
-        match self.onglet() {
-            Some(o) => {
+        match (&self.difference, self.onglet()) {
+            (Some(d), _) => b.push(self.vue_de_la_difference(d)),
+            (None, Some(o)) => {
                 b.push(self.fil_d_ariane(o));
                 if o.conflit {
                     let i = self.actif;
@@ -1097,7 +1380,7 @@ impl Ide {
                         (1.0, Taille::Points(0.0), Some(Aligner::Etirer));
                 }));
             }
-            None => b.push(self.accueil()),
+            (None, None) => b.push(self.accueil()),
         }
         if let Some(bas) = self.bas {
             let bornes = (HAUTEUR_MIN, (self.fenetre.1 - 260.0).max(HAUTEUR_MIN));
@@ -1306,6 +1589,8 @@ impl Ide {
             lecture: false,
             liste: self.completion.is_some(),
             miniature: true,
+            marques: o.touchees.clone(),
+            ..Editeur::default()
         }));
         v.s(|s| (s.grandir, s.largeur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille)))
     }
@@ -1362,6 +1647,9 @@ impl Ide {
         b.push(defilant(fil).cle("fil").s(|s| {
             (s.espace, s.interieur) = (12.0, [8.0, 14.0, 12.0, 14.0]);
         }));
+        if !c.retouches.is_empty() && !c.attend() {
+            b.push(self.relecture(&c.retouches));
+        }
         if let Some(logiciel) = e.logiciel.as_ref().filter(|_| absent) {
             b.push(
                 colonne(vec![
@@ -1382,6 +1670,61 @@ impl Ide {
         colonne(b)
             .cle("conversation")
             .s(|s| s.largeur = Taille::Points(l))
+    }
+
+    /// Ce que l'assistant a changé, à garder ou à annuler.
+    fn relecture(&self, retouches: &[Retouche]) -> V {
+        let titre = match retouches.len() {
+            1 => "1 fichier changé".to_string(),
+            n => format!("{n} fichiers changés"),
+        };
+        let mini = |t: &str, msg| {
+            bouton(t, msg).s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(26.0)))
+        };
+        let mut b = vec![ligne(vec![
+            court(&titre).s(|s| (s.gras, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0))),
+            mini("Tout annuler", Msg::Juger(None, false)),
+            variante(mini("Tout garder", Msg::Juger(None, true)), "principal"),
+        ])
+        .s(|s| (s.espace, s.interieur) = (6.0, [0.0, 0.0, 4.0, 8.0]))];
+        let compte = |t: String, couleur: &str| petit(t).s(|s| s.couleur = Some(couleur.into()));
+        let lignes = retouches.iter().enumerate().map(|(i, r)| {
+            let nom = nom_de(&r.chemin);
+            rang(
+                vec![
+                    signe_de_fichier(&nom),
+                    court(&nom).s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                    petit(r.mot()),
+                    compte(format!("+{}", r.ajoutees), "succès"),
+                    compte(format!("−{}", r.retirees), "danger"),
+                    outil(
+                        "fermer",
+                        format!("Annuler les changements de « {nom} »"),
+                        Msg::Juger(Some(i), false),
+                    ),
+                    outil(
+                        "valide",
+                        format!("Garder les changements de « {nom} »"),
+                        Msg::Juger(Some(i), true),
+                    ),
+                ],
+                Msg::Relire(i),
+                &format!("Relire {nom}"),
+                false,
+            )
+            .cle(format!("retouche-{}", r.chemin.display()))
+            .s(|s| s.interieur = [1.0, 0.0, 1.0, 8.0])
+        });
+        // Une longue liste défile, et laisse voir la conversation.
+        let liste = colonne(lignes.collect()).cle("retouches").s(|s| {
+            s.defiler = true;
+            s.hauteur = Taille::Points(28.0 * retouches.len().min(5) as f32);
+        });
+        b.push(liste);
+        colonne(b).cle("relecture").s(|s| {
+            s.interieur = [8.0, 10.0, 8.0, 6.0];
+            (s.fond, s.rayon) = (Some("surface".into()), Some(0.0));
+        })
     }
 
     /// Ce qu'on voit avant le premier message.
@@ -1595,17 +1938,44 @@ impl Ide {
             });
             colonne(vec![mot, repere(choisi)]).cle(cle)
         };
-        let entete = ligne(vec![
+        let mut entete = vec![
             onglet("Sortie", Bas::Sortie, "sortie"),
             onglet(&problemes, Bas::Problemes, "problemes"),
+            onglet("Terminal", Bas::Terminal, "terminal"),
             ressort(),
-            outil("corbeille", "Vider la sortie", Msg::ViderSortie),
-            outil("fermer", "Cacher ce panneau", Msg::CacherBas),
-        ])
-        .s(|s| s.interieur = [0.0, 8.0, 0.0, 6.0]);
+        ];
+        match bas {
+            Bas::Sortie => entete.push(outil("corbeille", "Vider la sortie", Msg::ViderSortie)),
+            Bas::Problemes => {}
+            Bas::Terminal => {
+                if self.terminaux.len() > 1 {
+                    entete.extend(self.terminaux.iter().enumerate().map(|(i, t)| {
+                        let choisi = i == self.terminal;
+                        discret(&t.nom, Msg::VoirTerminal(i)).cle(&t.cle).s(|s| {
+                            (s.taille, s.hauteur) = (Some(12.0), Taille::Points(26.0));
+                            s.couleur = Some(if choisi { "texte" } else { "discret" }.into());
+                            s.fond = choisi.then(|| "relief".into());
+                        })
+                    }));
+                }
+                entete.push(outil(
+                    "plus",
+                    "Nouveau terminal",
+                    Msg::Faire(Cmd::NouveauTerminal),
+                ));
+                entete.push(outil(
+                    "corbeille",
+                    "Fermer ce terminal et ce qu'il exécute",
+                    Msg::FermerTerminal(self.terminal),
+                ));
+            }
+        }
+        entete.push(outil("fermer", "Cacher ce panneau", Msg::CacherBas));
+        let entete = ligne(entete).s(|s| s.interieur = [0.0, 8.0, 0.0, 6.0]);
         let mut b = vec![entete];
         match bas {
             Bas::Sortie => b.push(self.sortie_du_programme()),
+            Bas::Terminal => b.extend(self.terminal_montre().map(|t| self.terminal(t))),
             Bas::Problemes => {
                 let mut lignes = Vec::new();
                 for o in &self.onglets {
@@ -1627,7 +1997,7 @@ impl Ide {
                 b.push(defilant(lignes).s(|s| s.interieur = [4.0, 8.0, 4.0, 8.0]));
             }
         }
-        if let Some(s) = &self.seance {
+        if let Some(s) = self.seance.as_ref().filter(|_| bas != Bas::Terminal) {
             let (nom, aide) = match s.arrete {
                 true => ("Calculer", "Écrivez une expression, puis Entrée"),
                 false => ("Répondre au programme", "Écrivez une réponse, puis Entrée"),
@@ -1656,6 +2026,24 @@ impl Ide {
         v.n.editeur = Some(Rc::new(Editeur {
             colorer: Some(couleurs::sortie),
             lecture: true,
+            ..Editeur::default()
+        }));
+        v.s(|s| {
+            (s.grandir, s.hauteur, s.taille) = (1.0, Taille::Points(0.0), Some(self.taille - 1.0))
+        })
+    }
+
+    fn terminal(&self, t: &super::terminal::Fenetre) -> V {
+        let mut v = V::nouveau(Genre::Editeur, Vec::new())
+            .cle(&t.cle)
+            .nom("Terminal")
+            .sur(Msg::Terminal(t.cle.clone()), CHANGEMENT | CURSEUR);
+        v.n.valeur = Valeur::Texte(t.texte.clone());
+        v.n.editeur = Some(Rc::new(Editeur {
+            lecture: true,
+            terminal: true,
+            couleurs: Some(t.couleurs.clone()),
+            curseur: t.ecran.curseur_visible.then(|| t.ecran.place()),
             ..Editeur::default()
         }));
         v.s(|s| {
@@ -2082,7 +2470,10 @@ impl Ide {
                     Saisie::Projet(_) => ("Nouveau projet", "Nom du projet", "Créer"),
                     Saisie::Nom(_) => ("Renommer", "Nouveau nom", "Renommer"),
                     Saisie::Ligne => ("Aller à une ligne", "Numéro", "Aller"),
-                    Saisie::Symbole(_) => ("Renommer dans ce fichier", "Nouveau nom", "Renommer"),
+                    Saisie::Bibliotheque => ("Installer une bibliothèque", "pandas", "Installer"),
+                    Saisie::Symbole(_) => {
+                        ("Renommer dans tout le projet", "Nouveau nom", "Renommer")
+                    }
                     Saisie::Question(id, n) => {
                         largeur = 560.0;
                         let e = self.extensions.iter().find(|e| e.id == *id);
@@ -2242,6 +2633,25 @@ impl Ide {
                     variante(bouton("Mettre à la corbeille", Msg::Accepter), "danger"),
                 ]));
                 ("Supprimer", b)
+            }
+            Dialogue::Abandonner(c) => {
+                let quoi = match c.sorte {
+                    '?' => "Ce fichier neuf ira à la corbeille.",
+                    _ => "Le fichier reviendra à son état précédent. Celui d'aujourd'hui ira à la corbeille.",
+                };
+                let question = format!("Abandonner les changements de « {} » ?", c.chemin);
+                let b = vec![
+                    titre(&question),
+                    texte(quoi),
+                    boutons(vec![
+                        renoncer(),
+                        variante(
+                            bouton("Abandonner ces changements", Msg::Accepter),
+                            "danger",
+                        ),
+                    ]),
+                ];
+                ("Abandonner", b)
             }
             Dialogue::Fermer(_) | Dialogue::Quitter => {
                 let quoi = match d {
