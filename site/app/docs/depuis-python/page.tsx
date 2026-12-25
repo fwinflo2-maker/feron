@@ -31,7 +31,7 @@ const ECRITURES = [
 ];
 
 const DIFFERENCES = [
-  ["Entiers", "Taille illimitée", "Environ 301 000 chiffres à partir de la 0.7.0, en préparation. Jusqu'à la 0.6.0, 64 bits, sauf dans un programme qui utilise Python. Au-delà, une erreur"],
+  ["Entiers", "Taille illimitée", "Environ 301 000 chiffres à partir de la 0.7.0. Jusqu'à la 0.6.0, 64 bits, sauf dans un programme qui utilise Python. Au-delà, une erreur"],
   ["Booléens et nombres", "`True + 1` vaut 2", "Erreur de type, et `vrai == 1` est faux"],
   ["Infini", "`1e308 * 10` vaut `inf`", "Erreur de calcul"],
   ["Arrondi", "`round(2.5)` vaut 2", "`arrondir(2.5)` vaut 3"],
@@ -151,7 +151,8 @@ pour nom, note dans trier(notes.éléments()):
       <h2>Vos bibliothèques restent là</h2>
       <p>
         Les bibliothèques Python s'importent avec leurs propres noms : <code>np.array</code> reste{" "}
-        <code>np.array</code>. Voir <Link href="/docs/python">Utiliser une bibliothèque</Link>. En revanche, un fichier{" "}
+        <code>np.array</code>. Voir <Link href="/docs/python">Utiliser une bibliothèque</Link>. Les commandes équivalentes à celles
+        de pip sont dans <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link>. En revanche, un fichier{" "}
         <code>.py</code> ne s'exécute pas avec la commande <code>feron</code>.
       </p>
     </>

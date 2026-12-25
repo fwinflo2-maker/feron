@@ -54,7 +54,7 @@ export default function Echanges() {
 
       <h2>Les grands entiers</h2>
       <p>
-        Dans un programme qui utilise Python, un entier peut dépasser 64 bits. À partir de la 0.7.0, en préparation, c'est aussi
+        Dans un programme qui utilise Python, un entier peut dépasser 64 bits. À partir de la 0.7.0, c'est aussi
         vrai sans Python, et un calcul de Feron s'arrête à environ 301 000 chiffres dans les deux cas. Un entier plus long venu
         de Python reste utilisable.
       </p>

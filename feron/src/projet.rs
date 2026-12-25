@@ -323,6 +323,11 @@ fn installer_dans(racine: &Path, paquets: &[&str], dernieres: bool) -> Result<()
             dire!("Dans un programme, {paquet} s'écrit : importer {module}");
         }
     }
+    let connus = if dernieres {
+        suivre(&connus, paquets, &installees(&executable)?)
+    } else {
+        connus
+    };
     noter(&liste, connus, paquets).map_err(liste_non_ecrite)
 }
 
@@ -337,6 +342,32 @@ fn sans_python() -> String {
         "Erreur de Python : Python est introuvable\n   = aide : installez Python {} ou plus récent depuis https://www.python.org/downloads/",
         python::VERSION_MINIMALE
     )
+}
+
+/// La liste, où une version qui empêcherait de garder celle qui vient d'être
+/// installée par son nom est remplacée : le projet partagé reviendrait sinon à
+/// l'ancienne.
+fn suivre(connus: &str, paquets: &[&str], presentes: &[(String, String)]) -> String {
+    let mut lignes = Vec::new();
+    for ligne in connus.lines() {
+        let nom = nom_seul(ligne);
+        let demandee = !nom.is_empty() && paquets.iter().any(|p| normaliser(p) == nom);
+        let version = presentes.iter().find(|(n, _)| normaliser(n) == nom);
+        // Une condition ou une remarque peut suivre : « ; sys_platform ... ».
+        let fin = ligne.find([';', '#']).unwrap_or(ligne.len());
+        let (voulue, suite) = ligne.split_at(fin);
+        let bloque = ["==", "~=", "<"].iter().any(|signe| voulue.contains(signe));
+        lignes.push(match version {
+            Some((_, version)) if demandee && bloque => {
+                let debut = voulue.split(['=', '~', '<', '>', '!']).next().unwrap_or("");
+                format!("{}=={version} {suite}", debut.trim())
+                    .trim()
+                    .to_string()
+            }
+            _ => ligne.to_string(),
+        });
+    }
+    lignes.join("\n")
 }
 
 /// Ajoute à la liste les bibliothèques qui n'y sont pas ; une version précisée
@@ -571,7 +602,29 @@ pub fn sans_pont() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::nom_seul;
+    use super::{nom_seul, suivre};
+
+    #[test]
+    fn actualiser_suit_la_version_ecrite() {
+        let presentes = [
+            ("Flask".into(), "3.1".into()),
+            ("requests".into(), "2.9".into()),
+        ];
+        for (ligne, attendue) in [
+            ("flask==3.0", "flask==3.1"),
+            (
+                "flask[async] >=2,<3 ; python_version > '3.8'",
+                "flask[async]==3.1 ; python_version > '3.8'",
+            ),
+            ("flask~=3.0 # essayée", "flask==3.1 # essayée"),
+            ("flask>=2", "flask>=2"),
+            ("flask", "flask"),
+            ("requests==2.0", "requests==2.0"),
+            ("# flask==3.0", "# flask==3.0"),
+        ] {
+            assert_eq!(suivre(ligne, &["Flask"], &presentes), attendue);
+        }
+    }
 
     #[test]
     fn nom_des_bibliotheques() {

@@ -27,7 +27,8 @@ export default function ParDomaine() {
         ]}
       />
       <p>
-        Cette liste n'est pas une limite : toute bibliothèque installée dans votre Python{" "}
+        La page <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> en présente d'autres,
+        rangées par usage. Cette liste n'est pas une limite : toute bibliothèque installée dans votre Python{" "}
         <Link href="/docs/python">s'importe</Link> de la même façon.
       </p>
 

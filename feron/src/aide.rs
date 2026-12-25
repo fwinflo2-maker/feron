@@ -241,7 +241,8 @@ Prend la dernière version des bibliothèques Python du projet :
   feron actualiser          toutes celles de dependances.txt
   feron actualiser flask    une seule
 
-Sans nom, une version précise de dependances.txt, comme flask==3.0, est gardée.",
+Sans nom, une version précise de dependances.txt, comme flask==3.0, est gardée.
+Avec le nom, elle est remplacée par la nouvelle.",
     ),
     (
         &["pip"],

@@ -41,7 +41,7 @@ const COLLECTIONS = [
 const NOMBRES = [
   ["`arrondir(x, décimales)`", "Arrondit au plus proche ; 0.5 s'éloigne de zéro", "`round`"],
   ["`absolu(x)`", "Valeur sans son signe", "`abs`"],
-  ["`diviser(a, b, décimales)`", "Quotient exact, arrondi au nombre de décimales demandé. Sans import à partir de la 0.7.0, en préparation ; avant, il vient du module `métier`", ""],
+  ["`diviser(a, b, décimales)`", "Quotient exact, arrondi au nombre de décimales demandé. Sans import à partir de la 0.7.0 ; avant, il vient du module `métier`", ""],
 ];
 
 const TYPES = [

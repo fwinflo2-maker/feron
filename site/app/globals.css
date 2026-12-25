@@ -350,7 +350,7 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .doc h3 { margin-top: 32px; }
 .doc > p, .doc > ul, .doc > ol { margin-top: 16px; max-width: 42em; }
 .doc li + li { margin-top: 6px; }
-.doc .code { margin-top: 20px; }
+.doc .code, .doc .commande { margin-top: 20px; }
 .doc :not(pre) > code { padding: 2px 6px; border-radius: 6px; background: #e9f1f8; font-size: .9em; }
 .tableau { margin-top: 20px; overflow-x: auto; }
 .tableau table { width: 100%; border-collapse: collapse; font-size: 15.5px; }
@@ -364,6 +364,21 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .doc .phases li.faite { border-color: var(--braise); }
 .doc .phases h3 { margin-top: 2px; }
 .sources { margin-top: 12px; }
+.biblio-champ { margin-top: 28px; }
+.biblio-champ label { display: block; font: 600 15px/1.7 var(--titres); color: var(--marine); }
+.biblio-champ input { width: 100%; min-height: 52px; margin-top: 6px; padding: 0 16px; border: 1.5px solid var(--ligne); border-radius: 10px; background: #fff; font: 500 16px var(--corps); color: var(--marine); }
+.biblio-champ input::placeholder { color: #5f6d86; }
+.biblio-champ p { margin-top: 8px; font-size: 14.5px; }
+.doc .biblio-domaines { display: flex; flex-wrap: wrap; gap: 4px 24px; padding: 0; list-style: none; }
+.doc .biblio-domaines li { margin: 0; }
+.biblio-domaines a { display: inline-block; padding-block: 8px; }
+.biblio { border-bottom: 1px solid var(--ligne); }
+.biblio summary { padding-block: 12px; line-height: 1.6; cursor: pointer; }
+.biblio summary strong { font: 650 16px/1.6 var(--titres); color: var(--marine); }
+.biblio > div { padding-bottom: 24px; }
+.biblio > div > p { margin-top: 16px; }
+.biblio > div > .commande { margin-top: 4px; }
+.biblio[hidden], [data-domaine][hidden] { display: none; }
 .sources summary { min-height: 44px; padding-block: 9px; font: 600 15px/1.7 var(--titres); color: var(--bleu); cursor: pointer; }
 .sources > .code { margin-top: 12px; }
 .doc .phases p { color: var(--texte); }

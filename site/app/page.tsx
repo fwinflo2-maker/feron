@@ -217,8 +217,8 @@ export default async function Accueil() {
           </div>
           <Bibliotheques />
           <p className="suite-liens">
+            <Link href="/docs/bibliotheques-approuvees">Des bibliothèques pour l'IA, les données et le web</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
-            <Link href="/docs/python">Utiliser une bibliothèque Python</Link>
           </p>
         </div>
       </section>
@@ -247,6 +247,10 @@ export default async function Accueil() {
             <p>
               Gratuit, sous licence MIT. Rien d'autre à installer : Python est compris, et n'importe quel éditeur de texte
               convient.
+            </p>
+            <p>
+              La <Link href="/docs/version-0-7">0.7.0</Link> apporte de grands entiers sans Python, des explications plus complètes
+              et des commandes pour gérer vos bibliothèques.
             </p>
             <Telecharger />
           </div>

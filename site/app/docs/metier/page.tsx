@@ -35,7 +35,7 @@ afficher(exact("19.99") * 3)`}</Essai>
       <h2>Partager, arrondir, convertir</h2>
       <p>
         <code>répartir</code> ne perd aucun centime. <code>diviser</code> demande combien de décimales garder ; à
-        partir de la 0.7.0, en préparation, elle s'emploie sans import.{" "}
+        partir de la 0.7.0, elle s'emploie sans import.{" "}
         <code>Montant</code> refuse d'ajouter deux monnaies différentes. Le taux de change, lui, est à fournir.
       </p>
       <Essai>{`depuis métier importer Montant, diviser, répartir

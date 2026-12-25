@@ -23,8 +23,7 @@ export default function Pourquoi() {
         s'arrête à 6 niveaux et 40 lignes (25 jusqu'à la 0.6.0).
       </p>
       <p className="note">
-        Ces trois instructions sont renforcées dans la <Link href="/docs/version-0-7">0.7.0, en préparation</Link>. Les programmes
-        de cette page s'exécutent déjà avec elle.
+        Ces trois instructions sont renforcées depuis la <Link href="/docs/version-0-7">0.7.0</Link>.
       </p>
       <ul>
         <li>

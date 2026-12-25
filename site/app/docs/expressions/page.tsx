@@ -66,7 +66,7 @@ export default function Expressions() {
 
       <h3>Les très grands nombres</h3>
       <p>
-        À partir de la 0.7.0, en préparation, un entier peut avoir environ 301 000 chiffres. Au-delà, Feron signale une erreur :
+        À partir de la 0.7.0, un entier peut avoir environ 301 000 chiffres. Au-delà, Feron signale une erreur :
         il ne renvoie jamais un nombre faux en silence. Jusqu'à la 0.6.0, l'erreur vient dès 64 bits, sauf dans un programme qui
         utilise Python.
       </p>

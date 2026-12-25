@@ -7,6 +7,9 @@ export const simplifier = (t: string) =>
     .replace(/’/g, "'")
     .toLowerCase();
 
+/** Les mots d'un texte, chacun précédé d'une espace : « d'images » donne « d images ». */
+export const enMots = (t: string) => ` ${simplifier(t).replace(/[^a-z0-9]+/g, " ").trim()}`;
+
 /** Adresses des titres d'une page, dans l'ordre ; deux titres égaux restent distincts. */
 export function ancres(titres: string[]): string[] {
   const vus = new Map<string, number>();

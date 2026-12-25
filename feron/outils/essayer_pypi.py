@@ -1,8 +1,7 @@
 """Installe des bibliothèques de pypi.org avec Feron et s'en sert.
 
-Chaque ligne donne le nom à installer et un court programme Feron, avec ce
-qu'il doit afficher. Tout est installé par « feron installer », dans un projet
-temporaire. Rien n'est caché : une bibliothèque qui échoue est nommée.
+La liste est dans `bibliotheques_essayees.py`. Tout est installé par « feron
+installer », dans un projet temporaire par domaine. Rien n'est caché : une bibliothèque qui échoue est nommée.
 
     python outils/essayer_pypi.py [--hors-ligne] [noms...]
 
@@ -16,64 +15,16 @@ import sys
 import tempfile
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+from bibliotheques_essayees import DOMAINES, LIMITES
 
 RACINE = Path(__file__).resolve().parent.parent
 FERON = RACINE / "target" / "feron" / ("feron.exe" if os.name == "nt" else "feron")
-
-# Une bibliothèque, un programme, sa sortie.
-ESSAIS = [
-    # Web et réseau
-    ("requests", 'importer requests\nr = requests.Request("GET", "http://a.org", params={"q": "é"}).prepare()\nafficher(r.url)', "http://a.org/?q=%C3%A9"),
-    ("flask", 'depuis flask importer Flask\napp = Flask("a")\n@app.route("/")\nfonction accueil():\n    renvoyer "bonjour"\nafficher(app.test_client().get("/").text)', "bonjour"),
-    ("django", 'importer django\ndepuis django.utils.text importer slugify\nafficher(slugify("Un Titre Simple"))', "un-titre-simple"),
-    ("fastapi", 'depuis fastapi importer FastAPI\napp = FastAPI(title="Stock")\nafficher(app.openapi()["info"]["title"])', "Stock"),
-    ("httpx", 'importer httpx\nafficher(httpx.URL("https://a.org/b?c=1").path)', "/b"),
-    ("aiohttp", 'importer aiohttp\nafficher(aiohttp.ClientTimeout(total=5).total)', "5"),
-    ("beautifulsoup4", 'depuis bs4 importer BeautifulSoup\nafficher(BeautifulSoup("<p>Un <b>mot</b></p>", "html.parser").p.get_text())', "Un mot"),
-    ("lxml", 'depuis lxml importer etree\nafficher(etree.fromstring("<a><b>1</b></a>").findtext("b"))', "1"),
-    ("jinja2", 'depuis jinja2 importer Template\nafficher(Template("Bonjour {{ nom }}").render(nom="Awa"))', "Bonjour Awa"),
-    ("websockets", 'importer websockets\nafficher(longueur(websockets.__version__) > 0)', "vrai"),
-    # Données et calcul
-    ("numpy", 'importer numpy comme np\nafficher(entier((np.array([1, 2, 3]) * 2).sum()))', "12"),
-    ("pandas", 'importer pandas comme pd\nt = pd.DataFrame({"v": ["a", "b", "a"], "n": [1, 2, 3]})\nafficher(entier(t.groupby("v")["n"].sum()["a"]))', "4"),
-    ("polars", 'importer polars comme pl\nafficher(pl.DataFrame({"n": [1, 2, 3]})["n"].sum())', "6"),
-    ("scipy", 'depuis scipy importer optimize\nafficher(arrondir(optimize.brentq(fonction(x): x ** 2 - 4, 0, 5), 6))', "2.0"),
-    ("sympy", 'importer sympy\nx = sympy.symbols("x")\nafficher(texte(sympy.expand((x + 1) ** 2)))', "x**2 + 2*x + 1"),
-    ("networkx", 'importer networkx comme nx\ng = nx.Graph([(1, 2), (2, 3)])\nafficher(nx.shortest_path(g, 1, 3))', "[1, 2, 3]"),
-    ("pyarrow", 'importer pyarrow comme pa\nafficher(pa.table({"n": [1, 2]}).num_rows)', "2"),
-    ("statsmodels", 'importer numpy comme np\ndepuis statsmodels.api importer OLS\nafficher(arrondir(décimal(OLS(np.array([2.0, 4.0, 6.0]), np.array([1.0, 2.0, 3.0])).fit().params[0]), 6))', "2.0"),
-    # Images et graphiques
-    ("pillow", 'depuis PIL importer Image\nafficher(Image.new("RGB", (4, 3)).size)', "(4, 3)"),
-    ("matplotlib", 'importer matplotlib\nmatplotlib.use("Agg")\nimporter matplotlib.pyplot comme plt\nafficher(longueur(plt.plot([1, 2, 3])))', "1"),
-    ("seaborn", 'importer seaborn\nafficher(longueur(seaborn.color_palette("deep")))', "10"),
-    ("plotly", 'importer plotly.graph_objects comme go\nafficher(longueur(go.Figure(go.Bar(y=[1, 2])).data))', "1"),
-    ("opencv-python", 'importer cv2\nimporter numpy comme np\nafficher(cv2.resize(np.zeros([4, 4], dtype="uint8"), (2, 2)).shape)', "(2, 2)"),
-    ("scikit-image", 'importer numpy comme np\ndepuis skimage importer transform\nafficher(transform.resize(np.zeros([4, 4]), (2, 2)).shape)', "(2, 2)"),
-    # Fichiers et documents
-    ("openpyxl", 'importer openpyxl\nc = openpyxl.Workbook()\nc.active["A1"] = 5\nafficher(c.active["A1"].value)', "5"),
-    ("python-docx", 'importer docx\nd = docx.Document()\nd.add_paragraph("Bonjour")\nafficher(d.paragraphs[0].text)', "Bonjour"),
-    ("reportlab", 'importer io\ndepuis reportlab.pdfgen importer canvas\ns = io.BytesIO()\nc = canvas.Canvas(s)\nc.drawString(10, 10, "a")\nc.save()\nafficher(s.getvalue().startswith("%PDF".encode()))', "vrai"),
-    ("pypdf", 'depuis pypdf importer PdfWriter\np = PdfWriter()\np.add_blank_page(width=10, height=10)\nafficher(longueur(p.pages))', "1"),
-    ("pyyaml", 'importer yaml\nafficher(yaml.safe_load("a: [1, 2]"))', '{"a": [1, 2]}'),
-    ("python-dotenv", 'importer io\ndepuis dotenv importer dotenv_values\nafficher(dotenv_values(stream=io.StringIO("A=1"))["A"])', "1"),
-    # Bases de données
-    ("sqlalchemy", 'depuis sqlalchemy importer create_engine, text\navec create_engine("sqlite://").connect() comme c:\n    afficher(c.execute(text("select 1 + 1")).scalar())', "2"),
-    ("psycopg2-binary", 'importer psycopg2\nafficher(psycopg2.paramstyle)', "pyformat"),
-    ("pymongo", 'depuis bson importer ObjectId\nafficher(longueur(texte(ObjectId())))', "24"),
-    ("redis", 'importer redis\nafficher(redis.Redis(host="h", port=1).connection_pool.connection_kwargs["host"])', "h"),
-    # Outils
-    ("python-can", 'importer can\nafficher(can.Message(arbitration_id=1, data=[1, 2, 3]).dlc)', "3"),
-    ("pydantic", 'depuis pydantic importer TypeAdapter\nimporter builtins\nafficher(TypeAdapter(builtins.int).validate_python("5"))', "5"),
-    ("cryptography", 'depuis cryptography.fernet importer Fernet\nf = Fernet(Fernet.generate_key())\nafficher(f.decrypt(f.encrypt("a".encode())).decode())', "a"),
-    ("python-dateutil", 'depuis dateutil importer parser\nafficher(parser.parse("2026-12-25").year)', "2026"),
-    ("rich", 'depuis rich.text importer Text\nafficher(Text.from_markup("[bold]a[/bold]").plain)', "a"),
-    # Apprentissage automatique
-    ("scikit-learn", 'depuis sklearn.linear_model importer LinearRegression\nm = LinearRegression().fit([[1], [2]], [2, 4])\nafficher(arrondir(décimal(m.predict([[3]])[0]), 6))', "6.0"),
-    ("torch", 'importer torch\nafficher(torch.tensor([1.0, 2.0]).sum().item())', "3.0"),
-    ("tensorflow", 'importer tensorflow comme tf\nafficher(entier(tf.reduce_sum(tf.constant([1, 2, 3]))))', "6"),
-    ("transformers", 'depuis transformers importer BertConfig\nafficher(BertConfig(hidden_size=24).hidden_size)', "24"),
-]  # fmt: skip
+# Domaines essayés en même temps, chacun dans son projet : deux bibliothèques
+# éloignées peuvent demander des versions incompatibles d'une troisième.
+ENSEMBLE = 3
 
 
 def feron(projet, *arguments, **environnement):
@@ -121,6 +72,11 @@ def commandes(projet, depot):
     fabriquer(depot, "2.0")
     r = feron(projet, "actualiser", **reglages)
     attendre(r[0] == 0 and feron(projet, "essai.fe")[1] == "2.0\n", "actualiser garde l'ancienne", r)
+    r = feron(projet, "installer", "feron-essai==1.0", **reglages)
+    attendre(r[0] == 0 and feron(projet, "essai.fe")[1] == "1.0\n", "la version demandée n'est pas prise", r)
+    r = feron(projet, "actualiser", "feron-essai", **reglages)
+    liste = (projet / "dependances.txt").read_text(encoding="utf-8")
+    attendre(r[0] == 0 and "feron-essai==2.0" in liste, "la liste garde l'ancienne version", (r, liste))
     r = feron(projet, "installer", "PIL", **reglages)
     attendre(r[0] != 0 and "feron installer pillow" in r[2], "l'aide sur le nom manque", r)
     r = feron(projet, "désinstaller", "absente")
@@ -147,6 +103,33 @@ def essayer(projet, nom, source, attendu):
     return None
 
 
+def limite(nom):
+    """La raison d'un échec connu ici, ou rien."""
+    ici = ("macOS" if sys.platform == "darwin" else sys.platform, "Python %d.%d" % sys.version_info[:2])
+    return next((raison for (n, ou), raison in LIMITES.items() if n == nom and ou in ici), None)
+
+
+def essayer_domaine(domaine, choisies):
+    """Les lignes à montrer, les noms qui échouent et ceux dont c'est connu."""
+    lignes, echecs, connus = [f"\n{domaine}"], [], []
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
+        for nom, source, attendu in choisies:
+            debut = time.monotonic()
+            try:
+                raison = essayer(Path(dossier), nom, source, attendu)
+            except subprocess.TimeoutExpired:
+                raison = "délai dépassé"
+            lignes.append(f"{'échec  ' if raison else 'réussi '} {nom} ({time.monotonic() - debut:.0f} s)")
+            if raison and limite(nom):
+                connus.append(nom)
+                lignes.append(f"    limite connue : {limite(nom)}")
+            elif raison:
+                echecs.append(nom)
+            if raison:
+                lignes.append("    " + raison.replace("\n", "\n    "))
+    return lignes, echecs, connus
+
+
 def main():
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     noms = [a for a in sys.argv[1:] if a != "--hors-ligne"]
@@ -155,18 +138,20 @@ def main():
         projet.mkdir()
         depot.mkdir()
         commandes(projet, depot)
-        if "--hors-ligne" in sys.argv:
-            return 0
-        choisis = [e for e in ESSAIS if not noms or e[0] in noms]
-        echecs = []
-        for nom, source, attendu in choisis:
-            debut = time.monotonic()
-            raison = essayer(projet, nom, source, attendu)
-            print(f"{'échec  ' if raison else 'réussi '} {nom} ({time.monotonic() - debut:.0f} s)", flush=True)
-            if raison:
-                echecs.append(nom)
-                print("    " + raison.replace("\n", "\n    "), flush=True)
-    print(f"{len(choisis) - len(echecs)} bibliothèques réussies sur {len(choisis)}")
+    if "--hors-ligne" in sys.argv:
+        return 0
+    choix = {d: [e for e in liste if not noms or e[0] in noms] for d, liste in DOMAINES.items()}
+    choix = {d: liste for d, liste in choix.items() if liste}
+    echecs, connus = [], []
+    with ThreadPoolExecutor(ENSEMBLE) as ensemble:
+        for lignes, rates, limites in ensemble.map(essayer_domaine, choix, choix.values()):
+            print("\n".join(lignes), flush=True)
+            echecs += rates
+            connus += limites
+    total = sum(map(len, choix.values()))
+    print(f"\n{total - len(echecs) - len(connus)} bibliothèques réussies sur {total}")
+    if connus:
+        print("Limites connues : " + ", ".join(connus))
     if echecs:
         print("Échecs : " + ", ".join(echecs))
     return 1 if echecs else 0

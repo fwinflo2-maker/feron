@@ -3,9 +3,9 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## 0.7.0, en préparation
+## 0.7.0, décembre 2026
 
-Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.md).
+Les raisons sont dans [Vision 1.0](docs/VISION_1.0.md).
 
 ### `pourquoi`
 
@@ -33,6 +33,9 @@ Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.m
 
 - `feron désinstaller flask` retire une bibliothèque, `feron lister` montre celles du projet et leur
   version, `feron actualiser` prend les dernières. `feron installer` reste la commande pour ajouter.
+- 242 bibliothèques de 21 domaines, dont l'intelligence artificielle, sont installées et employées
+  par un essai automatique. La liste est dans `feron/outils/bibliotheques_essayees.py`.
+- Le même Feron est essayé avec chaque version de Python, de 3.9 à 3.15.
 - `feron pip …` transmet tout à `pip`, dans l'environnement du projet, pour qui le connaît déjà.
 - Quand le nom à installer n'est pas celui à importer, l'erreur le dit : pour `importer PIL`, elle
   propose `feron installer pillow`. 25 noms sont connus.
