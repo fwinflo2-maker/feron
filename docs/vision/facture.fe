@@ -1,0 +1,28 @@
+# Facture avec plusieurs taux de TVA, arrondie une fois par taux.
+fiche Ligne:
+    libellé: texte
+    quantité: entier
+    prix: exact
+    taux: exact
+    toujours ht = quantité * prix
+
+lignes = [
+    Ligne("Cahier", 12, exact("1.99"), exact("0.20")),
+    Ligne("Livre", 3, exact("14.90"), exact("0.055")),
+    Ligne("Stylo", 25, exact("0.45"), exact("0.20")),
+]
+
+fonction tva_par_taux(lignes):
+    bases = {}
+    pour l dans lignes:
+        bases[l.taux] = bases.obtenir(l.taux, exact("0.00")) + l.ht
+    renvoyer {taux: arrondir(base * taux, 2) pour taux, base dans bases.éléments()}
+
+toujours total_ht = somme([l.ht pour l dans lignes])
+toujours tva = somme(tva_par_taux(lignes).valeurs())
+toujours ttc = total_ht + tva
+
+afficher("HT", total_ht, "TVA", tva, "TTC", ttc)
+lignes.ajouter(Ligne("Gomme", 2, exact("0.80"), exact("0.20")))
+afficher("HT", total_ht, "TVA", tva, "TTC", ttc)
+pourquoi ttc

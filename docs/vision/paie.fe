@@ -1,0 +1,36 @@
+# Bulletin de paie simplifié. Les taux sont des exemples, pas la loi.
+depuis métier importer diviser
+
+fiche Cotisation:
+    nom: texte
+    taux: exact
+    plafond: exact = exact("999999.00")
+
+COTISATIONS = [
+    Cotisation("santé", exact("0.0050")),
+    Cotisation("retraite de base", exact("0.0690"), exact("3925.00")),
+    Cotisation("retraite complémentaire", exact("0.0315"), exact("3925.00")),
+]
+
+fonction salaire_brut(heures, taux_horaire, base=exact("151.67")):
+    exige heures >= 0, "les heures ne peuvent pas être négatives"
+    normales = minimum(heures, base)
+    supplémentaires = maximum(heures - base, 0)
+    majoré = taux_horaire * exact("1.25")
+    renvoyer arrondir(normales * taux_horaire + supplémentaires * majoré, 2)
+
+fonction retenue(brut, cotisation):
+    assiette = minimum(brut, cotisation.plafond)
+    renvoyer arrondir(assiette * cotisation.taux, 2)
+
+brut = salaire_brut(exact("159.67"), exact("18.50"))
+retenues = exact("0.00")
+pour c dans COTISATIONS:
+    montant = retenue(brut, c)
+    afficher(f"{c.nom:<26}{montant:>10}")
+    retenues += montant
+toujours net = brut - retenues
+
+afficher(f"{'brut':<26}{brut:>10}")
+afficher(f"{'net':<26}{net:>10}")
+pourquoi net
