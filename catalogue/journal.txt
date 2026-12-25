@@ -1,0 +1,5 @@
+nom = journal
+adresse = https://github.com/fwinflo2-maker/feron#bibliotheques/journal
+version = 0.1.0
+empreinte = 416bc038b786a0fe119894916ca875e3890c211c990645497fbf3da78bdfb019
+description = Note ce que fait un programme, par niveaux, sans laisser passer les secrets.

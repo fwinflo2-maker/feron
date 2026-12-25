@@ -38,8 +38,10 @@ Projets et bibliothèques Python :
 Paquets écrits en Feron :
   feron paquet               montre ceux du projet
   feron paquet nouveau geo   crée un paquet à partager
+  feron paquet chercher mot  cherche dans le catalogue ; sans mot, montre tout
+  feron paquet ajouter geo   ajoute un paquet du catalogue
   feron paquet ajouter ../geo
-                             ajoute un paquet : un dossier ou une adresse Git,
+                             ou celui d'un dossier ou d'une adresse Git,
                              suivie de #dossier s'il n'est pas à la racine
   feron paquet retirer geo   le retire du projet
 
@@ -266,12 +268,14 @@ importées. La variable FERON_PYTHON permet d'en choisir un autre.",
     (
         &["paquet"],
         "\
-feron paquet [nouveau | ajouter | retirer]
+feron paquet [chercher | ajouter | retirer | nouveau]
 
 Gère les paquets écrits en Feron. Pour une bibliothèque Python, voyez plutôt
 feron aide installer.
 
   feron paquet                          montre ceux du projet
+  feron paquet chercher carte           cherche dans le catalogue
+  feron paquet ajouter geo              ajoute un paquet du catalogue
   feron paquet nouveau geo              crée un paquet à partager
   feron paquet ajouter ../geo           ajoute celui d'un dossier
   feron paquet ajouter https://...      ajoute celui d'un dépôt Git
@@ -279,7 +283,9 @@ feron aide installer.
   feron paquet retirer geo              le retire du projet
 
 Si le paquet n'est pas à la racine du dépôt, ajoutez #dossier à l'adresse.
-Il n'y a pas encore de catalogue central.",
+
+Le catalogue donne une version relue, reconnue par son empreinte : si l'auteur
+change son dépôt, c'est toujours elle qui s'installe. Il est lu avec Git.",
     ),
     (
         &["ide"],

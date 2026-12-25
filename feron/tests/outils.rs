@@ -612,3 +612,82 @@ fn version_et_bibliotheques_du_projet() {
         "{montre}"
     );
 }
+
+#[test]
+fn un_paquet_vient_du_catalogue() {
+    let ici = dossier(
+        "catalogue",
+        &[
+            ("geo/paquet.txt", "nom = geo\nversion = 1\n"),
+            ("geo/__init__.fe", "VALEUR = 1\n"),
+            ("projet/essai.fe", "importer geo\nafficher(geo.VALEUR)\n"),
+        ],
+    );
+    let git = |nom: &str, arguments: &[&str]| {
+        let fait = Command::new("git")
+            .current_dir(ici.join(nom))
+            .args(["-c", "user.name=t", "-c", "user.email=t@exemple.invalid"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(fait.status.success(), "{}", lue(&fait.stderr));
+        lue(&fait.stdout).trim().to_string()
+    };
+    let adresse = |nom: &str| {
+        let chemin = ici.join(nom).display().to_string().replace('\\', "/");
+        format!("file:///{}", chemin.trim_start_matches('/'))
+    };
+    let deposer = |nom: &str| {
+        git(nom, &["init", "--quiet"]);
+        git(nom, &["add", "."]);
+        git(nom, &["commit", "--quiet", "-m", "essai"]);
+        git(nom, &["rev-parse", "HEAD"])
+    };
+    let empreinte = deposer("geo");
+    fs::create_dir_all(ici.join("liste/catalogue")).unwrap();
+    let entree = format!(
+        "nom = geo\nadresse = {}\nversion = 1\nempreinte = {empreinte}\ndescription = Distances sur la Terre\n",
+        adresse("geo")
+    );
+    fs::write(ici.join("liste/catalogue/geo.txt"), entree).unwrap();
+    deposer("liste");
+    // L'auteur change son dépôt après la relecture.
+    fs::write(ici.join("geo/__init__.fe"), "VALEUR = 2\n").unwrap();
+    git("geo", &["commit", "--quiet", "-am", "autre"]);
+
+    let projet = ici.join("projet");
+    let feron = |arguments: &[&str]| {
+        let mut commande = commande(&projet, arguments);
+        issue(
+            commande
+                .env("FERON_CATALOGUE", adresse("liste"))
+                .output()
+                .unwrap(),
+        )
+    };
+    let trouve = feron(&["paquet", "chercher", "terre"]).1;
+    assert!(trouve.starts_with("geo 1 : Distances"), "{trouve}");
+    assert!(feron(&["paquet", "chercher", "lune"])
+        .1
+        .contains("Aucun paquet"));
+
+    let (code, _, erreur) = feron(&["paquet", "ajouter", "geographie"]);
+    assert_ne!(code, 0);
+    assert!(erreur.contains("ni un paquet du catalogue"), "{erreur}");
+    assert!(!projet.join("paquets.txt").exists());
+
+    let (code, _, erreur) = feron(&["paquet", "ajouter", "geo"]);
+    assert_eq!(code, 0, "{erreur}");
+    assert_eq!(feron(&["essai.fe"]).1, "1\n");
+    // Une fois ajouté, le paquet ne dépend plus du catalogue.
+    fs::remove_dir_all(projet.join("paquets")).unwrap();
+    assert_eq!(installer_sans_catalogue(&projet), 0);
+    assert_eq!(feron(&["essai.fe"]).1, "1\n");
+}
+
+fn installer_sans_catalogue(projet: &Path) -> i32 {
+    let mut commande = commande(projet, &["installer"]);
+    commande.env("FERON_CATALOGUE", "file:///absent");
+    issue(commande.output().unwrap()).0
+}

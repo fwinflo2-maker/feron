@@ -4,6 +4,7 @@
 //! `.fe`. Il vient d'un autre dossier ou d'un dépôt Git, et il est copié
 //! dans `paquets/`. Rien de ce qu'il contient n'est exécuté à ce moment-là.
 
+use crate::catalogue;
 use crate::projet::racine_du_projet;
 use feron::commande::{signaler, SUCCES, USAGE};
 use feron::fournis;
@@ -84,7 +85,7 @@ impl Source {
     }
 }
 
-fn adresse_git(lieu: &str) -> bool {
+pub fn adresse_git(lieu: &str) -> bool {
     let debuts = ["https://", "ssh://", "file://", "git@"];
     debuts.iter().any(|d| lieu.starts_with(d))
 }
@@ -113,7 +114,7 @@ struct Description {
 }
 
 /// Lignes « clé = valeur », sans les commentaires.
-fn reglages(texte: &str) -> impl Iterator<Item = (&str, &str)> {
+pub fn reglages(texte: &str) -> impl Iterator<Item = (&str, &str)> {
     texte
         .trim_start_matches('\u{feff}')
         .lines()
@@ -154,7 +155,7 @@ impl Description {
 }
 
 /// Le nom d'un paquet s'écrit après `importer`, et devient un dossier.
-fn verifier_nom(nom: &str) -> Result<(), String> {
+pub fn verifier_nom(nom: &str) -> Result<(), String> {
     let jetons = decouper(nom).unwrap_or_default();
     let importable =
         matches!(jetons.first(), Some(j) if matches!(&j.genre, TypeJeton::Nom(n) if n == nom));
@@ -181,10 +182,11 @@ pub fn commander(arguments: &[&str]) -> i32 {
         ["ajouter", lieu, version] if !lieu.starts_with('-') => {
             ajouter(&racine, lieu, Some(version))
         }
+        ["chercher", mots @ ..] => chercher(&racine, mots),
         ["retirer", nom] => retirer(&racine, nom),
         _ => {
             signaler(
-                "Utilisation :\n  feron paquet\n  feron paquet nouveau nom\n  feron paquet ajouter dossier-ou-adresse [version]\n  feron paquet retirer nom",
+                "Utilisation :\n  feron paquet\n  feron paquet nouveau nom\n  feron paquet chercher [mots]\n  feron paquet ajouter nom\n  feron paquet ajouter dossier-ou-adresse [version]\n  feron paquet retirer nom",
             );
             return USAGE;
         }
@@ -284,8 +286,56 @@ fn nouveau(chemin: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Un seul mot désigne un paquet du catalogue, sauf si un dossier porte ce nom.
+fn nom_du_catalogue(lieu: &str) -> bool {
+    !adresse_git(lieu) && verifier_nom(lieu).is_ok() && !Path::new(lieu).exists()
+}
+
+fn trouver(travail: &Path, nom: &str) -> Result<Source, String> {
+    let entrees = catalogue::charger(travail)?;
+    let Some(entree) = entrees.iter().find(|e| e.nom == nom) else {
+        let noms = entrees.iter().map(|e| e.nom.as_str());
+        let aide = match feron::internes::proche(nom, noms) {
+            Some(proche) => format!("vouliez-vous écrire « {proche} » ?"),
+            None => "feron paquet chercher montre ceux du catalogue ; pour une bibliothèque Python : feron installer".into(),
+        };
+        return Err(format!(
+            "Erreur de paquet : « {nom} » n'est ni un dossier ni un paquet du catalogue\n   = aide : {aide}"
+        ));
+    };
+    let mut source = Source::lire(&entree.adresse);
+    source.version = Some(entree.empreinte.clone());
+    Ok(source)
+}
+
+/// Montre les paquets du catalogue qui contiennent ces mots, ou tous.
+fn chercher(racine: &Path, mots: &[&str]) -> Result<(), String> {
+    let chantier = Chantier::ouvrir(racine)?;
+    let entrees = catalogue::charger(&chantier.travail)?;
+    let trouvees = catalogue::chercher(&entrees, mots);
+    for e in &trouvees {
+        dire!("{} {} : {}", e.nom, e.version, e.description);
+    }
+    match trouvees.first() {
+        Some(e) => dire!("\nPour en ajouter un : feron paquet ajouter {}", e.nom),
+        None => dire!("Aucun paquet du catalogue ne correspond."),
+    }
+    Ok(())
+}
+
 fn ajouter(racine: &Path, lieu: &str, version: Option<&str>) -> Result<(), String> {
+    let mut chantier = Chantier::ouvrir(racine)?;
     let mut source = Source::lire(lieu);
+    let du_catalogue = nom_du_catalogue(lieu);
+    if du_catalogue {
+        if version.is_some() {
+            return Err(
+                "Erreur de paquet : le catalogue donne la version relue\n   = aide : pour une autre, donnez l'adresse Git du paquet"
+                    .into(),
+            );
+        }
+        source = trouver(&chantier.travail, lieu)?;
+    }
     if let Some(version) = version {
         source.version = Some(version.into());
     }
@@ -299,8 +349,8 @@ fn ajouter(racine: &Path, lieu: &str, version: Option<&str>) -> Result<(), Strin
             source.lieu = ici.join(lieu).display().to_string();
         }
     }
-    let mut chantier = Chantier::ouvrir(racine)?;
-    let (nom, source) = chantier.preparer(None, source, racine)?;
+    let voulu = du_catalogue.then_some(lieu);
+    let (nom, source) = chantier.preparer(voulu, source, racine)?;
     let mut demandes = demandes(racine)?;
     demandes.insert(nom.clone(), source);
     // Les autres paquets doivent rester compatibles avec le nouveau.

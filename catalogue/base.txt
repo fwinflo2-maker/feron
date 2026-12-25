@@ -1,0 +1,5 @@
+nom = base
+adresse = https://github.com/fwinflo2-maker/feron#bibliotheques/base
+version = 0.1.0
+empreinte = 416bc038b786a0fe119894916ca875e3890c211c990645497fbf3da78bdfb019
+description = Range des données dans une base SQLite : requêtes avec valeurs à part, transactions, migrations.

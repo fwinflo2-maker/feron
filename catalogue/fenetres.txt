@@ -1,0 +1,5 @@
+nom = fenetres
+adresse = https://github.com/fwinflo2-maker/feron#bibliotheques/fenetres
+version = 0.1.0
+empreinte = 416bc038b786a0fe119894916ca875e3890c211c990645497fbf3da78bdfb019
+description = Petites fenêtres de bureau : champs, choix, listes, boutons.

@@ -5,6 +5,7 @@
 mod aide;
 #[cfg(feature = "bureau")]
 mod bureau;
+mod catalogue;
 mod fuseau;
 mod heure;
 #[cfg(feature = "https")]

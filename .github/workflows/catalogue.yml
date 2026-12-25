@@ -1,0 +1,29 @@
+name: Catalogue
+
+# Contrôle automatique d'un paquet proposé. Une personne relit ensuite le code.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - catalogue/**
+      - feron/src/catalogue.rs
+      - feron/src/paquets.rs
+      - feron/outils/verifier_catalogue.py
+
+permissions:
+  contents: read
+
+jobs:
+  paquets:
+    name: Paquets du catalogue
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build
+      - run: python3 outils/verifier_catalogue.py
+        env:
+          FERON: ${{ github.workspace }}/feron/target/debug/feron
