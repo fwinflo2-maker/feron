@@ -213,13 +213,13 @@ feron installer "flask>=3.0"`}</Commande>
         titres={["", "`feron installer`", "`feron paquet`"]}
         lignes={[
           ["Pour", "Les bibliothèques Python", "Les paquets écrits en Feron"],
-          ["Ils viennent", "De pypi.org", "D'un dossier ou d'un dépôt Git"],
+          ["Ils viennent", "De pypi.org", "Du catalogue, d'un dossier ou d'un dépôt Git"],
           ["Leur liste", "`dependances.txt`", "`paquets.txt`"],
           ["Python", "Nécessaire", "Inutile, sauf si le paquet s'en sert"],
         ]}
       />
       <p>
-        <code>feron installer</code>, sans nom, installe les deux listes. Les paquets Feron n'ont pas encore de catalogue : voir{" "}
+        <code>feron installer</code>, sans nom, installe les deux listes. Les paquets Feron ont leur propre catalogue : voir{" "}
         <Link href="/docs/paquets">Partager un paquet Feron</Link>.
       </p>
       <p>

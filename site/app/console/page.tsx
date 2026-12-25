@@ -23,7 +23,7 @@ export default function PageConsole() {
           <Link href="/telecharger">installez Feron</Link>.
         </p>
         <p>
-          Cette console exécute la même version que celle à télécharger, la <Link href="/docs/version-0-7">{VERSION}</Link>.
+          Cette console exécute la même version que celle à télécharger, la <Link href="/docs/version-0-8">{VERSION}</Link>.
         </p>
         <Console lignes={10} partage />
       </div>

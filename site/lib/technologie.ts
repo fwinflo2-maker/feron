@@ -124,7 +124,7 @@ type Outil = { nom: string; etat: Etat; present: string };
 export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
-  { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier ou un dépôt Git ; aucun catalogue" },
+  { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier, un dépôt Git ou le catalogue (0.8.0)" },
   { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; réseau et calcul parallèle depuis la 0.6.0, expérimentaux" },
   { nom: "Coloration du code", etat: "developpement", present: "Publiée sur ce site ; écrite pour VS Code" },
   { nom: "Extension VS Code", etat: "developpement", present: "Écrite, essayée avec un éditeur simulé ; pas encore publiée" },
@@ -132,7 +132,7 @@ export const OUTILS: Outil[] = [
   { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage ; l'extension qui l'emploie n'est pas encore publiée" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
   { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
-  { nom: "Feron IDE", etat: "developpement", present: "Écrire, dessiner, exécuter et déboguer dans une fenêtre ; depuis la 0.6.0, expérimental, sous Windows" },
+  { nom: "Feron IDE", etat: "developpement", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre ; depuis la 0.6.0, expérimental, sous Windows" },
   { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; essayé avec un éditeur simulé" },
 ];
 

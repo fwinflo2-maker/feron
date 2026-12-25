@@ -13,6 +13,28 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.8.0, décembre 2026</h2>
+      <p>Un Feron IDE plus complet, avec son propre installateur, et un catalogue de paquets.</p>
+      <ul>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> : terminal, versions du projet avec Git, relecture de ce qu'un assistant a changé,
+          plusieurs curseurs et menus. Il se <Link href="/telecharger#feron-ide">télécharge à part</Link>.
+        </li>
+        <li>
+          Un <Link href="/docs/paquets">catalogue</Link> : <code>feron paquet ajouter validation</code> prend un paquet par son nom.
+        </li>
+        <li>Renommer un nom, dans l'éditeur, le change dans tous les fichiers du projet.</li>
+        <li>
+          <code>modifie total</code> : une fonction change une variable du programme. Expérimental.
+        </li>
+        <li>
+          Le débogueur change une variable pendant un arrêt, et le module <code>cobol</code> lit <code>REDEFINES</code>.
+        </li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-8">version 0.8 en détail</Link> donne les exemples et les limites.
+      </p>
+
       <h2>Feron 0.7.0, décembre 2026</h2>
       <p>Des explications plus complètes, de grands entiers sans Python, et des commandes pour gérer les bibliothèques.</p>
       <ul>

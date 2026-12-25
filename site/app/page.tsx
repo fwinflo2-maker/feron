@@ -215,7 +215,7 @@ export default async function Accueil() {
               <li>
                 Vérificateur, débogueur, formateur, modules fournis et paquets : tout cela marche sans Python.
               </li>
-              <li>Un noyau en Rust, sans bibliothèque externe ni code « unsafe » : le compilateur le refuse.</li>
+              <li>Un noyau en Rust, sans bibliothèque externe ni code « unsafe » : le compilateur le refuse.</li>
               <li>90 000 programmes tirés au hasard à chaque série de tests, pour vérifier qu'aucun ne le fait planter.</li>
               <li>
                 Des tests sur Windows, Linux et macOS à chaque changement publié. <a href={DEPOT}>Vérifier dans le code</a>
@@ -281,8 +281,8 @@ export default async function Accueil() {
               Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient.
             </p>
             <p>
-              La <Link href="/docs/version-0-7">0.7.0</Link> apporte des explications plus complètes, de grands entiers et des
-              commandes pour gérer vos bibliothèques.
+              La <Link href="/docs/version-0-8">0.8.0</Link> apporte un <Link href="/docs/ide">Feron IDE</Link> plus complet, avec
+              son propre installateur, et un catalogue de paquets écrits en Feron.
             </p>
             <Telecharger />
           </div>

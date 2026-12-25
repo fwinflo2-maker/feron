@@ -41,7 +41,7 @@
   },
   "docs/bibliotheque/page.tsx n° 3": {
     "code": "importer hasard\n\néquipe = [\"Awa\", \"Boris\", \"Chloé\", \"Koffi\"]\nafficher(\"Dé :\", hasard.nombre(1, 6))\nafficher(\"Au tableau :\", hasard.choisir(équipe))\nafficher(\"Ordre de passage :\", hasard.mélanger(équipe))",
-    "sortie": "Dé : 6\nAu tableau : Chloé\nOrdre de passage : [\"Awa\", \"Koffi\", \"Chloé\", \"Boris\"]\n"
+    "sortie": "Dé : 2\nAu tableau : Chloé\nOrdre de passage : [\"Boris\", \"Awa\", \"Koffi\", \"Chloé\"]\n"
   },
   "docs/bibliotheque/page.tsx n° 4": {
     "code": "importer maths\n\nnotes = [12, 15, 9, 18, 14]\nafficher(\"Moyenne :\", maths.moyenne(notes))\nafficher(\"Médiane :\", maths.médiane(notes))\nafficher(\"Écart type :\", arrondir(maths.écart_type(notes), 2))\nafficher(\"Hypoténuse :\", maths.racine(3 ** 2 + 4 ** 2))",
@@ -741,6 +741,18 @@
     "code": "toujours total = 2 * 3\n\nfonction total():\n    renvoyer 4",
     "sortie": "",
     "erreur": "Erreur de type : « total » suit toujours sa formule : il ne reçoit pas d'autre valeur\n  --> essai.fe, ligne 3, colonne 1\n  |\n3 | fonction total():\n  | ^^^^^^^^\n  = aide : changez les valeurs dont il dépend, ou redonnez-lui une formule : toujours total = ..."
+  },
+  "docs/version-0-8/page.tsx n° 1": {
+    "code": "total = 0\n\nfonction encaisser(montant):\n    modifie total\n    total += montant\n\nencaisser(120)\nencaisser(80)\nafficher(total)",
+    "sortie": "200\n"
+  },
+  "docs/version-0-8/page.tsx n° 2": {
+    "code": "caisse = 100\n\nfonction retirer(montant):\n    modifie caisse\n    caisse -= montant\n\nessayer:\n    tout ou rien:\n        retirer(30)\n        échouer(\"paiement refusé\")\nrattraper Erreur comme e:\n    afficher(e)\nafficher(caisse)",
+    "sortie": "paiement refusé\n100\n"
+  },
+  "docs/version-0-8/page.tsx n° 3": {
+    "code": "importer cobol\n\nfonction selon(opération):\n    renvoyer \"CHEQUE\" si opération[\"GENRE\"] == \"C\" sinon \"MONTANT\"\n\nforme = cobol.Enregistrement(\"\"\"\n       01  OPERATION.\n           05  GENRE       PIC X.\n           05  CHEQUE      PIC 9(6).\n           05  FILLER REDEFINES CHEQUE.\n               10  MONTANT PIC S9(5)V99 COMP-3.\n\"\"\", \"latin-1\", vues=selon)\n\nafficher(forme.lire([67, 48, 48, 48, 49, 50, 51]))\nafficher(forme.lire([86, 1, 35, 69, 12, 32, 32]))",
+    "sortie": "{\"GENRE\": \"C\", \"CHEQUE\": 123}\n{\"GENRE\": \"V\", \"MONTANT\": 1234.50}\n"
   },
   "docs/guides/apprentissage-automatique/page.tsx n° 1": {
     "code": "points = [(x / 10, 3 * x / 10 + 2) pour x dans intervalle(11)]\npente, départ = 0.0, 0.0\npas = 0.5\n\npour tour dans intervalle(1, 501):\n    écarts = [(x, pente * x + départ - y) pour x, y dans points]\n    pente -= pas * somme([e * x pour x, e dans écarts]) / longueur(points)\n    départ -= pas * somme([e pour _, e dans écarts]) / longueur(points)\n    si tour dans [1, 10, 100, 500]:\n        erreur = somme([e * e pour _, e dans écarts]) / longueur(points)\n        afficher(f\"tour {tour:>3} : y = {pente:.2f}x + {départ:.2f}, erreur {erreur:.5f}\")",

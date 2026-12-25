@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 
 /** Page où télécharger Feron. */
 export const TELECHARGEMENT = "/telecharger";
@@ -64,13 +64,14 @@ export const DOCS = [
   { groupe: "Le projet Feron", href: "/docs/vision", titre: "Vision" },
   { groupe: "Le projet Feron", href: "/docs/mesures", titre: "Mesures" },
   { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
+  { groupe: "Le projet Feron", href: "/docs/version-0-8", titre: "La version 0.8 en détail" },
   { groupe: "Le projet Feron", href: "/docs/version-0-7", titre: "La version 0.7 en détail" },
   { groupe: "Le projet Feron", href: "/docs/version-0-6", titre: "La version 0.6 en détail" },
   { groupe: "Le projet Feron", href: "/docs/nouveautes", titre: "Notes de version" },
 ];
 
 /** Version de l'archive pour les puces Apple : elle peut suivre avec un peu de retard. */
-export const VERSION_MAC: string = "0.7.0";
+export const VERSION_MAC: string = "0.8.0";
 const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
 
 /**
@@ -79,12 +80,13 @@ const MAC = VERSION_MAC === VERSION ? "" : `, version ${VERSION_MAC}`;
  * fichier dont l'empreinte n'est pas celle-ci.
  */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 20793330, sha256: "0a58f9d3b010eb63a22dbd6c4f8d91c20254ead81e83fc052638d1a2ab4207c0" },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 28695563, sha256: "6c4adcab226aaa4ff3481839c805122247299538abb9e29efc0f7c8a137b8464" },
-  { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, octets: 26333014, sha256: "000dc519e1816c97b1856c81fefe8ee15203861b7dfff5a484dcc4905b80bfa4", version: VERSION_MAC },
-  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, octets: 26243910, sha256: "0cf90a6c28743ffc79a68fd333fd1791d630ee65b3dc86ef7221b8c527208cc8" },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35199904, sha256: "0165d6c2459daa9b80c10c3cb69b5084ee491088c5df76955f07399cf31e9d63" },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 30754044, sha256: "70a5d3d1496007f5d95539a9cbd4a58513114a46d476785c1a1326f386209e1d" },
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 20987039, sha256: "6af0bd7681ef2616d7c611f4fad4656a22d838a1114c49279a28a4b7a70ed710" },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 29005727, sha256: "ad014a41a39edebd17ac77db85933aa0d85865fe789a6711d8f9299e5f743450" },
+  { id: "ide", systeme: "Windows", detail: "Feron IDE, avec Feron compris", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 20986537, sha256: "b4565931c986ac8cf03297913ce0873695317ead0dce1aa85430446a486cecb1" },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${MAC}`, nom: `feron-${VERSION_MAC}-macos-arm64.tar.gz`, octets: 26418398, sha256: "3336c77b5ed0657cee31d3db29e721431884decd56f5d7d91f1d19b31b3ffe58", version: VERSION_MAC },
+  { id: "mac-intel", systeme: "macOS", detail: "Processeur Intel", nom: `feron-${VERSION}-macos-x64.tar.gz`, octets: 26322658, sha256: "1a570b927b4e4eecb08c7cfabd3926727cdcd7a60622ebb2591623800af4db57" },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35290062, sha256: "d38bc4ab7e56b04a868b338cbefa02b69dc151fb293a84f858f7e343113f4151" },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 30839934, sha256: "7e33acd7375c98c36035da13557763d34cce3ead15f54c7988c1b2e92cd1e7a9" },
 ].map((f) => ({
   ...f,
   /** Arrondi, en mégaoctets. */

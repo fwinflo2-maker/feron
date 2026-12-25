@@ -85,7 +85,8 @@ fonction suivant():
 suivant()`}</Essai>
       <p>
         Retournez plutôt la nouvelle valeur. Si plusieurs fonctions partagent un état, rangez-le dans un{" "}
-        <Link href="/docs/classes">objet</Link>, une liste ou un dictionnaire, que l'on peut modifier de partout.
+        <Link href="/docs/classes">objet</Link>, une liste ou un dictionnaire, que l'on peut modifier de partout. Depuis la 0.8.0,{" "}
+        <Link href="/docs/version-0-8">modifie</Link>, expérimental, change une variable du programme.
       </p>
       <Essai>{`compteur = {"n": 0}
 

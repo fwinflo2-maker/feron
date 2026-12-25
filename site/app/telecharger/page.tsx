@@ -9,6 +9,8 @@ export const metadata: Metadata = {
   description: `Feron ${VERSION} pour Windows, macOS et Linux, avec Python compris.`,
 };
 
+const IDE = FICHIERS.find((f) => f.id === "ide")!;
+
 export default function PageTelecharger() {
   return (
     <div className="page">
@@ -16,6 +18,21 @@ export default function PageTelecharger() {
         <h1>Télécharger Feron {VERSION}</h1>
         <p>Gratuit, sous licence MIT. Python est compris : vous n'avez rien d'autre à installer.</p>
         <Telecharger />
+
+        <h2 id="feron-ide">Feron IDE</h2>
+        <p>
+          Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme, sous Windows. Feron et Python sont dedans :
+          vous n'avez rien d'autre à installer. Il est encore expérimental.
+        </p>
+        <p>
+          <a className="bouton" href={IDE.href} download={IDE.nom}>
+            Télécharger Feron IDE
+          </a>
+        </p>
+        <p>
+          Environ {IDE.poids} Mo. L'installateur ordinaire de Feron contient aussi l'IDE : prenez celui-ci si vous voulez surtout
+          la fenêtre. Les deux peuvent vivre côte à côte. <Link href="/docs/ide">Découvrir Feron IDE</Link>.
+        </p>
 
         <h2>Installer</h2>
         <p>
