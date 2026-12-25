@@ -1,6 +1,6 @@
 [package]
 name = "feron"
-version = "0.6.0"
+version = "0.7.0"
 edition = "2021"
 description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
 authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]

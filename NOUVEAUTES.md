@@ -3,7 +3,7 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## À venir
+## 0.7.0, en préparation
 
 Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.md).
 
@@ -28,6 +28,17 @@ Rien de ceci n'est publié. Les raisons sont dans [Vision 1.0](docs/VISION_1.0.m
 - La limite est d'un million de bits, soit environ 301 000 chiffres. Au-delà, c'est une erreur.
 - Ils servent partout où un entier sert : clés, `pourquoi`, formats, JSON, `parallèle`, Python. Un
   rang, un `intervalle` et un tirage de `hasard` restent sur 64 bits.
+
+### Bibliothèques Python
+
+- `feron désinstaller flask` retire une bibliothèque, `feron lister` montre celles du projet et leur
+  version, `feron actualiser` prend les dernières. `feron installer` reste la commande pour ajouter.
+- `feron pip …` transmet tout à `pip`, dans l'environnement du projet, pour qui le connaît déjà.
+- Quand le nom à installer n'est pas celui à importer, l'erreur le dit : pour `importer PIL`, elle
+  propose `feron installer pillow`. 24 noms sont connus.
+- `feron aide installer` explique une commande, avec des exemples ; `feron aide toujours`, un mot du
+  langage. Chaque commande a sa fiche.
+- `feron -v` et `feron version` donnent la version, comme `feron --version`.
 
 ### Exacts
 

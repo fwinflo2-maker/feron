@@ -2,6 +2,7 @@
 // locale de Windows, `memoire.rs` compte les octets réservés.
 #![deny(unsafe_code)]
 
+mod aide;
 #[cfg(feature = "bureau")]
 mod bureau;
 mod fuseau;
@@ -22,57 +23,6 @@ use std::io::{self, BufWriter, IsTerminal, Write};
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::rc::Rc;
-
-const USAGE: &str = "\
-Utilisation :
-  feron                      ouvre la console interactive
-  feron programme.fe      exécute un fichier ; ce qui suit va au programme
-  feron -c \"2 + 3 * 4\"       exécute un texte et montre sa valeur
-  feron verifier             cherche les erreurs du dossier, sans l'exécuter
-  feron verifier essai.fe cherche celles d'un fichier et de ses modules
-  feron verifier --types     compare aussi les types que vous avez écrits
-  feron suivre essai.fe   le relance quand un fichier change ; une fenêtre
-                             reste ouverte et garde ce qu'elle montre
-  feron ide                  ouvre l'IDE : écrire, dessiner, exécuter, déboguer ;
-                             un dossier ou un fichier peut suivre (Windows)
-  feron concevoir vue.fe  dessine une interface et l'écrit en Feron
-  feron profiler essai.fe montre où passe le temps
-  feron tester               exécute les fonctions test_... du projet
-  feron formater             met en page les fichiers du dossier
-  feron formater --vérifier  dit ceux qui sont à mettre en page, sans y toucher
-  feron moderniser           remplace les anciens mots du langage (expérimental)
-  feron vocabulaire          montre les mots du langage et leur sens
-
-Projets et bibliothèques Python :
-  feron nouveau mon-projet   crée un projet
-  feron installer flask      installe une bibliothèque dans le projet
-  feron installer            installe tout ce que le projet énumère
-  feron python               montre le Python employé
-
-Paquets écrits en Feron :
-  feron paquet               montre ceux du projet
-  feron paquet nouveau geo   crée un paquet à partager
-  feron paquet ajouter ../geo
-                             ajoute un paquet : un dossier ou une adresse Git,
-                             suivie de #dossier s'il n'est pas à la racine
-  feron paquet retirer geo   le retire du projet
-
-À placer avant le nom du programme (expérimental, sans Python) :
-  feron --isolé essai.fe  refuse l'accès aux fichiers
-  feron --tours 1000000 ...  arrête le programme après ce nombre d'étapes
-  feron --mémoire 256 ...    l'arrête s'il emploie plus de 256 Mio
-  feron --enregistrer j ...  note dans le journal j l'heure, le hasard et le clavier
-  feron --rejouer j ...      refait la même exécution
-  feron --types ...          vérifie pendant l'exécution les types écrits,
-                             avec ou sans Python ; vaut aussi pour « tester »
-
-Pour comprendre l'interpréteur :
-  feron diagnostic           examine l'installation, sans rien changer
-  feron serveur              renseigne un éditeur de texte (protocole LSP)
-  feron deboguer             exécute pas à pas pour un éditeur (protocole DAP)
-  feron --jetons \"2 + 3\"     montre les jetons produits par le lexer
-  feron --arbre \"2 + 3\"      montre l'arbre produit par le parser
-  feron --version | --aide";
 
 fn main() -> ExitCode {
     let execution = std::thread::Builder::new()
@@ -137,8 +87,14 @@ fn commander(arguments: &[&str]) -> i32 {
             Some(code) => code,
             None => commande::console(contexte(None, &[])),
         },
-        ["--aide" | "--help" | "-h"] => dire(USAGE),
-        ["--version" | "-V"] => dire(concat!("Feron ", env!("CARGO_PKG_VERSION"))),
+        ["--aide" | "--help" | "-h" | "aide"] => dire(aide::USAGE),
+        ["aide", mots @ ..] => aide::commander(mots),
+        [commande, "--aide" | "--help" | "-h"] if aide::connait(commande) => {
+            aide::commander(&[commande])
+        }
+        ["--version" | "-version" | "version" | "-v" | "-V"] => {
+            dire(concat!("Feron ", env!("CARGO_PKG_VERSION")))
+        }
         ["-c", source, suite @ ..] => {
             let ici = Path::new(".");
             if a_besoin_de_python(source, Some(ici), None) {
@@ -165,6 +121,14 @@ fn commander(arguments: &[&str]) -> i32 {
         }
         ["nouveau", nom] => projet::nouveau(nom),
         ["installer", paquets @ ..] => projet::installer(paquets),
+        ["install", paquets @ ..] if !Path::new("install").exists() => {
+            let ecrite = [&["feron", "installer"], paquets].concat().join(" ");
+            signaler(&format!("la commande s'écrit « {ecrite} »"))
+        }
+        ["désinstaller" | "desinstaller", paquets @ ..] => projet::desinstaller(paquets),
+        ["pip", suite @ ..] => projet::pip(suite),
+        ["lister"] => projet::lister(),
+        ["actualiser", paquets @ ..] => projet::actualiser(paquets),
         ["paquet", suite @ ..] => paquets::commander(suite),
         ["python"] => projet::diagnostic(),
         ["diagnostic"] => projet::installation(),
@@ -231,7 +195,7 @@ fn commander(arguments: &[&str]) -> i32 {
         }
         [option, ..] if OPTIONS.contains(option) => avec_options(arguments),
         _ => {
-            let _ = signaler(USAGE);
+            let _ = signaler(aide::USAGE);
             commande::USAGE
         }
     }

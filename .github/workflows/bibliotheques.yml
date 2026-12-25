@@ -1,0 +1,40 @@
+name: Bibliothèques Python
+
+# Installe une quarantaine de bibliothèques de pypi.org et s'en sert. Long :
+# seulement à la demande, ou quand ce qui les installe change.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - feron/outils/essayer_pypi.py
+      - feron/src/projet.rs
+      - feron/python/**
+      - .github/workflows/bibliotheques.yml
+
+permissions:
+  contents: read
+
+jobs:
+  pypi:
+    name: pypi.org (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: python outils/assembler.py
+      - run: python outils/essayer_pypi.py
+        env:
+          # La version de torch pour cartes graphiques pèse plusieurs gigaoctets.
+          PIP_EXTRA_INDEX_URL: https://download.pytorch.org/whl/cpu

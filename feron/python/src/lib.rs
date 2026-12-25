@@ -75,6 +75,12 @@ fn noms(module: &Bound<'_, Opaque>) -> Vec<String> {
     }
 }
 
+/// Nom sur pypi.org de la bibliothèque qui contient ce module.
+#[pyfunction]
+fn a_installer(module: &str) -> &str {
+    feron::bibliotheques::a_installer(module)
+}
+
 /// Exécute la commande `feron` et renvoie son code de sortie.
 #[pyfunction]
 fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
@@ -145,6 +151,7 @@ fn _feron(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(appeler, m)?)?;
     m.add_function(wrap_pyfunction!(lire, m)?)?;
     m.add_function(wrap_pyfunction!(noms, m)?)?;
+    m.add_function(wrap_pyfunction!(a_installer, m)?)?;
     m.add_function(wrap_pyfunction!(lancer, m)?)?;
     m.add("__version__", env!("CARGO_PKG_VERSION"))
 }

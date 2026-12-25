@@ -1,7 +1,9 @@
-//! Commandes qui préparent un projet : `nouveau`, `installer` et `python`.
+//! Commandes d'un projet : `nouveau`, `python`, et celles qui gèrent ses
+//! bibliothèques Python, dont `installer`.
 
 use crate::paquets;
 use crate::python::{self, Python};
+use feron::bibliotheques;
 use feron::commande::{signaler, ECHEC, SUCCES, USAGE};
 use feron::monde::LISTE_DES_PAQUETS;
 use std::fs;
@@ -73,16 +75,66 @@ fn entre_guillemets(nom: &str) -> String {
 
 /// Installe des bibliothèques Python dans le projet et les note.
 pub fn installer(paquets: &[&str]) -> i32 {
-    if let Some(option) = paquets.iter().find(|p| p.starts_with('-')) {
-        signaler(&format!(
-            "« {option} » n'est pas un nom de bibliothèque\n   = aide : feron installer flask requests"
-        ));
+    if let Err(code) = sans_option(paquets, "installer") {
+        return code;
+    }
+    rendre(installer_dans(&racine_du_projet(), paquets, false))
+}
+
+/// Prend la dernière version de ces bibliothèques, ou de toutes.
+pub fn actualiser(paquets: &[&str]) -> i32 {
+    if let Err(code) = sans_option(paquets, "actualiser") {
+        return code;
+    }
+    rendre(installer_dans(&racine_du_projet(), paquets, true))
+}
+
+/// Retire des bibliothèques du projet et de sa liste.
+pub fn desinstaller(paquets: &[&str]) -> i32 {
+    if let Err(code) = sans_option(paquets, "désinstaller") {
+        return code;
+    }
+    if paquets.is_empty() {
+        signaler("quelle bibliothèque retirer ?\n   = aide : feron désinstaller flask");
         return USAGE;
     }
-    match installer_dans(&racine_du_projet(), paquets) {
+    rendre(desinstaller_de(&racine_du_projet(), paquets))
+}
+
+/// Montre les bibliothèques notées dans le projet, puis les autres.
+pub fn lister() -> i32 {
+    rendre(lister_dans(&racine_du_projet()))
+}
+
+/// Transmet tout à pip, dans l'environnement du projet, et rend son code.
+pub fn pip(arguments: &[&str]) -> i32 {
+    let executable = match preparer_python(&racine_du_projet()) {
+        Ok(executable) => executable,
+        Err(message) => return signaler(&message),
+    };
+    let mut pip = std::process::Command::new(executable);
+    pip.args(["-m", "pip"]).args(arguments);
+    match pip.status() {
+        Ok(statut) => statut.code().unwrap_or(ECHEC),
+        Err(_) => signaler("Erreur de Python : pip n'a pas pu être lancé"),
+    }
+}
+
+fn rendre(resultat: Result<(), String>) -> i32 {
+    match resultat {
         Ok(()) => SUCCES,
         Err(message) => signaler(&message),
     }
+}
+
+fn sans_option(paquets: &[&str], commande: &str) -> Result<(), i32> {
+    let Some(option) = paquets.iter().find(|p| p.starts_with('-')) else {
+        return Ok(());
+    };
+    signaler(&format!(
+        "« {option} » n'est pas un nom de bibliothèque\n   = aide : feron {commande} flask requests"
+    ));
+    Err(USAGE)
 }
 
 /// Le dossier en cours, ou le dossier parent qui contient déjà le projet.
@@ -96,26 +148,115 @@ pub fn racine_du_projet() -> PathBuf {
     projet.unwrap_or(&ici).to_path_buf()
 }
 
-fn installer_dans(racine: &Path, paquets: &[&str]) -> Result<(), String> {
-    let liste = racine.join(DEPENDANCES);
-    let connus = match fs::read_to_string(&liste) {
-        Ok(texte) => texte,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => String::new(),
-        Err(e) => {
-            return Err(format!(
-                "Erreur de fichier : impossible de lire « {DEPENDANCES} » ({e})"
-            ))
-        }
+/// La liste des bibliothèques du projet, vide s'il n'en a pas.
+fn lire_la_liste(racine: &Path) -> Result<String, String> {
+    match fs::read_to_string(racine.join(DEPENDANCES)) {
+        Ok(texte) => Ok(texte),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(String::new()),
+        Err(e) => Err(format!(
+            "Erreur de fichier : impossible de lire « {DEPENDANCES} » ({e})"
+        )),
+    }
+}
+
+fn liste_non_ecrite(e: io::Error) -> String {
+    format!("Erreur de fichier : impossible d'écrire dans « {DEPENDANCES} » ({e})")
+}
+
+/// Le Python du projet, s'il a déjà été créé.
+fn python_du_projet(racine: &Path) -> Option<PathBuf> {
+    let executable = python::dans_environnement(&racine.join(ENVIRONNEMENT));
+    executable.is_file().then_some(executable)
+}
+
+fn desinstaller_de(racine: &Path, paquets: &[&str]) -> Result<(), String> {
+    let connus = lire_la_liste(racine)?;
+    let Some(executable) = python_du_projet(racine) else {
+        return Err("ce projet n'a aucune bibliothèque installée".into());
     };
-    let installes = paquets.is_empty() && paquets::installer_la_liste(racine)?;
-    if paquets.is_empty() && connus.trim().is_empty() {
-        if installes {
-            return Ok(());
+    let presentes = installees(&executable)?;
+    for paquet in paquets {
+        let nom = nom_seul(paquet);
+        let notee = connus.lines().any(|l| nom_seul(l) == nom);
+        if !notee && !presentes.iter().any(|(n, _)| normaliser(n) == nom) {
+            return Err(format!(
+                "« {paquet} » n'est pas dans ce projet\n   = aide : feron lister montre ses bibliothèques"
+            ));
         }
-        dire!("Aucune bibliothèque à installer.");
-        dire!("Exemple : feron installer flask requests");
+    }
+    let mut pip = std::process::Command::new(&executable);
+    pip.args(["-m", "pip", "--disable-pip-version-check"]);
+    pip.args(["uninstall", "--yes"]).args(paquets);
+    if !pip.status().is_ok_and(|s| s.success()) {
+        return Err(
+            "Erreur de Python : la bibliothèque n'a pas pu être retirée, le détail est affiché plus haut"
+                .into(),
+        );
+    }
+    if connus.is_empty() {
         return Ok(());
     }
+    let mut gardees = String::new();
+    for ligne in connus.lines() {
+        let nom = nom_seul(ligne);
+        if nom.is_empty() || !paquets.iter().any(|p| nom_seul(p) == nom) {
+            gardees.push_str(ligne);
+            gardees.push('\n');
+        }
+    }
+    fs::write(racine.join(DEPENDANCES), gardees).map_err(liste_non_ecrite)
+}
+
+/// Nom et version de chaque bibliothèque installée.
+fn installees(executable: &Path) -> Result<Vec<(String, String)>, String> {
+    let echec = || String::from("Erreur de Python : la liste des bibliothèques est illisible");
+    let mut pip = std::process::Command::new(executable);
+    pip.args(["-m", "pip", "--disable-pip-version-check"]);
+    let sortie = pip.args(["list", "--format=freeze"]).output();
+    let sortie = sortie.map_err(|_| echec())?;
+    if !sortie.status.success() {
+        return Err(echec());
+    }
+    let texte = String::from_utf8_lossy(&sortie.stdout);
+    let paires = texte.lines().filter_map(|l| l.trim().split_once("=="));
+    Ok(paires.map(|(n, v)| (n.into(), v.into())).collect())
+}
+
+fn lister_dans(racine: &Path) -> Result<(), String> {
+    let connus = lire_la_liste(racine)?;
+    let presentes = match python_du_projet(racine) {
+        Some(executable) => installees(&executable)?,
+        None => Vec::new(),
+    };
+    let voulues: Vec<String> = connus
+        .lines()
+        .map(nom_seul)
+        .filter(|n| !n.is_empty())
+        .collect();
+    let mut vide = true;
+    for nom in &voulues {
+        vide = false;
+        match presentes.iter().find(|(n, _)| normaliser(n) == *nom) {
+            Some((n, version)) => dire!("{n} {version}"),
+            None => dire!("{nom} : pas encore installé, lancez feron installer"),
+        }
+    }
+    let autres: Vec<String> = presentes
+        .iter()
+        .filter(|(n, _)| normaliser(n) != "pip" && !voulues.contains(&normaliser(n)))
+        .map(|(n, version)| format!("{n} {version}"))
+        .collect();
+    if !autres.is_empty() {
+        dire!("Aussi installées : {}", autres.join(", "));
+    } else if vide {
+        dire!("Aucune bibliothèque dans ce projet.");
+        dire!("Exemple : feron installer flask requests");
+    }
+    Ok(())
+}
+
+/// Le Python du projet, créé s'il manque.
+fn preparer_python(racine: &Path) -> Result<PathBuf, String> {
     let environnement = racine.join(ENVIRONNEMENT);
     let executable = python::dans_environnement(&environnement);
     // Une création interrompue laisse un environnement sans pip.
@@ -138,21 +279,51 @@ fn installer_dans(racine: &Path, paquets: &[&str]) -> Result<(), String> {
             );
         }
     }
+    Ok(executable)
+}
+
+fn installer_dans(racine: &Path, paquets: &[&str], dernieres: bool) -> Result<(), String> {
+    let liste = racine.join(DEPENDANCES);
+    let connus = lire_la_liste(racine)?;
+    let installes = paquets.is_empty() && paquets::installer_la_liste(racine)?;
+    if paquets.is_empty() && connus.trim().is_empty() {
+        if installes {
+            return Ok(());
+        }
+        dire!("Aucune bibliothèque à installer.");
+        dire!("Exemple : feron installer flask requests");
+        return Ok(());
+    }
+    let executable = preparer_python(racine)?;
     let mut pip = std::process::Command::new(&executable);
     pip.args(["-m", "pip", "install", "--disable-pip-version-check"]);
+    if dernieres {
+        pip.arg("--upgrade");
+    }
     if paquets.is_empty() {
         pip.arg("-r").arg(&liste);
     } else {
         pip.args(paquets);
     }
     if !pip.status().is_ok_and(|s| s.success()) {
-        return Err(
-            "Erreur de Python : l'installation a échoué, le détail est affiché plus haut".into(),
+        let mut message = String::from(
+            "Erreur de Python : l'installation a échoué, le détail est affiché plus haut",
         );
+        // « PIL » est le nom à importer ; celui à installer est « pillow ».
+        for paquet in paquets {
+            let nom = bibliotheques::a_installer(paquet);
+            if nom != *paquet {
+                message += &format!("\n   = aide : pour importer {paquet}, feron installer {nom}");
+            }
+        }
+        return Err(message);
     }
-    noter(&liste, connus, paquets).map_err(|e| {
-        format!("Erreur de fichier : impossible d'écrire dans « {DEPENDANCES} » ({e})")
-    })
+    for paquet in paquets {
+        if let Some(module) = bibliotheques::a_importer(&nom_seul(paquet)) {
+            dire!("Dans un programme, {paquet} s'écrit : importer {module}");
+        }
+    }
+    noter(&liste, connus, paquets).map_err(liste_non_ecrite)
 }
 
 fn base() -> Result<Python, String> {

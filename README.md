@@ -175,6 +175,10 @@ Le dossier `target/feron` contient alors la commande et le pont vers Python, à 
 | `feron programme.fe` | Exécute un fichier |
 | `feron nouveau boutique` | Crée un projet |
 | `feron installer flask` | Installe une bibliothèque Python dans le projet |
+| `feron désinstaller flask` | La retire du projet |
+| `feron lister` | Montre les bibliothèques du projet et leur version |
+| `feron pip …` | Transmet la suite à `pip`, dans le projet |
+| `feron actualiser` | Prend la dernière version des bibliothèques |
 | `feron paquet ajouter ../geo` | Ajoute un paquet écrit en Feron, d'un dossier ou d'un dépôt Git |
 | `feron verifier` | Cherche les erreurs du dossier, sans l'exécuter |
 | `feron python` | Montre le Python utilisé |

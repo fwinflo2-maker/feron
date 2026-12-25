@@ -496,7 +496,7 @@ def decrire(erreur):
         return f"la clé {original} n'existe pas", nom, None
     aide = None
     if isinstance(erreur, ModuleNotFoundError) and erreur.name:
-        aide = f"installez la bibliothèque qui le contient : feron installer {erreur.name.split('.')[0]}"
+        aide = f"installez la bibliothèque qui le contient : feron installer {_feron.a_installer(erreur.name)}"
     for motif, message in _MESSAGES:
         trouve = motif.fullmatch(original)
         if trouve:

@@ -917,8 +917,9 @@ fn introuvable(fichier: &Fichier, module: &str, certain: bool, e: Etendue) -> Er
         format!("créez {chemin}.fe")
     } else {
         format!(
-            "si c'est une bibliothèque, installez-la avec feron installer ; \
-             si c'est un module Feron, créez {chemin}.fe"
+            "si c'est une bibliothèque : feron installer {} ; \
+             si c'est un module Feron, créez {chemin}.fe",
+            crate::bibliotheques::a_installer(module)
         )
     })
 }
