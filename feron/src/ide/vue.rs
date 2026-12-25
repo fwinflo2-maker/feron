@@ -823,8 +823,8 @@ impl Ide {
                     })
                     .s(|s| (s.abreger, s.largeur_max) = (true, Some(180.0))),
                 ])
-                .sur(Msg::VoirCote(Cote::Git), CLIC)
-                .nom(format!("Versions du projet, branche {nom}"))
+                .sur(Msg::Faire(Cmd::Branches), CLIC)
+                .nom(format!("Branche {nom} : en changer"))
                 .s(|s| (s.espace, s.interieur) = (4.0, [0.0, 0.0, 0.0, 8.0])),
             );
         }
@@ -1054,20 +1054,34 @@ impl Ide {
             (1, _) => "Garder le changement préparé".into(),
             (n, _) => format!("Garder les {n} changements préparés"),
         };
-        let mut b = vec![colonne(vec![
-            champ(
-                "Ce qui a changé",
-                &self.message_de_version,
-                "Ce qui a changé, en une ligne",
-                Msg::MessageDeVersion,
-            )
-            .cle("message-de-version"),
-            variante(
-                bouton(&garder, Msg::Faire(Cmd::GarderVersion)).cle("garder"),
-                "principal",
-            ),
-        ])
-        .s(|s| (s.espace, s.interieur) = (8.0, [2.0, 10.0, 6.0, 10.0]))];
+        let mut b = Vec::new();
+        if let Some(nom) = &self.branche {
+            b.push(
+                ligne(vec![
+                    icone("branche", 15.0, "info"),
+                    court(nom).grandir(),
+                    outil_de("plus", Cmd::NouvelleBranche),
+                    discret("Changer", Msg::Faire(Cmd::Branches)).nom("Changer de branche"),
+                ])
+                .s(|s| (s.espace, s.interieur) = (6.0, [0.0, 10.0, 4.0, 12.0])),
+            );
+        }
+        b.push(
+            colonne(vec![
+                champ(
+                    "Ce qui a changé",
+                    &self.message_de_version,
+                    "Ce qui a changé, en une ligne",
+                    Msg::MessageDeVersion,
+                )
+                .cle("message-de-version"),
+                variante(
+                    bouton(&garder, Msg::Faire(Cmd::GarderVersion)).cle("garder"),
+                    "principal",
+                ),
+            ])
+            .s(|s| (s.espace, s.interieur) = (8.0, [2.0, 10.0, 6.0, 10.0])),
+        );
         if let Some((avance, retard)) = etat.ecart.filter(|e| *e != (0, 0)) {
             b.push(vide(&format!(
                 "{avance} version(s) à envoyer, {retard} à recevoir."
@@ -2482,6 +2496,7 @@ impl Ide {
                     Saisie::Nom(_) => ("Renommer", "Nouveau nom", "Renommer"),
                     Saisie::Ligne => ("Aller à une ligne", "Numéro", "Aller"),
                     Saisie::Bibliotheque => ("Installer une bibliothèque", "pandas", "Installer"),
+                    Saisie::Branche => ("Nouvelle branche", "calcul-de-la-tva", "Créer"),
                     Saisie::Symbole(_) => {
                         ("Renommer dans tout le projet", "Nouveau nom", "Renommer")
                     }
@@ -2503,24 +2518,33 @@ impl Ide {
                 if let Saisie::Fichier(ou, _) | Saisie::Dossier(ou) | Saisie::Projet(ou) = quoi {
                     b.push(petit(format!("Dans {}", ou.display())));
                 }
+                if *quoi == Saisie::Branche {
+                    let ici = self.branche.as_deref().unwrap_or("la version actuelle");
+                    b.push(petit(format!(
+                        "À partir de {ici}. Vos fichiers ne changent pas."
+                    )));
+                }
                 b.push(champ(nom, ecrit, aide, Msg::Champ).cle("dialogue"));
                 faute(&mut b, erreur);
                 b.push(boutons(vec![renoncer(), oui(bouton)]));
                 (nom, b)
             }
             Dialogue::Choix {
-                fichiers,
+                liste,
                 texte: ecrit,
                 rang: choisi,
             } => {
                 const VUES: usize = 12;
                 largeur = 620.0;
-                let (nom, aide) = match fichiers {
-                    Some(_) => (
+                let (nom, aide) = match liste {
+                    Liste::Branches(_) => {
+                        ("Changer de branche", "Nom d'une branche, ou d'une nouvelle")
+                    }
+                    Liste::Fichiers(_) => (
                         "Ouvrir un fichier du projet",
                         "Nom d'un fichier, ou > pour une commande",
                     ),
-                    None => ("Toutes les commandes", "Nom d'une commande"),
+                    Liste::Commandes => ("Toutes les commandes", "Nom d'une commande"),
                 };
                 let mut c = champ(nom, ecrit, aide, Msg::Champ).cle("dialogue");
                 c.n.editeur = Some(Rc::new(Editeur {
@@ -2531,13 +2555,19 @@ impl Ide {
                 let premier = (choisi + 1).saturating_sub(VUES);
                 let mut b = vec![c];
                 b.extend(choix.iter().enumerate().skip(premier).take(VUES).map(
-                    |(i, (nom, detail, _))| {
+                    |(i, (nom, detail, n))| {
                         let mut dedans = Vec::new();
-                        if fichiers.is_some() {
-                            dedans.push(signe_de_fichier(nom));
+                        match liste {
+                            Liste::Fichiers(_) => dedans.push(signe_de_fichier(nom)),
+                            Liste::Branches(b) => dedans.push(match b.get(*n) {
+                                Some(b) if b.ici => icone("valide", 15.0, "succès"),
+                                Some(_) => icone("branche", 15.0, "info"),
+                                None => icone("plus", 15.0, "accent"),
+                            }),
+                            Liste::Commandes => {}
                         }
                         dedans.push(court(nom).grandir());
-                        match fichiers.is_none() && !detail.is_empty() {
+                        match *liste == Liste::Commandes && !detail.is_empty() {
                             true => dedans.push(touche(detail)),
                             false => dedans.push(petit(detail)),
                         }
@@ -2663,6 +2693,19 @@ impl Ide {
                     ]),
                 ];
                 ("Abandonner", b)
+            }
+            Dialogue::ChangerDeBranche(vers) => {
+                let modifies = self.onglets.iter().filter(|o| o.modifie()).map(Onglet::nom);
+                let b = vec![
+                    titre("Enregistrer avant de changer de branche ?"),
+                    texte(format!(
+                        "Pas encore enregistré : {}.",
+                        modifies.collect::<Vec<_>>().join(", ")
+                    )),
+                    petit(format!("Vous allez sur « {} ».", vers.nom)),
+                    boutons(vec![renoncer(), oui("Enregistrer et changer")]),
+                ];
+                ("Enregistrer avant de changer de branche ?", b)
             }
             Dialogue::Fermer(_) | Dialogue::Quitter => {
                 let quoi = match d {

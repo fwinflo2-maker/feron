@@ -8,6 +8,7 @@
 //! description, et se laisse essayer sans souris.
 
 mod actions;
+mod branches;
 mod conversation;
 mod couleurs;
 mod dessin;
@@ -96,6 +97,8 @@ pub enum Cmd {
     NouveauTerminal,
     Git,
     GarderVersion,
+    Branches,
+    NouvelleBranche,
     Bibliotheque,
     MotSuivant,
     MotsPareils,
@@ -115,7 +118,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 61] = [
+pub const COMMANDES: [(Cmd, &str, &str); 63] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -192,6 +195,8 @@ pub const COMMANDES: [(Cmd, &str, &str); 61] = [
     (Cmd::NouveauTerminal, "Nouveau terminal", ""),
     (Cmd::Git, "Versions du projet", "ctrl+maj+v"),
     (Cmd::GarderVersion, "Garder une version du projet", ""),
+    (Cmd::Branches, "Changer de branche", ""),
+    (Cmd::NouvelleBranche, "Nouvelle branche", ""),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
@@ -216,6 +221,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
             ],
             &[Cmd::OuvrirFichier, Cmd::OuvrirDossier],
             &[Cmd::Enregistrer, Cmd::EnregistrerTout, Cmd::GarderVersion],
+            &[Cmd::Branches, Cmd::NouvelleBranche],
             &[Cmd::FermerOnglet, Cmd::Quitter],
         ],
     ),
@@ -390,9 +396,18 @@ pub enum Saisie {
     Nom(PathBuf),
     Ligne,
     Bibliotheque,
+    Branche,
     Symbole(String),
     /// Ce que demande une commande d'extension.
     Question(String, usize),
+}
+
+/// Ce que propose une liste où l'on choisit en tapant.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Liste {
+    Commandes,
+    Fichiers(Vec<PathBuf>),
+    Branches(Vec<branches::Branche>),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -402,9 +417,8 @@ pub enum Dialogue {
         texte: String,
         erreur: String,
     },
-    /// Une commande, ou un fichier du projet, choisi en tapant.
     Choix {
-        fichiers: Option<Vec<PathBuf>>,
+        liste: Liste,
         texte: String,
         rang: usize,
     },
@@ -425,6 +439,8 @@ pub enum Dialogue {
     },
     Supprimer(PathBuf),
     Abandonner(git::Change),
+    /// Des onglets ne sont pas enregistrés.
+    ChangerDeBranche(branches::Branche),
     /// Fermer cet onglet perdrait ses changements.
     Fermer(usize),
     Quitter,
@@ -585,6 +601,7 @@ pub struct Ide {
     questions: Vec<Receiver<git::Reponse>>,
     git_regarde: bool,
     version_en_cours: bool,
+    branche_en_cours: bool,
     tour: usize,
     pub theme: usize,
     pub taille: f32,
@@ -664,6 +681,7 @@ impl Ide {
             questions: Vec::new(),
             git_regarde: false,
             version_en_cours: false,
+            branche_en_cours: false,
             tour: 0,
             theme: SOMBRE,
             taille: 14.0,
@@ -719,6 +737,7 @@ impl Ide {
         self.difference = None;
         self.questions.clear();
         (self.git_regarde, self.version_en_cours) = (false, false);
+        self.branche_en_cours = false;
         self.projet = ChercheProjet::default();
         // Une conversation porte sur un projet : la suivante repart de rien.
         self.nouvelle_conversation();
@@ -1397,14 +1416,14 @@ impl Ide {
             Cmd::OuvrirFichier => {
                 let fichiers = fichiers::tous(&self.dossier, 20_000);
                 self.dialogue = Some(Dialogue::Choix {
-                    fichiers: Some(fichiers),
+                    liste: Liste::Fichiers(fichiers),
                     texte: String::new(),
                     rang: 0,
                 });
             }
             Cmd::Palette => {
                 self.dialogue = Some(Dialogue::Choix {
-                    fichiers: None,
+                    liste: Liste::Commandes,
                     texte: String::new(),
                     rang: 0,
                 })
@@ -1538,6 +1557,8 @@ impl Ide {
             Cmd::Git => self.voir_cote(Cote::Git),
             Cmd::GarderVersion if self.git_montre() => self.garder_une_version(),
             Cmd::GarderVersion => self.voir_cote(Cote::Git),
+            Cmd::Branches => self.choisir_une_branche(),
+            Cmd::NouvelleBranche => self.demander_une_branche(String::new(), String::new()),
             Cmd::Plan => self.voir_cote(Cote::Plan),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
@@ -1691,16 +1712,15 @@ impl Ide {
                 *texte = ecrit;
                 erreur.clear();
             }
-            Some(Dialogue::Choix {
-                fichiers,
-                texte,
-                rang,
-            }) => {
+            Some(Dialogue::Choix { liste, texte, rang }) => {
                 *rang = 0;
                 // Le signe > passe des fichiers aux commandes.
-                match ecrit.strip_prefix('>').filter(|_| fichiers.is_some()) {
-                    Some(suite) => (*fichiers, *texte) = (None, suite.trim_start().into()),
-                    None => *texte = ecrit,
+                match (ecrit.strip_prefix('>'), &liste) {
+                    (Some(suite), Liste::Fichiers(_)) => {
+                        *texte = suite.trim_start().into();
+                        *liste = Liste::Commandes;
+                    }
+                    _ => *texte = ecrit,
                 }
             }
             Some(Dialogue::Dossier {
@@ -1719,10 +1739,7 @@ impl Ide {
 
     /// Ce que montre la palette : le texte, puis son raccourci ou son dossier.
     pub fn choix(&self) -> Vec<(String, String, usize)> {
-        let Some(Dialogue::Choix {
-            fichiers, texte, ..
-        }) = &self.dialogue
-        else {
+        let Some(Dialogue::Choix { liste, texte, .. }) = &self.dialogue else {
             return Vec::new();
         };
         let mots: Vec<String> = texte.split_whitespace().map(plat).collect();
@@ -1730,9 +1747,9 @@ impl Ide {
             let t = plat(t);
             mots.iter().all(|m| t.contains(m.as_str()))
         };
-        let lignes: Vec<(String, String, usize)> = match fichiers {
+        let lignes: Vec<(String, String, usize)> = match liste {
             // Celles des extensions suivent celles de l'IDE.
-            None => COMMANDES
+            Liste::Commandes => COMMANDES
                 .iter()
                 .map(|(_, nom, raccourci)| (nom.to_string(), en_touches(raccourci)))
                 .chain(self.ordres().map(|(_, _, nom)| (nom, String::new())))
@@ -1740,7 +1757,27 @@ impl Ide {
                 .map(|(i, (nom, raccourci))| (nom, raccourci, i))
                 .filter(|l| convient(&l.0))
                 .collect(),
-            Some(f) => {
+            // Le rang qui suit la dernière branche en crée une.
+            Liste::Branches(b) => {
+                let rangees = b.iter().enumerate();
+                let mut toutes: Vec<_> = rangees
+                    .map(|(i, b)| (b.nom.clone(), b.detail(), i))
+                    .filter(|l| convient(&l.0))
+                    .collect();
+                match branches::nom_de_branche(texte) {
+                    _ if texte.trim().is_empty() => {
+                        toutes.insert(0, ("Nouvelle branche…".into(), String::new(), b.len()))
+                    }
+                    Ok(nom) if b.iter().all(|b| b.nom != nom) => toutes.push((
+                        format!("Créer la branche « {nom} »"),
+                        String::new(),
+                        b.len(),
+                    )),
+                    _ => {}
+                }
+                toutes
+            }
+            Liste::Fichiers(f) => {
                 let court = |c: &Path| {
                     c.strip_prefix(&self.dossier)
                         .unwrap_or(c)
@@ -1773,13 +1810,22 @@ impl Ide {
     fn valider(&mut self, m: &mut Moteur) {
         let choix = self.choix();
         match self.dialogue.take() {
-            Some(Dialogue::Choix { fichiers, rang, .. }) => {
+            Some(Dialogue::Choix { liste, rang, texte }) => {
                 let Some((_, _, i)) = choix.get(rang) else {
                     return;
                 };
-                match fichiers {
-                    Some(f) => drop(self.ouvrir(m, &f[*i])),
-                    None => match COMMANDES.get(*i) {
+                match liste {
+                    Liste::Fichiers(f) => drop(self.ouvrir(m, &f[*i])),
+                    Liste::Branches(b) => match b.get(*i) {
+                        Some(b) => self.changer_de_branche(b.clone()),
+                        None if texte.trim().is_empty() => self.faire(m, Cmd::NouvelleBranche),
+                        None => {
+                            if let Err(e) = self.nouvelle_branche(&texte) {
+                                self.demander_une_branche(texte, e);
+                            }
+                        }
+                    },
+                    Liste::Commandes => match COMMANDES.get(*i) {
                         Some(c) => self.faire(m, c.0),
                         None => {
                             let ordre = self.ordres().nth(i - COMMANDES.len());
@@ -1837,6 +1883,11 @@ impl Ide {
             }
             Some(Dialogue::Supprimer(chemin)) => self.supprimer(m, &chemin),
             Some(Dialogue::Abandonner(c)) => self.abandonner(m, &c),
+            Some(Dialogue::ChangerDeBranche(b)) => {
+                if self.enregistrer_tout() {
+                    self.aller_sur(&b);
+                }
+            }
             Some(Dialogue::Fermer(i)) => {
                 if self.enregistrer(i) {
                     self.fermer(m, i);
@@ -1954,6 +2005,7 @@ impl Ide {
                     t.taper(&format!("feron installer {}\n", noms.join(" ")));
                 }
             }
+            Saisie::Branche => self.nouvelle_branche(texte)?,
             Saisie::Symbole(_) => self.demander_le_renommage(texte),
             Saisie::Question(id, n) => self.lancer_l_ordre(m, id, *n, texte)?,
         }
@@ -2400,7 +2452,7 @@ impl Ide {
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
         change |= self.vivre_avec_les_terminaux(m);
-        change |= self.vivre_avec_git();
+        change |= self.vivre_avec_git(m);
         if self.commande.is_none() {
             self.deposes.retain(|(_, dure)| *dure);
         }

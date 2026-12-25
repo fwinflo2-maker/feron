@@ -23,7 +23,7 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Exécution | sortie au fur et à mesure, réponses au clavier, essais et vérification du projet |
 | Terminal | de vraies consoles Windows (Ctrl+Maj+J), où `feron` est toujours trouvé |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
-| Versions | avec Git : fichiers changés, comparaison, version gardée, retour en arrière, lignes changées dans la marge |
+| Versions | avec Git : fichiers changés, comparaison, version gardée, retour en arrière, lignes changées dans la marge, branches |
 | Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
 | Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) ; ce qu'il change se relit, se garde ou s'annule |
 
@@ -52,6 +52,18 @@ recherche, une erreur ou l'arrêt du débogueur, le rouvre.
 Dans la liste des fichiers, avec Git : bleu et « M » pour un fichier modifié, vert et « N »
 pour un nouveau, rouge et « C » pour un conflit. Un point marque un dossier qui en contient.
 L'orange reste pour ce qui n'est pas enregistré, et le rouge avec un nombre pour les erreurs.
+
+### Changer de branche
+
+Un clic sur le nom de la branche, en bas à gauche, montre toutes les branches : celles d'ici,
+puis celles qui sont seulement sur un dépôt distant. Taper filtre la liste, ou nomme une
+branche à créer. « Changer de branche » et « Nouvelle branche » sont aussi dans le menu Fichier.
+
+- Créer une branche ne change aucun fichier : le travail en cours suit.
+- Avant de changer, l'IDE propose d'enregistrer les onglets.
+- Si l'autre branche remplaçait un travail pas encore gardé, rien ne change, et la sortie nomme
+  les fichiers.
+- Les fichiers ouverts se relisent ; ceux que l'autre branche n'a pas se ferment.
 
 ## Dessiner
 
@@ -111,7 +123,7 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `conversation.rs` | échanges avec l'assistant d'une extension |
 | `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
 | `relecture.rs` | changements d'un assistant, à garder ou à annuler |
-| `git.rs`, `differences.rs` | versions du projet, comparaison de deux textes |
+| `git.rs`, `branches.rs`, `differences.rs` | versions du projet, branches, comparaison de deux textes |
 | `terminal.rs` | terminaux ; leur écran est dans `ecran/src/terminal.rs` |
 | `fichiers.rs`, `service.rs`, `couleurs.rs` | disque, processus, couleurs |
 | `essais.rs` | essais, par de vrais gestes, sans fenêtre |
@@ -126,7 +138,8 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
 
 - Windows seulement.
 - Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.
-- Git doit être installé. Les branches se changent dans le terminal.
+- Git doit être installé. Réunir deux branches, en supprimer une, envoyer et recevoir se font
+  dans le terminal.
 - L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
 - Les blocs repliés ne sont pas retenus d'une séance à l'autre.

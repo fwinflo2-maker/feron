@@ -953,6 +953,66 @@ fn garder_une_version_avec_git() {
 }
 
 #[test]
+fn changer_de_branche() {
+    let mut b = sous_git(&[("a.fe", "x = 1\n"), ("b.fe", "y = 2\n")]);
+    let sur = |b: &Banc, nom: &str| b.ide.branche.as_deref() == Some(nom);
+    b.ouvrir("b.fe");
+    b.ecrire("# ");
+    // Créer une branche depuis la barre du bas ; un onglet pas enregistré reste.
+    b.appuyer("Branche principale : en changer");
+    b.attendre("les branches", |b| b.ide.choix().len() == 2);
+    b.ecrire("Ma nouveauté");
+    assert_eq!(b.ide.choix()[0].0, "Créer la branche « Ma-nouveauté »");
+    b.touche(Touche::Entree);
+    b.attendre("la branche", |b| b.ide.message.contains("nouvelle branche"));
+    assert!(sur(&b, "Ma-nouveauté"));
+    assert_eq!((b.texte(), b.lire("b.fe")), ("# y = 2\n", "y = 2\n".into()));
+    b.faire(Cmd::Annuler);
+    b.faire(Cmd::Annuler);
+    assert!(!b.ide.onglet().unwrap().modifie());
+    // Un nom déjà pris se dit, sans rien changer.
+    b.faire(Cmd::NouvelleBranche);
+    b.ecrire("principale\n");
+    b.attendre("le refus", |b| b.ide.message.contains("existe déjà"));
+    std::fs::write(b.dossier.join("a.fe"), "x = 10\n").unwrap();
+    std::fs::write(b.dossier.join("neuf.fe"), "n = 1\n").unwrap();
+    lire_git(&b, &["add", "-A"]);
+    lire_git(&b, &["commit", "-q", "-m", "suite"]);
+    b.ouvrir("neuf.fe");
+    b.ouvrir("a.fe");
+    b.ecrire("z = 0\n");
+    // Revenir : l'IDE enregistre d'abord, puis Git protège le changement.
+    let revenir = |b: &mut Banc| {
+        b.faire(Cmd::Branches);
+        b.attendre("les branches", |b| b.ide.choix().len() == 3);
+        b.ecrire("princ");
+        b.touche(Touche::Entree);
+    };
+    revenir(&mut b);
+    assert!(matches!(
+        b.ide.dialogue,
+        Some(Dialogue::ChangerDeBranche(_))
+    ));
+    b.appuyer("Enregistrer et changer");
+    b.attendre("la protection", |b| {
+        b.ide.message.starts_with("Branche inchangée")
+    });
+    assert!(b.ide.sortie.contains("  a.fe\n"), "{}", b.ide.sortie);
+    assert!(sur(&b, "Ma-nouveauté"));
+    assert_eq!(b.lire("a.fe"), "z = 0\nx = 10\n");
+    // Une fois gardé, tout suit : le texte ouvert, et l'onglet qui n'existe plus.
+    lire_git(&b, &["commit", "-q", "-a", "-m", "gardé"]);
+    revenir(&mut b);
+    b.attendre("le retour", |b| b.ide.message.starts_with("Vous êtes sur"));
+    assert!(sur(&b, "principale"));
+    let noms: Vec<String> = b.ide.onglets.iter().map(Onglet::nom).collect();
+    assert_eq!(noms, ["b.fe", "a.fe"]);
+    assert_eq!(b.texte(), "x = 1\n");
+    assert!(b.ide.onglets.iter().all(|o| !o.modifie() && !o.conflit));
+    assert!(b.ide.message.contains("principale"), "{}", b.ide.message);
+}
+
+#[test]
 fn l_arbre_montre_ce_qui_a_change() {
     let mut b = sous_git(&[("a.fe", "x = 1\n"), ("b.fe", "y = 2\n")]);
     let projet = b.dossier.join("projet");
@@ -1094,6 +1154,12 @@ fn images() {
     g.faire(Cmd::Cote);
     g.faire(Cmd::Cote);
     garder(&mut g, "0-arbre");
+    lire_git(&g, &["branch", "calcul-de-la-tva"]);
+    lire_git(&g, &["branch", "essais/remise"]);
+    g.faire(Cmd::Branches);
+    g.attendre("les branches", |b| b.ide.choix().len() == 4);
+    garder(&mut g, "0-branches");
+    g.touche(Touche::Echap);
     g.faire(Cmd::Git);
     let long: String = (1..30)
         .map(|n| format!("        x{n} = [n, (n, {n})]\n"))

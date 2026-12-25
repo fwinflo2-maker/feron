@@ -3,6 +3,7 @@
 //!
 //! Rien n'est demandé à Git depuis la fenêtre : chaque question a son fil.
 
+use super::branches::Branche;
 use super::differences::{comparer, Sorte};
 use super::{nom_de, Cote, Dialogue, Ide};
 use ecran::{windows, Moteur};
@@ -116,9 +117,16 @@ pub enum Reponse {
     Difference(Result<Difference, String>),
     /// Un fichier ouvert, tel que la dernière version le garde.
     Base(PathBuf, Option<String>),
+    Branches(Result<Vec<Branche>, String>),
+    /// Un changement de branche, et les fichiers qui étaient ouverts.
+    Branche(Result<String, String>, Vec<PathBuf>),
 }
 
-fn git(dossier: &Path, arguments: &[&str], entree: Option<&str>) -> std::io::Result<Sortie> {
+pub(super) fn git(
+    dossier: &Path,
+    arguments: &[&str],
+    entree: Option<&str>,
+) -> std::io::Result<Sortie> {
     let mut c = Command::new("git");
     c.current_dir(dossier)
         // Un projet venu d'ailleurs ne lance pas ses propres programmes parce
@@ -127,6 +135,9 @@ fn git(dossier: &Path, arguments: &[&str], entree: Option<&str>) -> std::io::Res
         .args(arguments)
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_TERMINAL_PROMPT", "0")
+        // L'IDE reconnaît certains refus : ils viennent toujours en anglais.
+        .env("LC_ALL", "C.UTF-8")
+        .env("LANGUAGE", "en")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -147,10 +158,10 @@ fn git(dossier: &Path, arguments: &[&str], entree: Option<&str>) -> std::io::Res
     })
 }
 
-struct Sortie {
-    bon: bool,
-    ecrit: Vec<u8>,
-    faute: String,
+pub(super) struct Sortie {
+    pub bon: bool,
+    pub ecrit: Vec<u8>,
+    pub faute: String,
 }
 
 /// Lit la réponse de `git status --porcelain=v1 -z -b`.
@@ -272,7 +283,7 @@ fn differer(racine: &Path, c: &Change) -> Result<Difference, String> {
 }
 
 impl Ide {
-    fn demander_a_git(&mut self, faire: impl FnOnce() -> Reponse + Send + 'static) {
+    pub(super) fn demander_a_git(&mut self, faire: impl FnOnce() -> Reponse + Send + 'static) {
         let (envoi, reponse) = channel();
         std::thread::spawn(move || {
             // Sans personne pour la lire, la réponse se perd.
@@ -290,7 +301,7 @@ impl Ide {
         self.demander_a_git(move || Reponse::Etat(regarder(&dossier)));
     }
 
-    fn racine(&self) -> Option<PathBuf> {
+    pub(super) fn racine(&self) -> Option<PathBuf> {
         match &self.depot {
             Depot::Pret(e) => Some(e.racine.clone()),
             _ => None,
@@ -414,7 +425,7 @@ impl Ide {
         });
     }
 
-    pub(super) fn vivre_avec_git(&mut self) -> bool {
+    pub(super) fn vivre_avec_git(&mut self, m: &mut Moteur) -> bool {
         let mut change = false;
         let mut i = 0;
         while i < self.questions.len() {
@@ -428,7 +439,15 @@ impl Ide {
             };
             drop::<Receiver<Reponse>>(self.questions.remove(i));
             match reponse {
-                None => self.git_regarde = false,
+                None => (self.git_regarde, self.branche_en_cours) = (false, false),
+                Some(Reponse::Branches(b)) => {
+                    change = true;
+                    self.recevoir_les_branches(b);
+                }
+                Some(Reponse::Branche(fait, ouverts)) => {
+                    change = true;
+                    self.arriver_sur_une_branche(m, fait, &ouverts);
+                }
                 Some(Reponse::Etat(d)) => {
                     self.git_regarde = false;
                     change |= self.depot != d;
@@ -452,15 +471,7 @@ impl Ide {
                                 self.dire(dit);
                             }
                         }
-                        Err(e) => {
-                            let e = e.trim();
-                            self.dire(format!("Git a refusé : {}", e.lines().next().unwrap_or("")));
-                            // Le détail compte : un refus tient en plusieurs lignes.
-                            if e.lines().count() > 1 && self.commande.is_none() {
-                                self.preparer_la_sortie("git");
-                                self.noter(&format!("{e}\n"));
-                            }
-                        }
+                        Err(e) => self.montrer_un_refus(&format!("Git a refusé : {}", e.trim())),
                     }
                     self.regarder_git();
                 }
@@ -483,6 +494,16 @@ impl Ide {
             }
         }
         change
+    }
+
+    /// La première ligne en bas de la fenêtre, et le tout dans la sortie : un
+    /// refus tient souvent en plusieurs lignes.
+    pub(super) fn montrer_un_refus(&mut self, e: &str) {
+        self.dire(e.lines().next().unwrap_or_default());
+        if e.lines().count() > 1 && self.commande.is_none() {
+            self.preparer_la_sortie("git");
+            self.noter(&format!("{e}\n"));
+        }
     }
 
     /// La lettre de Git pour un fichier du dossier ouvert, ou pour un dossier
