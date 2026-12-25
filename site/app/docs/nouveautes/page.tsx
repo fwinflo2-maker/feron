@@ -13,11 +13,8 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
-      <h2>Feron 0.7.0, en préparation</h2>
-      <p>
-        Cette version n'est pas encore publiée : les fichiers à télécharger sont ceux de la 0.6.0. Les programmes de ce site
-        s'exécutent déjà avec elle.
-      </p>
+      <h2>Feron 0.7.0, décembre 2026</h2>
+      <p>Des explications plus complètes, de grands entiers sans Python, et des commandes pour gérer les bibliothèques.</p>
       <ul>
         <li>
           <Link href="/docs/pourquoi">pourquoi</Link> montre les 10 dernières parts d'une somme, répond sur l'expression écrite
@@ -43,8 +40,7 @@ export default function Nouveautes() {
         <li>Des corrections, et quelques programmes à modifier.</li>
       </ul>
       <p>
-        La page <Link href="/docs/version-0-7">La version 0.7, en préparation</Link> donne les exemples, les limites et les
-        programmes à corriger.
+        La <Link href="/docs/version-0-7">version 0.7 en détail</Link> donne les exemples, les limites et les programmes à corriger.
       </p>
 
       <h2>Feron 0.6.0, décembre 2026</h2>

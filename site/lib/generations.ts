@@ -60,10 +60,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Un programme d'essai pour chaque règle de la grammaire", version: "0.5.0" },
       { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur", version: "0.5.0" },
       { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée", version: "0.5.0" },
+      { texte: "De grands entiers, jusqu'à environ 301 000 chiffres : le résultat d'un calcul ne dépend plus de la présence de Python", version: "0.7.0", lien: "/docs/version-0-7" },
     ],
-    developpement: [
-      { texte: "De grands entiers, jusqu'à environ 301 000 chiffres : le résultat d'un calcul ne dépend plus de la présence de Python", lien: "/docs/version-0-7" },
-    ],
+    developpement: [],
     avenir: [
       { texte: "Quatre points du langage à décider, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
@@ -78,7 +77,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Des tests de non-régression comparent chaque version à la précédente", etat: "partie", constat: "Les programmes livrés depuis la 0.3.0 sont relancés tels quels à chaque vérification." },
       { texte: "Un programme valide pour Feron 1.x continue de fonctionner dans les versions ultérieures 1.x, conformément à la politique de compatibilité du langage", etat: "partie", constat: "La politique est écrite et des programmes anciens la vérifient. La version 1 n'existe pas encore." },
       { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
-      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et macOS ont leurs fichiers en 0.6.0 ; les signatures manquent." },
+      { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et macOS ont leurs fichiers ; les signatures manquent." },
       { texte: "Chacun peut vérifier une version publiée", etat: "rempli", constat: "Sommes de contrôle et liste des composants accompagnent chaque version depuis la 0.5.0." },
       { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public ; un seul ordinateur a été mesuré, sous Windows." },
       { texte: "Les limites connues sont écrites", etat: "rempli", constat: "Voir « Venir de Python » et « Échanges et limites »." },
@@ -140,9 +139,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Une exécution limitée en nombre de tours et en mémoire. Ce n'est pas une protection contre un programme malveillant", version: "0.5.0" },
       { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Un code intermédiaire, plus compact que l'arbre parcouru avant lui, pour les fonctions et les boucles", version: "0.6.0" },
+      { texte: "`pourquoi` montre les dernières parts d'une somme, et `tout ou rien` remet ce que Python a changé dans une valeur de Feron", version: "0.7.0", lien: "/docs/version-0-7" },
     ],
     developpement: [
-      { texte: "`pourquoi` montre les dernières parts d'une somme, et `tout ou rien` remet ce que Python a changé dans une valeur de Feron", lien: "/docs/version-0-7" },
       { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire" },
     ],
     avenir: [
@@ -177,6 +176,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Le guide de contribution, le code de conduite et le modèle pour proposer une évolution", version: "0.5.0" },
       { texte: "Sept applications, dont une de gestion avec des fenêtres, qui servent d'exemples et d'essais", version: "0.5.0" },
       { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments", version: "0.6.0", lien: "/docs/ide" },
+      { texte: "Des commandes pour voir, mettre à jour et retirer les bibliothèques d'un projet, et une aide pour chaque commande", version: "0.7.0", lien: "/docs/commandes" },
     ],
     developpement: [
       { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
@@ -266,6 +266,15 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.7.0",
+    generations: "Consolidation, Innovation, Écosystème",
+    apport: "Grands entiers sans Python, `pourquoi` et `tout ou rien` plus complets, commandes pour gérer les bibliothèques, aide par commande",
+    tests: [
+      { titre: "les grands entiers", href: preuve("0.7.0", "feron/tests/grands.rs") },
+      { titre: "les trois capacités", href: preuve("0.7.0", "feron/tests/vivant.rs") },
+    ],
+  },
   {
     version: "0.6.0",
     generations: "Autonomie, Innovation, Écosystème",

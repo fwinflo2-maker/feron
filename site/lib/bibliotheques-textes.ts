@@ -8,10 +8,21 @@
  * À passer à `true` quand l'essai est terminé sous Windows, Linux et macOS.
  * D'ici là, aucune bibliothèque n'est dite approuvée.
  */
-export const ESSAI_TERMINE: boolean = false;
+export const ESSAI_TERMINE: boolean = true;
 
-/** Les noms qui ont échoué à l'essai : ils quittent la page et les nombres affichés. */
-export const EXCEPTIONS: string[] = [];
+/**
+ * Celles qui ont échoué sur un des trois systèmes, avec la raison montrée dans
+ * leur fiche. Elles restent dans la liste, sans être comptées comme approuvées.
+ */
+export const EXCEPTIONS: Record<string, string> = {
+  lightgbm:
+    "Essayée avec succès sous Windows et Linux. Sous macOS, elle ne marche pas telle quelle : elle demande `libomp`, à installer à part avec `brew install libomp`.",
+};
+
+/** Une limite à connaître, pour une bibliothèque approuvée. */
+export const REMARQUES: Record<string, string> = {
+  gensim: "Elle n'est pas encore disponible pour Python 3.14.",
+};
 
 /** Licences qui engagent la personne qui distribue son programme. */
 export const LICENCES: Record<string, string> = {

@@ -248,6 +248,10 @@ export default async function Accueil() {
               Gratuit, sous licence MIT. Rien d'autre à installer : Python est compris, et n'importe quel éditeur de texte
               convient.
             </p>
+            <p>
+              La <Link href="/docs/version-0-7">0.7.0</Link> apporte de grands entiers sans Python, des explications plus complètes
+              et des commandes pour gérer vos bibliothèques.
+            </p>
             <Telecharger />
           </div>
           <p className="suite-liens">

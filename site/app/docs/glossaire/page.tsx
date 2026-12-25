@@ -22,7 +22,7 @@ const TERMES: [string, string][] = [
   ["Dépendance", "Une bibliothèque dont un projet a besoin pour fonctionner."],
   ["Dictionnaire", "Une collection qui associe des clés à des valeurs."],
   ["EBNF", "Une notation qui décrit la grammaire d'un langage, règle par règle."],
-  ["Entier", "Un nombre sans virgule. Jusqu'à la 0.6.0, il tient sur 64 bits, sauf dans un programme qui utilise Python. À partir de la 0.7.0, en préparation, il peut avoir environ 301 000 chiffres."],
+  ["Entier", "Un nombre sans virgule. Jusqu'à la 0.6.0, il tient sur 64 bits, sauf dans un programme qui utilise Python. À partir de la 0.7.0, il peut avoir environ 301 000 chiffres."],
   ["Environnement virtuel", "Un Python propre à un projet, rangé dans son dossier .venv."],
   ["Évaluateur", "La partie de l'interpréteur qui parcourt l'arbre et calcule les valeurs."],
   ["Exception", "Le nom que Python donne à une erreur survenue pendant l'exécution."],

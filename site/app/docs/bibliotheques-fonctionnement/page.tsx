@@ -20,9 +20,8 @@ export default function CommentCaMarche() {
         <Link href="/docs/bibliotheques-pas-a-pas">Une bibliothèque, pas à pas</Link>.
       </p>
       <p className="note">
-        <code>feron installer</code> est dans la version à télécharger. Les commandes <code>désinstaller</code>,{" "}
-        <code>lister</code>, <code>actualiser</code>, <code>pip</code> et <code>aide</code> arrivent avec la{" "}
-        <Link href="/docs/version-0-7">0.7.0, en préparation</Link>.
+        Les commandes <code>désinstaller</code>, <code>lister</code>, <code>actualiser</code>, <code>pip</code> et{" "}
+        <code>aide</code> existent depuis la <Link href="/docs/version-0-7">0.7.0</Link>.
       </p>
 
       <h2>D'où viennent les bibliothèques</h2>
@@ -114,7 +113,7 @@ feron installer "flask>=3.0"`}</Commande>
       </p>
 
       <h2>Voir, mettre à jour, retirer</h2>
-      <p>À partir de la 0.7.0, en préparation :</p>
+      <p>À partir de la 0.7.0 :</p>
       <Tableau
         titres={["Commande", "Effet"]}
         lignes={[
@@ -127,8 +126,8 @@ feron installer "flask>=3.0"`}</Commande>
         ]}
       />
       <p>
-        Si une version précise de Flask est écrite dans <code>dependances.txt</code>, <code>feron actualiser flask</code> ne change
-        pas cette ligne. Corrigez-la à la main.
+        Si une version précise de Flask est écrite dans <code>dependances.txt</code>, <code>feron actualiser flask</code> y
+        écrit la nouvelle. <code>feron actualiser</code>, sans nom, garde celle qui est écrite.
       </p>
       <p>
         <code>feron pip install flask</code> installe aussi, mais ne note rien dans <code>dependances.txt</code>. Préférez{" "}

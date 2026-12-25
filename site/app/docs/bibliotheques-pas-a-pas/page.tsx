@@ -17,7 +17,7 @@ export default function PasAPas() {
         une note.
       </p>
       <p className="note">
-        Les affichages montrés ici ont été obtenus avec la 0.7.0, <Link href="/docs/version-0-7">en préparation</Link>. Quand nous
+        Les affichages montrés ici ont été obtenus avec la <Link href="/docs/version-0-7">0.7.0</Link>. Quand nous
         n'avons pas exécuté l'étape avec la vraie bibliothèque, la page décrit ce qui se passe sans montrer d'affichage.
       </p>
 
@@ -89,7 +89,7 @@ Exemple : feron installer flask requests`}</Code>
       <p>
         Relancez le programme ensuite : une nouvelle version peut changer un nom ou un résultat. Pour rester sur une version,
         écrivez-la à l'installation, par exemple <code>feron installer "flask==3.0"</code>. Si vous actualisez ensuite cette
-        bibliothèque par son nom, corrigez aussi sa ligne dans <code>dependances.txt</code> : elle garde l'ancienne version.
+        bibliothèque par son nom, Feron écrit la nouvelle version dans <code>dependances.txt</code>.
       </p>
 
       <h2>8. Partager</h2>

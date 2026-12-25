@@ -47,11 +47,11 @@ const domaines = JSON.parse(execFileSync(python, ["-I", "-c", LIRE, source], { e
 
 const noms = domaines.flatMap((d) => d.liste.map((b) => b.nom));
 const connus = new Set(noms);
-const { ROLES, EXCEPTIONS, LICENCES, A_RELIER, AVEC } = await charger("lib/bibliotheques-textes.ts");
+const { ROLES, EXCEPTIONS, LICENCES, REMARQUES, A_RELIER, AVEC } = await charger("lib/bibliotheques-textes.ts");
 const fautes = [
   ...noms.filter((n, k) => noms.indexOf(n) !== k).map((n) => `${n} : deux fois dans la liste`),
   ...noms.filter((n) => !ROLES[n]).map((n) => `${n} : pas de phrase d'utilité`),
-  ...[...Object.keys(ROLES), ...EXCEPTIONS, ...Object.keys(LICENCES), ...A_RELIER, ...Object.keys(AVEC)].filter((n) => !connus.has(n)).map((n) => `${n} : absente de la liste essayée`),
+  ...[...Object.keys(ROLES), ...Object.keys(EXCEPTIONS), ...Object.keys(REMARQUES), ...Object.keys(LICENCES), ...A_RELIER, ...Object.keys(AVEC)].filter((n) => !connus.has(n)).map((n) => `${n} : absente de la liste essayée`),
 ];
 
 const cible = chemin("contenu/bibliotheques.json");

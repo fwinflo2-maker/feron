@@ -4,18 +4,20 @@ import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
 
 export const metadata: Metadata = {
-  title: "La version 0.7, en préparation",
-  description: "Des explications plus complètes, des entiers de plus de 64 bits, et les programmes à corriger : ce que prépare Feron 0.7.",
+  title: "La version 0.7 en détail",
+  description: "Des explications plus complètes, des entiers de plus de 64 bits, et les programmes à corriger : ce qu'apporte Feron 0.7.",
 };
 
 export default function Version07() {
   return (
     <>
-      <h1>La version 0.7, en préparation</h1>
-      <p className="chapo">Des explications plus complètes, et de grands entiers sans Python.</p>
-      <p className="note">
-        La 0.7.0 n'est pas encore publiée : les fichiers de la page <Link href="/telecharger">Télécharger</Link> sont ceux de
-        la 0.6.0. Les programmes de ce site, eux, s'exécutent déjà avec la version en préparation. Elle peut encore changer.
+      <h1>La version 0.7 en détail</h1>
+      <p className="chapo">
+        Des explications plus complètes, de grands entiers sans Python, et des commandes pour gérer les bibliothèques.
+      </p>
+      <p>
+        Elle se trouve à la page <Link href="/telecharger">Télécharger</Link>. Si vous avez déjà des programmes, lisez d'abord{" "}
+        <a href="#les-programmes-a-corriger">ceux qu'il faut corriger</a>.
       </p>
 
       <h2>pourquoi montre les parts d'une somme</h2>
@@ -128,8 +130,8 @@ longueur(texte(2 ** 1000))`}</Essai>
       </p>
       <Essai>{"diviser(10, 3, 2)"}</Essai>
 
-      <h2>Les programmes à corriger</h2>
-      <p>Quelques programmes acceptés par la 0.6.0 ne le seront plus, ou donneront un autre résultat.</p>
+      <h2 id="les-programmes-a-corriger">Les programmes à corriger</h2>
+      <p>Quelques programmes acceptés par la 0.6.0 ne le sont plus, ou donnent un autre résultat.</p>
       <ul>
         <li>
           Une fonction, une classe, un import ou un <code>sauf … comme</code> ne remplace plus un nom <code>toujours</code>.
@@ -171,7 +173,7 @@ fonction total():
         </li>
       </ul>
       <p>
-        La version à télécharger aujourd'hui : <Link href="/docs/version-0-6">la 0.6 en détail</Link>.
+        La version précédente : <Link href="/docs/version-0-6">la 0.6 en détail</Link>.
       </p>
     </>
   );

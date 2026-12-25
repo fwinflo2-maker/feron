@@ -4,7 +4,7 @@ import { ChercherBibliotheque } from "@/components/ChercherBibliotheque";
 import { Code } from "@/components/Code";
 import { Commande } from "@/components/Commande";
 import { ancres, enMots } from "@/lib/ancres";
-import { DOMAINES, ESSAI_TERMINE, NOMBRE_BIBLIOTHEQUES, type Bibliotheque } from "@/lib/bibliotheques";
+import { DOMAINES, ESSAI_TERMINE, NOMBRE_APPROUVEES, NOMBRE_BIBLIOTHEQUES, type Bibliotheque } from "@/lib/bibliotheques";
 import { cellule, Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -29,6 +29,12 @@ function Fiche({ b, domaine }: { b: Bibliotheque; domaine: string }) {
         <Code langue="texte" titre={ESSAI_TERMINE ? "Résultat" : "Résultat attendu"}>
           {b.sortie}
         </Code>
+        {b.exception && (
+          <p>
+            <strong>Pas encore approuvée.</strong> {cellule(b.exception)}
+          </p>
+        )}
+        {b.remarque && <p>{cellule(b.remarque)}</p>}
         {b.relier && <p>Elle se relie à un service ou à un appareil. L'exemple et notre essai ne s'y connectent pas.</p>}
         {b.licence && (
           <p>
@@ -70,9 +76,9 @@ afficher("Pour 3 heures :", arrondir(décimal(prévision), 6))`}</Code>
       <h2>Ce que veut dire « approuvée »</h2>
       {ESSAI_TERMINE ? (
         <p>
-          Les {NOMBRE_BIBLIOTHEQUES} bibliothèques de cette page ont été installées et employées avec succès par notre essai
-          automatique, sous Windows, Linux et macOS. L'essai exécute le petit programme montré pour chacune, pas toute la
-          bibliothèque.
+          Une bibliothèque approuvée a été installée et employée avec succès par notre essai automatique, sous Windows, Linux et
+          macOS. C'est le cas de {NOMBRE_APPROUVEES} des {NOMBRE_BIBLIOTHEQUES} bibliothèques de cette page. La fiche des autres dit
+          ce qui manque. L'essai exécute le petit programme montré pour chacune, pas toute la bibliothèque.
         </p>
       ) : (
         <p>
@@ -92,6 +98,18 @@ afficher("Pour 3 heures :", arrondir(décimal(prévision), 6))`}</Code>
       <p>
         Les exemples s'exécutent sur votre ordinateur, pas dans la console de ce site. Les noms propres à une bibliothèque restent
         ceux de sa documentation, le plus souvent en anglais.
+      </p>
+
+      <h2>Quelle version de Python</h2>
+      <p>
+        Feron est essayé avec Python 3.9 à 3.15, sous Windows, Linux et macOS. L'installateur Windows contient la 3.13, celle
+        qu'emploie l'essai des bibliothèques sur les trois systèmes. Pour voir celui de votre projet, tapez{" "}
+        <code>feron python</code>.
+      </p>
+      <p>
+        Une bibliothèque, elle, peut manquer pour un Python récent, tant que ses auteurs ne l'ont pas préparée pour lui. Elle peut
+        aussi ne plus accepter un Python ancien. Sous Linux, nous avons essayé la même liste avec deux autres versions : tous les
+        programmes réussissent avec la 3.12, et tous sauf celui de Gensim avec la 3.14.
       </p>
 
       <h2>La liste, par domaine</h2>
@@ -149,8 +167,8 @@ afficher("Pour 3 heures :", arrondir(décimal(prévision), 6))`}</Code>
         ]}
       />
       <p>
-        Les commandes marquées 0.7.0 arrivent avec la <Link href="/docs/version-0-7">version en préparation</Link>.{" "}
-        <code>feron installer</code> est déjà dans la version à télécharger.
+        Les commandes marquées 0.7.0 sont nouvelles dans <Link href="/docs/version-0-7">cette version</Link>. Les autres existaient
+        déjà.
       </p>
       <p>
         Si une installation échoue, voyez{" "}

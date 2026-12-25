@@ -30,8 +30,8 @@ pour élève dans classe_de_sixième:
     afficher(f"{élève.nom} : {élève.moyenne():.1f}")`}</Essai>
       <p>
         Appuyez sur Exécuter : le programme tourne dans votre navigateur, avec le même interpréteur que sur un
-        ordinateur. Rien n'est envoyé à un serveur. Le site exécute déjà la{" "}
-        <Link href="/docs/version-0-7">0.7.0, en préparation</Link> : quelques résultats diffèrent de la {VERSION}.
+        ordinateur. Rien n'est envoyé à un serveur. La{" "}
+        <Link href="/docs/version-0-7">version 0.7 en détail</Link> dit ce qui a changé.
       </p>
 
       <h2>Par où commencer</h2>

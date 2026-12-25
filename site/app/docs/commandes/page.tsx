@@ -14,8 +14,8 @@ export default function Commandes() {
       <h1>La commande feron</h1>
       <p className="chapo">Tout ce que l'on peut demander à Feron depuis un terminal.</p>
       <p className="note">
-        Les commandes marquées 0.7.0 arrivent avec la <Link href="/docs/version-0-7">version en préparation</Link>. Les autres sont
-        dans la version à télécharger.
+        Les commandes marquées 0.7.0 sont nouvelles dans <Link href="/docs/version-0-7">cette version</Link>. Pour connaître la
+        vôtre, tapez <code>feron --version</code>.
       </p>
 
       <h2>Obtenir de l'aide</h2>
