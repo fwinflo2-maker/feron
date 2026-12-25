@@ -34,7 +34,7 @@ export function Coupe({
   const etapes: { nom: string; fichier?: string; texte: string; vue: ReactNode }[] = [
     {
       nom: "Code source",
-      texte: "Un fichier .feron, ou la console.",
+      texte: "Un fichier .fe, ou la console.",
       vue: <code>{colorer(source, "feron")}</code>,
     },
     {

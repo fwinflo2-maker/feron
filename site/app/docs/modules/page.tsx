@@ -22,7 +22,7 @@ export default function Modules() {
     <>
       <h1>Modules et paquets</h1>
       <p className="chapo">
-        Un module est un fichier <code>.feron</code> dont un autre fichier utilise les fonctions, les classes et les
+        Un module est un fichier <code>.fe</code> dont un autre fichier utilise les fonctions, les classes et les
         variables.
       </p>
       <p className="note">
@@ -32,15 +32,15 @@ export default function Modules() {
       </p>
 
       <h2>Un premier module</h2>
-      <Code titre="calcul.feron">{`TAUX = 20
+      <Code titre="calcul.fe">{`TAUX = 20
 
 fonction ttc(prix):
     retourner prix + prix * TAUX / 100`}</Code>
-      <Code titre="facture.feron">{`importer calcul
+      <Code titre="facture.fe">{`importer calcul
 
 afficher("Taux :", calcul.TAUX)
 afficher("À payer :", calcul.ttc(1500))`}</Code>
-      <Code langue="texte" titre="feron facture.feron">{`Taux : 20
+      <Code langue="texte" titre="feron facture.fe">{`Taux : 20
 À payer : 1800.0`}</Code>
       <p>
         Le nom du module est celui du fichier, sans l'extension. Choisissez donc un nom de fichier sans espace ni tiret.
@@ -65,33 +65,33 @@ afficher("À payer :", calcul.ttc(1500))`}</Code>
         La variable <code>__name__</code> vaut <code>"__main__"</code> dans le fichier lancé, et le nom du module dans un
         fichier importé. On peut ainsi garder un essai dans un module sans l'exécuter à chaque import.
       </p>
-      <Code titre="conversion.feron">{`fonction en_fahrenheit(celsius):
+      <Code titre="conversion.fe">{`fonction en_fahrenheit(celsius):
     retourner celsius * 9 / 5 + 32
 
 si __name__ == "__main__":
     afficher("Essai :", en_fahrenheit(100))`}</Code>
-      <Code langue="texte" titre="feron conversion.feron">{`Essai : 212.0`}</Code>
-      <Code titre="meteo.feron">{`depuis conversion importer en_fahrenheit
+      <Code langue="texte" titre="feron conversion.fe">{`Essai : 212.0`}</Code>
+      <Code titre="meteo.fe">{`depuis conversion importer en_fahrenheit
 
 afficher("31 °C font", arrondir(en_fahrenheit(31), 1), "°F")`}</Code>
-      <Code langue="texte" titre="feron meteo.feron">{`31 °C font 87.8 °F`}</Code>
+      <Code langue="texte" titre="feron meteo.fe">{`31 °C font 87.8 °F`}</Code>
 
       <h2>Les paquets</h2>
       <p>
         Un paquet est un dossier de modules. Un point sépare le dossier du fichier. Le dossier peut contenir un fichier{" "}
-        <code>__init__.feron</code>, exécuté au premier import ; il est facultatif.
+        <code>__init__.fe</code>, exécuté au premier import ; il est facultatif.
       </p>
       <Code langue="texte">{`boutique/
-  vente.feron
+  vente.fe
   rapports/
-    ticket.feron`}</Code>
-      <Code titre="rapports/ticket.feron">{`fonction ligne(nom, prix):
+    ticket.fe`}</Code>
+      <Code titre="rapports/ticket.fe">{`fonction ligne(nom, prix):
     retourner f"{nom:<10}{prix:>8}"`}</Code>
-      <Code titre="vente.feron">{`depuis rapports.ticket importer ligne
+      <Code titre="vente.fe">{`depuis rapports.ticket importer ligne
 
 afficher(ligne("pain", 150))
 afficher(ligne("lait", 600))`}</Code>
-      <Code langue="texte" titre="feron vente.feron">{`pain           150
+      <Code langue="texte" titre="feron vente.fe">{`pain           150
 lait           600`}</Code>
 
       <h2>Où Feron cherche un module</h2>
@@ -107,19 +107,19 @@ lait           600`}</Code>
         <li>Parmi les bibliothèques externes installées, et les modules livrés avec Python.</li>
       </ol>
       <p>
-        Votre fichier passe en premier. Un fichier nommé <code>json.feron</code> cache donc le module <code>json</code>{" "}
+        Votre fichier passe en premier. Un fichier nommé <code>json.fe</code> cache donc le module <code>json</code>{" "}
         de Python : évitez de reprendre le nom d'une bibliothèque.
       </p>
 
       <h2>Une erreur dans un module</h2>
       <p>Le message montre le fichier et la ligne en cause, même quand le module a été importé par un autre.</p>
-      <Code titre="stock.feron">{`fonction reste(quantité, vendus):
+      <Code titre="stock.fe">{`fonction reste(quantité, vendus):
     retourner quantité / vendus`}</Code>
-      <Code titre="bilan.feron">{`importer stock
+      <Code titre="bilan.fe">{`importer stock
 
 afficher(stock.reste(10, 0))`}</Code>
-      <Code langue="texte" titre="feron bilan.feron">{`Erreur de calcul : division par zéro
-  --> stock.feron, ligne 2, colonne 24
+      <Code langue="texte" titre="feron bilan.fe">{`Erreur de calcul : division par zéro
+  --> stock.fe, ligne 2, colonne 24
   |
 2 |     retourner quantité / vendus
   |                        ^

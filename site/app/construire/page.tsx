@@ -17,12 +17,12 @@ const GESTES = [
   {
     titre: "Créer",
     texte: "Un dossier prêt à l'emploi, avec un premier programme.",
-    commande: "feron nouveau boutique\ncd boutique\nferon principal.feron",
+    commande: "feron nouveau boutique\ncd boutique\nferon principal.fe",
     lien: { href: "/docs/projets", titre: "Créer un projet" },
   },
   {
     titre: "Équiper",
-    texte: "Une bibliothèque Python ou un paquet écrit en Feron, rangés dans le projet.",
+    texte: "Une bibliothèque externe ou un paquet écrit en Feron, rangés dans le projet.",
     commande: "feron installer pandas\nferon paquet ajouter ../conversions",
     lien: { href: "/docs/paquets", titre: "Partager un paquet" },
   },

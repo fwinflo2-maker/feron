@@ -6,7 +6,7 @@ export function ExemplePython({ nom }: { nom: keyof typeof EXEMPLES }) {
   const { code, resultat }: Exemple = EXEMPLES[nom];
   return (
     <>
-      <Code titre={`${nom}.feron`}>{code}</Code>
+      <Code titre={`${nom}.fe`}>{code}</Code>
       {resultat && (
         <Code langue="texte" titre="Résultat">
           {resultat}

@@ -311,4 +311,6 @@
 
 .philo-programme { display: grid; gap: 12px; min-width: 0; }
 .philo-lecture + .suite-liens { margin-top: 32px; }
+.marine .suite-liens { margin-top: 32px; }
+.architecture .suite-liens { margin-top: 24px; }
 .raisons code { font-size: .92em; color: var(--bleu); }

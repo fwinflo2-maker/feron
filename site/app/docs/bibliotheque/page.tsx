@@ -110,14 +110,14 @@ afficher("Hypoténuse :", maths.racine(3 ** 2 + 4 ** 2))`}</Essai>
 
       <h2>fichiers</h2>
       <p>Le navigateur ne donne pas accès à vos fichiers : celui-ci s'emploie seulement sur un ordinateur.</p>
-      <Code titre="courses.feron">{`importer fichiers
+      <Code titre="courses.fe">{`importer fichiers
 
 fichiers.écrire("courses.txt", "pain\\nlait\\n")
 fichiers.ajouter("courses.txt", "riz\\n")
 
 pour article dans fichiers.lignes("courses.txt"):
     afficher("-", article)`}</Code>
-      <Code langue="texte" titre="feron courses.feron">{`- pain
+      <Code langue="texte" titre="feron courses.fe">{`- pain
 - lait
 - riz`}</Code>
       <Tableau titres={TITRES} lignes={FICHIERS} />
@@ -191,7 +191,7 @@ afficher(parallèle.ensemble(
 
       <h2>Un fichier du même nom</h2>
       <p>
-        Si votre dossier contient <code>dates.feron</code>, c'est lui qui est importé. L'ordre complet est dans{" "}
+        Si votre dossier contient <code>dates.fe</code>, c'est lui qui est importé. L'ordre complet est dans{" "}
         <Link href="/docs/modules">Modules et paquets</Link>.
       </p>
     </>

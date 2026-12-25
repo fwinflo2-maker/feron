@@ -30,7 +30,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: none; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* Le contour du clavier : bleu sur fond clair, ciel sur fond sombre. */
-.marine, .section-forge, .hero, .atelier-vif, .capacites, .avenir, .entete-accueil, .pied, .console, .code, .essai, .traduction, .atelier-rendu { --focus: var(--ciel); }
+.marine, .section-forge, .hero, .atelier-vif, .chantiers, .avenir, .entete-accueil, .pied, .console, .code, .essai, .traduction, .atelier-rendu { --focus: var(--ciel); }
 .rejoindre { --focus: #fff; }
 
 .cadre { width: min(1160px, 100% - 40px); margin-inline: auto; }
@@ -533,6 +533,8 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 /* Pourquoi Feron, et tableaux sur un petit écran */
 .page .chapeau { font-size: 1.15rem; }
 .pourquoi-duo { margin-top: 28px; }
+.pourquoi-duo p + p { margin-top: 12px; }
+.pourquoi-calcul { display: grid; gap: 12px; margin-block: 24px; }
 @media (max-width: 600px) {
   /* Chaque ligne d'un tableau devient une fiche : rien à faire défiler. */
   .tableau.fiches thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

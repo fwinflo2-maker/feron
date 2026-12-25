@@ -65,7 +65,7 @@ async function resultat(code: string) {
 async function refus(code: string) {
   const { erreur } = await executerIci(code);
   if (!erreur) throw new Error(`« ${code} » devrait donner une erreur`);
-  return erreur.rendu.replace("essai.feron, ", "");
+  return erreur.rendu.replace("essai.fe, ", "");
 }
 
 export default async function Pourquoi() {
@@ -93,10 +93,12 @@ export default async function Pourquoi() {
             Un salarié demande pourquoi son net a changé. Un client conteste une facture. Dans Feron, la réponse est dans le
             programme : <code>pourquoi</code> remonte les calculs qui ont vraiment eu lieu, avec leurs lignes.
           </p>
-          <Code titre="paie.fe">{PAIE}</Code>
-          <Code langue="texte" titre="Feron répond">
-            {paie ?? ""}
-          </Code>
+          <div className="pourquoi-calcul">
+            <Code titre="paie.fe">{PAIE}</Code>
+            <Code langue="texte" titre="Feron répond">
+              {paie ?? ""}
+            </Code>
+          </div>
           <p>
             Deux autres instructions vont avec. <code>toujours</code> tient une formule à jour, <code>tout ou rien</code>{" "}
             annule une opération qui échoue en route. Aucune de ces idées n'est nouvelle prise seule. Feron les réunit dans le
