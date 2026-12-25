@@ -86,7 +86,9 @@ impl Type {
         match self {
             Type::Tout => true,
             // Un entier s'emploie partout où un décimal est attendu.
-            Type::Simple("décimal") => matches!(v, Valeur::Decimal(_) | Valeur::Entier(_)),
+            Type::Simple("décimal") => {
+                matches!(v, Valeur::Decimal(_) | Valeur::Entier(_) | Valeur::Grand(_))
+            }
             Type::Simple(t) => !matches!(v, Valeur::Objet(_)) && v.nom_type() == *t,
             Type::Classe(nom) => match v {
                 Valeur::Objet(o) => o.classe.lignee().any(|c| *c.nom == **nom),

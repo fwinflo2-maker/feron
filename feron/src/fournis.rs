@@ -9,7 +9,8 @@
 use crate::cobol::{Page, Sorte, Zone};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, Evaluateur, Resultat};
-use crate::exact::{Arrondi, Exact};
+use crate::exact::{Arrondi, Exact, Faute};
+use crate::grand::Grand;
 use crate::internes::{
     attendu, erreur_de_valeur, extrait, option, texte_produit, tronquer, Interne,
 };
@@ -17,7 +18,7 @@ use crate::internes::{decimales, mode_d_arrondi};
 use crate::monde::Nommee;
 use crate::motifs::Motif;
 use crate::operations::faute_exacte;
-use crate::operations::{cle, trop_d_elements, trop_grand};
+use crate::operations::{approcher, cle, trop_d_elements, trop_grand};
 use crate::unicode;
 use crate::valeurs::{Dico, Valeur, ELEMENTS_MAX, TEXTE_MAX};
 use crate::zoneinfo;
@@ -50,6 +51,8 @@ const MODULES: [(&str, &str); 16] = [
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
 const DOSSIER: &str = "<feron>";
 
+/// Longueur maximale d'un entier lu dans du JSON, la même que pour Python.
+const ENTIER_JSON_MAX: usize = 4300;
 /// Imbrication maximale d'un texte JSON.
 const JSON_MAX: usize = 100;
 
@@ -111,6 +114,7 @@ fn chaine(f: Interne, v: &Valeur, e: Etendue) -> Result<&str, Erreur> {
 fn nombre(f: Interne, v: &Valeur, e: Etendue) -> Result<f64, Erreur> {
     match v {
         Entier(n) => Ok(*n as f64),
+        Valeur::Grand(n) => approcher(n, e),
         Decimal(d) => Ok(*d),
         _ => Err(attendu(f.nom(), "un nombre", v, e)),
     }
@@ -159,6 +163,7 @@ pub fn remplacer(chemin: &Path, texte: &str) -> io::Result<()> {
 fn lire_exact(f: Interne, v: &Valeur, e: Etendue) -> Result<Exact, Erreur> {
     match v {
         Entier(n) => Ok(Exact::from(*n)),
+        Valeur::Grand(n) => n.exact().ok_or_else(|| faute_exacte(Faute::TropGrand, e)),
         Valeur::Exact(x) => Ok(**x),
         _ => Err(attendu(f.nom(), "un entier ou un exact", v, e)),
     }
@@ -571,14 +576,14 @@ impl Evaluateur {
                 fini(f, resultat, e)
             }
             Interne::Plancher | Interne::Plafond => Ok(match premier {
-                Entier(n) => Entier(*n),
+                Entier(_) | Valeur::Grand(_) => premier.clone(),
                 Valeur::Exact(x) => {
                     let sens = match f {
                         Interne::Plancher => Arrondi::Inferieur,
                         _ => Arrondi::Superieur,
                     };
-                    let entier = x.arrondi(0, sens).ok().and_then(Exact::entier);
-                    Entier(entier.ok_or_else(|| trop_grand(e))?)
+                    let entier = x.arrondi(0, sens).map_err(|f| faute_exacte(f, e))?;
+                    Grand::from(entier.unites()).en_valeur()
                 }
                 _ => {
                     let d = nombre(f, premier, e)?;
@@ -587,7 +592,7 @@ impl Evaluateur {
                     } else {
                         d.ceil()
                     };
-                    Entier(tronquer(d, e)?)
+                    tronquer(d, e)?
                 }
             }),
             Interne::Reperer => self.reperer(f, arguments, e),
@@ -635,6 +640,10 @@ impl Evaluateur {
                     (Sorte::Texte, Texte(t)) => zone.ecrire_texte(t),
                     (Sorte::Texte, v) => Err(format!("un texte est attendu, pas {}", v.nom_type())),
                     (_, Entier(n)) => zone.ecrire_nombre(Exact::from(*n)),
+                    (_, Valeur::Grand(n)) => match n.exact() {
+                        Some(x) => zone.ecrire_nombre(x),
+                        None => Err("ce nombre a trop de chiffres".into()),
+                    },
                     (_, Valeur::Exact(x)) => zone.ecrire_nombre(**x),
                     (_, v) => Err(format!(
                         "un entier ou un exact est attendu, pas {}",
@@ -648,12 +657,27 @@ impl Evaluateur {
                 ))
             }
             Interne::Pgcd => {
-                let mut a = entier(f, premier, e)?.unsigned_abs();
-                let mut b = entier(f, second, e)?.unsigned_abs();
-                while b > 0 {
-                    (a, b) = (b, a % b);
+                let lire = |v: &Valeur| match v {
+                    Valeur::Grand(n) => Ok(n.absolu()),
+                    _ => entier(f, v, e).map(|n| Grand::from(n).absolu()),
+                };
+                let (mut a, mut b) = (lire(premier)?, lire(second)?);
+                loop {
+                    // Les grands nombres demandent beaucoup d'étapes : on peut
+                    // les interrompre.
+                    self.tour(e)?;
+                    if let (Some(x), Some(y)) = (a.petit(), b.petit()) {
+                        let (mut x, mut y) = (x, y);
+                        while y > 0 {
+                            (x, y) = (y, x % y);
+                        }
+                        return Ok(Entier(x));
+                    }
+                    match a.quotient_et_reste(&b) {
+                        Some((_, reste)) => (a, b) = (b, reste),
+                        None => return Ok(a.en_valeur()),
+                    }
                 }
-                Ok(Entier(i64::try_from(a).map_err(|_| trop_grand(e))?))
             }
             _ => Ok(Rien),
         }
@@ -1017,6 +1041,7 @@ impl Evaluateur {
             Rien => sortie.push_str("null"),
             Booleen(b) => sortie.push_str(if *b { "true" } else { "false" }),
             Entier(n) => sortie.push_str(&n.to_string()),
+            Valeur::Grand(n) => sortie.push_str(&n.to_string()),
             Decimal(d) => sortie.push_str(&format!("{d:?}")),
             Valeur::Exact(x) => sortie.push_str(&x.to_string()),
             Texte(t) => texte_json(sortie, t),
@@ -1031,6 +1056,7 @@ impl Evaluateur {
                         match cle {
                             Texte(t) => texte_json(sortie, t),
                             Entier(n) => texte_json(sortie, &n.to_string()),
+                            Valeur::Grand(n) => texte_json(sortie, &n.to_string()),
                             _ => {
                                 let message =
                                     format!("une clé JSON est un texte, pas {}", cle.article());
@@ -1391,7 +1417,13 @@ impl<'a> Json<'a> {
         }
         let ecrit = &self.texte[debut..self.ici];
         let lu = if entier {
-            ecrit.parse().ok().map(Entier)
+            let petit = ecrit.parse().ok().map(Entier);
+            petit.or_else(|| {
+                // Un JSON reçu d'ailleurs ne doit pas coûter un long calcul.
+                let court = ecrit.len() <= ENTIER_JSON_MAX;
+                let lu = court.then(|| Grand::lire(ecrit))??;
+                lu.ok().map(Grand::en_valeur)
+            })
         } else {
             let decimal = ecrit.parse::<f64>().ok();
             decimal.filter(|d| d.is_finite()).map(Decimal)

@@ -374,6 +374,7 @@ fn cible(c: &mut Cible, voir: &mut dyn FnMut(Visite)) {
 fn expression(e: &mut Expression, voir: &mut dyn FnMut(Visite)) {
     match &mut e.noeud {
         Noeud::Entier(_)
+        | Noeud::Grand(_)
         | Noeud::Decimal(_)
         | Noeud::Texte(_)
         | Noeud::Booleen(_)

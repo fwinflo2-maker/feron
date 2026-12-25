@@ -3,11 +3,12 @@
 
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Resultat};
-use crate::exact::{Arrondi, Exact};
+use crate::exact::{Arrondi, Exact, Faute};
+use crate::grand::Grand;
 use crate::monde::Nommee;
 use crate::operations::faute_exacte;
 use crate::operations::{
-    cle, cle_absente, hors_limites, texte_trop_long, trop_d_elements, trop_grand,
+    approcher, cle, cle_absente, hors_limites, texte_trop_long, trop_d_elements, trop_grand,
 };
 use crate::valeurs::{Cle, Dico, Dictionnaire, Intervalle, Liste, Valeur};
 use crate::valeurs::{ELEMENTS_MAX, TEXTE_MAX};
@@ -508,6 +509,15 @@ pub(crate) fn mauvais_nombre(
 }
 
 pub(crate) fn attendu(nom: &str, quoi: &str, recu: &Valeur, e: Etendue) -> Erreur {
+    if matches!(recu, Valeur::Grand(_)) && quoi.contains("entier") {
+        // « attend un entier, pas un entier » n'aiderait personne.
+        let message = format!("{nom}() n'accepte pas un entier de plus de 64 bits");
+        return erreur_de_valeur(message, e).avec_aide(format!(
+            "ici, un entier va de {} à {}",
+            i64::MIN,
+            i64::MAX
+        ));
+    }
     Erreur::nouvelle(
         Genre::Type,
         format!("{nom}() attend {quoi}, pas {}", recu.article()),
@@ -537,12 +547,12 @@ pub(crate) fn extrait(t: &str) -> String {
 }
 
 fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
-    Ok(Entier(match v {
-        Entier(n) => *n,
-        Booleen(b) => i64::from(*b),
-        Decimal(d) => tronquer(d.trunc(), e)?,
-        Valeur::Exact(x) => i64::try_from(x.tronque()).map_err(|_| trop_grand(e))?,
-        Texte(t) => t.trim().parse().map_err(|_| {
+    Ok(match v {
+        Entier(_) | Valeur::Grand(_) => v.clone(),
+        Booleen(b) => Entier(i64::from(*b)),
+        Decimal(d) => tronquer(*d, e)?,
+        Valeur::Exact(x) => Grand::from(x.tronque()).en_valeur(),
+        Texte(t) => lire_entier(t.trim(), e)?.ok_or_else(|| {
             let erreur =
                 erreur_de_valeur(format!("« {} » n'est pas un nombre entier", extrait(t)), e);
             if t.trim().replace(',', ".").parse::<f64>().is_ok() {
@@ -552,34 +562,36 @@ fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
             }
         })?,
         _ => return Err(attendu("entier", "un nombre ou un texte", v, e).into()),
-    }))
+    })
 }
 
-/// Vrai pour un nombre entier que 64 bits ne suffisent pas à écrire.
-fn est_long(v: &Valeur) -> bool {
-    match v {
-        Decimal(d) => d.is_finite(),
-        Texte(t) => {
-            let t = t.trim();
-            let chiffres = t.strip_prefix(['-', '+']).unwrap_or(t);
-            !chiffres.is_empty() && chiffres.bytes().all(|c| c.is_ascii_digit())
-        }
-        _ => false,
+/// L'entier que ce texte écrit, ou `None` si ce n'en est pas un.
+fn lire_entier(t: &str, e: Etendue) -> Result<Option<Valeur>, Erreur> {
+    if let Ok(n) = t.parse() {
+        return Ok(Some(Entier(n)));
     }
+    let lu = Grand::lire(t).transpose().map_err(|_| trop_grand(e))?;
+    Ok(lu.map(Grand::en_valeur))
 }
 
-pub(crate) fn tronquer(d: f64, e: Etendue) -> Result<i64, Erreur> {
-    // 2^63 est exact en décimal ; au-delà, la conversion perdrait la valeur.
-    if (-9_223_372_036_854_775_808.0..9_223_372_036_854_775_808.0).contains(&d) {
-        Ok(d as i64)
-    } else {
-        Err(trop_grand(e))
-    }
+fn est_nombre(v: &Valeur) -> bool {
+    matches!(
+        v,
+        Entier(_) | Valeur::Grand(_) | Decimal(_) | Valeur::Exact(_)
+    )
+}
+
+/// La partie entière d'un décimal. Seule une bibliothèque Python en donne
+/// d'infinis.
+pub(crate) fn tronquer(d: f64, e: Etendue) -> Result<Valeur, Erreur> {
+    let entier = Grand::depuis_decimal(d).map(Grand::en_valeur);
+    entier.ok_or_else(|| erreur_de_valeur("ce décimal n'a pas de partie entière", e))
 }
 
 fn en_decimal(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     Ok(Decimal(match v {
         Entier(n) => *n as f64,
+        Valeur::Grand(n) => approcher(n, e)?,
         Decimal(d) => *d,
         Valeur::Exact(x) => x.approche(),
         Booleen(b) => f64::from(u8::from(*b)),
@@ -605,6 +617,10 @@ fn en_exact(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     match v {
         Valeur::Exact(_) => Ok(v.clone()),
         Entier(n) => Ok(Valeur::exact(Exact::from(*n))),
+        Valeur::Grand(n) => match n.exact() {
+            Some(x) => Ok(Valeur::exact(x)),
+            None => Err(faute_exacte(Faute::TropGrand, e).into()),
+        },
         Texte(t) => match Exact::lire(t.trim()) {
             Some(lu) => Ok(Valeur::exact(lu.map_err(|f| faute_exacte(f, e))?)),
             None => {
@@ -642,7 +658,9 @@ pub(crate) fn mode_d_arrondi(v: Option<&Valeur>, e: Etendue) -> Resultat<Arrondi
 pub(crate) fn decimales(f: &str, v: &Valeur, e: Etendue) -> Resultat<u8> {
     match v {
         Entier(n @ 0..=28) => Ok(*n as u8),
-        Entier(_) => Err(erreur_de_valeur(format!("{f}() garde de 0 à 28 décimales"), e).into()),
+        Entier(_) | Valeur::Grand(_) => {
+            Err(erreur_de_valeur(format!("{f}() garde de 0 à 28 décimales"), e).into())
+        }
         _ => Err(attendu(f, "un nombre de décimales", v, e).into()),
     }
 }
@@ -664,14 +682,14 @@ fn arrondir(
     let chiffres = match chiffres {
         None => None,
         Some(Entier(n @ 0..=15)) => Some(*n as i32),
-        Some(Entier(_)) => {
+        Some(Entier(_) | Valeur::Grand(_)) => {
             return Err(erreur_de_valeur("arrondir() garde de 0 à 15 décimales", e).into())
         }
         Some(autre) => return Err(attendu("arrondir", "un nombre de décimales", autre, e).into()),
     };
     match (v, chiffres) {
-        (Entier(n), _) => Ok(Entier(*n)),
-        (Decimal(d), None) => Ok(Entier(tronquer(d.round(), e)?)),
+        (Entier(_) | Valeur::Grand(_), _) => Ok(v.clone()),
+        (Decimal(d), None) => Ok(tronquer(d.round(), e)?),
         (Decimal(d), Some(n)) => {
             let echelle = 10_f64.powi(n);
             let arrondi = (d * echelle).round() / echelle;
@@ -840,13 +858,7 @@ impl Evaluateur {
                 Ok(Entier(i64::try_from(n).map_err(|_| trop_grand(e))?))
             }
             Interne::Type => Ok(Valeur::texte(premier.nom_type())),
-            Interne::Entier => match (en_entier(premier, e), self.pont()) {
-                // Python n'a pas de limite de taille pour les entiers.
-                (Err(_), Some(pont)) if est_long(premier) => {
-                    situe(pont.interne(f, arguments, &[]), e)
-                }
-                (resultat, _) => resultat,
-            },
+            Interne::Entier => en_entier(premier, e),
             Interne::Decimal => en_decimal(premier, e),
             Interne::Exact => en_exact(premier, e),
             Interne::Texte => Ok(Valeur::texte(self.en_texte(premier, e)?)),
@@ -916,7 +928,7 @@ impl Evaluateur {
                 while let Some(v) = parcours.suivant(e)? {
                     self.tour(e)?;
                     let objet = matches!(v, Valeur::Objet(_)) || v.est_ailleurs();
-                    if !objet && !matches!(v, Entier(_) | Decimal(_) | Valeur::Exact(_)) {
+                    if !objet && !est_nombre(&v) {
                         return Err(attendu("somme", "des nombres", &v, e).into());
                     }
                     total = self.binaire(crate::ast::OpBinaire::Plus, total, v, e)?;
@@ -925,7 +937,11 @@ impl Evaluateur {
             }
             Interne::Arrondir => arrondir(premier, arguments.get(1), arguments.get(2), e),
             Interne::Absolu => match premier {
-                Entier(n) => Ok(Entier(n.checked_abs().ok_or_else(|| trop_grand(e))?)),
+                Entier(n) => Ok(match n.checked_abs() {
+                    Some(n) => Entier(n),
+                    None => Grand::from(*n).absolu().en_valeur(),
+                }),
+                Valeur::Grand(n) => Ok(n.absolu().en_valeur()),
                 Decimal(d) => Ok(Decimal(d.abs())),
                 Valeur::Exact(x) => Ok(Valeur::exact(x.absolu())),
                 v => Err(attendu("absolu", "un nombre", v, e).into()),
@@ -970,8 +986,11 @@ impl Evaluateur {
                 let valeurs = self.elements(premier, "énumérer", e)?;
                 let mut paires = Vec::with_capacity(valeurs.len());
                 for (i, v) in (0_i64..).zip(valeurs) {
-                    let rang = depart.checked_add(i).ok_or_else(|| trop_grand(e))?;
-                    paires.push(Valeur::tuple(vec![Entier(rang), v]));
+                    let rang = match depart.checked_add(i) {
+                        Some(rang) => Entier(rang),
+                        None => Grand::from(i128::from(depart) + i128::from(i)).en_valeur(),
+                    };
+                    paires.push(Valeur::tuple(vec![rang, v]));
                 }
                 Ok(Valeur::liste(paires))
             }
@@ -1176,6 +1195,9 @@ impl Evaluateur {
 /// Position d'un élément à insérer ou à retirer. Un rang négatif part de la
 /// fin.
 fn rang(v: &Valeur, longueur: usize, nom: &str, e: Etendue) -> Resultat<usize> {
+    if let Valeur::Grand(n) = v {
+        return Err(hors_limites(extrait(&n.to_string()), longueur, e).into());
+    }
     let Entier(n) = v else {
         return Err(attendu(nom, "une position entière", v, e).into());
     };

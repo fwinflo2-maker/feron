@@ -2,7 +2,9 @@
 //! changements d'indentation en jetons `Indentation` / `Desindentation`.
 
 use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::grand::Grand;
 use std::fmt;
+use std::rc::Rc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MotCle {
@@ -109,6 +111,8 @@ impl MotCle {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeJeton {
     Entier(i64),
+    /// Entier de plus de 64 bits.
+    Grand(Rc<Grand>),
     Decimal(f64),
     Texte(String),
     /// Texte formaté : `f"total : {prix:.2f}"`.
@@ -137,6 +141,7 @@ impl fmt::Display for TypeJeton {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Entier(n) => write!(f, "{n}"),
+            Self::Grand(n) => write!(f, "{n}"),
             Self::Decimal(d) => write!(f, "{d:?}"),
             Self::Texte(t) => write!(f, "{t:?}"),
             Self::Format(_) => f.write_str("texte formaté"),
@@ -155,7 +160,7 @@ impl TypeJeton {
     /// Nom de la famille du jeton, pour `--jetons` et le site.
     pub fn famille(&self) -> &'static str {
         match self {
-            Self::Entier(_) => "entier",
+            Self::Entier(_) | Self::Grand(_) => "entier",
             Self::Decimal(_) => "décimal",
             Self::Texte(_) | Self::Format(_) => "texte",
             Self::Nom(_) => "nom",
@@ -717,20 +722,14 @@ impl Lexer {
         } else {
             match texte.parse::<i64>() {
                 Ok(n) => TypeJeton::Entier(n),
-                // L'analyseur vérifie que ce « - » est bien un signe.
-                Err(_) if texte == "9223372036854775808" && self.suit_un_moins() => {
-                    TypeJeton::Entier(i64::MIN)
-                }
-                Err(_) => return Err(entier_trop_grand(e)),
+                Err(_) => match Grand::lire(&texte) {
+                    Some(Ok(n)) => TypeJeton::Grand(Rc::new(n)),
+                    _ => return Err(entier_trop_grand(e)),
+                },
             }
         };
         self.ajouter(genre, e);
         Ok(())
-    }
-
-    fn suit_un_moins(&self) -> bool {
-        let dernier = self.jetons.last().map(|j| &j.genre);
-        dernier == Some(&TypeJeton::Symbole("-"))
     }
 
     fn lire_mot(&mut self) -> String {
@@ -862,9 +861,9 @@ fn fermant(ouvrant: &str) -> &'static str {
     }
 }
 
-pub(crate) fn entier_trop_grand(e: Etendue) -> Erreur {
+fn entier_trop_grand(e: Etendue) -> Erreur {
     Erreur::nouvelle(Genre::Lexicale, "cet entier est trop grand", e)
-        .avec_aide(format!("le plus grand entier est {}", i64::MAX))
+        .avec_aide(crate::grand::LIMITE)
 }
 
 #[cfg(test)]
@@ -900,7 +899,14 @@ mod tests {
         );
         assert!(erreur("12abc").message.contains("nombre mal écrit"));
         assert!(erreur("1_").message.contains("nombre mal écrit"));
-        assert!(erreur("9223372036854775808").message.contains("trop grand"));
+        assert_eq!(
+            genres("9223372036854775807 009223372036854775808")[..2],
+            [
+                Entier(i64::MAX),
+                TypeJeton::Grand(Rc::new((1_i128 << 63).into()))
+            ]
+        );
+        assert!(erreur(&"9".repeat(400_000)).message.contains("trop grand"));
         assert!(erreur("1e999").message.contains("trop grand"));
     }
 

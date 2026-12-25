@@ -129,6 +129,18 @@ pub fn formater(v: &Valeur, texte: &str, format: &str) -> Option<String> {
             };
             (*n < 0, corps, true)
         }
+        Valeur::Grand(n) => {
+            let corps = match f.genre {
+                None | Some('d') if f.precision.is_none() => n.absolu().to_string(),
+                Some('x') => n.chiffres(4),
+                Some('X') => n.chiffres(4).to_uppercase(),
+                Some('b') => n.chiffres(1),
+                Some('o') => n.chiffres(3),
+                Some(_) => decimal(n.decimal()?)?,
+                None => return None,
+            };
+            (n.est_negatif(), corps, true)
+        }
         Valeur::Exact(x) => {
             let p = u8::try_from(f.precision.unwrap_or(6)).ok()?;
             let arrondi = |x: Exact| x.arrondi(p, Arrondi::Commercial).ok();

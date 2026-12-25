@@ -4,6 +4,7 @@
 use crate::annotations::{Signature, Type};
 use crate::code::Cellule;
 use crate::erreurs::Etendue;
+use crate::grand::Grand;
 use crate::internes::Methode;
 use std::fmt;
 use std::rc::Rc;
@@ -347,6 +348,8 @@ pub enum Morceau {
 #[derive(Clone)]
 pub enum Noeud {
     Entier(i64),
+    /// Entier de plus de 64 bits.
+    Grand(Rc<Grand>),
     Decimal(f64),
     Texte(Rc<String>),
     Booleen(bool),
@@ -589,6 +592,7 @@ impl Expression {
     pub fn arbre(&self) -> Arbre {
         let (libelle, enfants): (String, Vec<Arbre>) = match &self.noeud {
             Noeud::Entier(n) => (n.to_string(), Vec::new()),
+            Noeud::Grand(n) => (n.to_string(), Vec::new()),
             Noeud::Decimal(d) => (format!("{d:?}"), Vec::new()),
             Noeud::Texte(t) => (format!("{t:?}"), Vec::new()),
             Noeud::Booleen(b) => ((if *b { "vrai" } else { "faux" }).into(), Vec::new()),

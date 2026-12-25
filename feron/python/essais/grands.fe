@@ -1,0 +1,17 @@
+# Le même calcul donne le même résultat, dans Feron et à travers Python.
+importer builtins
+importer math
+importer json
+
+g = 2 ** 100
+afficher(g, type(g), builtins.str(g) == texte(g), builtins.int(g) == g)
+afficher(math.factorial(30), type(math.factorial(30)), math.factorial(30) // math.factorial(29))
+afficher(math.gcd(g, 6 ** 50), math.isqrt(10 ** 60) == 10 ** 30, -math.factorial(25))
+afficher(json.loads("[123456789012345678901234567890, -9223372036854775809]"))
+afficher(json.dumps({"dette": g, "bords": [2 ** 63, -(2 ** 63), -(2 ** 63) - 1]}))
+d = {g: "un"}
+afficher(d[builtins.pow(2, 100)], builtins.pow(3, 200, 2 ** 90))
+énorme = 7 ** 100000
+afficher(builtins.int(énorme) == énorme)
+démesuré = builtins.pow(2, 2000000)
+afficher(type(démesuré), démesuré % 1000007)

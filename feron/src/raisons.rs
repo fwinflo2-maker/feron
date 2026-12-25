@@ -205,6 +205,7 @@ impl Apercu {
     fn de(v: &Valeur) -> Self {
         match v {
             Valeur::Entier(_)
+            | Valeur::Grand(_)
             | Valeur::Decimal(_)
             | Valeur::Exact(_)
             | Valeur::Texte(_)
@@ -304,6 +305,7 @@ fn nommer(e: &Expression) -> String {
 fn est_ecrite(e: &Expression) -> bool {
     match &e.noeud {
         Noeud::Entier(_)
+        | Noeud::Grand(_)
         | Noeud::Decimal(_)
         | Noeud::Texte(_)
         | Noeud::Booleen(_)

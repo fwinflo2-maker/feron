@@ -179,7 +179,7 @@ afficher(écrire_json({"a": [1], "b": {}}, retrait=2))
         ("[1,\\n 2", "ligne 2 : la fin du texte à la place de"),
         ("{'a': 1}", "une clé entre guillemets"),
         ("[01]", "« 1 » à la place de"),
-        ("99999999999999999999", "trop grand"),
+        ("1e999", "trop grand"),
         ("1 2", "la fin du texte"),
         ("", "une valeur"),
     ] {

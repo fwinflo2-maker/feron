@@ -312,6 +312,7 @@ pub(crate) fn traduire(jetons: &mut Vec<Jeton>, bornes: &mut Vec<(usize, usize)>
                 Some(
                     TypeJeton::Nom(_)
                     | TypeJeton::Entier(_)
+                    | TypeJeton::Grand(_)
                     | TypeJeton::Decimal(_)
                     | TypeJeton::Texte(_)
                     | TypeJeton::Format(_)

@@ -19,6 +19,7 @@ use crate::ast::{Definition, Source};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{Evaluateur, Resultat};
 use crate::exact::Exact;
+use crate::grand::Grand;
 use crate::internes::Interne;
 use crate::modele::{CopieModele, Marques, Modele};
 use crate::monde::{Module, Monde};
@@ -48,6 +49,7 @@ pub(crate) enum Repere {
 type Nommes = Vec<(String, Repere)>;
 
 enum Element {
+    Grand(Grand),
     Exact(Exact),
     Texte(String),
     Liste(Vec<Repere>),
@@ -307,6 +309,7 @@ impl<'a> Depart<'a> {
             Valeur::Rien => return Ok(Repere::Rien),
             Valeur::Points => return Ok(Repere::Points),
             Valeur::Interne(i) => return Ok(Repere::Interne(*i)),
+            Valeur::Grand(x) => Rc::as_ptr(x).cast(),
             Valeur::Exact(x) => Rc::as_ptr(x).cast(),
             Valeur::Texte(x) => Rc::as_ptr(x).cast(),
             Valeur::Liste(x) => Rc::as_ptr(x).cast(),
@@ -402,6 +405,7 @@ impl<'a> Depart<'a> {
 
     fn element(&mut self, place: usize, v: &Valeur) -> Result<Element, String> {
         Ok(match v {
+            Valeur::Grand(n) => Element::Grand((**n).clone()),
             Valeur::Exact(x) => Element::Exact(**x),
             Valeur::Texte(t) => Element::Texte(t.to_string()),
             Valeur::Liste(l) => Element::Liste(self.reperes(&l.0.borrow())?),
@@ -882,6 +886,7 @@ impl<'a> Arrivee<'a> {
     fn construire(&mut self, element: &'a Element, e: Etendue) -> Resultat<Fait> {
         let paire = |arrivee: &Self, a, b| Rc::new((arrivee.prete(a), arrivee.prete(b)));
         Ok(Fait::Valeur(match element {
+            Element::Grand(n) => n.clone().en_valeur(),
             Element::Exact(x) => Valeur::exact(*x),
             Element::Texte(t) => Valeur::texte(t.as_str()),
             Element::Liste(l) => Valeur::liste(Vec::with_capacity(l.len())),

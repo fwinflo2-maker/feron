@@ -47,7 +47,7 @@ impl Types<'_, '_> {
     /// Type d'une expression, quand il est certain.
     fn deduit(&self, e: &Expression) -> Option<&'static str> {
         Some(match &e.noeud {
-            Noeud::Entier(_) => "entier",
+            Noeud::Entier(_) | Noeud::Grand(_) => "entier",
             Noeud::Decimal(_) => "décimal",
             Noeud::Texte(_) | Noeud::Format(_) => "texte",
             Noeud::Booleen(_) | Noeud::Unaire(OpUnaire::Non, _) => "booléen",

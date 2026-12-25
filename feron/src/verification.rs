@@ -1384,6 +1384,7 @@ impl<'a> Parcours<'_, 'a> {
         self.montrer(Vu::Lit(x));
         match &x.noeud {
             Noeud::Entier(_)
+            | Noeud::Grand(_)
             | Noeud::Decimal(_)
             | Noeud::Texte(_)
             | Noeud::Booleen(_)

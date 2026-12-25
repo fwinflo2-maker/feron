@@ -328,15 +328,8 @@ fn fonctions_fournies() {
     );
     echoue("décimal(\"3,14\")", Genre::Valeur, 1, "n'est pas un nombre");
     echoue("décimal(\"inf\")", Genre::Valeur, 1, "n'est pas un nombre");
-    echoue("entier(1e300)", Genre::Calcul, 1, "trop grand");
     echoue("intervalle(0, 5, 0)", Genre::Valeur, 1, "pas");
     echoue("minimum([])", Genre::Valeur, 1, "vide");
-    echoue(
-        "absolu(-9223372036854775807 - 1)",
-        Genre::Calcul,
-        1,
-        "trop grand",
-    );
     echoue(
         "liste(intervalle(99999999999))",
         Genre::Limite,

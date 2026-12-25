@@ -834,12 +834,14 @@ impl Evaluateur {
                     format!("{qui}() attend une collection, pas {}", autre.article())
                 };
                 let erreur = Erreur::nouvelle(Genre::Type, quoi, e);
-                return Err(if qui == "pour" && matches!(autre, Entier(_)) {
-                    erreur.avec_aide("pour compter, écrivez : pour i dans intervalle(10):")
-                } else {
-                    erreur
-                }
-                .into());
+                return Err(
+                    if qui == "pour" && matches!(autre, Entier(_) | Valeur::Grand(_)) {
+                        erreur.avec_aide("pour compter, écrivez : pour i dans intervalle(10):")
+                    } else {
+                        erreur
+                    }
+                    .into(),
+                );
             }
         })
     }
@@ -1163,6 +1165,7 @@ impl Evaluateur {
     fn evaluer_noeud(&mut self, e: &Expression) -> Resultat<Valeur> {
         match &e.noeud {
             Noeud::Entier(n) => Ok(Entier(*n)),
+            Noeud::Grand(n) => Ok(Valeur::Grand(n.clone())),
             Noeud::Decimal(d) => Ok(Decimal(*d)),
             Noeud::Texte(t) => Ok(Texte(t.clone())),
             Noeud::Booleen(b) => Ok(Booleen(*b)),

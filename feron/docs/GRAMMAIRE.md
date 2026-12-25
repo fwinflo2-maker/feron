@@ -382,7 +382,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 | Sujet | Feron | Python |
 | --- | --- | --- |
-| Entiers | 64 bits ; un dépassement est une erreur claire | sans limite |
+| Entiers | jusqu'à environ 301 000 chiffres ; au-delà, une erreur claire | sans limite |
 | Décimaux | jamais d'infini ni de NaN : le calcul signale une erreur | peut produire `inf` |
 | Booléens | `vrai + 1` est une erreur, `vrai == 1` est faux, `~vrai` est `faux` | `True` vaut 1 |
 | Clés | `1` et `1.0` sont la même clé, `vrai` en est une autre | les trois sont égales |

@@ -388,6 +388,7 @@ impl<'a> Page<'a> {
     fn est_valeur(&self, i: usize) -> bool {
         match &self.d.jetons[i].genre {
             TypeJeton::Entier(_)
+            | TypeJeton::Grand(_)
             | TypeJeton::Decimal(_)
             | TypeJeton::Texte(_)
             | TypeJeton::Format(_)

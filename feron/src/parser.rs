@@ -12,7 +12,7 @@ use crate::ast::{
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::fiches;
 use crate::internes::{equivalent, Methode};
-use crate::lexer::{entier_trop_grand, Fragment, Jeton, MotCle, TypeJeton};
+use crate::lexer::{Fragment, Jeton, MotCle, TypeJeton};
 use crate::portee::ecrites;
 use crate::vocabulaire::Adjectif;
 use std::rc::Rc;
@@ -399,6 +399,7 @@ impl<'a> Parser<'a> {
                 Some(
                     TypeJeton::Nom(_)
                         | TypeJeton::Entier(_)
+                        | TypeJeton::Grand(_)
                         | TypeJeton::Decimal(_)
                         | TypeJeton::Texte(_)
                         | TypeJeton::Format(_)
@@ -942,6 +943,7 @@ impl<'a> Parser<'a> {
         if matches!(
             valeur.noeud,
             Noeud::Entier(_)
+                | Noeud::Grand(_)
                 | Noeud::Decimal(_)
                 | Noeud::Texte(_)
                 | Noeud::Booleen(_)
@@ -1824,15 +1826,6 @@ impl<'a> Parser<'a> {
                     .avec_aide("écrivez (non ...)"))
             }
             Some(TypeJeton::Symbole("+")) => (OpUnaire::Plus, SIGNE),
-            // Le plus petit entier ne s'écrit qu'avec son signe.
-            Some(TypeJeton::Symbole("-"))
-                if matches!(self.plus_loin(1), Some(TypeJeton::Entier(i64::MIN)))
-                    && !matches!(self.plus_loin(2), Some(TypeJeton::Symbole("**"))) =>
-            {
-                let etendue = self.etendue();
-                self.pos += 2;
-                return noeud(Noeud::Entier(i64::MIN), etendue);
-            }
             Some(TypeJeton::Symbole("-")) => (OpUnaire::Moins, SIGNE),
             Some(TypeJeton::Symbole("~")) => (OpUnaire::Inverse, SIGNE),
             Some(TypeJeton::Mot(MotCle::Fonction))
@@ -1864,8 +1857,8 @@ impl<'a> Parser<'a> {
     fn primaire(&mut self) -> Result<Expression, Erreur> {
         let etendue = self.etendue();
         let feuille = match self.genre() {
-            Some(TypeJeton::Entier(i64::MIN)) => return Err(entier_trop_grand(etendue)),
             Some(TypeJeton::Entier(n)) => Noeud::Entier(*n),
+            Some(TypeJeton::Grand(n)) => Noeud::Grand(n.clone()),
             Some(TypeJeton::Decimal(d)) => Noeud::Decimal(*d),
             Some(TypeJeton::Texte(t)) => Noeud::Texte(Rc::new(t.clone())),
             Some(TypeJeton::Mot(MotCle::Vrai)) => Noeud::Booleen(true),

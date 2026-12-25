@@ -8,6 +8,7 @@
 //! prend bien moins de mémoire.
 
 use crate::exact::Exact;
+use crate::grand::Grand;
 use crate::internes::Interne;
 use crate::valeurs::{identite, ordre_mixte, Valeur, AFFICHAGE_MAX};
 use std::cmp::Ordering;
@@ -28,6 +29,8 @@ pub enum Cle {
     Rien,
     Booleen(bool),
     Entier(i64),
+    /// Entier de plus de 64 bits.
+    Grand(Rc<Grand>),
     /// Représentation binaire d'un décimal sans équivalent entier.
     Decimal(u64),
     /// Nombre exact, sans zéros finaux, qu'aucun autre nombre n'égale.
@@ -66,6 +69,7 @@ impl Cle {
             Rien => Self::Rien,
             Booleen(b) => Self::Booleen(*b),
             Entier(n) => Self::Entier(*n),
+            Valeur::Grand(n) => Self::Grand(n.clone()),
             Decimal(d) => Self::decimale(*d),
             Valeur::Exact(x) => Self::exacte(x),
             Texte(t) => Self::Texte(t.clone()),
@@ -81,16 +85,30 @@ impl Cle {
     }
 
     fn exacte(x: &Exact) -> Self {
-        match (x.entier(), x.binaire()) {
-            (Some(n), _) => Self::Entier(n),
-            (None, Some(d)) => Self::Decimal(d.to_bits()),
-            (None, None) => Self::Exact(Rc::new(x.reduit())),
+        let reduit = x.reduit();
+        if reduit.decimales() == 0 {
+            return Self::entiere(reduit.unites().into());
+        }
+        match x.binaire() {
+            Some(d) => Self::Decimal(d.to_bits()),
+            None => Self::Exact(Rc::new(reduit)),
+        }
+    }
+
+    fn entiere(n: Grand) -> Self {
+        match n.petit() {
+            Some(n) => Self::Entier(n),
+            None => Self::Grand(Rc::new(n)),
         }
     }
 
     fn decimale(d: f64) -> Self {
         match ordre_mixte(d as i64, d) {
             Ordering::Equal => Self::Entier(d as i64),
+            // Au-delà de 2^63, un décimal est toujours entier.
+            _ if d.abs() >= 9_223_372_036_854_775_808.0 => {
+                Grand::depuis_decimal(d).map_or(Self::Decimal(d.to_bits()), Self::entiere)
+            }
             _ => Self::Decimal(d.to_bits()),
         }
     }
@@ -101,6 +119,7 @@ impl Cle {
         match (self, v) {
             (Self::Texte(a), Texte(b)) => Rc::ptr_eq(a, b) || a == b,
             (Self::Entier(a), Entier(b)) => a == b,
+            (Self::Grand(a), Valeur::Grand(b)) => a == b,
             (_, Decimal(d)) => *self == Self::decimale(*d),
             (_, Valeur::Exact(x)) => *self == Self::exacte(x),
             (Self::Booleen(a), Booleen(b)) => a == b,
@@ -140,6 +159,12 @@ impl Cle {
                 }
                 plier(h ^ u64::from_le_bytes(fin), facteur).rotate_left(23)
             }
+            Self::Grand(n) => n
+                .morceaux()
+                .iter()
+                .fold(plier(h ^ u64::from(n.est_negatif()), facteur), |h, m| {
+                    plier(h ^ u64::from(*m), facteur)
+                }),
             Self::Rien => plier(h ^ 1, facteur),
             Self::Booleen(b) => plier(h ^ (2 + u64::from(*b)), facteur),
             Self::Decimal(bits) => plier(h ^ bits, facteur),

@@ -663,8 +663,10 @@ fn les_signes_moins() {
         "x = -9223372036854775808\nafficher(x, x + 1, 3 - 1)",
         "-9223372036854775808 -9223372036854775807 2",
     );
-    echoue("x = 1 - 9223372036854775808", 1, "trop grand");
-    echoue("x = -9223372036854775808 ** 1", 1, "trop grand");
+    affiche(
+        "afficher(1 - 9223372036854775808, -9223372036854775808 ** 1)",
+        "-9223372036854775807 -9223372036854775808",
+    );
     affiche(
         "renvoyer = 10\nfonction f(x):\n    renvoyer -x\nafficher(f(3), renvoyer - 1)",
         "-3 9",
