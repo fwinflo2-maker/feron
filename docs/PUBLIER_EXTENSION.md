@@ -1,6 +1,6 @@
 # Publier l'extension VS Code
 
-L'extension n'est pas encore publiée. Le paquet se fabrique avec :
+L'extension est [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron) depuis le 25 décembre 2026. Le paquet se fabrique avec :
 
     cd editeurs/vscode
     node construire.mjs
@@ -21,16 +21,16 @@ Ces étapes demandent un compte Microsoft : seul son propriétaire peut les fair
 
 1. Ouvrir <https://marketplace.visualstudio.com/manage> et se connecter.
 2. Choisir **Create publisher**.
-   - **ID** : `nexus-technologies`, exactement comme `publisher` dans `package.json`.
+   - **ID** : `nexus-technologiescorp`, exactement comme `publisher` dans `package.json`.
      Il ne peut plus changer ensuite. S'il est pris, en choisir un autre et corriger `package.json`
      et `reels/index.js` avant de refaire le paquet.
    - **Name** : le nom montré au public.
 3. Dans la page de l'éditeur, ajouter une extension **Visual Studio Code** et déposer le fichier `.vsix`.
 4. Attendre la fin du contrôle de Microsoft, puis installer l'extension depuis VS Code.
 
-L'extension s'appelle alors `nexus-technologies.feron` et s'installe avec :
+L'extension s'appelle alors `nexus-technologiescorp.feron` et s'installe avec :
 
-    code --install-extension nexus-technologies.feron
+    code --install-extension nexus-technologiescorp.feron
 
 ## Les fois suivantes
 

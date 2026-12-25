@@ -10,7 +10,7 @@ Cette page garde les preuves et l'ordre du travail.
 | 1. Consolidation | en cours | langage complet et testé, syntaxe pas encore figée |
 | 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau encore expérimental |
 | 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs à titre expérimental, pas de compilation |
-| 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 sauf l'extension VS Code ; aucun contributeur extérieur |
+| 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 ; extension VS Code publiée le 25 décembre 2026 ; aucun contributeur extérieur |
 | 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
 
 ## Changer un état
@@ -69,7 +69,7 @@ qui contient le travail. La dernière à télécharger est la 0.8.0, publiée le
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
 | Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : 0.8.0 ; des membres de classe : en développement | suivre les éléments d'une liste typée | |
-| Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | branche `reunion` | publication sur la place de marché | |
+| Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | place de marché, 0.4.0 | emploi sur de vrais projets | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : 0.8.0 | emploi sur de vrais projets | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
@@ -138,7 +138,7 @@ l'assistant, plusieurs curseurs, menus, et son propre installateur.
 ### Ensuite
 
 1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
-2. Publication de l'extension, essayée dans VS Code le 25 décembre 2026.
+2. Emploi de l'extension VS Code, publiée le 25 décembre 2026, sur de vrais projets.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
 4. Conversation de Feron IDE essayée avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.

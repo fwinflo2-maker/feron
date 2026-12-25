@@ -1,6 +1,6 @@
 {
   "name": "essais-reels",
-  "publisher": "nexus-technologies",
+  "publisher": "nexus-technologiescorp",
   "version": "0.0.0",
   "private": true,
   "engines": { "vscode": "^1.80.0" }

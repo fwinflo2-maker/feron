@@ -231,7 +231,7 @@ La première mène à la version 1. Chaque phase a un critère à remplir avant 
 | [`docs/`](docs/README.md) | Le projet : architecture, garanties, performances, état, feuille de route |
 | [`bibliotheques/`](bibliotheques/LISEZMOI.md) | Huit bibliothèques officielles écrites en Feron, expérimentales |
 | `applications/` | Deux applications complètes : [dépenses](applications/depenses/LISEZMOI.md), avec Feron seul, et [tâches](applications/taches/LISEZMOI.md), avec un service web |
-| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, en développement |
+| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron) en préversion |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 

@@ -10,7 +10,7 @@ L'historique jusqu'à la 0.4.0 est sur le
   Une branche se change et se crée sans le terminal, d'un clic sur son nom.
 - Éditeur : une méthode, un attribut ou un champ de fiche se renomme dans tout le projet, avec
   les classes liées par l'héritage. Dans le doute, rien n'est changé et la ligne est donnée.
-- Extension VS Code, essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
+- Extension VS Code, publiée en préversion et essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
   erreur ; une demande faite pendant le démarrage n'est plus perdue ; « Exécuter » et F5
   enregistrent tous les fichiers Feron changés. Un renommage refusé pour une faute de syntaxe
   donne la faute et sa ligne.

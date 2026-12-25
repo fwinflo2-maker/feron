@@ -108,7 +108,7 @@ export default function Construire() {
           <h2>Ce qui vient, dans l'ordre.</h2>
           <p>
             D'abord ce qui sert chaque jour, puis ce qui demande le plus de travail. Les cinq
-            premières sont écrites au moins en partie. L'extension VS Code n'est pas encore publiée. Aucune date n'est fixée.
+            premières sont écrites au moins en partie. L'extension VS Code est publiée, en préversion. Aucune date n'est fixée.
           </p>
           <ol className="etapes-outils">
             {ETAPES.map((e) => (

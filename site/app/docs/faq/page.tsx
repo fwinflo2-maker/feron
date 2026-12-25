@@ -78,9 +78,10 @@ export default function Questions() {
       </p>
       <h3>Y a-t-il une extension pour mon éditeur ?</h3>
       <p>
-        Pas encore à télécharger. Une extension pour VS Code est écrite, mais elle n'est pas publiée : son état est dans{" "}
-        <Link href="/construire#outils">Construire</Link>. Tout éditeur de texte convient ; réglez-le pour
-        indenter avec quatre espaces. La <Link href="/console">console</Link> du site, elle, colore le code.
+        Oui, pour VS Code : <a href="https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron">l'extension Feron</a>,
+        publiée en préversion. Elle demande Feron 0.8 et apporte les couleurs, les erreurs, la complétion et le
+        débogueur. Sous Windows, <Link href="/docs/ide">Feron IDE</Link> est prêt à l'emploi. Tout autre éditeur de
+        texte convient ; réglez-le pour indenter avec quatre espaces. La <Link href="/console">console</Link> du site, elle, colore le code.
       </p>
       <h3>Une intelligence artificielle ou un forum pourra-t-il m'aider ?</h3>
       <p>
