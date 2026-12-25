@@ -364,7 +364,16 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Nom(_)) if self.est_debut("constante") => self.constante(),
             Some(TypeJeton::Nom(_)) if self.est_debut("pourquoi") => {
                 self.pos += 1;
-                Ok(Action::Pourquoi(self.expression(TOUT)?))
+                let question = self.expression(TOUT)?;
+                if !self.est_mot(MotCle::Comme) {
+                    return Ok(Action::Pourquoi(question, None));
+                }
+                self.pos += 1;
+                let nom = self.nom(
+                    "nom attendu après « comme »",
+                    "écrivez : pourquoi total comme raison",
+                )?;
+                Ok(Action::Pourquoi(question, Some(Variable::nouvelle(&nom))))
             }
             Some(TypeJeton::Nom(_)) if self.est_contrat() => self.contrat(),
             Some(TypeJeton::Nom(_)) if self.est_debut("supprimer") => {
@@ -390,9 +399,11 @@ impl<'a> Parser<'a> {
                 Some(
                     TypeJeton::Nom(_)
                         | TypeJeton::Entier(_)
+                        | TypeJeton::Grand(_)
                         | TypeJeton::Decimal(_)
                         | TypeJeton::Texte(_)
                         | TypeJeton::Format(_)
+                        | TypeJeton::Symbole("-" | "~" | "{")
                         | TypeJeton::Mot(MotCle::Non | MotCle::Vrai | MotCle::Faux | MotCle::Rien)
                 )
             )
@@ -695,12 +706,21 @@ impl<'a> Parser<'a> {
         self.classe = classe;
         self.objet = objet;
         self.directement_dans_classe = directement;
+        let corps = corps?;
+        let mut constructeurs = corps
+            .iter()
+            .filter(|i| matches!(&i.action, Action::Fonction(v, _) if &*v.nom == "__init__"));
+        if let Some(second) = constructeurs.nth(1) {
+            let message = format!("la classe « {nom} » a deux constructeurs");
+            return Err(Erreur::nouvelle(Genre::Syntaxe, message, second.etendue)
+                .avec_aide("gardez-en un, avec des valeurs par défaut : constructeur(soi, x=0):"));
+        }
         let definition = Definition {
             nom: nom.clone(),
             sorte: Sorte::Classe,
             simple: true,
             decorateurs,
-            corps: corps?,
+            corps,
             ..Definition::default()
         };
         Ok(Action::Classe(
@@ -923,6 +943,7 @@ impl<'a> Parser<'a> {
         if matches!(
             valeur.noeud,
             Noeud::Entier(_)
+                | Noeud::Grand(_)
                 | Noeud::Decimal(_)
                 | Noeud::Texte(_)
                 | Noeud::Booleen(_)
@@ -989,7 +1010,8 @@ impl<'a> Parser<'a> {
             })?;
         }
         self.constantes.push((nom.clone(), ici));
-        let variable = Variable::nouvelle(&nom);
+        let mut variable = Variable::nouvelle(&nom);
+        variable.constante = true;
         Ok(match annotation {
             Some(annotation) => Action::Annotation(variable, annotation, Some(valeur)),
             None => Action::Affectation(Cible::Nom(variable), valeur),
@@ -1037,7 +1059,8 @@ impl<'a> Parser<'a> {
         }
         if let (true, Noeud::Nom(v)) = (self.est_symbole(":"), &premiere.noeud) {
             let suite = self.plus_loin(1);
-            if equivalent(&v.nom).is_none()
+            // `list: liste = []` déclare un nom ; `else: x = 1` est un mot de Python.
+            if equivalent(&v.nom).is_none_or(|feron| feron.ends_with("(...)"))
                 && !matches!(
                     suite,
                     Some(TypeJeton::NouvelleLigne | TypeJeton::Fin) | None
@@ -1835,6 +1858,7 @@ impl<'a> Parser<'a> {
         let etendue = self.etendue();
         let feuille = match self.genre() {
             Some(TypeJeton::Entier(n)) => Noeud::Entier(*n),
+            Some(TypeJeton::Grand(n)) => Noeud::Grand(n.clone()),
             Some(TypeJeton::Decimal(d)) => Noeud::Decimal(*d),
             Some(TypeJeton::Texte(t)) => Noeud::Texte(Rc::new(t.clone())),
             Some(TypeJeton::Mot(MotCle::Vrai)) => Noeud::Booleen(true),
@@ -2209,6 +2233,15 @@ impl<'a> Parser<'a> {
                     *etendue,
                 )
                 .avec_aide(format!("écrivez {feron}"));
+            }
+            if let Some(verbe) = match nom.as_str() {
+                "exiger" => Some("exige"),
+                "garantir" => Some("garantit"),
+                _ => None,
+            } {
+                return self
+                    .erreur(format!("condition inattendue après « {nom} »"))
+                    .avec_aide(format!("écrivez : {verbe} montant > 0"));
             }
         }
         match self.genre() {

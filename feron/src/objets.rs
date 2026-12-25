@@ -267,6 +267,14 @@ impl Evaluateur {
             return situe(pont.changer_attribut(x, nom, valeur.as_ref()), e);
         }
         self.garder(objet, e)?;
+        if let Valeur::Module(m) = objet {
+            if m.globales.borrow().constantes.contains(nom) {
+                let message = format!("« {nom} » est une constante du module « {} »", m.nom);
+                return Err(Erreur::nouvelle(Genre::Attribut, message, e)
+                    .avec_aide("elle garde sa valeur ; donnez un autre nom à la vôtre")
+                    .into());
+            }
+        }
         if let (Valeur::Module(m), Some(_)) = (objet, &valeur) {
             if let Some(Valeur::Formule(_)) = m.globales.borrow().propre(nom) {
                 return Err(formule_fixe(nom, e));
@@ -336,6 +344,7 @@ impl Evaluateur {
     ) -> Resultat<Valeur> {
         if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
             self.garder_si_possible(objet, e)?;
+            self.garder_donnees(&d, e)?;
             return situe(pont.methode(x, nom, &d.positions, &d.nommes), e);
         }
         match objet {
@@ -382,6 +391,8 @@ impl Evaluateur {
                     }
                 }
                 if let Some(pont) = self.pont() {
+                    self.garder_si_possible(objet, e)?;
+                    self.garder_donnees(&d, e)?;
                     return situe(pont.methode(objet, nom, &d.positions, &d.nommes), e);
                 }
                 let erreur = Erreur::nouvelle(
@@ -478,7 +489,10 @@ impl Evaluateur {
         }
         if let Some(creer) = classe.membre("__init__") {
             d.positions.insert(0, objet.clone());
-            self.appeler(&creer, d, e)?;
+            self.appeler(&creer, d, e).map_err(|mut erreur| {
+                erreur.nommer_l_appel("__init__", &classe.nom);
+                erreur
+            })?;
         } else if classe.genre.is_none() && d.positions.len() + d.nommes.len() > 0 {
             return Err(Erreur::nouvelle(
                 Genre::Type,
@@ -792,6 +806,7 @@ impl Evaluateur {
         let nom = if let Some(fourni) = fournis::module(fichier) {
             for (nom, fonction) in fournis::natives(fourni) {
                 let mut globales = module.globales.borrow_mut();
+                globales.natives.insert(nom.into());
                 globales.ranger(&nom.into(), Some(Valeur::Interne(fonction)));
             }
             format!("{fourni}.fe (fourni avec Feron)")

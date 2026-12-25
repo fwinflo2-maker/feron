@@ -56,19 +56,6 @@
 .raisons { display: grid; gap: 26px; }
 .raisons dt { font: 750 1.5rem/1.2 var(--titres); letter-spacing: -.02em; }
 .raisons dd { margin: 6px 0 0; color: var(--texte); }
-.decisions { margin-top: clamp(72px, 9vw, 128px); }
-.decisions-tete { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px clamp(32px, 6vw, 96px); align-items: end; margin-bottom: 32px; }
-.decisions-tete h3 { font-weight: 800; font-size: clamp(1.8rem, 3.2vw, 2.8rem); line-height: 1.1; letter-spacing: -.035em; }
-.decisions-liste > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, 1.1fr) minmax(0, 1.2fr); gap: 8px 28px; padding-block: 22px; border-top: 1px solid var(--ligne); }
-.decisions-liste > .decisions-titres { padding-block: 0 12px; border: 0; font: 600 14.5px/1.5 var(--titres); color: var(--texte); }
-.decisions-liste strong { font: 650 1.08rem/1.4 var(--titres); }
-.decisions-liste code { display: block; font-size: 14px; line-height: 1.7; }
-.decisions-liste b { display: block; margin-top: 2px; font: 650 1.02rem/1.45 var(--mono); }
-.decision-feron { margin-block: -22px; padding: 22px 20px; background: var(--nuit); color: #e6eef8; }
-.decision-feron[data-refus] b { font: 600 .98rem/1.45 var(--corps); color: #ffc3a1; }
-.decision-python { color: var(--texte); }
-.decisions-liste p { font-size: 16px; line-height: 1.55; }
-.decisions .suite-liens { margin-top: 28px; }
 
 /* 3. Expérimenter : l'atelier en activité. */
 .atelier-vif { padding-top: clamp(64px, 8vw, 112px); background: radial-gradient(50% 40% at 74% 82%, #16325f 0%, rgb(22 50 95 / 0) 100%), var(--nuit); color: #fff; overflow: clip; }
@@ -198,47 +185,17 @@
 
 /* 6. Écosystème. */
 .eco-tete { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 96px); align-items: end; margin-bottom: 48px; }
-.lieux { margin-top: clamp(64px, 7vw, 96px); }
-.lieux h3 { font-weight: 750; font-size: 1.7rem; letter-spacing: -.02em; }
-.lieux table { width: 100%; margin-top: 20px; border-collapse: collapse; }
-.lieux thead th { padding: 0 24px 12px 0; font: 600 15px/1.5 var(--titres); text-align: left; color: #a9bdd8; }
-.lieux tbody th { width: 48%; padding: 16px 24px 16px 0; font: 600 1.05rem/1.45 var(--titres); text-align: left; }
-.lieux td { padding: 16px 24px 16px 0; color: #e6eef8; }
-.lieux td[data-non] { color: #8fa6c9; }
-.lieux tbody tr { border-top: 1px solid #27406b; }
-.lieux .suite-liens { margin-top: 24px; }
 
 /* 7. Apprendre : cinq terrasses, chacune plus haute que la précédente. */
 .titre-long { max-width: 15em; }
-.terrasses { --marche: 46px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: end; margin-top: 8px; padding: 0; list-style: none; }
-.terrasses > li { position: relative; align-self: stretch; margin-top: calc((4 - var(--palier)) * var(--marche)); padding: 20px 20px 0; border-top: 4px solid var(--bleu); background: linear-gradient(#eaf3f9, #fff 420px); }
-.terrasses > li + li::before { content: ""; position: absolute; left: 0; top: -4px; width: 4px; height: calc(var(--marche) + 4px); background: var(--bleu); }
-.terrasses h3 { font-size: 1.25rem; letter-spacing: -.015em; }
-.terrasses ol, .terrasses ul { display: grid; gap: 2px; margin-top: 12px; padding: 0; list-style: none; }
-.terrasses li li { counter-increment: lecon; }
-.terrasses li li a { display: block; padding-block: 7px; font: 500 15.5px/1.4 var(--titres); color: var(--marine); text-decoration: none; }
-.terrasses li li a:hover { color: var(--bleu); text-decoration: underline; }
-.terrasse-projet.terrasse-projet { background: var(--marine); border-color: var(--ciel); color: #fff; padding-bottom: 28px; }
-.terrasse-projet.terrasse-projet::before { background: var(--ciel); }
-.terrasse-projet.terrasse-projet li a { color: #d5f0fa; }
-.terrasse-projet.terrasse-projet li a:hover { color: #fff; }
 .apprendre-suite { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 40px; }
 .apprendre-suite p { max-width: 30em; }
-.blocage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 32px clamp(32px, 6vw, 96px); align-items: center; margin-top: clamp(80px, 10vw, 136px); }
-.blocage p { margin-top: 16px; }
+.apprendre-suite + .suite-liens { margin-top: 28px; }
 
 /* 8. Installation : trois gestes, dans l'ordre. */
 .installer { background: var(--voile); }
-.installer-in { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px clamp(40px, 7vw, 112px); align-items: start; }
+.installer-in { display: grid; gap: 32px; }
 .installer h2 + p { margin-top: 20px; max-width: 32em; }
-.premiers-gestes { padding: 0; list-style: none; counter-reset: geste; }
-.premiers-gestes li { position: relative; padding: 0 0 34px 60px; counter-increment: geste; }
-.premiers-gestes li::before { content: counter(geste); position: absolute; left: 0; top: -4px; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 19px 6px 6px 6px; background: var(--marine); color: #fff; font: 750 16px var(--titres); }
-.premiers-gestes li:not(:last-child)::after { content: ""; position: absolute; left: 18px; top: 42px; bottom: 12px; width: 2px; background: #cfdbe8; }
-.premiers-gestes h3 { margin-bottom: 12px; font-size: 1.25rem; }
-.premiers-gestes p { margin-top: 10px; font-size: 16px; }
-.premiers-gestes .geste-reponse { margin-top: 0; padding: 10px 18px 12px; }
-.geste-reponse samp { font: 600 15px/1.6 var(--mono); color: var(--marine); }
 .installer .suite-liens { grid-column: 1 / -1; }
 
 /* 9. L'avenir : le métal qui coule aujourd'hui, et les moules encore vides. */
@@ -270,17 +227,10 @@
 }
 @keyframes couler { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
-.essai-avenir { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 56px clamp(32px, 5vw, 72px); align-items: center; margin-top: clamp(80px, 10vw, 136px); }
-.essai-avenir > div:first-child p { margin-top: 20px; max-width: 32em; }
-.essai-avenir code { font-size: .94em; }
-.essai-avenir > div:first-child code { color: #7fd0ec; font-weight: 600; }
 .apercu { align-self: start; min-width: 0; }
 .apercu h4 { margin-bottom: 14px; font: 700 1.3rem/1.3 var(--titres); letter-spacing: -.015em; }
 .apercu .code { border-radius: 14px 14px 0 0; background: #0d1d3a; }
 .apercu .sortie { border-radius: 0 0 14px 14px; }
-.question { margin-top: clamp(80px, 9vw, 120px); padding-top: 40px; border-top: 1px solid #223a63; }
-.question > p:first-child { max-width: 24em; font: 700 clamp(1.5rem, 2.9vw, 2.4rem)/1.25 var(--titres); letter-spacing: -.025em; color: #fff; text-wrap: balance; }
-.question .suite-liens { margin-top: 28px; }
 
 /* 10. Rejoindre. */
 .createur blockquote p { margin-top: 0; font: 600 clamp(1.3rem, 2.4vw, 1.85rem)/1.45 var(--titres); letter-spacing: -.015em; color: var(--marine); }
@@ -302,9 +252,6 @@
   .coupe li:last-child::before { right: 0; }
   .coupe-vue { height: 150px; }
   .preuves-moteur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .terrasses { --marche: 28px; }
-  .terrasses > li { padding-inline: 14px; }
-  .terrasses li li a { font-size: 14.5px; }
 }
 @media (max-width: 960px) {
   .hero { min-height: 0; }
@@ -323,15 +270,7 @@
   .etabli-reponse::after { left: 0; right: 0; top: -1px; bottom: auto; width: auto; height: 3px; background: linear-gradient(90deg, transparent, var(--braise-vive), var(--braise), transparent); }
   .etabli-reponse pre { min-height: 112px; font-size: 14.5px; }
 
-  .philo-tete, .philo-lecture, .decisions-tete, .archi-tete, .eco-tete, .blocage, .installer-in, .essai-avenir { grid-template-columns: minmax(0, 1fr); }
-  .decisions-liste > .decisions-titres { display: none; }
-  .decisions-liste > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 0; padding-block: 28px; }
-  .decisions-liste strong, .decisions-liste p { grid-column: 1 / -1; }
-  .decision-feron, .decision-python { margin: 0; padding: 14px 16px; }
-  .decision-python { background: var(--voile); }
-  .decision-feron::before, .decision-python::before { display: block; margin-bottom: 4px; font: 600 13.5px/1.5 var(--titres); }
-  .decision-feron::before { content: "Feron"; color: #a9bdd8; }
-  .decision-python::before { content: "Python"; }
+  .philo-tete, .philo-lecture, .decisions-tete, .archi-tete, .eco-tete { grid-template-columns: minmax(0, 1fr); }
 
   .ouverture-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: "titre" "ciel" "code"; grid-template-rows: none; }
   .braises-ciel { margin-top: 12px; }
@@ -345,25 +284,14 @@
   .chantiers svg { flex: none; height: 120px; margin-block: 16px; }
   .chantiers li:not([data-ouvert="true"]) svg { display: none; }
 
-  .lieux thead { display: none; }
-  .lieux tbody tr { display: grid; grid-template-columns: 1fr 1fr; padding-block: 16px; }
-  .lieux tbody th { grid-column: 1 / -1; width: auto; padding: 0 0 8px; }
-  .lieux td { padding: 0 16px 0 0; font-size: 15.5px; }
-  .lieux td::before { display: block; font: 600 13.5px/1.5 var(--titres); color: #a9bdd8; }
-  .lieux td:nth-of-type(1)::before { content: "Ordinateur"; }
-  .lieux td:nth-of-type(2)::before { content: "Navigateur"; }
 
   /* Les terrasses deviennent un escalier que l'on descend du doigt. */
-  .terrasses { grid-template-columns: minmax(0, 1fr); margin-top: 32px; }
-  .terrasses > li { margin-top: 0; margin-left: calc(var(--palier) * 10px); padding: 18px 18px 22px; }
-  .terrasses > li + li::before { display: none; }
 
   .generations li { grid-template-columns: minmax(0, 1fr); }
   .generations h3 { -webkit-text-stroke-width: 2px; }
   .rejoindre > svg { right: -120px; }
 }
 @media (min-width: 601px) and (max-width: 960px) {
-  .terrasses > li > ol, .terrasses > li > ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
 }
 @media (max-width: 600px) {
   .coupe > ol { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
@@ -378,7 +306,5 @@
   .coupe-mondes > div + div { margin-top: 24px; padding: 24px 0 0; border-left: 0; border-top: 1px solid var(--ligne); }
   .preuves-moteur { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .etabli-programme pre { font-size: 12.5px; }
-  .premiers-gestes li { padding-left: 52px; }
-  .premiers-gestes pre { font-size: 13px; }
   .rejoindre .bouton { width: 100%; }
 }

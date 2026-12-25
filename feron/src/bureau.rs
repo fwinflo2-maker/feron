@@ -49,6 +49,7 @@ fn texte(v: &Valeur, quoi: &str) -> Result<String, String> {
 fn mot(v: &Valeur, quoi: &str) -> Result<String, String> {
     match v {
         Valeur::Entier(n) => Ok(n.to_string()),
+        Valeur::Grand(n) => Ok(n.to_string()),
         Valeur::Decimal(d) => Ok(d.to_string().replace('.', ",")),
         v => texte(v, quoi),
     }
@@ -57,6 +58,7 @@ fn mot(v: &Valeur, quoi: &str) -> Result<String, String> {
 fn nombre(v: &Valeur, quoi: &str) -> Result<f32, String> {
     let n = match v {
         Valeur::Entier(n) => *n as f64,
+        Valeur::Grand(n) => n.decimal().unwrap_or(f64::INFINITY),
         Valeur::Decimal(d) => *d,
         _ => return Err(format!("{quoi} doit être un nombre, pas {}", v.nom_type())),
     };

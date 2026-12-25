@@ -9,6 +9,7 @@ use crate::ast::Definition;
 pub use crate::dico::{Cle, Dico};
 use crate::erreurs::{Erreur, Genre};
 use crate::exact::Exact;
+use crate::grand::Grand;
 use crate::internes::Interne;
 use crate::modele::Modele;
 use crate::monde::Module;
@@ -30,6 +31,9 @@ pub(crate) const AFFICHAGE_MAX: usize = 100;
 #[derive(Clone)]
 pub enum Valeur {
     Entier(i64),
+    /// Entier qui ne tient pas sur 64 bits. Les autres sont toujours des
+    /// [`Valeur::Entier`] : [`Grand::en_valeur`] y veille.
+    Grand(Rc<Grand>),
     Decimal(f64),
     /// Décimal exact, écrit `exact("12.50")`.
     Exact(Rc<Exact>),
@@ -269,7 +273,7 @@ impl Valeur {
             _ => {}
         }
         match self {
-            Entier(_) => "entier",
+            Entier(_) | Valeur::Grand(_) => "entier",
             Decimal(_) => "décimal",
             Valeur::Exact(_) => "exact",
             Texte(_) => "texte",
@@ -329,6 +333,7 @@ impl Valeur {
         }
         match (self, autre) {
             (Entier(a), Entier(b)) => a == b,
+            (Valeur::Grand(a), Valeur::Grand(b)) => a == b,
             (Decimal(a), Decimal(b)) => a == b,
             (Valeur::Exact(a), Valeur::Exact(b)) => a == b,
             (Texte(a), Texte(b)) => a == b,
@@ -442,6 +447,7 @@ pub fn ecrire(
             // Écrire dans un `String` n'échoue jamais.
             let _ = match v {
                 Entier(n) => write!(sortie, "{n}"),
+                Valeur::Grand(n) => write!(sortie, "{n}"),
                 Decimal(d) => write!(sortie, "{d:?}"),
                 Valeur::Exact(x) => write!(sortie, "{x}"),
                 Texte(t) => write!(sortie, "{t:?}"),
@@ -551,6 +557,14 @@ fn ordre_simple(a: &Valeur, b: &Valeur) -> Option<Ordering> {
         (Valeur::Exact(a), Valeur::Exact(b)) => Some(a.cmp(b)),
         (Valeur::Exact(a), Entier(b)) => Some((**a).cmp(&Exact::from(*b))),
         (Entier(a), Valeur::Exact(b)) => Some(Exact::from(*a).cmp(b)),
+        (Valeur::Grand(a), Valeur::Grand(b)) => Some(a.cmp(b)),
+        // Un grand entier est au-delà de tous ceux de 64 bits.
+        (Valeur::Grand(a), Entier(_)) => Some(a.signe()),
+        (Entier(_), Valeur::Grand(b)) => Some(b.signe().reverse()),
+        (Valeur::Grand(a), Decimal(b)) => a.ordre_decimal(*b),
+        (Decimal(a), Valeur::Grand(b)) => b.ordre_decimal(*a).map(Ordering::reverse),
+        (Valeur::Grand(a), Valeur::Exact(b)) => Some(a.ordre_exact(**b)),
+        (Valeur::Exact(a), Valeur::Grand(b)) => Some(b.ordre_exact(**a).reverse()),
         _ => None,
     }
 }

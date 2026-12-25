@@ -565,3 +565,50 @@ fn suivre_relance_apres_une_modification() {
     enfant.wait().unwrap();
     assert!(un && deux, "{}", lue(&fs::read(&journal).unwrap()));
 }
+
+#[test]
+fn version_et_bibliotheques_du_projet() {
+    let vide = dossier("bibliotheques/vide", &[]);
+    let version = format!("Feron {}\n", env!("CARGO_PKG_VERSION"));
+    for forme in ["-v", "-V", "-version", "--version", "version"] {
+        assert_eq!(feron(&vide, &[forme]).1, version, "{forme}");
+    }
+
+    assert!(feron(&vide, &["aide"]).1.contains("feron aide installer"));
+    for demande in [["aide", "installer"], ["installer", "--aide"]] {
+        assert!(feron(&vide, &demande).1.contains("pypi.org"));
+    }
+    assert!(feron(&vide, &["aide", "toujours"]).1.contains("toujours"));
+    let (_, _, erreur) = feron(&vide, &["aide", "instaler"]);
+    assert!(erreur.contains("feron aide installer"), "{erreur}");
+
+    // Une seule commande installe ; l'autre écriture dit laquelle.
+    let (code, _, erreur) = feron(&vide, &["install", "flask"]);
+    assert_ne!(code, 0);
+    assert!(erreur.contains("« feron installer flask »"), "{erreur}");
+
+    assert!(feron(&vide, &["lister"]).1.contains("Aucune bibliothèque"));
+    for (arguments, attendu) in [
+        (&["désinstaller"][..], "quelle bibliothèque"),
+        (&["désinstaller", "flask"], "aucune bibliothèque installée"),
+        (
+            &["désinstaller", "--yes"],
+            "n'est pas un nom de bibliothèque",
+        ),
+        (&["actualiser", "--pre"], "n'est pas un nom de bibliothèque"),
+    ] {
+        let (code, _, erreur) = feron(&vide, arguments);
+        assert_ne!(code, 0);
+        assert!(erreur.contains(attendu), "{arguments:?} : {erreur}");
+    }
+
+    let projet = dossier(
+        "bibliotheques/projet",
+        &[("dependances.txt", "# les miennes\nflask==3.0\n")],
+    );
+    let montre = feron(&projet, &["lister"]).1;
+    assert!(
+        montre.starts_with("flask : pas encore installé"),
+        "{montre}"
+    );
+}

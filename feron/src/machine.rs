@@ -431,7 +431,9 @@ impl Evaluateur {
         let d = &*fonction.definition;
         let code = d.code.corps(d).filter(|code| code.leger)?;
         let particulier = self.monde.profil.is_some()
-            || self.monde.types && d.signature.is_some()
+            || d.signature
+                .as_ref()
+                .is_some_and(|s| self.monde.types || s.exacts)
             || self.plancher != 0 && sommet < self.plancher + d.hauteur * (crate::PILE / PLACE_MAX);
         (!particulier).then_some(code)
     }

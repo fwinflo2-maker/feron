@@ -39,7 +39,9 @@ export default function BibliothequesPython() {
       </ol>
       <Code langue="texte">{`feron installer numpy pandas`}</Code>
       <p>
-        La <Link href="/docs/projets">page sur les projets</Link> explique où elle est rangée. La bibliothèque standard,
+        La page <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> donne la commande et un
+        exemple pour chacune de sa liste. <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link> dit
+        ce que fait cette commande. La bibliothèque standard,
         c'est-à-dire <code>math</code>, <code>json</code>, <code>datetime</code> et les autres modules livrés avec
         Python, n'a pas besoin d'être installée. Pour vérifier que tout est en place :
       </p>
@@ -47,7 +49,7 @@ export default function BibliothequesPython() {
 
       <h2>Quelles bibliothèques fonctionnent</h2>
       <p>
-        Feron ne tient pas de liste. Il charge un vrai Python, celui du projet, de Feron ou de votre ordinateur : si la bibliothèque s'installe et
+        Aucune liste ne limite votre choix. Feron charge un vrai Python, celui du projet, de Feron ou de votre ordinateur : si la bibliothèque s'installe et
         s'importe dans ce Python, elle s'importe aussi dans Feron, y compris celles qui sont écrites en C ou en Rust. Les essais du projet portent sur NumPy, pandas, matplotlib,
         scikit-learn, TensorFlow, Flask, requests et une partie de la bibliothèque standard. La page <Link href="/docs/python-exemples">Choisir selon le domaine</Link> donne un point de départ pour chaque
         usage.
@@ -91,7 +93,8 @@ export default function BibliothequesPython() {
       <ul>
         <li>
           Le module est introuvable : installez la bibliothèque avec <code>feron installer</code>. Son nom
-          d'installation est parfois différent du nom importé : <code>pillow</code> s'importe <code>PIL</code>.
+          d'installation est parfois différent du nom importé : <code>pillow</code> s'importe <code>PIL</code>. Voir{" "}
+          <Link href="/docs/bibliotheques-fonctionnement">le tableau des noms</Link>.
         </li>
         <li>
           La bibliothèque est installée ailleurs : <code>feron python</code> montre le Python employé.

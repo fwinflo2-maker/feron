@@ -122,6 +122,17 @@ export default function Questions() {
         Non, si vous avez téléchargé Feron : Python est compris. Si vous l'avez compilé, il faut Python 3.9 ou plus récent
         pour importer une bibliothèque, appeler <code>ouvrir</code> ou employer <code>attendre</code>. Le reste du langage s'en passe.
       </p>
+      <h3>Comment installer une bibliothèque ?</h3>
+      <p>
+        Avec <code>feron installer</code> et son nom, puis <code>importer</code> dans le programme. C'est la même commande pour
+        toutes. La page <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> les présente par
+        usage, et <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link> explique le reste.
+      </p>
+      <h3>Que veut dire une bibliothèque « approuvée » ?</h3>
+      <p>
+        Que notre essai automatique l'a installée et employée avec succès sous Windows, Linux et macOS, avec un petit programme.
+        Ce n'est pas une garantie de sécurité. Elle appartient à ses auteurs : Feron ne l'a pas écrite.
+      </p>
       <h3>Toutes les bibliothèques fonctionnent-elles ?</h3>
       <p>
         Feron charge le vrai Python : une bibliothèque installée s'importe normalement, sans liste à respecter. Personne

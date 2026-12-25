@@ -8,11 +8,13 @@ use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur};
 use crate::exact::{Exact, Faute};
+use crate::grand::{self, Grand};
 use crate::ramasseur::relie;
 use crate::valeurs::{
     ecrire, egal, ordre, Cle, Forme, Intervalle, Resultat, Secours, Valeur, ELEMENTS_MAX, TEXTE_MAX,
 };
 use std::cmp::Ordering;
+use std::ops::Range;
 use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
@@ -107,7 +109,7 @@ impl Evaluateur {
             if let Some(resultat) = self.appeler_speciale(v, nom, &[], e) {
                 let resultat = resultat?;
                 return match (&resultat, resultat.ailleurs(), self.pont()) {
-                    (Valeur::Booleen(_) | Valeur::Entier(_), ..) => {
+                    (Valeur::Booleen(_) | Valeur::Entier(_) | Valeur::Grand(_), ..) => {
                         Ok(resultat.est_vrai() == Some(true))
                     }
                     (_, Some(x), Some(pont)) => situe(pont.vrai(x), e),
@@ -396,19 +398,22 @@ impl Evaluateur {
         objet: &Valeur,
         r: &Valeur,
         e: Etendue,
-    ) -> Resultat<()> {
+    ) -> Resultat<Range<usize>> {
+        let mut rangs = 0..0;
         if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
             self.garder(objet, e)?;
-            return situe(pont.changer_element(objet, r, None), e);
+            return situe(pont.changer_element(objet, r, None), e).map(|()| rangs);
         }
         self.garder(objet, e)?;
         let retirees: Vec<Valeur> = match (objet, r) {
             (Valeur::Liste(l), Valeur::Tranche(bornes)) => {
                 let (a, b) = simple(bornes, l.0.borrow().len(), e)?;
+                rangs = a..b;
                 l.0.borrow_mut().drain(a..b).collect()
             }
             (Valeur::Liste(l), _) => {
                 let place = rang_entier(r, l.0.borrow().len(), e)?;
+                rangs = place..place + 1;
                 vec![l.0.borrow_mut().remove(place)]
             }
             (Valeur::Dictionnaire(d), _) => {
@@ -421,11 +426,11 @@ impl Evaluateur {
                 return self
                     .appeler_speciale(autre, "__delitem__", std::slice::from_ref(r), e)
                     .unwrap_or_else(|| Err(sans_element(autre, e)))
-                    .map(drop)
+                    .map(|_| rangs)
             }
         };
         drop(retirees);
-        Ok(())
+        Ok(rangs)
     }
 
     #[inline(never)]
@@ -437,12 +442,17 @@ impl Evaluateur {
             return situe(pont.unaire(op, &v), e);
         }
         match (op, v) {
-            (OpUnaire::Plus, v @ (Entier(_) | Decimal(_) | Valeur::Exact(_))) => Ok(v),
+            (
+                OpUnaire::Plus,
+                v @ (Entier(_) | Valeur::Grand(_) | Decimal(_) | Valeur::Exact(_)),
+            ) => Ok(v),
             (OpUnaire::Moins, Valeur::Exact(x)) => Ok(Valeur::exact(x.oppose())),
-            (OpUnaire::Moins, Entier(n)) => match n.checked_neg() {
-                Some(n) => Ok(Entier(n)),
-                None => Err(trop_grand(e).into()),
-            },
+            (OpUnaire::Moins, Entier(n)) => Ok(match n.checked_neg() {
+                Some(n) => Entier(n),
+                None => Grand::from(n).oppose().en_valeur(),
+            }),
+            (OpUnaire::Moins, Valeur::Grand(n)) => Ok(n.oppose().en_valeur()),
+            (OpUnaire::Inverse, Valeur::Grand(n)) => Ok(n.inverse().en_valeur()),
             (OpUnaire::Moins, Decimal(d)) => Ok(Decimal(-d)),
             (OpUnaire::Inverse, Entier(n)) => Ok(Entier(!n)),
             (OpUnaire::Inverse, Booleen(b)) => Ok(Booleen(!b)),
@@ -473,39 +483,13 @@ impl Evaluateur {
         b: Valeur,
         e: Etendue,
     ) -> Resultat<Valeur> {
-        let resultat = match (&a, &b) {
+        Ok(match (&a, &b) {
             (Entier(a), Entier(b)) => entiers(op, *a, *b, e),
             (Decimal(a), Decimal(b)) => decimaux(op, *a, *b, e),
             (Entier(a), Decimal(b)) => decimaux(op, *a as f64, *b, e),
             (Decimal(a), Entier(b)) => decimaux(op, *a, *b as f64, e),
             _ => return self.binaire_autre(op, a, b, e),
-        };
-        match resultat {
-            Ok(v) => Ok(v),
-            Err(erreur) => self.grand_entier(op, a, b, erreur, e),
-        }
-    }
-
-    /// Python calcule avec des entiers de toute taille : avec lui, dépasser
-    /// 64 bits n'est plus une erreur.
-    #[inline(never)]
-    fn grand_entier(
-        &mut self,
-        op: OpBinaire,
-        a: Valeur,
-        b: Valeur,
-        erreur: Erreur,
-        e: Etendue,
-    ) -> Resultat<Valeur> {
-        // Au-delà, le résultat remplirait la mémoire.
-        let raisonnable = !matches!(op, OpBinaire::Puissance | OpBinaire::DecalerGauche)
-            || matches!(b, Entier(0..=100_000));
-        match (self.pont(), &a, &b) {
-            (Some(pont), Entier(_), Entier(_)) if est_trop_grand(&erreur) && raisonnable => {
-                situe(pont.binaire(op, &a, &b, false), e)
-            }
-            _ => Err(erreur.into()),
-        }
+        }?)
     }
 
     #[inline(never)]
@@ -520,6 +504,11 @@ impl Evaluateur {
             let types = op == OpBinaire::OuBinaire && (est_type(&a) || est_type(&b));
             if a.est_ailleurs() || b.est_ailleurs() || types {
                 return situe(pont.binaire(op, &a, &b, false), e);
+            }
+        }
+        if matches!(a, Valeur::Grand(_)) || matches!(b, Valeur::Grand(_)) {
+            if let Some(resultat) = avec_un_grand(op, &a, &b, e) {
+                return Ok(resultat?);
             }
         }
         if let Some(resultat) = exacts(op, &a, &b, e) {
@@ -755,6 +744,7 @@ fn simple(bornes: &[Valeur; 3], longueur: usize, e: Etendue) -> Resultat<(usize,
             Ok(longueur.saturating_sub(recul))
         }
         Entier(n) => Ok(usize::try_from(*n).unwrap_or(usize::MAX).min(longueur)),
+        Valeur::Grand(n) => Ok(if n.est_negatif() { 0 } else { longueur }),
         autre => Err(pas_un_rang(autre, e)),
     };
     let debut = borne(&bornes[0], 0)?;
@@ -773,7 +763,7 @@ fn pas_un_rang(v: &Valeur, e: Etendue) -> Box<Erreur> {
 /// `objet[debut:fin:pas]` ; les bornes trop grandes sont ramenées aux limites.
 #[inline(never)]
 fn tranche(objet: &Valeur, bornes: &[Valeur; 3], e: Etendue) -> Resultat<Valeur> {
-    let pas = match &bornes[2] {
+    let pas = match &ramener(&bornes[2]) {
         Rien => 1,
         Entier(0) => {
             return Err(Erreur::nouvelle(
@@ -790,7 +780,7 @@ fn tranche(objet: &Valeur, bornes: &[Valeur; 3], e: Etendue) -> Resultat<Valeur>
     let rangs = |longueur: usize| -> Resultat<Intervalle> {
         let n = longueur as i64;
         let (bas, haut) = if pas > 0 { (0, n) } else { (-1, n - 1) };
-        let borne = |v: &Valeur, defaut: i64| match v {
+        let borne = |v: &Valeur, defaut: i64| match &ramener(v) {
             Rien => Ok(defaut),
             Entier(i) if *i < 0 => Ok(i.saturating_add(n).max(bas)),
             Entier(i) => Ok((*i).min(haut)),
@@ -844,6 +834,16 @@ fn tranche(objet: &Valeur, bornes: &[Valeur; 3], e: Etendue) -> Resultat<Valeur>
     }
 }
 
+/// Un grand entier devient le plus grand ou le plus petit des autres : aucune
+/// collection n'est assez longue pour voir la différence.
+fn ramener(v: &Valeur) -> Valeur {
+    match v {
+        Valeur::Grand(n) if n.est_negatif() => Entier(i64::MIN),
+        Valeur::Grand(_) => Entier(i64::MAX),
+        autre => autre.clone(),
+    }
+}
+
 /// Rang réel d'un élément ; `-1` désigne le dernier.
 pub(crate) fn rang(n: i64, longueur: usize) -> Option<usize> {
     let place = if n < 0 {
@@ -854,7 +854,7 @@ pub(crate) fn rang(n: i64, longueur: usize) -> Option<usize> {
     (place < longueur).then_some(place)
 }
 
-pub(crate) fn hors_limites(n: i64, longueur: usize, e: Etendue) -> Erreur {
+pub(crate) fn hors_limites(n: impl std::fmt::Display, longueur: usize, e: Etendue) -> Erreur {
     let erreur = Erreur::nouvelle(Genre::Acces, format!("aucun élément au rang {n}"), e);
     erreur.avec_aide(match longueur {
         0 => "la collection est vide".to_string(),
@@ -887,6 +887,10 @@ pub(crate) fn cle_absente(cle: &Valeur, e: Etendue) -> Erreur {
 fn rang_entier(v: &Valeur, longueur: usize, e: Etendue) -> Resultat<usize> {
     match v {
         Entier(n) => rang(*n, longueur).ok_or_else(|| hors_limites(*n, longueur, e).into()),
+        Valeur::Grand(n) => {
+            let n = crate::internes::extrait(&n.to_string());
+            Err(hors_limites(n, longueur, e).into())
+        }
         autre => Err(pas_un_rang(autre, e)),
     }
 }
@@ -909,8 +913,9 @@ pub(crate) fn trop_d_elements(e: Etendue) -> Erreur {
 /// nombre. Un décimal binaire est refusé : il est presque toujours approché.
 fn exacts(op: OpBinaire, a: &Valeur, b: &Valeur, e: Etendue) -> Option<Result<Valeur, Erreur>> {
     let lire = |v: &Valeur| match v {
-        Entier(n) => Some(Exact::from(*n)),
-        Valeur::Exact(x) => Some(**x),
+        Entier(n) => Some(Ok(Exact::from(*n))),
+        Valeur::Grand(n) => Some(n.exact().ok_or(Faute::TropGrand)),
+        Valeur::Exact(x) => Some(Ok(**x)),
         _ => None,
     };
     let (x, y) = match (a, b) {
@@ -922,6 +927,10 @@ fn exacts(op: OpBinaire, a: &Valeur, b: &Valeur, e: Etendue) -> Option<Result<Va
         }
         (Valeur::Exact(_), _) | (_, Valeur::Exact(_)) => (lire(a)?, lire(b)?),
         _ => return None,
+    };
+    let (x, y) = match (x, y) {
+        (Ok(x), Ok(y)) => (x, y),
+        (Err(faute), _) | (_, Err(faute)) => return Some(Err(faute_exacte(faute, e))),
     };
     let calcul = match op {
         OpBinaire::Plus => x.plus(y),
@@ -942,7 +951,7 @@ fn exacts(op: OpBinaire, a: &Valeur, b: &Valeur, e: Etendue) -> Option<Result<Va
     Some(calcul.map(Valeur::exact).map_err(|f| faute_exacte(f, e)))
 }
 
-const MELANGE: &str =
+pub(crate) const MELANGE: &str =
     "un décimal est approché ; écrivez l'autre nombre entre guillemets : exact(\"0.1\")";
 
 pub(crate) fn faute_exacte(faute: Faute, e: Etendue) -> Erreur {
@@ -958,7 +967,7 @@ pub(crate) fn faute_exacte(faute: Faute, e: Etendue) -> Erreur {
         ),
         Faute::SansFin => (
             "cette division ne tombe pas juste",
-            "dites comment l'arrondir : depuis métier importer diviser, puis diviser(a, b, 2)",
+            "dites comment l'arrondir : diviser(a, b, 2)",
         ),
     };
     Erreur::nouvelle(Genre::Calcul, message, e).avec_aide(aide)
@@ -981,6 +990,10 @@ fn collections(op: OpBinaire, a: Valeur, b: Valeur, e: Etendue) -> Result<Valeur
             }
             _ => Err(trop_d_elements(e)),
         }
+    };
+    let (a, b) = match op {
+        OpBinaire::Fois => (ramener(&a), ramener(&b)),
+        _ => (a, b),
     };
     match (op, &a, &b) {
         (OpBinaire::EtBinaire, Booleen(a), Booleen(b)) => Ok(Booleen(a & b)),
@@ -1039,18 +1052,17 @@ pub(crate) fn texte_trop_long(e: Etendue) -> Erreur {
         .avec_aide("la limite est de 16 Mio")
 }
 
-const TROP_GRAND: &str = "le résultat est trop grand";
-
-fn est_trop_grand(erreur: &Erreur) -> bool {
-    erreur.message == TROP_GRAND
+pub(crate) fn trop_grand(e: Etendue) -> Erreur {
+    Erreur::nouvelle(Genre::Calcul, "le résultat est trop grand", e).avec_aide(grand::LIMITE)
 }
 
-pub(crate) fn trop_grand(e: Etendue) -> Erreur {
-    Erreur::nouvelle(Genre::Calcul, TROP_GRAND, e).avec_aide(format!(
-        "un entier va de {} à {} ; ajoutez .0 à un nombre pour calculer en décimal",
-        i64::MIN,
-        i64::MAX
-    ))
+/// Un grand entier en décimal, ou une erreur s'il n'en a pas la capacité.
+pub(crate) fn approcher(n: &Grand, e: Etendue) -> Result<f64, Erreur> {
+    n.decimal().ok_or_else(|| {
+        let message = "cet entier est trop grand pour un calcul en décimal";
+        Erreur::nouvelle(Genre::Calcul, message, e)
+            .avec_aide("« // » et « % » donnent un résultat entier, sans passer par un décimal")
+    })
 }
 
 fn decimal(d: f64, e: Etendue) -> Result<Valeur, Erreur> {
@@ -1119,13 +1131,7 @@ fn entiers(op: OpBinaire, a: i64, b: i64, e: Etendue) -> Result<Valeur, Erreur> 
         EtBinaire => Some(a & b),
         OuBinaire => Some(a | b),
         OuExclusif => Some(a ^ b),
-        DecalerGauche | DecalerDroite if b < 0 => {
-            return Err(Erreur::nouvelle(
-                Genre::Valeur,
-                "un décalage est positif",
-                e,
-            ))
-        }
+        DecalerGauche | DecalerDroite if b < 0 => return Err(decalage_negatif(e)),
         DecalerDroite => Some(a >> b.min(63)),
         DecalerGauche if a == 0 => Some(0),
         DecalerGauche => u32::try_from(b)
@@ -1134,7 +1140,69 @@ fn entiers(op: OpBinaire, a: i64, b: i64, e: Etendue) -> Result<Valeur, Erreur> 
             .and_then(|n| a.checked_mul(n)),
         Matrices | Et | Ou => return Err(sans_nombre(op, e)),
     };
-    resultat.map(Entier).ok_or_else(|| trop_grand(e))
+    match resultat {
+        Some(n) => Ok(Entier(n)),
+        None => grands(op, &a.into(), &b.into(), e),
+    }
+}
+
+fn decalage_negatif(e: Etendue) -> Erreur {
+    Erreur::nouvelle(Genre::Valeur, "un décalage est positif", e)
+}
+
+/// Calcul entre deux nombres dont l'un est un grand entier ; `None` si l'autre
+/// valeur est exacte ou n'est pas un nombre.
+fn avec_un_grand(
+    op: OpBinaire,
+    a: &Valeur,
+    b: &Valeur,
+    e: Etendue,
+) -> Option<Result<Valeur, Erreur>> {
+    Some(match (a, b) {
+        (Valeur::Grand(a), Valeur::Grand(b)) => grands(op, a, b, e),
+        (Valeur::Grand(a), Entier(b)) => grands(op, a, &(*b).into(), e),
+        (Entier(a), Valeur::Grand(b)) => grands(op, &(*a).into(), b, e),
+        (Valeur::Grand(a), Decimal(b)) => approcher(a, e).and_then(|a| decimaux(op, a, *b, e)),
+        (Decimal(a), Valeur::Grand(b)) => approcher(b, e).and_then(|b| decimaux(op, *a, b, e)),
+        _ => return None,
+    })
+}
+
+/// Les mêmes calculs que [`entiers`], sans limite de 64 bits.
+#[cold]
+#[inline(never)]
+fn grands(op: OpBinaire, a: &Grand, b: &Grand, e: Etendue) -> Result<Valeur, Erreur> {
+    use OpBinaire::*;
+    let calcul = match op {
+        Plus => a.plus(b),
+        Moins => a.moins(b),
+        Fois => a.fois(b),
+        Divise | DiviseEntier | Reste if b.est_zero() => return Err(division_par_zero(e)),
+        Divise => {
+            return a.rapport(b).map(Decimal).ok_or_else(|| {
+                let message = "le résultat dépasse la capacité d'un décimal";
+                Erreur::nouvelle(Genre::Calcul, message, e)
+                    .avec_aide("« // » donne un quotient entier")
+            })
+        }
+        DiviseEntier | Reste => match a.quotient_et_reste(b) {
+            Some((quotient, _)) if op == DiviseEntier => Ok(quotient),
+            Some((_, reste)) => Ok(reste),
+            None => return Err(division_par_zero(e)),
+        },
+        Puissance if b.est_negatif() => {
+            return decimaux(op, approcher(a, e)?, approcher(b, e)?, e);
+        }
+        Puissance => a.puissance(b),
+        EtBinaire => Ok(a.bit_a_bit(b, |a, b| a & b)),
+        OuBinaire => Ok(a.bit_a_bit(b, |a, b| a | b)),
+        OuExclusif => Ok(a.bit_a_bit(b, |a, b| a ^ b)),
+        DecalerGauche | DecalerDroite if b.est_negatif() => return Err(decalage_negatif(e)),
+        DecalerGauche => a.a_gauche(b),
+        DecalerDroite => Ok(a.a_droite(b)),
+        Matrices | Et | Ou => return Err(sans_nombre(op, e)),
+    };
+    calcul.map(Grand::en_valeur).map_err(|_| trop_grand(e))
 }
 
 /// Diviser puis arrondir se trompe quand l'arrondi du quotient tombe juste :

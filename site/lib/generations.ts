@@ -61,7 +61,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur", version: "0.5.0" },
       { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée", version: "0.5.0" },
     ],
-    developpement: [],
+    developpement: [
+      { texte: "De grands entiers, jusqu'à environ 301 000 chiffres : le résultat d'un calcul ne dépend plus de la présence de Python", lien: "/docs/version-0-7" },
+    ],
     avenir: [
       { texte: "Quatre points du langage à décider, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
@@ -101,12 +103,12 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les dates avec l'heure, les durées, les chemins de fichiers, les ensembles et le tri des mots accentués, sans Python", version: "0.5.0", lien: "/docs/version-0-5" },
       { texte: "Les arguments et les variables d'environnement, lus sans Python", version: "0.5.0" },
       { texte: "Un fichier de verrou, pour retrouver partout les mêmes paquets", version: "0.5.0" },
-      { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS est essayé sous Windows, Linux et macOS", version: "0.6.0", lien: "/docs/bibliotheque" },
+      { texte: "Un module réseau qui ne démarre pas Python : demandes et téléchargements en HTTP et HTTPS, petit serveur. HTTPS est essayé sous Windows, Linux et macOS", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers en octets et les fuseaux horaires", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Les fichiers d'un programme COBOL, lus à partir de leur description. Aucun fichier d'un vrai ordinateur IBM n'a été essayé", version: "0.6.0", lien: "/docs/metier" },
     ],
     developpement: [
-      { texte: "`REDEFINES` dans le module `cobol` : une même zone lue de plusieurs façons" },
+      { texte: "`REDEFINES` dans le module `cobol` : une même zone lue de plusieurs façons" },
     ],
     avenir: [
       { texte: "Des essais du réseau et des fuseaux par des personnes, sur leur propre Mac" },
@@ -136,11 +138,12 @@ export const GENERATIONS: Generation[] = [
       { texte: "Le contrôle des types écrits, avant l'exécution et pour les seuls cas certains", version: "0.5.0" },
       { texte: "L'enregistrement d'une exécution, pour la rejouer à l'identique", version: "0.5.0" },
       { texte: "Une exécution limitée en nombre de tours et en mémoire. Ce n'est pas une protection contre un programme malveillant", version: "0.5.0" },
-      { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python", version: "0.6.0", lien: "/docs/bibliotheque" },
+      { texte: "Un module pour répartir un calcul sur plusieurs cœurs. Chaque tâche travaille sur une copie de ses données ; elle ne peut pas employer Python", version: "0.6.0", lien: "/docs/bibliotheque" },
       { texte: "Un code intermédiaire, plus compact que l'arbre parcouru avant lui, pour les fonctions et les boucles", version: "0.6.0" },
     ],
     developpement: [
-      { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire" },
+      { texte: "`pourquoi` montre les dernières parts d'une somme, et `tout ou rien` remet ce que Python a changé dans une valeur de Feron", lien: "/docs/version-0-7" },
+      { texte: "`modifie total` : une fonction change une variable du programme, sans objet ni dictionnaire" },
     ],
     avenir: [
       { texte: "Des tâches qui dialoguent entre elles. Aujourd'hui, Python orchestre les fonctions asynchrones" },
@@ -173,10 +176,11 @@ export const GENERATIONS: Generation[] = [
       { texte: "La mise en forme et le lancement des tests, avec `feron formater` et `feron tester`", version: "0.5.0" },
       { texte: "Le guide de contribution, le code de conduite et le modèle pour proposer une évolution", version: "0.5.0" },
       { texte: "Sept applications, dont une de gestion avec des fenêtres, qui servent d'exemples et d'essais", version: "0.5.0" },
-      { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments", version: "0.6.0", lien: "/docs/ide" },
+      { texte: "Feron IDE, sous Windows : écrire, exécuter, déboguer, et dessiner une interface en glissant ses éléments", version: "0.6.0", lien: "/docs/ide" },
     ],
     developpement: [
       { texte: "Dans l'éditeur, renommer un nom dans tous les fichiers du projet" },
+      { texte: "Au débogueur, changer la valeur d'une variable pendant un arrêt" },
       { texte: "Une extension VS Code qui se sert de ces outils. Il reste à l'essayer dans un vrai VS Code" },
     ],
     avenir: [

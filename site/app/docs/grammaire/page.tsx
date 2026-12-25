@@ -13,7 +13,7 @@ export const dynamic = "force-static";
 
 const CHOIX = [
   ["Indentation", "Espaces seulement ; une tabulation est une erreur"],
-  ["Entiers", "64 bits, avec une erreur au-delà ; sans limite dans un programme qui utilise Python"],
+  ["Entiers", "Jusqu'à la 0.6.0, 64 bits, sauf dans un programme qui utilise Python. À partir de la 0.7.0, en préparation, un million de bits, soit environ 301 000 chiffres. Au-delà, une erreur"],
   ["Booléens", "`vrai + 1` est une erreur, `vrai == 1` est faux"],
   ["Décimaux", "Jamais d'infini : le calcul signale une erreur"],
   ["Accents", "Obligatoires dans les mots du langage"],
@@ -32,6 +32,10 @@ export default function Grammaire() {
       <p className="chapo">
         La définition formelle du langage, pour qui écrit un outil ou veut trancher un cas douteux. Pour apprendre Feron,
         commencez plutôt par la <Link href="/visite">visite guidée</Link>.
+      </p>
+      <p className="note">
+        Cette grammaire est celle de la 0.7.0, en préparation. Une forme manque dans la 0.6.0 :{" "}
+        <code>pourquoi x comme raison</code>.
       </p>
       <p>
         La notation est l'EBNF : une barre sépare des choix, les crochets entourent ce qui est facultatif, les accolades

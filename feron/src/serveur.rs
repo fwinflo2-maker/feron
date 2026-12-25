@@ -349,9 +349,10 @@ impl Serveur<'_> {
             };
             let connus = |modules: &BTreeSet<String>| self.demander_a_python(modules);
             let erreurs: Vec<J> = verifier_avec(&document.chemin, &reglages, &connus)
-                .map(|bilan| bilan.details)
+                .map(|bilan| [bilan.details, bilan.conseils])
                 .unwrap_or_default()
                 .into_iter()
+                .flatten()
                 .filter(|(chemin, _)| *chemin == document.chemin)
                 .flat_map(|(_, erreurs)| erreurs)
                 .map(|e| diagnostic(&document.texte, &e))
@@ -711,7 +712,13 @@ fn diagnostic(contenu: &str, e: &Erreur) -> J {
     };
     J::Objet(vec![
         ("range", zone(contenu, e.etendue)),
-        ("severity", J::Nombre(1)),
+        (
+            "severity",
+            J::Nombre(match e.genre {
+                crate::erreurs::Genre::Avertissement => 2,
+                _ => 1,
+            }),
+        ),
         ("source", texte("feron")),
         ("code", texte(e.genre.to_string())),
         ("message", texte(message)),
@@ -864,6 +871,10 @@ fn decrire(nom: &str) -> Option<(&'static str, &'static str)> {
         "arrondir" => (
             "arrondir(nombre, chiffres, arrondi)",
             "Arrondit au nombre de décimales demandé.",
+        ),
+        "diviser" => (
+            "diviser(a, b, décimales, arrondi)",
+            "Quotient exact de deux nombres, arrondi au nombre de décimales demandé.",
         ),
         "absolu" => ("absolu(nombre)", "Le nombre sans son signe."),
         "échouer" => (

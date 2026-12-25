@@ -258,6 +258,7 @@ impl Lecture<'_> {
                     Some(
                         Nom(_)
                             | TypeJeton::Entier(_)
+                            | TypeJeton::Grand(_)
                             | TypeJeton::Texte(_)
                             | Mot(MotCle::Fonction | MotCle::Non)
                     )
@@ -377,6 +378,7 @@ impl Lecture<'_> {
                     Some(
                         Nom(_)
                             | TypeJeton::Entier(_)
+                            | TypeJeton::Grand(_)
                             | TypeJeton::Decimal(_)
                             | TypeJeton::Texte(_)
                             | TypeJeton::Format(_)

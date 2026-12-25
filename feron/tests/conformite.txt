@@ -213,6 +213,29 @@ t = 3
 afficher(t)
 -- 2
 3
+§ `sauf … comme` du même nom est aussi une erreur
+toujours t = 1
+fonction t():
+    rien
+!! suit toujours sa formule
+§ `feron verifier` avertit quand une formule modifie
+>> toujours_avertit_d_un_effet
+§ Une somme faite en boucle montre ses 10 dernières parts
+>> pourquoi_compte_les_parts_qu_il_ne_montre_pas
+§ `pourquoi longueur(l)` répond sur l'expression écrite
+l = [1]
+pourquoi longueur(l) comme r
+afficher(r.commence_par("longueur(l) vaut 1"))
+-- vrai
+§ `pourquoi net comme raison` n'affiche rien
+>> pourquoi_range_sa_reponse
+§ un paramètre annoncé `exact` refuse un `décimal`
+fonction f(x: exact):
+    renvoyer x
+f(0.1)
+!! attend exact
+§ Une classe a un seul constructeur
+>> une_classe_a_un_seul_constructeur
 § Une erreur dans la formule apparaît à la lecture
 toujours t = 1 / 0
 afficher("défini")
@@ -252,7 +275,7 @@ tout ou rien:
 >> tout_ou_rien_au_hasard
 § Avec `pourquoi`, toute l'exécution est suivie
 >> pourquoi_dans_la_console
-§ L'explication montre au plus 6 niveaux et 25 lignes
+§ L'explication montre au plus 6 niveaux et 40 lignes
 >> pourquoi_supporte_les_longues_histoires
 § Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi
 >> python/essais/vivant.fe
@@ -710,10 +733,12 @@ asynchrone fonction f():
     retourner 1
 f()
 !! Python
-§ 64 bits ; un dépassement est une erreur claire
-afficher(9223372036854775807)
-9223372036854775807 + 1
-!! -9223372036854775808 à
+§ jusqu'à environ 301 000 chiffres ; au-delà, une erreur claire
+afficher(9223372036854775807 + 1, 2 ** 100)
+-- 9223372036854775808 1267650600228229401496703205376
+§ jusqu'à environ 301 000 chiffres ; au-delà, une erreur claire
+2 ** 1000001
+!! environ 301 000 chiffres
 § jamais d'infini ni de NaN
 1e308 * 10
 !! dépasse la capacité

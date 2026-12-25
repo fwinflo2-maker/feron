@@ -855,7 +855,7 @@ fn operateurs_sur_les_bits() {
         ("~1 + 2", "0"),
     ]);
     echoue("1 << -1", Genre::Valeur, 1, "décalage");
-    echoue("1 << 64", Genre::Calcul, 1, "trop grand");
+    echoue("1 << 1000000", Genre::Calcul, 1, "trop grand");
     echoue("1.5 & 1", Genre::Type, 1, "« & »");
     echoue("vrai & 1", Genre::Type, 1, "un booléen et un entier");
     echoue("[1] @ [2]", Genre::Type, 1, "« @ »");

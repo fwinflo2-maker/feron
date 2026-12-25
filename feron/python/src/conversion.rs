@@ -8,6 +8,7 @@ use crate::outils::{outils, Secret, PRINCIPAL};
 use feron::ast::{Place, Sorte};
 use feron::erreurs::{Erreur, Genre};
 use feron::eval::{Donnees, Evaluateur};
+use feron::grand::{Grand, BITS_MAX};
 use feron::internes::Interne;
 use feron::monde::Nommee;
 use feron::valeurs::{
@@ -16,7 +17,7 @@ use feron::valeurs::{
 use pyo3::exceptions as ex;
 use pyo3::prelude::*;
 use pyo3::types::{
-    PyBool, PyDict, PyFloat, PyInt, PyList, PyModule, PySlice, PyString, PyTuple, PyType,
+    PyBool, PyBytes, PyDict, PyFloat, PyInt, PyList, PyModule, PySlice, PyString, PyTuple, PyType,
 };
 use std::any::Any;
 use std::rc::Rc;
@@ -179,7 +180,10 @@ fn depuis(o: &Bound<'_, PyAny>, profondeur: usize) -> Valeur {
         if let Ok(n) = o.extract() {
             return Valeur::Entier(n);
         }
-        // `extract` laisse passer l'erreur d'un entier trop grand.
+        if let Some(n) = grand(o) {
+            return n;
+        }
+        // Au-delà de ce que Feron calcule, l'entier reste dans Python.
     } else if o.is_exact_instance_of::<PyBool>() {
         if let Ok(b) = o.extract() {
             return Valeur::Booleen(b);
@@ -200,6 +204,20 @@ fn depuis(o: &Bound<'_, PyAny>, profondeur: usize) -> Valeur {
         return Valeur::Points;
     }
     externe(o.clone())
+}
+
+/// Un entier Python de plus de 64 bits, s'il n'est pas démesuré.
+fn grand(o: &Bound<'_, PyAny>) -> Option<Valeur> {
+    let bits: usize = o.call_method0("bit_length").ok()?.extract().ok()?;
+    if bits > BITS_MAX {
+        return None;
+    }
+    let options = PyDict::new(o.py());
+    options.set_item("signed", true).ok()?;
+    let octets = o.call_method("to_bytes", (bits / 8 + 1, "little"), Some(&options));
+    let octets = octets.ok()?;
+    let octets = octets.cast::<PyBytes>().ok()?;
+    Some(Grand::depuis_octets(octets.as_bytes()).en_valeur())
 }
 
 /// La fonction Feron dont `o` est la version Python.
@@ -280,6 +298,15 @@ fn convertir<'py>(
     }
     Ok(match v {
         Valeur::Entier(n) => n.into_pyobject(py)?.into_any(),
+        Valeur::Grand(n) => {
+            // Par les octets : Python refuse de lire un texte de plus de 4300
+            // chiffres.
+            let options = PyDict::new(py);
+            options.set_item("signed", true)?;
+            let octets = PyBytes::new(py, &n.octets());
+            let entier = py.get_type::<PyInt>();
+            entier.call_method("from_bytes", (octets, "little"), Some(&options))?
+        }
         Valeur::Decimal(d) => d.into_pyobject(py)?.into_any(),
         Valeur::Exact(x) => {
             let decimal = PyModule::import(py, "decimal")?.getattr("Decimal")?;
@@ -527,7 +554,8 @@ fn type_exception(py: Python<'_>, genre: Genre) -> Bound<'_, PyType> {
         Genre::Contrat => py.get_type::<ex::PyAssertionError>(),
         Genre::Lexicale | Genre::Syntaxe => py.get_type::<ex::PySyntaxError>(),
         Genre::Interruption => py.get_type::<ex::PyKeyboardInterrupt>(),
-        Genre::Programme | Genre::Python => py.get_type::<ex::PyException>(),
+        // Un avertissement de `verifier` n'arrive jamais ici : rien ne s'exécute.
+        Genre::Programme | Genre::Python | Genre::Avertissement => py.get_type::<ex::PyException>(),
     }
 }
 

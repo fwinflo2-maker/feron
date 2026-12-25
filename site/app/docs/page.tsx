@@ -30,7 +30,8 @@ pour élève dans classe_de_sixième:
     afficher(f"{élève.nom} : {élève.moyenne():.1f}")`}</Essai>
       <p>
         Appuyez sur Exécuter : le programme tourne dans votre navigateur, avec le même interpréteur que sur un
-        ordinateur. Rien n'est envoyé à un serveur.
+        ordinateur. Rien n'est envoyé à un serveur. Le site exécute déjà la{" "}
+        <Link href="/docs/version-0-7">0.7.0, en préparation</Link> : quelques résultats diffèrent de la {VERSION}.
       </p>
 
       <h2>Par où commencer</h2>
@@ -60,6 +61,14 @@ pour élève dans classe_de_sixième:
           <Link href="/docs/fonctions-fournies">fonctions fournies</Link>.
         </li>
       </ul>
+
+      <h2>Ajouter une bibliothèque</h2>
+      <p>
+        Pour l'intelligence artificielle, un site ou un graphique, tapez <code>feron installer</code> et le nom de la
+        bibliothèque, puis écrivez <code>importer</code> dans le programme. La page{" "}
+        <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> les présente par usage, avec un
+        exemple pour chacune, et <Link href="/docs/bibliotheques-pas-a-pas">Une bibliothèque, pas à pas</Link> suit un petit projet.
+      </p>
 
       <h2>Ce que contient le langage</h2>
       <ul>

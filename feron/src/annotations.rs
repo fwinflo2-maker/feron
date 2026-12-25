@@ -86,7 +86,9 @@ impl Type {
         match self {
             Type::Tout => true,
             // Un entier s'emploie partout où un décimal est attendu.
-            Type::Simple("décimal") => matches!(v, Valeur::Decimal(_) | Valeur::Entier(_)),
+            Type::Simple("décimal") => {
+                matches!(v, Valeur::Decimal(_) | Valeur::Entier(_) | Valeur::Grand(_))
+            }
             Type::Simple(t) => !matches!(v, Valeur::Objet(_)) && v.nom_type() == *t,
             Type::Classe(nom) => match v {
                 Valeur::Objet(o) => o.classe.lignee().any(|c| *c.nom == **nom),
@@ -111,6 +113,17 @@ impl Type {
                 }
                 _ => false,
             },
+        }
+    }
+
+    /// Vrai pour `exact`, facultatif ou non.
+    pub fn veut_un_exact(&self) -> bool {
+        match self {
+            Type::Simple("exact") => true,
+            Type::Un(choix) => {
+                choix.iter().any(Self::veut_un_exact) && !choix.contains(&Type::Simple("décimal"))
+            }
+            _ => false,
         }
     }
 
@@ -192,6 +205,9 @@ pub struct Signature {
     /// Rang, nom et type des paramètres annoncés.
     pub parametres: Vec<(usize, Rc<str>, Type)>,
     pub retour: Option<Type>,
+    /// Vrai si un paramètre attend un nombre exact : ce type est toujours
+    /// contrôlé.
+    pub exacts: bool,
 }
 
 impl Signature {
@@ -206,8 +222,10 @@ impl Signature {
             let t = facultative(Type::lire(p.annotation.as_ref()?), facultatif);
             Some((rang, p.nom.clone(), t))
         });
+        let parametres: Vec<_> = annonces.collect();
         let signature = Signature {
-            parametres: annonces.collect(),
+            exacts: parametres.iter().any(|(_, _, t)| t.veut_un_exact()),
+            parametres,
             retour: retour.map(Type::lire),
         };
         let vide = signature.parametres.is_empty() && signature.retour.is_none();

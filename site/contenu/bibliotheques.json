@@ -1,0 +1,1559 @@
+[
+ {
+  "domaine": "IA : apprendre à partir de données",
+  "liste": [
+   {
+    "nom": "scikit-learn",
+    "module": "sklearn",
+    "code": "depuis sklearn.linear_model importer LinearRegression\nm = LinearRegression().fit([[1], [2]], [2, 4])\nafficher(arrondir(décimal(m.predict([[3]])[0]), 6))",
+    "sortie": "6.0"
+   },
+   {
+    "nom": "xgboost",
+    "module": "xgboost",
+    "code": "importer numpy comme np\nimporter xgboost\nafficher(xgboost.DMatrix(np.zeros([4, 2])).num_row())",
+    "sortie": "4"
+   },
+   {
+    "nom": "lightgbm",
+    "module": "lightgbm",
+    "code": "importer numpy comme np\nimporter lightgbm\nx = np.arange(200).reshape(100, 2)\nd = lightgbm.Dataset(x, label=np.arange(100), params={\"verbose\": -1})\nafficher(d.construct().num_data())",
+    "sortie": "100"
+   },
+   {
+    "nom": "catboost",
+    "module": "catboost",
+    "code": "importer catboost\nafficher(catboost.Pool([[1, 2], [3, 4]], label=[0, 1]).num_row())",
+    "sortie": "2"
+   },
+   {
+    "nom": "optuna",
+    "module": "optuna",
+    "code": "importer optuna\noptuna.logging.set_verbosity(optuna.logging.ERROR)\nfonction but(essai):\n    renvoyer essai.suggest_int(\"x\", 3, 3) * 2\ne = optuna.create_study()\ne.optimize(but, n_trials=2)\nafficher(e.best_params[\"x\"])",
+    "sortie": "3"
+   },
+   {
+    "nom": "shap",
+    "module": "shap",
+    "code": "importer numpy comme np\nimporter shap\ne = shap.Explanation(values=np.zeros([2, 3]))\nafficher(e.shape[1])",
+    "sortie": "3"
+   },
+   {
+    "nom": "imbalanced-learn",
+    "module": "imblearn",
+    "code": "importer numpy comme np\ndepuis imblearn.over_sampling importer RandomOverSampler\nx = np.arange(8).reshape(4, 2)\nr = RandomOverSampler(random_state=0).fit_resample(x, [0, 0, 0, 1])\nafficher(longueur(r[1]))",
+    "sortie": "6"
+   },
+   {
+    "nom": "umap-learn",
+    "module": "umap",
+    "code": "importer umap\nafficher(umap.UMAP(n_components=2).n_components)",
+    "sortie": "2"
+   },
+   {
+    "nom": "statsforecast",
+    "module": "statsforecast",
+    "code": "depuis statsforecast.models importer Naive\nimporter numpy comme np\nafficher(Naive().forecast(y=np.array([1.0, 2.0, 5.0]), h=1)[\"mean\"][0])",
+    "sortie": "5.0"
+   },
+   {
+    "nom": "gymnasium",
+    "module": "gymnasium",
+    "code": "importer gymnasium\ne = gymnasium.make(\"CartPole-v1\")\nafficher(e.action_space.n)",
+    "sortie": "2"
+   },
+   {
+    "nom": "mlflow",
+    "module": "mlflow",
+    "code": "importer mlflow\nafficher(mlflow.entities.Metric(\"perte\", 0.5, 0, 1).key)",
+    "sortie": "perte"
+   }
+  ]
+ },
+ {
+  "domaine": "IA : réseaux de neurones",
+  "liste": [
+   {
+    "nom": "torch",
+    "module": "torch",
+    "code": "importer torch\nafficher(torch.tensor([1.0, 2.0]).sum().item())",
+    "sortie": "3.0"
+   },
+   {
+    "nom": "tensorflow",
+    "module": "tensorflow",
+    "code": "importer tensorflow comme tf\nafficher(entier(tf.reduce_sum(tf.constant([1, 2, 3]))))",
+    "sortie": "6"
+   },
+   {
+    "nom": "keras",
+    "module": "keras",
+    "code": "importer os\nos.environ[\"KERAS_BACKEND\"] = \"torch\"\nimporter keras\nafficher(keras.layers.Dense(3).units)",
+    "sortie": "3"
+   },
+   {
+    "nom": "jax",
+    "module": "jax.numpy",
+    "code": "importer jax.numpy comme jnp\nafficher(jnp.array([1, 2, 3]).sum().item())",
+    "sortie": "6"
+   },
+   {
+    "nom": "flax",
+    "module": "flax",
+    "code": "depuis flax importer linen\nafficher(linen.Dense(features=3).features)",
+    "sortie": "3"
+   },
+   {
+    "nom": "torchvision",
+    "module": "torchvision",
+    "code": "importer torchvision\nafficher(longueur(torchvision.models.list_models()) > 50)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "timm",
+    "module": "timm",
+    "code": "importer timm\nafficher(\"resnet18\" dans timm.list_models(\"resnet18\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "safetensors",
+    "module": "safetensors",
+    "code": "importer numpy comme np\ndepuis safetensors.numpy importer load, save\nafficher(load(save({\"a\": np.arange(3)}))[\"a\"].sum().item())",
+    "sortie": "3"
+   },
+   {
+    "nom": "accelerate",
+    "module": "accelerate",
+    "code": "depuis accelerate importer Accelerator\nafficher(Accelerator(cpu=vrai).num_processes)",
+    "sortie": "1"
+   },
+   {
+    "nom": "einops",
+    "module": "einops",
+    "code": "importer numpy comme np\ndepuis einops importer rearrange\nafficher(rearrange(np.zeros([2, 6]), \"a (b c) -> a b c\", b=2).shape[2])",
+    "sortie": "3"
+   },
+   {
+    "nom": "onnxruntime",
+    "module": "onnxruntime",
+    "code": "importer onnxruntime\nafficher(\"CPUExecutionProvider\" dans onnxruntime.get_available_providers())",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "peft",
+    "module": "peft",
+    "code": "depuis peft importer LoraConfig\nafficher(LoraConfig(r=8).r)",
+    "sortie": "8"
+   },
+   {
+    "nom": "stable-baselines3",
+    "module": "stable_baselines3",
+    "code": "importer stable_baselines3\nafficher(stable_baselines3.PPO(\"MlpPolicy\", \"CartPole-v1\", device=\"cpu\").action_space.n)",
+    "sortie": "2"
+   }
+  ]
+ },
+ {
+  "domaine": "IA : texte et langue",
+  "liste": [
+   {
+    "nom": "transformers",
+    "module": "transformers",
+    "code": "depuis transformers importer BertConfig\nafficher(BertConfig(hidden_size=24).hidden_size)",
+    "sortie": "24"
+   },
+   {
+    "nom": "tokenizers",
+    "module": "tokenizers",
+    "code": "depuis tokenizers importer Tokenizer, models\nafficher(Tokenizer(models.WordLevel({\"a\": 0}, unk_token=\"a\")).encode(\"a\").ids[0])",
+    "sortie": "0"
+   },
+   {
+    "nom": "huggingface-hub",
+    "module": "huggingface_hub",
+    "code": "depuis huggingface_hub importer hf_hub_url\nafficher(hf_hub_url(\"a/b\", \"c.txt\").endswith(\"a/b/resolve/main/c.txt\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "sentence-transformers",
+    "module": "sentence_transformers",
+    "code": "depuis sentence_transformers importer util\nimporter torch\nafficher(arrondir(util.cos_sim(torch.ones(3), torch.ones(3)).item(), 3))",
+    "sortie": "1.0"
+   },
+   {
+    "nom": "datasets",
+    "module": "datasets",
+    "code": "depuis datasets importer Dataset\nafficher(Dataset.from_dict({\"a\": [1, 2]}).num_rows)",
+    "sortie": "2"
+   },
+   {
+    "nom": "sentencepiece",
+    "module": "sentencepiece",
+    "code": "importer sentencepiece\nafficher(sentencepiece.SentencePieceProcessor.__name__)",
+    "sortie": "SentencePieceProcessor"
+   },
+   {
+    "nom": "spacy",
+    "module": "spacy",
+    "code": "importer spacy\nafficher(longueur(spacy.blank(\"fr\")(\"Bonjour tout le monde\")))",
+    "sortie": "4"
+   },
+   {
+    "nom": "nltk",
+    "module": "nltk",
+    "code": "depuis nltk.stem.snowball importer SnowballStemmer\nafficher(SnowballStemmer(\"french\").stem(\"maisons\"))",
+    "sortie": "maison"
+   },
+   {
+    "nom": "gensim",
+    "module": "gensim",
+    "code": "depuis gensim.corpora importer Dictionary\nafficher(longueur(Dictionary([[\"un\", \"deux\"], [\"deux\", \"trois\"]])))",
+    "sortie": "3"
+   },
+   {
+    "nom": "textblob",
+    "module": "textblob",
+    "code": "depuis textblob importer Word\nafficher(Word(\"cats\").singularize())",
+    "sortie": "cat"
+   },
+   {
+    "nom": "faiss-cpu",
+    "module": "faiss",
+    "code": "importer faiss\nimporter numpy comme np\ni = faiss.IndexFlatL2(4)\ni.add(np.zeros([3, 4], dtype=\"float32\"))\nafficher(i.ntotal)",
+    "sortie": "3"
+   },
+   {
+    "nom": "chromadb",
+    "module": "chromadb",
+    "code": "importer chromadb\nafficher(chromadb.EphemeralClient().create_collection(\"essai\").count())",
+    "sortie": "0"
+   },
+   {
+    "nom": "qdrant-client",
+    "module": "qdrant_client",
+    "code": "depuis qdrant_client importer QdrantClient\nafficher(longueur(QdrantClient(\":memory:\").get_collections().collections))",
+    "sortie": "0"
+   }
+  ]
+ },
+ {
+  "domaine": "IA : modèles en ligne et agents",
+  "liste": [
+   {
+    "nom": "anthropic",
+    "module": "anthropic",
+    "code": "depuis anthropic importer Anthropic\nafficher(texte(Anthropic(api_key=\"essai\").base_url).startswith(\"https://\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "openai",
+    "module": "openai",
+    "code": "depuis openai importer OpenAI\nafficher(texte(OpenAI(api_key=\"essai\").base_url).startswith(\"https://\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "google-genai",
+    "module": "google.genai",
+    "code": "depuis google importer genai\nafficher(genai.Client(api_key=\"essai\").models != rien)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "mistralai",
+    "module": "mistralai",
+    "code": "importer importlib.metadata\nimporter mistralai\nafficher(importlib.metadata.metadata(\"mistralai\")[\"Name\"])",
+    "sortie": "mistralai"
+   },
+   {
+    "nom": "ollama",
+    "module": "ollama",
+    "code": "importer ollama\nafficher(ollama.Message(role=\"user\", content=\"Bonjour\").content)",
+    "sortie": "Bonjour"
+   },
+   {
+    "nom": "litellm",
+    "module": "litellm",
+    "code": "importer litellm\nafficher(litellm.get_llm_provider(\"gpt-4o\")[1])",
+    "sortie": "openai"
+   },
+   {
+    "nom": "langchain-core",
+    "module": "langchain_core",
+    "code": "depuis langchain_core.prompts importer PromptTemplate\nafficher(PromptTemplate.from_template(\"Bonjour {nom}\").format(nom=\"Awa\"))",
+    "sortie": "Bonjour Awa"
+   },
+   {
+    "nom": "langgraph",
+    "module": "langgraph",
+    "code": "depuis langgraph.graph importer StateGraph, START, END\ndepuis builtins importer dict\nfonction plus_un(e):\n    renvoyer {\"x\": e[\"x\"] + 1}\ng = StateGraph(dict)\ng.add_node(\"plus\", plus_un)\ng.add_edge(START, \"plus\")\ng.add_edge(\"plus\", END)\nafficher(g.compile().invoke({\"x\": 1})[\"x\"])",
+    "sortie": "2"
+   },
+   {
+    "nom": "llama-index-core",
+    "module": "llama_index",
+    "code": "depuis llama_index.core importer Document\nafficher(Document(text=\"Bonjour\").text)",
+    "sortie": "Bonjour"
+   },
+   {
+    "nom": "openai-agents",
+    "module": "agents",
+    "code": "depuis agents importer Agent\nafficher(Agent(name=\"Awa\", instructions=\"Aide\").name)",
+    "sortie": "Awa"
+   },
+   {
+    "nom": "smolagents",
+    "module": "smolagents",
+    "code": "depuis smolagents importer FinalAnswerTool\nafficher(FinalAnswerTool().name)",
+    "sortie": "final_answer"
+   },
+   {
+    "nom": "mcp",
+    "module": "mcp",
+    "code": "depuis mcp importer types\nafficher(types.TextContent(type=\"text\", text=\"Bonjour\").text)",
+    "sortie": "Bonjour"
+   },
+   {
+    "nom": "gradio",
+    "module": "gradio",
+    "code": "importer gradio\nafficher(gradio.Textbox(label=\"Nom\").label)",
+    "sortie": "Nom"
+   },
+   {
+    "nom": "streamlit",
+    "module": "streamlit",
+    "code": "importer streamlit\nafficher(streamlit.column_config.TextColumn(\"Nom\")[\"label\"])",
+    "sortie": "Nom"
+   }
+  ]
+ },
+ {
+  "domaine": "IA : image et son",
+  "liste": [
+   {
+    "nom": "ultralytics",
+    "module": "ultralytics",
+    "code": "importer os\nos.environ[\"YOLO_VERBOSE\"] = \"False\"\ndepuis ultralytics.utils.ops importer xyxy2xywh\nimporter numpy comme np\nafficher(xyxy2xywh(np.array([[0.0, 0.0, 4.0, 2.0]]))[0][0].item())",
+    "sortie": "2.0"
+   },
+   {
+    "nom": "diffusers",
+    "module": "diffusers",
+    "code": "depuis diffusers importer DDPMScheduler\nafficher(DDPMScheduler(num_train_timesteps=10).config.num_train_timesteps)",
+    "sortie": "10"
+   },
+   {
+    "nom": "mediapipe",
+    "module": "mediapipe",
+    "code": "importer mediapipe\nafficher(mediapipe.ImageFormat.SRGB.name)",
+    "sortie": "SRGB"
+   },
+   {
+    "nom": "faster-whisper",
+    "module": "faster_whisper",
+    "code": "depuis faster_whisper importer available_models\nafficher(\"small\" dans available_models())",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "librosa",
+    "module": "librosa",
+    "code": "importer librosa\nafficher(entier(librosa.note_to_midi(\"A4\")))",
+    "sortie": "69"
+   },
+   {
+    "nom": "soundfile",
+    "module": "soundfile",
+    "code": "importer soundfile\nafficher(\"WAV\" dans soundfile.available_formats())",
+    "sortie": "vrai"
+   }
+  ]
+ },
+ {
+  "domaine": "Web",
+  "liste": [
+   {
+    "nom": "requests",
+    "module": "requests",
+    "code": "importer requests\nr = requests.Request(\"GET\", \"http://a.org\", params={\"q\": \"é\"}).prepare()\nafficher(r.url)",
+    "sortie": "http://a.org/?q=%C3%A9"
+   },
+   {
+    "nom": "httpx",
+    "module": "httpx",
+    "code": "importer httpx\nafficher(httpx.URL(\"https://a.org/b?c=1\").path)",
+    "sortie": "/b"
+   },
+   {
+    "nom": "aiohttp",
+    "module": "aiohttp",
+    "code": "importer aiohttp\nafficher(aiohttp.ClientTimeout(total=5).total)",
+    "sortie": "5"
+   },
+   {
+    "nom": "flask",
+    "module": "flask",
+    "code": "depuis flask importer Flask\napp = Flask(\"a\")\n@app.route(\"/\")\nfonction accueil():\n    renvoyer \"bonjour\"\nafficher(app.test_client().get(\"/\").text)",
+    "sortie": "bonjour"
+   },
+   {
+    "nom": "django",
+    "module": "django",
+    "code": "importer django\ndepuis django.utils.text importer slugify\nafficher(slugify(\"Un Titre Simple\"))",
+    "sortie": "un-titre-simple"
+   },
+   {
+    "nom": "fastapi",
+    "module": "fastapi",
+    "code": "depuis fastapi importer FastAPI\napp = FastAPI(title=\"Stock\")\nafficher(app.openapi()[\"info\"][\"title\"])",
+    "sortie": "Stock"
+   },
+   {
+    "nom": "starlette",
+    "module": "starlette",
+    "code": "depuis starlette.responses importer PlainTextResponse\nafficher(PlainTextResponse(\"ok\").status_code)",
+    "sortie": "200"
+   },
+   {
+    "nom": "uvicorn",
+    "module": "uvicorn",
+    "code": "importer uvicorn\nafficher(uvicorn.Config(\"a:b\", port=8001).port)",
+    "sortie": "8001"
+   },
+   {
+    "nom": "falcon",
+    "module": "falcon",
+    "code": "importer falcon\nafficher(falcon.HTTP_200)",
+    "sortie": "200 OK"
+   },
+   {
+    "nom": "tornado",
+    "module": "tornado",
+    "code": "depuis tornado.template importer Template\nafficher(Template(\"Bonjour {{ nom }}\").generate(nom=\"Awa\").decode())",
+    "sortie": "Bonjour Awa"
+   },
+   {
+    "nom": "sanic",
+    "module": "sanic",
+    "code": "depuis sanic importer Sanic\nafficher(Sanic(\"essai\").name)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "djangorestframework",
+    "module": "rest_framework",
+    "code": "depuis rest_framework importer status\nafficher(status.HTTP_201_CREATED)",
+    "sortie": "201"
+   },
+   {
+    "nom": "flask-cors",
+    "module": "flask_cors",
+    "code": "depuis flask importer Flask\ndepuis flask_cors importer CORS\napp = Flask(\"a\")\nCORS(app)\nafficher(app.test_client().get(\"/\", headers={\"Origin\": \"http://a.org\"}).headers[\"Access-Control-Allow-Origin\"] dans [\"*\", \"http://a.org\"])",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "strawberry-graphql",
+    "module": "strawberry",
+    "code": "importer strawberry\nafficher(strawberry.ID(\"a\"))",
+    "sortie": "a"
+   },
+   {
+    "nom": "grpcio",
+    "module": "grpc",
+    "code": "importer grpc\nafficher(grpc.StatusCode.OK.value[0])",
+    "sortie": "0"
+   },
+   {
+    "nom": "websockets",
+    "module": "websockets",
+    "code": "importer websockets\nafficher(longueur(websockets.__version__) > 0)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "python-socketio",
+    "module": "socketio",
+    "code": "importer socketio\nafficher(socketio.Server().async_mode != \"\")",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "pyjwt",
+    "module": "jwt",
+    "code": "importer jwt\ncle = \"x\" * 32\nafficher(jwt.decode(jwt.encode({\"a\": 1}, cle), cle, algorithms=[\"HS256\"])[\"a\"])",
+    "sortie": "1"
+   },
+   {
+    "nom": "authlib",
+    "module": "authlib",
+    "code": "depuis authlib.common.security importer generate_token\nafficher(longueur(generate_token(20)))",
+    "sortie": "20"
+   },
+   {
+    "nom": "beautifulsoup4",
+    "module": "bs4",
+    "code": "depuis bs4 importer BeautifulSoup\nafficher(BeautifulSoup(\"<p>Un <b>mot</b></p>\", \"html.parser\").p.get_text())",
+    "sortie": "Un mot"
+   },
+   {
+    "nom": "lxml",
+    "module": "lxml",
+    "code": "depuis lxml importer etree\nafficher(etree.fromstring(\"<a><b>1</b></a>\").findtext(\"b\"))",
+    "sortie": "1"
+   },
+   {
+    "nom": "jinja2",
+    "module": "jinja2",
+    "code": "depuis jinja2 importer Template\nafficher(Template(\"Bonjour {{ nom }}\").render(nom=\"Awa\"))",
+    "sortie": "Bonjour Awa"
+   },
+   {
+    "nom": "scrapy",
+    "module": "scrapy",
+    "code": "depuis scrapy.selector importer Selector\nafficher(Selector(text=\"<b>oui</b>\").css(\"b::text\").get())",
+    "sortie": "oui"
+   },
+   {
+    "nom": "selenium",
+    "module": "selenium",
+    "code": "depuis selenium.webdriver.common.by importer By\nafficher(By.ID)",
+    "sortie": "id"
+   },
+   {
+    "nom": "playwright",
+    "module": "playwright",
+    "code": "depuis playwright.sync_api importer sync_playwright\np = sync_playwright().start()\nafficher(p.chromium.name)\np.stop()",
+    "sortie": "chromium"
+   },
+   {
+    "nom": "trafilatura",
+    "module": "trafilatura",
+    "code": "importer trafilatura\nafficher(trafilatura.html2txt(\"<html><body><p>Bonjour</p></body></html>\"))",
+    "sortie": "Bonjour"
+   },
+   {
+    "nom": "feedparser",
+    "module": "feedparser",
+    "code": "importer feedparser\nafficher(feedparser.parse(\"<rss version='2.0'><channel><title>Infos</title></channel></rss>\").feed.title)",
+    "sortie": "Infos"
+   },
+   {
+    "nom": "markdown",
+    "module": "markdown",
+    "code": "importer markdown\nafficher(markdown.markdown(\"# Titre\"))",
+    "sortie": "<h1>Titre</h1>"
+   }
+  ]
+ },
+ {
+  "domaine": "Données et calcul",
+  "liste": [
+   {
+    "nom": "numpy",
+    "module": "numpy",
+    "code": "importer numpy comme np\nafficher(entier((np.array([1, 2, 3]) * 2).sum()))",
+    "sortie": "12"
+   },
+   {
+    "nom": "pandas",
+    "module": "pandas",
+    "code": "importer pandas comme pd\nt = pd.DataFrame({\"v\": [\"a\", \"b\", \"a\"], \"n\": [1, 2, 3]})\nafficher(entier(t.groupby(\"v\")[\"n\"].sum()[\"a\"]))",
+    "sortie": "4"
+   },
+   {
+    "nom": "polars",
+    "module": "polars",
+    "code": "importer polars comme pl\nafficher(pl.DataFrame({\"n\": [1, 2, 3]})[\"n\"].sum())",
+    "sortie": "6"
+   },
+   {
+    "nom": "scipy",
+    "module": "scipy",
+    "code": "depuis scipy importer optimize\nafficher(arrondir(optimize.brentq(fonction(x): x ** 2 - 4, 0, 5), 6))",
+    "sortie": "2.0"
+   },
+   {
+    "nom": "sympy",
+    "module": "sympy",
+    "code": "importer sympy\nx = sympy.symbols(\"x\")\nafficher(texte(sympy.expand((x + 1) ** 2)))",
+    "sortie": "x**2 + 2*x + 1"
+   },
+   {
+    "nom": "networkx",
+    "module": "networkx",
+    "code": "importer networkx comme nx\ng = nx.Graph([(1, 2), (2, 3)])\nafficher(nx.shortest_path(g, 1, 3))",
+    "sortie": "[1, 2, 3]"
+   },
+   {
+    "nom": "pyarrow",
+    "module": "pyarrow",
+    "code": "importer pyarrow comme pa\nafficher(pa.table({\"n\": [1, 2]}).num_rows)",
+    "sortie": "2"
+   },
+   {
+    "nom": "statsmodels",
+    "module": "statsmodels",
+    "code": "importer numpy comme np\ndepuis statsmodels.api importer OLS\nafficher(arrondir(décimal(OLS(np.array([2.0, 4.0, 6.0]), np.array([1.0, 2.0, 3.0])).fit().params[0]), 6))",
+    "sortie": "2.0"
+   },
+   {
+    "nom": "duckdb",
+    "module": "duckdb",
+    "code": "importer duckdb\nafficher(duckdb.sql(\"select 40 + 2\").fetchall()[0][0])",
+    "sortie": "42"
+   },
+   {
+    "nom": "dask",
+    "module": "dask.array",
+    "code": "importer dask.array comme da\nafficher(da.ones([4, 4], chunks=2).sum().compute().item())",
+    "sortie": "16.0"
+   },
+   {
+    "nom": "xarray",
+    "module": "xarray",
+    "code": "importer xarray\nafficher(xarray.DataArray([1, 2, 3], dims=\"x\").sum().item())",
+    "sortie": "6"
+   },
+   {
+    "nom": "h5py",
+    "module": "h5py",
+    "code": "importer h5py\nf = h5py.File(\"a.h5\", \"w\", driver=\"core\", backing_store=faux)\nf[\"x\"] = [1, 2, 3]\nafficher(f[\"x\"].shape[0])",
+    "sortie": "3"
+   },
+   {
+    "nom": "numba",
+    "module": "numba",
+    "code": "importer numba\nafficher(numba.int64.bitwidth)",
+    "sortie": "64"
+   },
+   {
+    "nom": "pandera",
+    "module": "pandera.pandas",
+    "code": "importer pandas comme pd\nimporter pandera.pandas comme pa\ndepuis builtins importer int\ns = pa.DataFrameSchema({\"prix\": pa.Column(int)})\nafficher(longueur(s.validate(pd.DataFrame({\"prix\": [1, 2]}))))",
+    "sortie": "2"
+   },
+   {
+    "nom": "great-tables",
+    "module": "great_tables",
+    "code": "importer pandas comme pd\ndepuis great_tables importer GT\nafficher(\"Awa\" dans GT(pd.DataFrame({\"nom\": [\"Awa\"]})).as_raw_html())",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "faker",
+    "module": "faker",
+    "code": "depuis faker importer Faker\nafficher(longueur(Faker(\"fr_FR\").name()) > 0)",
+    "sortie": "vrai"
+   }
+  ]
+ },
+ {
+  "domaine": "Sciences et ingénierie",
+  "liste": [
+   {
+    "nom": "astropy",
+    "module": "astropy",
+    "code": "depuis astropy importer units\nafficher(units.Quantity(1, \"km\").to(\"m\").value.item())",
+    "sortie": "1000.0"
+   },
+   {
+    "nom": "biopython",
+    "module": "Bio",
+    "code": "depuis Bio.Seq importer Seq\nafficher(Seq(\"ATGC\").reverse_complement())",
+    "sortie": "GCAT"
+   },
+   {
+    "nom": "rdkit",
+    "module": "rdkit",
+    "code": "depuis rdkit importer Chem\nafficher(Chem.MolFromSmiles(\"CCO\").GetNumAtoms())",
+    "sortie": "3"
+   },
+   {
+    "nom": "pint",
+    "module": "pint",
+    "code": "importer pint\nu = pint.UnitRegistry()\nafficher(u.Quantity(2, \"km\").to(\"m\").magnitude)",
+    "sortie": "2000.0"
+   },
+   {
+    "nom": "uncertainties",
+    "module": "uncertainties",
+    "code": "depuis uncertainties importer ufloat\nafficher((ufloat(3, 0.1) * 2).nominal_value)",
+    "sortie": "6.0"
+   },
+   {
+    "nom": "lmfit",
+    "module": "lmfit",
+    "code": "importer lmfit\np = lmfit.Parameters()\np.add(\"a\", value=2.5)\nafficher(p[\"a\"].value)",
+    "sortie": "2.5"
+   },
+   {
+    "nom": "cvxpy",
+    "module": "cvxpy",
+    "code": "importer cvxpy comme cp\nx = cp.Variable()\nafficher(arrondir(décimal(cp.Problem(cp.Minimize(x), [x >= 2]).solve()), 2))",
+    "sortie": "2.0"
+   },
+   {
+    "nom": "pulp",
+    "module": "pulp",
+    "code": "importer pulp\nafficher(pulp.LpProblem(\"essai\", pulp.LpMaximize).name)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "ortools",
+    "module": "ortools",
+    "code": "depuis ortools.sat.python importer cp_model\nm = cp_model.CpModel()\nx = m.new_int_var(0, 7, \"x\")\nm.maximize(x)\ns = cp_model.CpSolver()\ns.solve(m)\nafficher(s.value(x))",
+    "sortie": "7"
+   },
+   {
+    "nom": "simpy",
+    "module": "simpy",
+    "code": "importer simpy\ne = simpy.Environment()\ne.run(until=5)\nafficher(e.now)",
+    "sortie": "5"
+   },
+   {
+    "nom": "qiskit",
+    "module": "qiskit",
+    "code": "depuis qiskit importer QuantumCircuit\nq = QuantumCircuit(2)\nq.h(0)\nafficher(q.num_qubits)",
+    "sortie": "2"
+   },
+   {
+    "nom": "pymc",
+    "module": "pymc",
+    "code": "importer pymc\nafficher(pymc.Model(name=\"essai\").name)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "coolprop",
+    "module": "CoolProp",
+    "code": "depuis CoolProp.CoolProp importer PropsSI\nafficher(arrondir(PropsSI(\"T\", \"P\", 101325, \"Q\", 0, \"Water\")))",
+    "sortie": "373"
+   },
+   {
+    "nom": "skyfield",
+    "module": "skyfield",
+    "code": "depuis skyfield.api importer load\nafficher(load.timescale(builtin=vrai).utc(2026, 1, 1).utc.year)",
+    "sortie": "2026"
+   },
+   {
+    "nom": "pvlib",
+    "module": "pvlib",
+    "code": "importer pvlib\nafficher(pvlib.location.Location(6.4, 2.3).latitude)",
+    "sortie": "6.4"
+   },
+   {
+    "nom": "pandapower",
+    "module": "pandapower",
+    "code": "importer pandapower comme pp\nr = pp.create_empty_network()\npp.create_bus(r, vn_kv=20.0)\nafficher(longueur(r.bus))",
+    "sortie": "1"
+   }
+  ]
+ },
+ {
+  "domaine": "Santé",
+  "liste": [
+   {
+    "nom": "pydicom",
+    "module": "pydicom",
+    "code": "depuis pydicom.dataset importer Dataset\nd = Dataset()\nd.Modality = \"CT\"\nafficher(d.Modality)",
+    "sortie": "CT"
+   },
+   {
+    "nom": "nibabel",
+    "module": "nibabel",
+    "code": "importer nibabel\nimporter numpy comme np\nafficher(nibabel.Nifti1Image(np.zeros([2, 3, 4]), np.eye(4)).shape[2])",
+    "sortie": "4"
+   },
+   {
+    "nom": "simpleitk",
+    "module": "SimpleITK",
+    "code": "importer SimpleITK comme sitk\nafficher(sitk.Image(4, 5, sitk.sitkUInt8).GetWidth())",
+    "sortie": "4"
+   },
+   {
+    "nom": "mne",
+    "module": "mne",
+    "code": "importer mne\nafficher(mne.create_info([\"C3\"], 100.0, \"eeg\")[\"nchan\"])",
+    "sortie": "1"
+   },
+   {
+    "nom": "lifelines",
+    "module": "lifelines",
+    "code": "depuis lifelines importer KaplanMeierFitter\nafficher(KaplanMeierFitter().fit([1, 2, 3, 4]).median_survival_time_)",
+    "sortie": "2.0"
+   }
+  ]
+ },
+ {
+  "domaine": "Cartes et géographie",
+  "liste": [
+   {
+    "nom": "shapely",
+    "module": "shapely",
+    "code": "depuis shapely.geometry importer box\nafficher(box(0, 0, 2, 3).area)",
+    "sortie": "6.0"
+   },
+   {
+    "nom": "geopandas",
+    "module": "geopandas",
+    "code": "importer geopandas\ndepuis shapely.geometry importer Point\nafficher(longueur(geopandas.GeoSeries([Point(1, 2)])))",
+    "sortie": "1"
+   },
+   {
+    "nom": "pyproj",
+    "module": "pyproj",
+    "code": "depuis pyproj importer CRS\nafficher(CRS.from_epsg(4326).to_epsg())",
+    "sortie": "4326"
+   },
+   {
+    "nom": "rasterio",
+    "module": "rasterio",
+    "code": "depuis rasterio.transform importer from_origin\nafficher(from_origin(0, 10, 2, 2).a)",
+    "sortie": "2.0"
+   },
+   {
+    "nom": "folium",
+    "module": "folium",
+    "code": "importer folium\nafficher(folium.Map(location=[6.4, 2.3]).location[0])",
+    "sortie": "6.4"
+   },
+   {
+    "nom": "geopy",
+    "module": "geopy",
+    "code": "depuis geopy.distance importer geodesic\nafficher(arrondir(geodesic([0, 0], [0, 1]).km))",
+    "sortie": "111"
+   }
+  ]
+ },
+ {
+  "domaine": "Images, graphiques et son",
+  "liste": [
+   {
+    "nom": "pillow",
+    "module": "PIL",
+    "code": "depuis PIL importer Image\nafficher(Image.new(\"RGB\", (4, 3)).size)",
+    "sortie": "(4, 3)"
+   },
+   {
+    "nom": "matplotlib",
+    "module": "matplotlib",
+    "code": "importer matplotlib\nmatplotlib.use(\"Agg\")\nimporter matplotlib.pyplot comme plt\nafficher(longueur(plt.plot([1, 2, 3])))",
+    "sortie": "1"
+   },
+   {
+    "nom": "seaborn",
+    "module": "seaborn",
+    "code": "importer seaborn\nafficher(longueur(seaborn.color_palette(\"deep\")))",
+    "sortie": "10"
+   },
+   {
+    "nom": "plotly",
+    "module": "plotly.graph_objects",
+    "code": "importer plotly.graph_objects comme go\nafficher(longueur(go.Figure(go.Bar(y=[1, 2])).data))",
+    "sortie": "1"
+   },
+   {
+    "nom": "bokeh",
+    "module": "bokeh",
+    "code": "depuis bokeh.plotting importer figure\nafficher(figure(title=\"Ventes\").title.text)",
+    "sortie": "Ventes"
+   },
+   {
+    "nom": "altair",
+    "module": "altair",
+    "code": "importer altair\nafficher(altair.Chart(altair.Data(values=[{\"a\": 1}])).mark_bar().to_dict()[\"mark\"][\"type\"])",
+    "sortie": "bar"
+   },
+   {
+    "nom": "opencv-python",
+    "module": "cv2",
+    "code": "importer cv2\nimporter numpy comme np\nafficher(cv2.resize(np.zeros([4, 4], dtype=\"uint8\"), (2, 2)).shape)",
+    "sortie": "(2, 2)"
+   },
+   {
+    "nom": "scikit-image",
+    "module": "skimage",
+    "code": "importer numpy comme np\ndepuis skimage importer transform\nafficher(transform.resize(np.zeros([4, 4]), (2, 2)).shape)",
+    "sortie": "(2, 2)"
+   },
+   {
+    "nom": "imageio",
+    "module": "imageio.v3",
+    "code": "importer imageio.v3 comme iio\nimporter numpy comme np\nafficher(longueur(iio.imwrite(\"<bytes>\", np.zeros([4, 4, 3], dtype=\"uint8\"), extension=\".png\")) > 0)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "av",
+    "module": "av",
+    "code": "importer av\nafficher(av.codec.Codec(\"h264\", \"r\").type)",
+    "sortie": "video"
+   },
+   {
+    "nom": "moviepy",
+    "module": "moviepy",
+    "code": "depuis moviepy importer ColorClip\nafficher(ColorClip([4, 2], color=[0, 0, 0], duration=3).duration)",
+    "sortie": "3"
+   },
+   {
+    "nom": "qrcode",
+    "module": "qrcode",
+    "code": "importer qrcode\nq = qrcode.QRCode()\nq.add_data(\"Feron\")\nq.make()\nafficher(q.version)",
+    "sortie": "1"
+   },
+   {
+    "nom": "python-barcode",
+    "module": "barcode",
+    "code": "importer barcode\nafficher(barcode.get(\"ean13\", \"590123412345\").get_fullcode())",
+    "sortie": "5901234123457"
+   },
+   {
+    "nom": "mutagen",
+    "module": "mutagen",
+    "code": "depuis mutagen.id3 importer TIT2\nafficher(TIT2(encoding=3, text=[\"Chanson\"]).text[0])",
+    "sortie": "Chanson"
+   },
+   {
+    "nom": "music21",
+    "module": "music21",
+    "code": "depuis music21 importer note\nafficher(note.Note(\"A4\").pitch.midi)",
+    "sortie": "69"
+   }
+  ]
+ },
+ {
+  "domaine": "3D et fabrication",
+  "liste": [
+   {
+    "nom": "trimesh",
+    "module": "trimesh",
+    "code": "importer trimesh\nafficher(arrondir(décimal(trimesh.creation.box([1, 2, 3]).volume), 3))",
+    "sortie": "6.0"
+   },
+   {
+    "nom": "meshio",
+    "module": "meshio",
+    "code": "importer meshio\nafficher(longueur(meshio.Mesh([[0, 0], [1, 0], [0, 1]], [[\"triangle\", [[0, 1, 2]]]]).points))",
+    "sortie": "3"
+   },
+   {
+    "nom": "ezdxf",
+    "module": "ezdxf",
+    "code": "importer ezdxf\nafficher(ezdxf.new(\"R2010\").dxfversion)",
+    "sortie": "AC1024"
+   },
+   {
+    "nom": "cadquery",
+    "module": "cadquery",
+    "code": "importer cadquery\nafficher(arrondir(cadquery.Workplane(\"XY\").box(1, 2, 3).val().Volume(), 3))",
+    "sortie": "6.0"
+   }
+  ]
+ },
+ {
+  "domaine": "Documents",
+  "liste": [
+   {
+    "nom": "openpyxl",
+    "module": "openpyxl",
+    "code": "importer openpyxl\nc = openpyxl.Workbook()\nc.active[\"A1\"] = 5\nafficher(c.active[\"A1\"].value)",
+    "sortie": "5"
+   },
+   {
+    "nom": "xlsxwriter",
+    "module": "xlsxwriter",
+    "code": "depuis xlsxwriter.utility importer xl_rowcol_to_cell\nafficher(xl_rowcol_to_cell(0, 1))",
+    "sortie": "B1"
+   },
+   {
+    "nom": "python-docx",
+    "module": "docx",
+    "code": "importer docx\nd = docx.Document()\nd.add_paragraph(\"Bonjour\")\nafficher(d.paragraphs[0].text)",
+    "sortie": "Bonjour"
+   },
+   {
+    "nom": "docxtpl",
+    "module": "docxtpl",
+    "code": "depuis docxtpl importer RichText\nafficher(\"Bonjour\" dans texte(RichText(\"Bonjour\")))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "python-pptx",
+    "module": "pptx",
+    "code": "depuis pptx importer Presentation\nafficher(longueur(Presentation().slides))",
+    "sortie": "0"
+   },
+   {
+    "nom": "reportlab",
+    "module": "reportlab",
+    "code": "importer io\ndepuis reportlab.pdfgen importer canvas\ns = io.BytesIO()\nc = canvas.Canvas(s)\nc.drawString(10, 10, \"a\")\nc.save()\nafficher(s.getvalue().startswith(\"%PDF\".encode()))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "fpdf2",
+    "module": "fpdf",
+    "code": "depuis fpdf importer FPDF\np = FPDF()\np.add_page()\nafficher(p.page_no())",
+    "sortie": "1"
+   },
+   {
+    "nom": "pypdf",
+    "module": "pypdf",
+    "code": "depuis pypdf importer PdfWriter\np = PdfWriter()\np.add_blank_page(width=10, height=10)\nafficher(longueur(p.pages))",
+    "sortie": "1"
+   },
+   {
+    "nom": "pdfplumber",
+    "module": "pdfplumber",
+    "code": "importer pdfplumber\nafficher(pdfplumber.utils.bbox_to_rect([0, 1, 2, 3])[\"x1\"])",
+    "sortie": "2"
+   },
+   {
+    "nom": "pymupdf",
+    "module": "pymupdf",
+    "code": "importer pymupdf\nd = pymupdf.open()\nd.new_page()\nafficher(d.page_count)",
+    "sortie": "1"
+   },
+   {
+    "nom": "pyyaml",
+    "module": "yaml",
+    "code": "importer yaml\nafficher(yaml.safe_load(\"a: [1, 2]\"))",
+    "sortie": "{\"a\": [1, 2]}"
+   }
+  ]
+ },
+ {
+  "domaine": "Bases de données",
+  "liste": [
+   {
+    "nom": "sqlalchemy",
+    "module": "sqlalchemy",
+    "code": "depuis sqlalchemy importer create_engine, text\navec create_engine(\"sqlite://\").connect() comme c:\n    afficher(c.execute(text(\"select 1 + 1\")).scalar())",
+    "sortie": "2"
+   },
+   {
+    "nom": "alembic",
+    "module": "alembic",
+    "code": "depuis alembic.config importer Config\nc = Config()\nc.set_main_option(\"a\", \"b\")\nafficher(c.get_main_option(\"a\"))",
+    "sortie": "b"
+   },
+   {
+    "nom": "peewee",
+    "module": "peewee",
+    "code": "importer peewee\nb = peewee.SqliteDatabase(\":memory:\")\nafficher(b.execute_sql(\"select 7\").fetchone()[0])",
+    "sortie": "7"
+   },
+   {
+    "nom": "tinydb",
+    "module": "tinydb",
+    "code": "depuis tinydb importer TinyDB\ndepuis tinydb.storages importer MemoryStorage\nb = TinyDB(storage=MemoryStorage)\nb.insert({\"a\": 1})\nafficher(longueur(b))",
+    "sortie": "1"
+   },
+   {
+    "nom": "psycopg2-binary",
+    "module": "psycopg2",
+    "code": "importer psycopg2\nafficher(psycopg2.paramstyle)",
+    "sortie": "pyformat"
+   },
+   {
+    "nom": "pymysql",
+    "module": "pymysql",
+    "code": "importer pymysql\nafficher(pymysql.converters.escape_string(\"l'eau\"))",
+    "sortie": "l\\'eau"
+   },
+   {
+    "nom": "oracledb",
+    "module": "oracledb",
+    "code": "importer oracledb\nafficher(oracledb.is_thin_mode())",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "pymongo",
+    "module": "pymongo",
+    "code": "depuis bson importer ObjectId\nafficher(longueur(texte(ObjectId())))",
+    "sortie": "24"
+   },
+   {
+    "nom": "redis",
+    "module": "redis",
+    "code": "importer redis\nafficher(redis.Redis(host=\"h\", port=1).connection_pool.connection_kwargs[\"host\"])",
+    "sortie": "h"
+   },
+   {
+    "nom": "elasticsearch",
+    "module": "elasticsearch",
+    "code": "depuis elasticsearch importer Elasticsearch\nafficher(Elasticsearch(\"http://localhost:9200\").transport != rien)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "neo4j",
+    "module": "neo4j",
+    "code": "depuis neo4j importer GraphDatabase\np = GraphDatabase.driver(\"bolt://localhost:7687\")\np.close()\nafficher(\"fermé\")",
+    "sortie": "fermé"
+   },
+   {
+    "nom": "influxdb-client",
+    "module": "influxdb_client",
+    "code": "depuis influxdb_client importer Point\nafficher(Point(\"temp\").field(\"v\", 1.5).to_line_protocol())",
+    "sortie": "temp v=1.5"
+   }
+  ]
+ },
+ {
+  "domaine": "Matériel, robots et industrie",
+  "liste": [
+   {
+    "nom": "pyserial",
+    "module": "serial",
+    "code": "importer serial\nafficher(serial.Serial(baudrate=9600).baudrate)",
+    "sortie": "9600"
+   },
+   {
+    "nom": "pymodbus",
+    "module": "pymodbus",
+    "code": "depuis pymodbus.client importer ModbusTcpClient\nafficher(ModbusTcpClient(\"127.0.0.1\").connected)",
+    "sortie": "faux"
+   },
+   {
+    "nom": "paho-mqtt",
+    "module": "paho.mqtt.client",
+    "code": "importer paho.mqtt.client comme mqtt\nafficher(mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=\"a\").is_connected())",
+    "sortie": "faux"
+   },
+   {
+    "nom": "bleak",
+    "module": "bleak",
+    "code": "depuis bleak.uuids importer normalize_uuid_str\nafficher(normalize_uuid_str(\"180F\"))",
+    "sortie": "0000180f-0000-1000-8000-00805f9b34fb"
+   },
+   {
+    "nom": "python-can",
+    "module": "can",
+    "code": "importer can\nafficher(can.Message(arbitration_id=1, data=[1, 2, 3]).dlc)",
+    "sortie": "3"
+   },
+   {
+    "nom": "cantools",
+    "module": "cantools",
+    "code": "importer cantools\nafficher(longueur(cantools.database.Database().messages))",
+    "sortie": "0"
+   },
+   {
+    "nom": "asyncua",
+    "module": "asyncua",
+    "code": "depuis asyncua importer ua\nafficher(ua.NodeId(5, 2).Identifier)",
+    "sortie": "5"
+   },
+   {
+    "nom": "pynmea2",
+    "module": "pynmea2",
+    "code": "importer pynmea2\nafficher(pynmea2.parse(\"$GPGGA,184353.07,1929.045,S,02410.506,E,1,04,2.6,100.00,M,-33.9,M,,0000*6D\").lat)",
+    "sortie": "1929.045"
+   },
+   {
+    "nom": "python-snap7",
+    "module": "snap7",
+    "code": "depuis builtins importer bytearray\ndepuis snap7.util importer get_int\nafficher(get_int(bytearray([1, 0]), 0))",
+    "sortie": "256"
+   },
+   {
+    "nom": "pyvisa",
+    "module": "pyvisa",
+    "code": "importer pyvisa\nafficher(pyvisa.constants.VI_SUCCESS)",
+    "sortie": "0"
+   },
+   {
+    "nom": "scikit-rf",
+    "module": "skrf",
+    "code": "importer skrf\nafficher(skrf.Frequency(1, 10, 5, \"ghz\").npoints)",
+    "sortie": "5"
+   },
+   {
+    "nom": "ikpy",
+    "module": "ikpy",
+    "code": "depuis ikpy.chain importer Chain\ndepuis ikpy.link importer OriginLink\nafficher(longueur(Chain([OriginLink()]).links))",
+    "sortie": "1"
+   }
+  ]
+ },
+ {
+  "domaine": "Réseaux et sécurité",
+  "liste": [
+   {
+    "nom": "cryptography",
+    "module": "cryptography",
+    "code": "depuis cryptography.fernet importer Fernet\nf = Fernet(Fernet.generate_key())\nafficher(f.decrypt(f.encrypt(\"a\".encode())).decode())",
+    "sortie": "a"
+   },
+   {
+    "nom": "paramiko",
+    "module": "paramiko",
+    "code": "importer paramiko\nafficher(paramiko.RSAKey.generate(2048).get_bits())",
+    "sortie": "2048"
+   },
+   {
+    "nom": "scapy",
+    "module": "scapy",
+    "code": "depuis scapy.layers.inet importer IP\nafficher(IP(dst=\"10.0.0.1\").dst)",
+    "sortie": "10.0.0.1"
+   },
+   {
+    "nom": "netmiko",
+    "module": "netmiko",
+    "code": "depuis netmiko importer platforms\nafficher(\"cisco_ios\" dans platforms)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "dnspython",
+    "module": "dns.name",
+    "code": "importer dns.name\nafficher(dns.name.from_text(\"a.org\"))",
+    "sortie": "a.org."
+   },
+   {
+    "nom": "netaddr",
+    "module": "netaddr",
+    "code": "depuis netaddr importer IPNetwork\nafficher(IPNetwork(\"10.0.0.0/24\").size)",
+    "sortie": "256"
+   },
+   {
+    "nom": "pyotp",
+    "module": "pyotp",
+    "code": "importer pyotp\nafficher(longueur(pyotp.TOTP(\"JBSWY3DPEHPK3PXP\").now()))",
+    "sortie": "6"
+   },
+   {
+    "nom": "argon2-cffi",
+    "module": "argon2",
+    "code": "depuis argon2 importer PasswordHasher\nh = PasswordHasher()\nafficher(h.verify(h.hash(\"secret\"), \"secret\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "bcrypt",
+    "module": "bcrypt",
+    "code": "importer bcrypt\nm = \"secret\".encode()\nafficher(bcrypt.checkpw(m, bcrypt.hashpw(m, bcrypt.gensalt(4))))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "pynacl",
+    "module": "nacl",
+    "code": "depuis nacl.utils importer random\nafficher(longueur(random(32)))",
+    "sortie": "32"
+   },
+   {
+    "nom": "ldap3",
+    "module": "ldap3",
+    "code": "importer ldap3\nafficher(ldap3.Server(\"localhost\").port)",
+    "sortie": "389"
+   }
+  ]
+ },
+ {
+  "domaine": "Nuage et serveurs",
+  "liste": [
+   {
+    "nom": "boto3",
+    "module": "boto3",
+    "code": "importer boto3\nafficher(boto3.client(\"s3\", region_name=\"eu-west-3\").meta.region_name)",
+    "sortie": "eu-west-3"
+   },
+   {
+    "nom": "google-cloud-storage",
+    "module": "google.cloud.storage",
+    "code": "depuis google.cloud importer storage\nafficher(storage.Client.create_anonymous_client().bucket(\"a\").name)",
+    "sortie": "a"
+   },
+   {
+    "nom": "azure-storage-blob",
+    "module": "azure.storage.blob",
+    "code": "depuis azure.storage.blob importer BlobServiceClient\nafficher(BlobServiceClient(\"https://a.blob.core.windows.net\").account_name)",
+    "sortie": "a"
+   },
+   {
+    "nom": "docker",
+    "module": "docker",
+    "code": "importer docker\nafficher(docker.types.Mount(\"/a\", \"b\")[\"Target\"])",
+    "sortie": "/a"
+   },
+   {
+    "nom": "kubernetes",
+    "module": "kubernetes",
+    "code": "depuis kubernetes importer client\nafficher(client.V1ObjectMeta(name=\"a\").name)",
+    "sortie": "a"
+   },
+   {
+    "nom": "psutil",
+    "module": "psutil",
+    "code": "importer psutil\nafficher(psutil.cpu_count() > 0)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "watchdog",
+    "module": "watchdog",
+    "code": "depuis watchdog.events importer FileCreatedEvent\nafficher(FileCreatedEvent(\"a.txt\").src_path)",
+    "sortie": "a.txt"
+   },
+   {
+    "nom": "celery",
+    "module": "celery",
+    "code": "depuis celery importer Celery\nafficher(Celery(\"essai\").main)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "pika",
+    "module": "pika",
+    "code": "importer pika\nafficher(pika.ConnectionParameters(\"localhost\").port)",
+    "sortie": "5672"
+   },
+   {
+    "nom": "kafka-python",
+    "module": "kafka",
+    "code": "depuis kafka importer TopicPartition\nafficher(TopicPartition(\"a\", 3).partition)",
+    "sortie": "3"
+   },
+   {
+    "nom": "prometheus-client",
+    "module": "prometheus_client",
+    "code": "depuis prometheus_client importer CollectorRegistry, Counter, generate_latest\nr = CollectorRegistry()\nCounter(\"ventes\", \"Ventes\", registry=r).inc()\nafficher(\"ventes_total 1.0\" dans generate_latest(r).decode())",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "apscheduler",
+    "module": "apscheduler",
+    "code": "depuis apscheduler.schedulers.background importer BackgroundScheduler\nafficher(BackgroundScheduler(timezone=\"UTC\").running)",
+    "sortie": "faux"
+   }
+  ]
+ },
+ {
+  "domaine": "Finance et gestion",
+  "liste": [
+   {
+    "nom": "stripe",
+    "module": "stripe",
+    "code": "importer stripe\nafficher(stripe.StripeClient(\"sk_test_essai\") != rien)",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "python-stdnum",
+    "module": "stdnum",
+    "code": "depuis stdnum importer iban\nafficher(iban.is_valid(\"FR1420041010050500013M02606\"))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "holidays",
+    "module": "holidays",
+    "code": "importer holidays\nafficher(\"2026-07-14\" dans holidays.country_holidays(\"FR\", years=2026))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "numpy-financial",
+    "module": "numpy_financial",
+    "code": "importer numpy_financial comme npf\nafficher(arrondir(décimal(npf.fv(0.1, 2, 0, -100)), 2))",
+    "sortie": "121.0"
+   },
+   {
+    "nom": "babel",
+    "module": "babel",
+    "code": "depuis babel.numbers importer format_decimal\nafficher(format_decimal(1.5, locale=\"fr\"))",
+    "sortie": "1,5"
+   },
+   {
+    "nom": "phonenumbers",
+    "module": "phonenumbers",
+    "code": "importer phonenumbers\nafficher(phonenumbers.parse(\"+33612345678\").country_code)",
+    "sortie": "33"
+   },
+   {
+    "nom": "pycountry",
+    "module": "pycountry",
+    "code": "importer pycountry\nafficher(pycountry.countries.get(alpha_2=\"BJ\").name)",
+    "sortie": "Benin"
+   },
+   {
+    "nom": "yfinance",
+    "module": "yfinance",
+    "code": "importer yfinance\nafficher(yfinance.Ticker(\"MSFT\").ticker)",
+    "sortie": "MSFT"
+   },
+   {
+    "nom": "ccxt",
+    "module": "ccxt",
+    "code": "importer ccxt\nafficher(\"kraken\" dans ccxt.exchanges)",
+    "sortie": "vrai"
+   }
+  ]
+ },
+ {
+  "domaine": "Communication",
+  "liste": [
+   {
+    "nom": "python-telegram-bot",
+    "module": "telegram",
+    "code": "depuis telegram importer User\nafficher(User(1, \"Awa\", faux).first_name)",
+    "sortie": "Awa"
+   },
+   {
+    "nom": "discord-py",
+    "module": "discord",
+    "code": "importer discord\nafficher(discord.Embed(title=\"Infos\").title)",
+    "sortie": "Infos"
+   },
+   {
+    "nom": "twilio",
+    "module": "twilio",
+    "code": "depuis twilio.twiml.messaging_response importer MessagingResponse\nafficher(\"Response\" dans texte(MessagingResponse()))",
+    "sortie": "vrai"
+   },
+   {
+    "nom": "slack-sdk",
+    "module": "slack_sdk",
+    "code": "depuis slack_sdk importer WebClient\nafficher(WebClient(token=\"essai\").token)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "icalendar",
+    "module": "icalendar",
+    "code": "depuis icalendar importer Event\ne = Event()\ne.add(\"summary\", \"Réunion\")\nafficher(e[\"summary\"])",
+    "sortie": "Réunion"
+   },
+   {
+    "nom": "gtts",
+    "module": "gtts",
+    "code": "depuis gtts.lang importer tts_langs\nafficher(tts_langs()[\"fr\"])",
+    "sortie": "French"
+   }
+  ]
+ },
+ {
+  "domaine": "Jeux et bureau",
+  "liste": [
+   {
+    "nom": "pygame-ce",
+    "module": "pygame",
+    "code": "importer os\nos.environ[\"PYGAME_HIDE_SUPPORT_PROMPT\"] = \"1\"\nimporter pygame\nafficher(pygame.Rect(0, 0, 4, 3).width)",
+    "sortie": "4"
+   },
+   {
+    "nom": "pymunk",
+    "module": "pymunk",
+    "code": "importer pymunk\nafficher(pymunk.Body(1, 2).mass)",
+    "sortie": "1.0"
+   },
+   {
+    "nom": "textual",
+    "module": "textual",
+    "code": "depuis textual.color importer Color\nafficher(Color.parse(\"red\").r)",
+    "sortie": "255"
+   },
+   {
+    "nom": "pyside6",
+    "module": "PySide6",
+    "code": "depuis PySide6.QtCore importer QPoint\nafficher(QPoint(3, 4).x())",
+    "sortie": "3"
+   }
+  ]
+ },
+ {
+  "domaine": "Outils",
+  "liste": [
+   {
+    "nom": "pydantic",
+    "module": "pydantic",
+    "code": "depuis pydantic importer TypeAdapter\nimporter builtins\nafficher(TypeAdapter(builtins.int).validate_python(\"5\"))",
+    "sortie": "5"
+   },
+   {
+    "nom": "python-dotenv",
+    "module": "dotenv",
+    "code": "importer io\ndepuis dotenv importer dotenv_values\nafficher(dotenv_values(stream=io.StringIO(\"A=1\"))[\"A\"])",
+    "sortie": "1"
+   },
+   {
+    "nom": "python-dateutil",
+    "module": "dateutil",
+    "code": "depuis dateutil importer parser\nafficher(parser.parse(\"2026-12-25\").year)",
+    "sortie": "2026"
+   },
+   {
+    "nom": "rich",
+    "module": "rich",
+    "code": "depuis rich.text importer Text\nafficher(Text.from_markup(\"[bold]a[/bold]\").plain)",
+    "sortie": "a"
+   },
+   {
+    "nom": "typer",
+    "module": "typer",
+    "code": "importer typer\nafficher(typer.Typer(name=\"essai\").info.name)",
+    "sortie": "essai"
+   },
+   {
+    "nom": "click",
+    "module": "click",
+    "code": "importer click\nafficher(click.unstyle(click.style(\"bonjour\", fg=\"red\")))",
+    "sortie": "bonjour"
+   },
+   {
+    "nom": "tqdm",
+    "module": "tqdm",
+    "code": "depuis tqdm importer tqdm\nafficher(tqdm.format_interval(61))",
+    "sortie": "01:01"
+   },
+   {
+    "nom": "loguru",
+    "module": "loguru",
+    "code": "depuis loguru importer logger\nafficher(logger.level(\"INFO\").no)",
+    "sortie": "20"
+   },
+   {
+    "nom": "tabulate",
+    "module": "tabulate",
+    "code": "depuis tabulate importer tabulate\nafficher(tabulate([[1, 2]], tablefmt=\"plain\"))",
+    "sortie": "1  2"
+   },
+   {
+    "nom": "gitpython",
+    "module": "git",
+    "code": "importer git\nafficher(git.Actor(\"Awa\", \"a@exemple.invalid\").name)",
+    "sortie": "Awa"
+   },
+   {
+    "nom": "orjson",
+    "module": "orjson",
+    "code": "importer orjson\nafficher(orjson.loads(\"[1, 2]\")[1])",
+    "sortie": "2"
+   },
+   {
+    "nom": "xmltodict",
+    "module": "xmltodict",
+    "code": "importer xmltodict\nafficher(xmltodict.parse(\"<a><b>1</b></a>\")[\"a\"][\"b\"])",
+    "sortie": "1"
+   },
+   {
+    "nom": "rapidfuzz",
+    "module": "rapidfuzz",
+    "code": "depuis rapidfuzz.distance importer Levenshtein\nafficher(Levenshtein.distance(\"maison\", \"raison\"))",
+    "sortie": "1"
+   },
+   {
+    "nom": "pendulum",
+    "module": "pendulum",
+    "code": "importer pendulum\nafficher(pendulum.datetime(2026, 1, 1).add(days=1).to_date_string())",
+    "sortie": "2026-01-02"
+   },
+   {
+    "nom": "humanize",
+    "module": "humanize",
+    "code": "importer humanize\nafficher(humanize.intcomma(1234567))",
+    "sortie": "1,234,567"
+   },
+   {
+    "nom": "joblib",
+    "module": "joblib",
+    "code": "importer joblib\nafficher(longueur(joblib.hash(\"a\")))",
+    "sortie": "32"
+   },
+   {
+    "nom": "hypothesis",
+    "module": "hypothesis",
+    "code": "depuis hypothesis importer strategies\nafficher(strategies.just(3).value)",
+    "sortie": "3"
+   },
+   {
+    "nom": "pytest",
+    "module": "pytest",
+    "code": "importer pytest\nafficher(pytest.approx(0.3) == 0.1 + 0.2)",
+    "sortie": "vrai"
+   }
+  ]
+ }
+]

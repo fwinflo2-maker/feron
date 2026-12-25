@@ -53,7 +53,11 @@ export default function Echanges() {
       <ExemplePython nom="methodes_des_deux" />
 
       <h2>Les grands entiers</h2>
-      <p>Sans Python, un entier tient sur 64 bits. Dans un programme qui utilise Python, il n'a plus de limite de taille.</p>
+      <p>
+        Dans un programme qui utilise Python, un entier peut dépasser 64 bits. À partir de la 0.7.0, en préparation, c'est aussi
+        vrai sans Python, et un calcul de Feron s'arrête à environ 301 000 chiffres dans les deux cas. Un entier plus long venu
+        de Python reste utilisable.
+      </p>
       <ExemplePython nom="grands_entiers" />
 
       <h2>Les erreurs</h2>

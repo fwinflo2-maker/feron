@@ -7,17 +7,18 @@
 use crate::annotations::{Signature, Type};
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
-    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Variable,
+    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Source,
+    Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
 use crate::modele::Modele;
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
-use crate::operations::cle;
+use crate::operations::{cle, MELANGE};
 use crate::parallele::Tache;
 use crate::parser::nom_affiche;
-use crate::raisons::Suivi;
+use crate::raisons::{longueur_suivie, Geste, Suivi};
 pub(crate) use crate::valeurs::Resultat;
 use crate::valeurs::{Case, Dico, Fonction, Intervalle, Liste, Tuple, Valeur};
 use std::cell::RefCell;
@@ -90,6 +91,8 @@ pub struct Evaluateur {
     pub(crate) traitees: Vec<Erreur>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
     pub(crate) suivi: Option<Box<Suivi>>,
+    /// Texte du programme ou du module que cet évaluateur exécute.
+    pub(crate) source: Rc<Source>,
 }
 
 /// Adresse approximative du sommet de la pile.
@@ -123,6 +126,7 @@ impl Evaluateur {
             tampon: String::new(),
             traitees: Vec::new(),
             suivi: None,
+            source: Rc::default(),
         }
     }
 
@@ -326,7 +330,11 @@ impl Evaluateur {
                 }
                 return Ok(Flux::Retour(valeur));
             }
-            Action::Pourquoi(e) => self.pourquoi(e, i.etendue)?,
+            Action::Pourquoi(e, None) => self.pourquoi(e, i.etendue)?,
+            Action::Pourquoi(e, Some(variable)) => {
+                let reponse = self.raison_ecrite(e, i.etendue)?;
+                self.donner(variable, Valeur::texte(reponse), i.etendue)?;
+            }
             Action::Essayer(essai) => return self.essayer(essai, i.etendue),
             Action::Avec(ressources, corps) => return self.avec(ressources, corps),
             Action::Recolter(a, b) => self.recolter(a, b.as_ref())?,
@@ -449,7 +457,7 @@ impl Evaluateur {
             Action::Fonction(variable, definition) => {
                 let fonction = self.creer_fonction(definition)?;
                 let fonction = self.decorer(&definition.decorateurs, fonction)?;
-                self.ranger(variable, fonction);
+                self.donner(variable, fonction, e)?;
             }
             Action::Toujours(variable, definition) => {
                 if let Valeur::Fonction(f) = self.creer_fonction(definition)? {
@@ -485,20 +493,24 @@ impl Evaluateur {
                 };
                 self.ranger(&d.secrete, classe.clone());
                 let classe = self.decorer(&d.definition.decorateurs, classe)?;
-                self.ranger(variable, classe);
+                self.donner(variable, classe, e)?;
             }
             Action::Importer(modules) => {
                 for m in modules {
                     let module = self.importer(&m.module, m.renomme, m.etendue)?;
                     self.suivre_module();
-                    self.ranger(&m.variable, module);
+                    self.donner(&m.variable, module, m.etendue)?;
                 }
             }
             Action::Depuis(module, noms) => {
                 for (nom, variable) in noms {
                     let valeur = self.importer_depuis(module, nom, e)?;
                     self.suivre_module();
-                    self.ranger(variable, valeur);
+                    match valeur {
+                        // Importer une formule la remplace par une formule.
+                        Valeur::Formule(_) => self.ranger(variable, valeur),
+                        _ => self.donner(variable, valeur, e)?,
+                    }
                 }
             }
             _ => unreachable!("les autres actions sont traitées par instruction"),
@@ -555,10 +567,11 @@ impl Evaluateur {
         if surveille {
             self.compter_essai(false);
         }
+        let arrete = |e: &Erreur| matches!(e.genre, Genre::Interruption | Genre::Sortie);
         let resultat = match corps {
             // Une sortie fermée ou un arrêt demandé de l'extérieur doivent
             // terminer le programme.
-            Err(erreur) if !matches!(erreur.genre, Genre::Interruption | Genre::Sortie) => {
+            Err(erreur) if !arrete(&erreur) => {
                 self.locales.truncate(taille);
                 self.sortir_condition(conditions);
                 self.rattraper(essai, erreur, e)
@@ -566,10 +579,13 @@ impl Evaluateur {
             autre => autre,
         };
         if let Some(corps) = &essai.finalement {
+            let arrete = resultat.as_ref().is_err_and(|e| arrete(e));
             self.locales.truncate(taille);
             match self.bloc(corps)? {
                 Flux::Suite => {}
-                autre => return Ok(autre),
+                // Un retour ne retient pas un programme qui s'arrête.
+                autre if !arrete => return Ok(autre),
+                _ => {}
             }
         }
         resultat
@@ -598,7 +614,7 @@ impl Evaluateur {
                     None => self.monde.erreur_en_objet(&erreur),
                 };
                 self.noter_echec(erreur.source(), erreur.etendue);
-                self.ranger(variable, valeur);
+                self.donner(variable, valeur, e)?;
                 self.fin_imposee();
             }
             self.erreur_rattrapee();
@@ -818,12 +834,14 @@ impl Evaluateur {
                     format!("{qui}() attend une collection, pas {}", autre.article())
                 };
                 let erreur = Erreur::nouvelle(Genre::Type, quoi, e);
-                return Err(if qui == "pour" && matches!(autre, Entier(_)) {
-                    erreur.avec_aide("pour compter, écrivez : pour i dans intervalle(10):")
-                } else {
-                    erreur
-                }
-                .into());
+                return Err(
+                    if qui == "pour" && matches!(autre, Entier(_) | Valeur::Grand(_)) {
+                        erreur.avec_aide("pour compter, écrivez : pour i dans intervalle(10):")
+                    } else {
+                        erreur
+                    }
+                    .into(),
+                );
             }
         })
     }
@@ -945,12 +963,13 @@ impl Evaluateur {
                 let e = rang.etendue;
                 let objet = self.evaluer(objet)?;
                 let rang = self.evaluer(rang)?;
-                self.retirer_element(&objet, &rang, e)?;
-                self.noter_changement(&objet, None, false);
+                let rangs = self.retirer_element(&objet, &rang, e)?;
+                self.noter_retrait(&objet, &rang, rangs);
             }
             Cible::Attribut(objet, nom, e) => {
                 let objet = self.evaluer(objet)?;
                 self.changer_attribut(&objet, nom, None, *e)?;
+                self.noter_retrait(&objet, &Valeur::texte(&**nom), 0..0);
             }
             Cible::Plusieurs(cibles, e) => {
                 for cible in cibles {
@@ -980,9 +999,12 @@ impl Evaluateur {
                     self.noter_lecture(variable, &avant);
                 }
                 let droite = self.evaluer(valeur)?;
+                let longueur = longueur_suivie(&avant);
                 let apres = self.binaire_en_place(op, avant, droite, e)?;
-                if self.suivi.is_some() && matches!(apres, Valeur::Liste(_)) {
-                    self.noter_changement(&apres, None, true);
+                if let (true, Some(longueur)) = (self.suivi.is_some(), longueur) {
+                    self.noter_changement(&apres, Geste::Suite(longueur));
+                    self.ranger_la_meme(variable, apres);
+                    return Ok(());
                 }
                 self.ranger(variable, apres);
                 Ok(())
@@ -998,8 +1020,12 @@ impl Evaluateur {
                     self.noter_element(ou, (&objet, &r, &avant), (debut, apres));
                 }
                 let droite = self.evaluer(valeur)?;
+                let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
                 let apres = self.binaire_en_place(op, avant, droite, e)?;
-                self.changer_element(&objet, &r, apres, rang.etendue)?;
+                let change = self.changer_element(&objet, &r, apres.clone(), rang.etendue);
+                if self.agrandie(liste, &apres, change)? {
+                    return Ok(());
+                }
                 self.noter_element_ecrit(ou, &objet, &r);
                 Ok(())
             }
@@ -1012,8 +1038,12 @@ impl Evaluateur {
                     self.noter_attribut(ou, nom, (&objet, &avant), debut);
                 }
                 let droite = self.evaluer(valeur)?;
+                let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
                 let apres = self.binaire_en_place(op, avant, droite, e)?;
-                self.changer_attribut(&objet, nom, Some(apres), *place)?;
+                let change = self.changer_attribut(&objet, nom, Some(apres.clone()), *place);
+                if self.agrandie(liste, &apres, change)? {
+                    return Ok(());
+                }
                 self.noter_attribut_ecrit(ou, &objet, nom);
                 Ok(())
             }
@@ -1024,6 +1054,30 @@ impl Evaluateur {
             )
             .into()),
         }
+    }
+
+    /// Après `l += [...]` dans un élément ou un attribut : si celui-ci a refusé
+    /// la valeur, la liste reprend sa longueur. Vrai si la même liste s'est
+    /// agrandie.
+    fn agrandie(
+        &mut self,
+        avant: Option<(Valeur, usize)>,
+        apres: &Valeur,
+        change: Resultat<()>,
+    ) -> Resultat<bool> {
+        if let (Some((Valeur::Liste(a), n)), Valeur::Liste(b)) = (&avant, apres) {
+            if Rc::ptr_eq(a, b) {
+                match change {
+                    Ok(()) => self.noter_changement(apres, Geste::Suite(*n)),
+                    Err(refus) => {
+                        a.0.borrow_mut().truncate(*n);
+                        return Err(refus);
+                    }
+                }
+                return Ok(true);
+            }
+        }
+        change.map(|()| false)
     }
 
     /// `a, b = valeur`
@@ -1111,6 +1165,7 @@ impl Evaluateur {
     fn evaluer_noeud(&mut self, e: &Expression) -> Resultat<Valeur> {
         match &e.noeud {
             Noeud::Entier(n) => Ok(Entier(*n)),
+            Noeud::Grand(n) => Ok(Valeur::Grand(n.clone())),
             Noeud::Decimal(d) => Ok(Decimal(*d)),
             Noeud::Texte(t) => Ok(Texte(t.clone())),
             Noeud::Booleen(b) => Ok(Booleen(*b)),
@@ -1247,21 +1302,15 @@ impl Evaluateur {
         let objet = self.evaluer(ou)?;
         let donnees = self.donnees(arguments)?;
         let methode = Methode::depuis_nom(nom);
+        let geste = match methode.filter(|m| m.modifie()) {
+            Some(m) => Geste::de(m, &objet, donnees.positions.first()),
+            None => None,
+        };
         self.oublier_retour();
         let valeur = self.methode(&objet, nom, methode, donnees, e.etendue)?;
         self.noter_appel(Self::nom_appele_sur(ou, nom), debut, &valeur);
-        if methode.is_some_and(Methode::modifie)
-            && matches!(objet, Valeur::Liste(_) | Valeur::Dictionnaire(_))
-        {
-            // Ajouter à la fin ne déplace aucun élément.
-            let ajout = match &objet {
-                Valeur::Liste(l) if methode == Some(Methode::Ajouter) => {
-                    let rang = l.0.borrow().len().saturating_sub(1);
-                    Some((String::new(), Some(rang.to_string())))
-                }
-                _ => None,
-            };
-            self.noter_changement(&objet, ajout, false);
+        if let Some(geste) = geste {
+            self.noter_changement(&objet, geste);
         }
         Ok(valeur)
     }
@@ -1408,18 +1457,23 @@ impl Evaluateur {
     fn donnees_suivies(&mut self, arguments: &Arguments) -> Resultat<Donnees> {
         let mut d = Donnees::default();
         let mut raisons = Vec::new();
-        let e = self.endroit_suivi();
+        // Après `*valeurs`, la place des suivantes n'est plus connue.
+        let (mut places, mut toutes) = (true, true);
         for argument in &arguments.valeurs {
             let marque = self.marque();
             self.argument(&mut d, argument)?;
-            let nom = match argument {
-                Argument::Simple(_) => None,
-                Argument::Nomme(nom, _) => Some(nom),
-                _ => continue,
+            let (nom, e) = match argument {
+                Argument::Simple(e) if places => (None, e.etendue),
+                Argument::Nomme(nom, e) => (Some(nom), e.etendue),
+                autre => {
+                    places &= !matches!(autre, Argument::Etoile(_));
+                    toutes = false;
+                    continue;
+                }
             };
             raisons.extend(self.argument_lu(nom, marque, e));
         }
-        self.donner_arguments(raisons);
+        self.donner_arguments(raisons, toutes);
         Ok(d)
     }
 
@@ -1664,6 +1718,7 @@ impl Evaluateur {
     /// Appelle n'importe quelle valeur qui s'appelle.
     pub(crate) fn appeler(&mut self, f: &Valeur, mut d: Donnees, e: Etendue) -> Resultat<Valeur> {
         if let (Some(x), Some(pont)) = (f.ailleurs(), self.pont()) {
+            self.garder_donnees(&d, e)?;
             return situe(pont.appeler(x, &d.positions, &d.nommes), e);
         }
         match f {
@@ -1728,7 +1783,9 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Valeur> {
         match &f.definition.signature {
-            Some(signature) if self.monde.types => self.executer_verifiee(f, signature, base, e),
+            Some(signature) if self.monde.types || signature.exacts => {
+                self.executer_verifiee(f, signature, base, e)
+            }
             _ => self.executer(f, base, e),
         }
     }
@@ -1765,13 +1822,25 @@ impl Evaluateur {
                 continue;
             };
             let debut = |t: &Type| format!("{nom}() attend {t} pour « {parametre} »");
-            if let Err(refus) = t.exiger(valeur, debut, e) {
+            // Sans `--types`, seul est refusé le décimal donné pour un exact :
+            // il est déjà approché, et le calcul le garderait sans le dire.
+            let refus = match self.monde.types {
+                true => t.exiger(valeur, debut, e),
+                false if t.veut_un_exact() && matches!(valeur, Valeur::Decimal(_)) => {
+                    let message = format!("{} et reçoit décimal", debut(t));
+                    Err(Erreur::nouvelle(Genre::Type, message, e)
+                        .avec_aide(MELANGE)
+                        .into())
+                }
+                false => Ok(()),
+            };
+            if let Err(refus) = refus {
                 self.locales.truncate(base);
                 return Err(refus);
             }
         }
         let valeur = self.executer(f, base, e)?;
-        if let Some(t) = &signature.retour {
+        if let Some(t) = signature.retour.as_ref().filter(|_| self.monde.types) {
             if !t.accepte(&valeur) {
                 let recu = t.recu(&valeur);
                 let message = format!("{nom}() annonce {t} et renvoie {recu}");
@@ -1942,6 +2011,13 @@ pub(crate) fn nom_inconnu<'a>(
     e: Etendue,
 ) -> Erreur {
     let erreur = Erreur::nouvelle(Genre::Nom, format!("le nom « {nom} » n'est pas défini"), e);
+    match nom {
+        "pourquoi" => return erreur.avec_aide("écrivez pourquoi x, sans parenthèses"),
+        "exige" | "garantit" => {
+            return erreur.avec_aide(format!("écrivez {nom} x > 0, sans parenthèses"))
+        }
+        _ => {}
+    }
     if let Some(feron) = equivalent(nom) {
         erreur.avec_aide(format!("écrivez {feron}"))
     } else if FONCTIONS_PYTHON.contains(&nom) {

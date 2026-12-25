@@ -58,6 +58,9 @@ export default function Bibliotheque() {
       <p className="chapo">Des modules en français, compris dans Feron. Ils fonctionnent sans Python.</p>
 
       <h2>dates</h2>
+      <p>
+        Pour les heures de plusieurs pays : <Link href="/docs/dates">dates et fuseaux horaires</Link>.
+      </p>
       <Essai>{`importer dates
 
 début = dates.Date(2026, 9, 7)
@@ -136,6 +139,9 @@ afficher("Les deux jours :", trier(lundi.commun(mardi)))`}</Essai>
 
       <h2>réseau</h2>
       <p>
+        <Link href="/docs/reseau">La page du réseau</Link> montre un client et un serveur.
+      </p>
+      <p>
         Interroger un service web, télécharger un fichier ou servir une page, sans démarrer Python. Le module est
         expérimental ; HTTPS est essayé sous Windows, Linux et macOS.
       </p>
@@ -146,6 +152,9 @@ afficher(réponse.code)
 réseau.télécharger("https://example.com", "page.html")`}</Code>
 
       <h2>parallèle</h2>
+      <p>
+        Voir <Link href="/docs/parallele">Calculer sur plusieurs cœurs</Link>.
+      </p>
       <p>
         <code>ensemble</code> lance plusieurs calculs sur plusieurs cœurs, et rend leurs résultats dans l'ordre. Chaque tâche
         travaille sur une copie de ses données et n'emploie pas Python. Expérimental.

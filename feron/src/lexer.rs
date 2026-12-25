@@ -2,7 +2,9 @@
 //! changements d'indentation en jetons `Indentation` / `Desindentation`.
 
 use crate::erreurs::{Erreur, Etendue, Genre};
+use crate::grand::Grand;
 use std::fmt;
+use std::rc::Rc;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MotCle {
@@ -109,6 +111,8 @@ impl MotCle {
 #[derive(Debug, Clone, PartialEq)]
 pub enum TypeJeton {
     Entier(i64),
+    /// Entier de plus de 64 bits.
+    Grand(Rc<Grand>),
     Decimal(f64),
     Texte(String),
     /// Texte formaté : `f"total : {prix:.2f}"`.
@@ -137,6 +141,7 @@ impl fmt::Display for TypeJeton {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Entier(n) => write!(f, "{n}"),
+            Self::Grand(n) => write!(f, "{n}"),
             Self::Decimal(d) => write!(f, "{d:?}"),
             Self::Texte(t) => write!(f, "{t:?}"),
             Self::Format(_) => f.write_str("texte formaté"),
@@ -155,7 +160,7 @@ impl TypeJeton {
     /// Nom de la famille du jeton, pour `--jetons` et le site.
     pub fn famille(&self) -> &'static str {
         match self {
-            Self::Entier(_) => "entier",
+            Self::Entier(_) | Self::Grand(_) => "entier",
             Self::Decimal(_) => "décimal",
             Self::Texte(_) | Self::Format(_) => "texte",
             Self::Nom(_) => "nom",
@@ -526,6 +531,21 @@ impl Lexer {
         self.debut_ligne = self.pos;
     }
 
+    /// Vrai sur l'apostrophe de « n'est pas », qui n'ouvre pas un texte.
+    fn dans_n_est_pas(&self) -> bool {
+        let est_lettre = |c: &char| c.is_alphanumeric() || *c == '_';
+        let avant = &self.car[self.debut_ligne..self.pos];
+        let seul = avant
+            .split_last()
+            .is_some_and(|(n, reste)| *n == 'n' && !reste.last().is_some_and(est_lettre));
+        let suite: String = self.car[self.pos + 1..].iter().take(40).collect();
+        seul && suite.strip_prefix("est").is_some_and(|s| {
+            let pas = s.trim_start_matches([' ', '\t']);
+            let apres = pas.strip_prefix("pas").map(|s| s.chars().next());
+            pas.len() < s.len() && apres.is_some_and(|c| !c.as_ref().is_some_and(est_lettre))
+        })
+    }
+
     /// Lit `expression}` ou `expression:format}` après une accolade ouvrante.
     fn valeur_formatee(&mut self, guillemet: char) -> Result<Fragment, Erreur> {
         let debut = self.pos;
@@ -537,6 +557,7 @@ impl Lexer {
                 (_, c) if c == guillemet => break,
                 (Some(q), c) if c == q => texte = None,
                 (Some(_), _) => {}
+                (None, '\'') if self.dans_n_est_pas() => {}
                 (None, '"' | '\'') => texte = Some(c),
                 (None, '(' | '[' | '{') => ouverts += 1,
                 (None, '}') if ouverts == 0 => {
@@ -701,12 +722,10 @@ impl Lexer {
         } else {
             match texte.parse::<i64>() {
                 Ok(n) => TypeJeton::Entier(n),
-                Err(_) => {
-                    return Err(
-                        Erreur::nouvelle(Genre::Lexicale, "cet entier est trop grand", e)
-                            .avec_aide(format!("le plus grand entier est {}", i64::MAX)),
-                    )
-                }
+                Err(_) => match Grand::lire(&texte) {
+                    Some(Ok(n)) => TypeJeton::Grand(Rc::new(n)),
+                    _ => return Err(entier_trop_grand(e)),
+                },
             }
         };
         self.ajouter(genre, e);
@@ -842,6 +861,11 @@ fn fermant(ouvrant: &str) -> &'static str {
     }
 }
 
+fn entier_trop_grand(e: Etendue) -> Erreur {
+    Erreur::nouvelle(Genre::Lexicale, "cet entier est trop grand", e)
+        .avec_aide(crate::grand::LIMITE)
+}
+
 #[cfg(test)]
 mod tests {
     use super::TypeJeton::*;
@@ -875,7 +899,14 @@ mod tests {
         );
         assert!(erreur("12abc").message.contains("nombre mal écrit"));
         assert!(erreur("1_").message.contains("nombre mal écrit"));
-        assert!(erreur("9223372036854775808").message.contains("trop grand"));
+        assert_eq!(
+            genres("9223372036854775807 009223372036854775808")[..2],
+            [
+                Entier(i64::MAX),
+                TypeJeton::Grand(Rc::new((1_i128 << 63).into()))
+            ]
+        );
+        assert!(erreur(&"9".repeat(400_000)).message.contains("trop grand"));
         assert!(erreur("1e999").message.contains("trop grand"));
     }
 

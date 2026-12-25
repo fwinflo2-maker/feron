@@ -1,0 +1,27 @@
+# Sortie de stock : toute la commande part, ou rien ne bouge.
+stock = {"cahier": 40, "stylo": 100, "règle": 3}
+journal = []
+
+fonction sortir(article, quantité):
+    exige quantité > 0, "une quantité est positive"
+    si article pas dans stock:
+        échouer(ErreurValeur(f"article inconnu : {article}"))
+    si stock[article] < quantité:
+        échouer(ErreurValeur(f"{article} : {stock[article]} en stock, {quantité} demandés"))
+    stock[article] -= quantité
+    journal.ajouter((article, -quantité))
+
+fonction livrer(commande):
+    tout ou rien:
+        pour article, quantité dans commande.éléments():
+            sortir(article, quantité)
+
+livrer({"cahier": 10, "stylo": 20})
+essayer:
+    livrer({"cahier": 5, "règle": 4})
+rattraper ErreurValeur comme e:
+    afficher("Refusé :", e)
+
+afficher(stock)
+afficher(journal)
+pourquoi stock["cahier"]

@@ -53,6 +53,11 @@ feron principal.feron`}</Code>
       </p>
 
       <p>
+        La page <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> présente les bibliothèques
+        par usage. <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link> détaille l'installation
+        et les causes d'un échec.
+      </p>
+      <p>
         Pour des modules écrits en Feron, voir <Link href="/docs/paquets">Partager un paquet Feron</Link>.
       </p>
 

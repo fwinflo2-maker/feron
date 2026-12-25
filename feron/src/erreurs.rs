@@ -51,6 +51,8 @@ pub enum Genre {
     /// Exécution arrêtée de l'extérieur ; `sauf` ne la rattrape pas.
     Interruption,
     Sortie,
+    /// Rien n'empêche le programme de s'exécuter : `feron verifier` seul le dit.
+    Avertissement,
 }
 
 impl fmt::Display for Genre {
@@ -72,6 +74,7 @@ impl fmt::Display for Genre {
             Genre::Programme => "Erreur signalée",
             Genre::Interruption => "Programme interrompu",
             Genre::Sortie => "Erreur d'affichage",
+            Genre::Avertissement => "Avertissement",
         })
     }
 }
@@ -186,6 +189,15 @@ impl Erreur {
             trace.appels.push((fonction.clone(), ligne));
         } else {
             trace.omis += 1;
+        }
+    }
+
+    /// Donne au dernier appel noté le nom que le programme a écrit : pour créer
+    /// un objet, c'est celui de sa classe.
+    pub(crate) fn nommer_l_appel(&mut self, interne: &str, ecrit: &Rc<str>) {
+        let dernier = self.trace.as_mut().and_then(|t| t.appels.last_mut());
+        if let Some((nom, _)) = dernier.filter(|(nom, _)| **nom == *interne) {
+            *nom = ecrit.clone();
         }
     }
 

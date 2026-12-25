@@ -270,6 +270,8 @@ pub struct Monde {
     pub(crate) debogueur: Option<Rc<Debogueur>>,
     /// État du tirage au hasard, choisi au premier tirage.
     pub(crate) hasard: Cell<Option<u64>>,
+    /// Vrai pendant une question posée par `pourquoi`.
+    pub(crate) question: Cell<bool>,
     /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
     pub(crate) sauvegardes: RefCell<Vec<Sauvegarde>>,
     /// Nombre de ces blocs.
@@ -324,6 +326,9 @@ impl Monde {
             .filter(|i| !i.nom().contains('.'))
             .map(|i| (i.nom().into(), Valeur::Interne(i)))
             .collect();
+        // La division des nombres exacts sert partout, comme `arrondir`.
+        let diviser = Valeur::Interne(Interne::DiviserExact);
+        fournies.push(("diviser".into(), diviser));
         let mut base: Vec<Rc<Classe>> = Vec::new();
         for (nom, genre) in ERREURS {
             let classe = Rc::new(Classe {
@@ -372,6 +377,7 @@ impl Monde {
             types: actif("FERON_TYPES"),
             contrats: std::env::var_os("FERON_CONTRATS").is_none_or(|v| v != "0"),
             hasard: Cell::new(contexte.graine),
+            question: Cell::new(false),
             sauvegardes: RefCell::default(),
             niveau: Cell::new(0),
             // Le pas à pas emploie les crochets de `pourquoi`.

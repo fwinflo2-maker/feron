@@ -31,7 +31,7 @@ simple       = expression
              | NOM ":" expression [ "=" valeurs ]     (* type indicatif *)
              | "supprimer" cible { "," cible }
              | "toujours" NOM "=" valeurs             (* formule relue à chaque usage *)
-             | "pourquoi" expression                 (* commence par un nom *)
+             | "pourquoi" expression [ "comme" NOM ]  (* commence par un nom *)
              | "exige" expression [ "," expression ]      (* message facultatif *)
              | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
              | "constante" NOM [ ":" expression ] "=" valeurs
@@ -80,7 +80,7 @@ avec         = "avec" ressource { "," ressource } bloc ;
 ressource    = expression [ "comme" cible ] ;
 
 classe       = "classe" { "abstraite" | "finale" } NOM
-               [ "(" [ arguments ] ")" | "hérite" "de" bases ]
+               [ "(" [ arguments ] ")" | "hérite" "de" postfixe ]
                [ "respecte" bases ] corps ;
 bases        = postfixe { "," postfixe } ;
 corps        = ":" NOUVELLE_LIGNE INDENTATION membre { membre } DESINDENTATION ;

@@ -275,6 +275,7 @@ fn est_logique(e: &Expression) -> bool {
 fn est_feuille(e: &Expression) -> bool {
     match &e.noeud {
         Noeud::Entier(_)
+        | Noeud::Grand(_)
         | Noeud::Decimal(_)
         | Noeud::Texte(_)
         | Noeud::Booleen(_)
@@ -369,6 +370,7 @@ impl Traducteur {
                 Ok(n) => return Ok(Some(Lieu::Entier(n))),
                 Err(_) => Valeur::Entier(*n),
             },
+            Noeud::Grand(n) => Valeur::Grand(n.clone()),
             Noeud::Decimal(d) => Valeur::Decimal(*d),
             Noeud::Texte(t) => Valeur::Texte(t.clone()),
             Noeud::Booleen(b) => Valeur::Booleen(*b),

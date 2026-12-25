@@ -34,7 +34,8 @@ afficher(exact("19.99") * 3)`}</Essai>
 
       <h2>Partager, arrondir, convertir</h2>
       <p>
-        <code>répartir</code> ne perd aucun centime. <code>diviser</code> demande combien de décimales garder.{" "}
+        <code>répartir</code> ne perd aucun centime. <code>diviser</code> demande combien de décimales garder ; à
+        partir de la 0.7.0, en préparation, elle s'emploie sans import.{" "}
         <code>Montant</code> refuse d'ajouter deux monnaies différentes. Le taux de change, lui, est à fournir.
       </p>
       <Essai>{`depuis métier importer Montant, diviser, répartir
@@ -101,7 +102,7 @@ afficher(client.largeur, octets)
 afficher(client.lire(octets))`}</Essai>
       <p>
         <code>lire_fichier</code> lit un fichier entier, <code>traiter</code> le lit par lots. Le fichier doit avoir été copié en
-        binaire : une conversion de texte détruit les nombres.
+        binaire : une conversion de texte détruit les nombres.
       </p>
       <p className="note">Aucun fichier venu d'un vrai ordinateur IBM n'a encore été essayé. Comparez les premiers résultats.</p>
 

@@ -4,6 +4,7 @@
 use crate::annotations::{Signature, Type};
 use crate::code::Cellule;
 use crate::erreurs::Etendue;
+use crate::grand::Grand;
 use crate::internes::Methode;
 use std::fmt;
 use std::rc::Rc;
@@ -50,7 +51,8 @@ pub enum Action {
     /// `toujours x = formule` : la formule est relue à chaque usage.
     Toujours(Variable, Rc<Definition>),
     /// `pourquoi x` : montre d'où vient une valeur.
-    Pourquoi(Expression),
+    /// `pourquoi x`, ou `pourquoi x comme raison`
+    Pourquoi(Expression, Option<Variable>),
     Essayer(Box<Essai>),
     Avec(Vec<(Expression, Option<Cible>)>, Bloc),
     Importer(Vec<Importation>),
@@ -123,6 +125,8 @@ pub enum Cible {
 pub struct Variable {
     pub nom: Rc<str>,
     pub adresse: Adresse,
+    /// Déclarée avec `constante`.
+    pub constante: bool,
 }
 
 /// Emplacement d'une variable, calculé une fois par [`crate::portee`] :
@@ -344,6 +348,8 @@ pub enum Morceau {
 #[derive(Clone)]
 pub enum Noeud {
     Entier(i64),
+    /// Entier de plus de 64 bits.
+    Grand(Rc<Grand>),
     Decimal(f64),
     Texte(Rc<String>),
     Booleen(bool),
@@ -506,6 +512,7 @@ impl Variable {
         Self {
             nom: nom.into(),
             adresse: Adresse::Inconnue,
+            constante: false,
         }
     }
 }
@@ -585,6 +592,7 @@ impl Expression {
     pub fn arbre(&self) -> Arbre {
         let (libelle, enfants): (String, Vec<Arbre>) = match &self.noeud {
             Noeud::Entier(n) => (n.to_string(), Vec::new()),
+            Noeud::Grand(n) => (n.to_string(), Vec::new()),
             Noeud::Decimal(d) => (format!("{d:?}"), Vec::new()),
             Noeud::Texte(t) => (format!("{t:?}"), Vec::new()),
             Noeud::Booleen(b) => ((if *b { "vrai" } else { "faux" }).into(), Vec::new()),
@@ -765,7 +773,10 @@ impl Instruction {
                 e.iter().map(Expression::arbre).collect::<Vec<_>>(),
             ),
             Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
-            Action::Pourquoi(e) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Pourquoi(e, None) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
+            Action::Pourquoi(e, Some(v)) => {
+                Arbre::nouveau(format!("pourquoi, comme {}", v.nom), vec![e.arbre()])
+            }
             Action::Exiger(c) => c.arbre(),
             Action::Garantir(g) => {
                 let mut arbre = bloc("corps", &g.corps);

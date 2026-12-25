@@ -3,6 +3,68 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## 0.7.0, décembre 2026
+
+Les raisons sont dans [Vision 1.0](docs/VISION_1.0.md).
+
+### `pourquoi`
+
+- Une somme montre ses 10 dernières parts au lieu de la dernière, puis « et 12 autres avant ».
+- La réponse porte sur l'expression écrite : `pourquoi longueur(l)` dit « longueur(l) vaut 2 ».
+- L'explication n'est plus fausse après une suppression, un tri, un `+=` ou une clé exacte. Ce qui
+  manque est annoncé. Une donnée d'une `fiche` est montrée avec sa ligne.
+- Une question ne change plus rien en mémoire. `pourquoi net comme raison` range la réponse.
+
+### `toujours` et `tout ou rien`
+
+- `tout ou rien` remet aussi ce qu'une fonction Python a changé dans une valeur de Feron.
+- `feron verifier` donne des avertissements : formule `toujours` qui modifie quelque chose, méthode
+  d'un objet Python dans `tout ou rien`, valeur de départ qui changera à la 1.0, `exact("0.1") == 0.1`.
+
+### Grands entiers
+
+- Un entier n'est plus limité à 64 bits : `2 ** 100` donne 1267650600228229401496703205376, avec ou
+  sans Python. Avant, ce calcul était une erreur, sauf si un module Python était importé.
+- La limite est d'un million de bits, soit environ 301 000 chiffres. Au-delà, c'est une erreur.
+- Ils servent partout où un entier sert : clés, `pourquoi`, formats, JSON, `parallèle`, Python. Un
+  rang, un `intervalle` et un tirage de `hasard` restent sur 64 bits.
+
+### Bibliothèques Python
+
+- `feron désinstaller flask` retire une bibliothèque, `feron lister` montre celles du projet et leur
+  version, `feron actualiser` prend les dernières. `feron installer` reste la commande pour ajouter.
+- 242 bibliothèques de 21 domaines, dont l'intelligence artificielle, sont installées et employées
+  par un essai automatique. La liste est dans `feron/outils/bibliotheques_essayees.py`.
+- Le même Feron est essayé avec chaque version de Python, de 3.9 à 3.15.
+- `feron pip …` transmet tout à `pip`, dans l'environnement du projet, pour qui le connaît déjà.
+- Quand le nom à installer n'est pas celui à importer, l'erreur le dit : pour `importer PIL`, elle
+  propose `feron installer pillow`. 25 noms sont connus.
+- `feron aide installer` explique une commande, avec des exemples ; `feron aide toujours`, un mot du
+  langage. Chaque commande a sa fiche.
+- `feron -v` et `feron version` donnent la version, comme `feron --version`.
+
+### Exacts
+
+- `diviser` s'emploie sans import.
+
+### Programmes à corriger
+
+- Une fonction, une classe, un import ou un `sauf … comme` ne remplace plus un nom `toujours`.
+- Deux constructeurs dans une classe sont une erreur : le premier disparaissait en silence.
+- Un paramètre annoncé `exact` refuse un `décimal`.
+- `module.K = 9` est refusé si `K` est une constante du module.
+- Un programme qui comptait sur l'erreur « le résultat est trop grand » au-delà de 64 bits reçoit
+  maintenant le résultat.
+- Avec Python, un calcul de Feron qui dépasse 301 000 chiffres devient une erreur. Un entier aussi
+  long venu de Python reste utilisable.
+
+### Corrections
+
+- `quitter()` s'arrête même si `finalement` contient un `renvoyer`.
+- `f"{a n'est pas 2}"`, `exige -a > 0`, `list: liste = []` et -9223372036854775808 sont acceptés.
+- `renvoyer -x` renvoie bien `-x`, même si le programme a une variable `renvoyer`.
+- Un `+=` refusé par un attribut ou un tuple ne modifie plus la liste.
+
 ## 0.6.0, décembre 2026
 
 - `feron ide` (expérimental, Windows) : une fenêtre pour écrire, dessiner, exécuter et
