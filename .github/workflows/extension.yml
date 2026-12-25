@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 env:
-  FERON_VERSION: 0.8.0
+  FERON_VERSION: 0.9.0
   VSCODE: 1.151.0
   GH_TOKEN: ${{ github.token }}
 
