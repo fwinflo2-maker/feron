@@ -70,9 +70,9 @@ qui contient le travail. La dernière à télécharger est la 0.7.0, publiée le
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
 | Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : branche | renommage des membres de classe | |
-| Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche `main` | essai dans un vrai VS Code | |
+| Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | branche `reunion` | publication sur la place de marché | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
-| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 ; modifier une variable : branche | essai dans un vrai VS Code | |
+| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : branche | emploi sur de vrais projets | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
 | Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0 | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
@@ -138,7 +138,7 @@ changement d'une variable pendant un arrêt du débogueur, catalogue de paquets 
 ### Ensuite
 
 1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
-2. Essai de l'extension et du débogueur dans un vrai VS Code.
+2. Publication de l'extension, essayée dans VS Code le 25 décembre 2026.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
 4. Conversation de Feron IDE essayée avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.

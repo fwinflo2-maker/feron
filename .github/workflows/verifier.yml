@@ -163,6 +163,13 @@ jobs:
         working-directory: editeurs/vscode
         env:
           FERON: ${{ github.workspace }}/feron/target/debug/feron
+      - name: Dans un vrai VS Code
+        run: |
+          curl -fsSL https://update.code.visualstudio.com/1.151.0/linux-x64/stable | tar -xz -C "$RUNNER_TEMP"
+          xvfb-run -a node essais-reels.mjs "$RUNNER_TEMP/VSCode-linux-x64/code"
+        working-directory: editeurs/vscode
+        env:
+          FERON: ${{ github.workspace }}/feron/target/debug/feron
 
   navigateur:
     name: Même résultat dans le navigateur

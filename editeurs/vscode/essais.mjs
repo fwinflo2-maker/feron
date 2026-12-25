@@ -163,8 +163,8 @@ function editeurFactice(document) {
     DocumentSymbol: Simple,
     CompletionItem: Simple,
     Diagnostic: class {
-      constructor(zone, message) {
-        Object.assign(this, { zone, message });
+      constructor(zone, message, severity) {
+        Object.assign(this, { zone, message, severity });
       }
     },
     DiagnosticSeverity: { Error: 0 },
@@ -248,10 +248,22 @@ test("l'extension dialogue avec le vrai serveur", { timeout: 30_000 }, async (t)
   t.after(() => extension.deactivate());
 
   let suite = e.suite();
-  await extension.activate({ subscriptions: [] });
+  const active = extension.activate({ subscriptions: [] });
+  // Demandé avant que le serveur soit prêt : la réponse attend, sans se perdre.
+  const tot = e.fournisseurs.references.provideReferences(document, { line: 0, character: 1 });
+  await active;
+  assert.equal((await tot).length, 1);
   await suite;
   assert.deepEqual(e.vscode.window.avertissements, []);
   assert.match(e.erreurs.get(uri)[0].message, /« prx »/);
+  assert.equal(e.erreurs.get(uri)[0].severity, 0);
+
+  // Un avertissement n'est pas montré comme une erreur.
+  texte = 'x = exact("0.1")\nafficher(x == 0.1)\n';
+  suite = e.suite();
+  e.ecoute.change({ document });
+  await suite;
+  assert.deepEqual(e.erreurs.get(uri).map((d) => d.severity), [1]);
 
   texte = "prix=3\nafficher(prix)\n";
   suite = e.suite();
@@ -282,10 +294,10 @@ test("F5 lance le débogueur sur le programme ouvert", { timeout: 30_000 }, asyn
   const { type } = json("package.json").contributes.debuggers[0];
   const [pour, fournisseur] = e.vscode.pasAPas;
   assert.equal(pour, type);
-  const demande = fournisseur.resolveDebugConfiguration(undefined, {});
+  const demande = await fournisseur.resolveDebugConfiguration(undefined, {});
   assert.deepEqual([demande.type, demande.request, demande.program], [type, "launch", "essai.fe"]);
   const choisie = { type, request: "launch", program: "autre.fe" };
-  assert.equal(fournisseur.resolveDebugConfiguration(undefined, choisie), choisie);
+  assert.equal(await fournisseur.resolveDebugConfiguration(undefined, choisie), choisie);
 
   // Le vrai adaptateur répond à la première question de l'éditeur.
   const [commande, arguments_] = e.vscode.adaptateur[1].createDebugAdapterDescriptor().valeurs;

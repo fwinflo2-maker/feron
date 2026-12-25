@@ -43,3 +43,7 @@ Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 ## Tester
 
     FERON=../../feron/target/debug/feron node --test essais.mjs
+
+Dans un vrai VS Code, avec un profil temporaire qui ne touche pas au vôtre :
+
+    FERON=../../feron/target/debug/feron node essais-reels.mjs

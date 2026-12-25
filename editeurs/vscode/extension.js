@@ -10,11 +10,15 @@ const LANGAGE = { language: "feron", scheme: "file" };
 
 let serveur = null;
 let erreurs = null;
+/** Tenue quand le serveur connaît les fichiers ouverts. */
+let pret = Promise.resolve();
 
 const reglage = (nom) => vscode.workspace.getConfiguration("feron").get(nom);
 const concerne = (d) => d.languageId === "feron" && d.uri.scheme === "file";
 const place = (p) => ({ line: p.line, character: p.character });
 const zone = (r) => new vscode.Range(r.start.line, r.start.character, r.end.line, r.end.character);
+// Comme pour les symboles : le protocole compte à partir de 1, VS Code de 0.
+const gravite = (g) => (g ?? 1) - 1;
 const lieu = (l) => new vscode.Location(vscode.Uri.parse(l.uri), zone(l.range));
 
 function ouvrir(document) {
@@ -29,14 +33,16 @@ function ouvrir(document) {
   });
 }
 
-async function demarrer() {
+const demarrer = () => (pret = lancer());
+
+async function lancer() {
   if (!vscode.workspace.isTrusted) return;
   const commande = reglage("commande");
   const nouveau = new Serveur(commande, {
     avis(methode, params) {
       if (methode !== "textDocument/publishDiagnostics" || serveur !== nouveau) return;
       const liste = params.diagnostics.map((d) => {
-        const erreur = new vscode.Diagnostic(zone(d.range), d.message, vscode.DiagnosticSeverity.Error);
+        const erreur = new vscode.Diagnostic(zone(d.range), d.message, gravite(d.severity));
         erreur.source = d.source;
         erreur.code = d.code;
         return erreur;
@@ -79,6 +85,8 @@ async function arreter() {
 
 /** Pose une question au serveur ; une réponse impossible vaut « rien ». */
 async function demander(methode, document, position, plus) {
+  // Une demande faite pendant le démarrage attend son tour.
+  await pret;
   if (!serveur) return null;
   const params = { textDocument: { uri: document.uri.toString() }, ...plus };
   if (position) params.position = place(position);
@@ -110,10 +118,15 @@ function dansLeTerminal(document, ...arguments_) {
   return vscode.tasks.executeTask(tache);
 }
 
+/** Feron lit les fichiers sur le disque : un renommage a pu en changer
+ * plusieurs, même sans onglet ouvert. */
+const enregistrer = () =>
+  Promise.all(vscode.workspace.textDocuments.filter((d) => d.isDirty && concerne(d)).map((d) => d.save()));
+
 async function executer() {
   const document = vscode.window.activeTextEditor?.document;
   if (!document || !concerne(document) || !vscode.workspace.isTrusted) return;
-  await document.save();
+  await enregistrer();
   await dansLeTerminal(document, path.basename(document.uri.fsPath));
 }
 
@@ -122,7 +135,7 @@ async function tester() {
   const racine =
     (document && vscode.workspace.getWorkspaceFolder(document.uri)) ?? vscode.workspace.workspaceFolders?.[0];
   if (!racine || !vscode.workspace.isTrusted) return;
-  await vscode.workspace.saveAll(false);
+  await enregistrer();
   await dansLeTerminal({ uri: vscode.Uri.joinPath(racine.uri, "tests") }, "tester");
 }
 
@@ -130,7 +143,8 @@ async function tester() {
 const pasAPas = (program) => ({ type: "feron", request: "launch", name: "Déboguer ce programme", program });
 
 const debogueur = {
-  resolveDebugConfiguration(_dossier, demande) {
+  async resolveDebugConfiguration(_dossier, demande) {
+    await enregistrer();
     if (demande.program) return demande;
     const document = vscode.window.activeTextEditor?.document;
     if (document && concerne(document)) return { ...pasAPas(document.uri.fsPath), noDebug: demande.noDebug };
@@ -143,7 +157,6 @@ const debogueur = {
 async function deboguer() {
   const document = vscode.window.activeTextEditor?.document;
   if (!document || !concerne(document) || !vscode.workspace.isTrusted) return;
-  await document.save();
   await vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(document.uri), pasAPas(document.uri.fsPath));
 }
 
@@ -225,8 +238,9 @@ async function activate(contexte) {
     l.registerRenameProvider(LANGAGE, {
       async provideRenameEdits(document, position, newName) {
         const reponse = await demander("rename", document, position, { newName });
+        if (!reponse) throw new Error("Feron n'a rien pu renommer ici : son serveur ne répond pas.");
         const changement = new vscode.WorkspaceEdit();
-        for (const [uri, liste] of Object.entries(reponse?.changes ?? {})) {
+        for (const [uri, liste] of Object.entries(reponse.changes)) {
           changement.set(vscode.Uri.parse(uri), enModifications(liste));
         }
         return changement;

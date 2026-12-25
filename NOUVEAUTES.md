@@ -9,6 +9,10 @@ L'historique jusqu'à la 0.4.0 est sur le
   fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
 - Éditeur : un renommage change tous les fichiers du dossier, imports compris. Dans le
   doute, rien n'est changé et la raison est donnée.
+- Extension VS Code, essayée dans VS Code 1.151 : un avertissement n'est plus montré comme une
+  erreur ; une demande faite pendant le démarrage n'est plus perdue ; « Exécuter » et F5
+  enregistrent tous les fichiers Feron changés. Un renommage refusé pour une faute de syntaxe
+  donne la faute et sa ligne.
 - Débogueur : une variable, un élément de liste ou un attribut se change pendant un arrêt.
 - Module `cobol` : `REDEFINES`, une même zone lue de plusieurs façons.
 - Catalogue : un paquet écrit en Feron s'ajoute et se cherche par son nom, sans son adresse.

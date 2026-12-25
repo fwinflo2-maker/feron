@@ -45,6 +45,13 @@ pub fn renommer(d: &Demande) -> Result<Vec<Changement>, String> {
     let cible = projet.designer(d)?;
     let changements = projet.changer(&cible)?;
     for c in &changements {
+        if let Err(e) = crate::analyser(&c.texte) {
+            let (nom, ligne) = (nom_court(&c.chemin), e.etendue.ligne);
+            return Err(format!(
+                "corrigez d'abord {nom}, ligne {ligne} : {}",
+                e.message
+            ));
+        }
         let essai = remplacer(&c.texte, &c.places, mot);
         if !meme_programme(&c.texte, &essai, &cible.nom, mot) {
             return Err(format!(
@@ -823,6 +830,10 @@ mod essais {
             (
                 "depuis outils importer aider\nsi (\n",
                 "corrigez d'abord « a.fe »",
+            ),
+            (
+                "depuis outils importer aider\nx = 1; y = aider(2)\n",
+                "corrigez d'abord « a.fe », ligne 2 : « ; » n'existe pas",
             ),
             (
                 "depuis outils importer aider\ndepuis autre importer aider\n",
