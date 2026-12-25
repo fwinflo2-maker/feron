@@ -26,6 +26,23 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
   const reponse = useRef<HTMLDivElement>(null);
   const numero = useRef(0);
   const { code } = ouvrages[choix];
+  // Après la réponse, chaque ligne citée par Feron s'éclaire dans le programme.
+  const [citee, setCitee] = useState<number | null>(null);
+  const lignes = sortie.split("\n");
+  const source = (i: number | null) => (i === null ? undefined : Number(lignes[i]?.match(/, ligne (\d+)/)?.[1]) || undefined);
+
+  useEffect(() => {
+    setCitee(null);
+    if (etat !== "fini" || source(0) === undefined || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let i = -1;
+    const pas = setInterval(() => {
+      i++;
+      setCitee(i < lignes.length ? i : null);
+      if (i >= lignes.length) clearInterval(pas);
+    }, 850);
+    return () => clearInterval(pas);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [etat, sortie]);
 
   /** Le vrai interpréteur répond, et l'aile du F s'embrase. */
   async function lancer(i: number, demande: boolean) {
@@ -101,9 +118,20 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
           </div>
           <pre tabIndex={0} aria-label={`Programme : ${code}`}>
             <code aria-hidden="true">
-              {colorer(code.slice(0, lu), "feron")}
-              {etat === "ecriture" && <i className="curseur" />}
-              <span className="a-venir">{code.slice(lu)}</span>
+              {etat === "fini" ? (
+                code.split("\n").map((ligne, i) => (
+                  <span key={i} className="citable" data-vive={source(citee) === i + 1 || undefined}>
+                    {colorer(ligne, "feron")}
+                    {"\n"}
+                  </span>
+                ))
+              ) : (
+                <>
+                  {colorer(code.slice(0, lu), "feron")}
+                  {etat === "ecriture" && <i className="curseur" />}
+                  <span className="a-venir">{code.slice(lu)}</span>
+                </>
+              )}
             </code>
           </pre>
         </div>
@@ -116,8 +144,14 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
           </div>
           <pre key={`${choix}-${etat === "fini"}`}>
             {(etat === "fini" || etat === "attente") &&
-              sortie.split("\n").map((ligne, i) => (
-                <span key={i} style={{ "--rang": i } as React.CSSProperties}>
+              lignes.map((ligne, i) => (
+                <span
+                  key={i}
+                  style={{ "--rang": i } as React.CSSProperties}
+                  data-vive={citee === i || undefined}
+                  onPointerEnter={() => setCitee(i)}
+                  onPointerLeave={() => setCitee(null)}
+                >
                   {ligne}
                   {"\n"}
                 </span>
