@@ -15,7 +15,8 @@ const PORTES = [
   { href: `/visite/${LECONS[0].id}`, titre: "Apprendre pas à pas", texte: `${LECONS.length} leçons courtes, sans rien installer.` },
   { href: "/exemples", titre: "Lire des programmes", texte: `${NOMBRE_EXEMPLES} exemples à ouvrir et à modifier.` },
   { href: "/pourquoi", titre: "Comprendre le choix du français", texte: "Pour qui, et quand choisir autre chose." },
-  { href: "/docs/vision", titre: "Voir où va le projet", texte: "Ce que Feron apprend des autres langages, et ce qu'il doit prouver." },
+  { href: "/docs/comparaison", titre: "Comparer avec d'autres langages", texte: "Le même programme ailleurs, et quand choisir autre chose que Feron." },
+  { href: "/docs/vision", titre: "Voir où va le projet", texte: "Ce que Feron apprend des autres, et ce qu'il doit prouver." },
 ];
 
 export default function Decouvrir() {
@@ -24,8 +25,8 @@ export default function Decouvrir() {
       <div className="cadre">
         <h1>Découvrir Feron</h1>
         <p className="chapeau">
-          Un langage de programmation pensé en français, avec son propre moteur écrit en Rust. Il ressemble à Python par sa
-          forme. Il s'en écarte par ce qu'il sait faire de lui-même.
+          Un langage de programmation en français, avec son propre moteur écrit en Rust. Il est fait pour les programmes qui
+          doivent rendre des comptes : une paie, une facture, un stock.
         </p>
 
         <div className="idees">

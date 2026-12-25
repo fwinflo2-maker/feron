@@ -11,7 +11,7 @@ import { Coupe } from "@/components/Coupe";
 import { Etabli } from "@/components/Etabli";
 import { Signe } from "@/components/Logo";
 import { Telecharger } from "@/components/Telecharger";
-import { Traduction } from "@/components/Traduction";
+import { Code } from "@/components/Code";
 import { DESSINS, source } from "@/lib/dessins";
 import { EXEMPLES, NOMBRE_EXEMPLES, PUBLICS } from "@/lib/exemples";
 import { executerIci } from "@/lib/feron-construction";
@@ -26,33 +26,52 @@ import "./accueil.css";
 
 const OUVRAGES = [
   {
-    nom: "Des mots",
-    code: `mots = ["si", "pour", "fonction"]
+    nom: "Justifier",
+    code: `heures = 160
+taux = 15
+brut = heures * taux
+retenues = 528
+net = brut - retenues
 
-pour mot dans mots:
-    afficher(f"« {mot} » est du français.")
-
-afficher("Et c'est un programme.")`,
+pourquoi net`,
   },
   {
-    nom: "Une décision",
-    code: `heure = 9
+    nom: "Tenir à jour",
+    code: `facture = {"cahier": 12, "livre": 45}
+toujours total = somme(facture.valeurs())
 
-si heure < 18:
-    afficher("Bonjour le monde.")
-sinon:
-    afficher("Bonsoir le monde.")`,
+afficher("Total :", total)
+facture["stylo"] = 3
+afficher("Total :", total)`,
   },
   {
-    nom: "Un calcul",
-    code: `notes = [12, 15, 18]
-
-fonction moyenne(valeurs):
-    retourner somme(valeurs) / longueur(valeurs)
-
-afficher("Moyenne :", moyenne(notes))`,
+    nom: "Annuler",
+    code: `stock = {"cahier": 40, "règle": 3}
+tout ou rien:
+    stock["cahier"] -= 5
+    stock["règle"] -= 4
+    exige stock["règle"] >= 0, "il manque une règle"
+sauf comme erreur:
+    afficher("Annulé :", erreur)
+afficher(stock)`,
   },
 ];
+
+const FACTURE = `fiche Ligne:
+    libellé: texte
+    quantité: entier
+    prix: exact
+    toujours montant = quantité * prix
+
+lignes = [
+    Ligne("Cahier", 12, exact("1.99")),
+    Ligne("Livre", 3, exact("14.90")),
+]
+toujours total = somme([l.montant pour l dans lignes])
+
+pour l dans lignes:
+    afficher(f"{l.libellé} : {l.montant}")
+afficher("Total :", total)`;
 
 const INSTRUCTION = "total = 3 * (4 + 1)";
 const CALCULS = ["4 + 1", "3 * 5"];
@@ -74,6 +93,7 @@ export default async function Accueil() {
       return { ...c, sortie: await repondre(e.code) };
     }),
   );
+  const facture = await repondre(FACTURE);
   const poids = Math.round(statSync(join(process.cwd(), "public/feron.wasm")).size / 1024);
 
   return (
@@ -82,10 +102,10 @@ export default async function Accueil() {
         <AileVivante />
         <div className="large hero-in">
           <div className="hero-texte">
-            <h1>Le français devient un langage de programmation.</h1>
+            <h1>Le langage en français qui justifie ses résultats.</h1>
             <p>
-              Découvrez Feron, une nouvelle approche de la programmation qui associe une syntaxe française à une
-              véritable technologie d'exécution, conçue pour repousser les possibilités du développement logiciel.
+              Paie, comptabilité, facturation, stock : un programme Feron explique ses montants, tient ses règles et ne
+              laisse rien à moitié fait. Son moteur est écrit en Rust.
             </p>
             <div className="actions">
               <a className="bouton" href="#essayer">
@@ -103,33 +123,44 @@ export default async function Accueil() {
       <section className="section philosophie" id="philosophie">
         <div className="large">
           <div className="philo-tete">
-            <h2>Et si programmer devenait plus naturel ?</h2>
+            <h2>Un calcul que l'on peut relire, puis défendre.</h2>
             <p>
-              On réfléchit mieux dans la langue que l'on habite. Feron part de là : des mots que l'on comprend, et la
-              rigueur d'un vrai langage informatique derrière chacun d'eux.
+              Un montant finit toujours par être discuté. Feron est fait pour ce moment-là : la règle se lit en français,
+              et le programme sait dire d'où vient chaque chiffre.
             </p>
           </div>
           <div className="philo-lecture">
-            <Traduction />
+            <div className="philo-programme">
+              <Code titre="facture.fe">{FACTURE}</Code>
+              <Code langue="texte" titre="Feron répond">
+                {facture}
+              </Code>
+            </div>
             <dl className="raisons">
               <div>
-                <dt>Lire</dt>
-                <dd>« tant que », « sinon », « retourner » : un programme se relit à voix haute, même par qui ne code pas.</dd>
+                <dt>
+                  <code>pourquoi</code>
+                </dt>
+                <dd>Le programme remonte ses propres calculs, ligne par ligne, et justifie le résultat.</dd>
               </div>
               <div>
-                <dt>Comprendre</dt>
-                <dd>La syntaxe, les erreurs et la documentation parlent la même langue. Reste la logique à apprendre.</dd>
+                <dt>
+                  <code>toujours</code>
+                </dt>
+                <dd>Une règle écrite une fois reste vraie. Le total suit les lignes, sans qu'on y pense.</dd>
               </div>
               <div>
-                <dt>Exprimer</dt>
-                <dd>Classes, fonctions anonymes, décorateurs, compréhensions : le vocabulaire est simple, le langage est complet.</dd>
+                <dt>
+                  <code>tout ou rien</code>
+                </dt>
+                <dd>Si une étape échoue, la mémoire redevient ce qu'elle était. Pas de stock à moitié sorti.</dd>
               </div>
             </dl>
           </div>
 
           <p className="suite-liens">
-            <Link href="/pourquoi">Pourquoi programmer en français</Link>
-            <Link href="/docs/depuis-python">Les différences avec Python</Link>
+            <Link href="/docs/pourquoi">Comment ces trois instructions marchent</Link>
+            <Link href="/docs/comparaison">Feron et les autres langages</Link>
           </p>
         </div>
       </section>
@@ -147,7 +178,7 @@ export default async function Accueil() {
           </div>
           <Console lignes={11} />
           <p className="atelier-note">
-            Les fichiers et les bibliothèques Python demandent la version à installer.{" "}
+            Les fichiers et les bibliothèques externes demandent la version à installer.{" "}
             <Link href="/console">Ouvrir la console en pleine page</Link>
           </p>
         </div>
@@ -165,8 +196,8 @@ export default async function Accueil() {
             <div className="archi-tete">
               <h2>Derrière la simplicité, une véritable architecture.</h2>
               <p>
-                Feron ne convertit pas votre programme en Python. Il possède son propre interpréteur, écrit en Rust, qui
-                lit, vérifie et exécute chaque instruction. Voici le trajet réel de l'une d'elles.
+                Feron a son propre interpréteur, écrit en Rust, qui lit, vérifie et exécute chaque instruction. Voici le
+                trajet réel de l'une d'elles.
               </p>
             </div>
             <Coupe
@@ -181,8 +212,10 @@ export default async function Accueil() {
               <Link href="/atelier">Animer un calcul</Link>
             </p>
             <ul className="preuves-moteur">
-              <li>Un noyau en Rust, sans bibliothèque externe.</li>
-              <li>Aucun code « unsafe » dans ce noyau : le compilateur le refuse.</li>
+              <li>
+                Vérificateur, débogueur, formateur, modules fournis et paquets : tout cela marche sans Python.
+              </li>
+              <li>Un noyau en Rust, sans bibliothèque externe ni code « unsafe » : le compilateur le refuse.</li>
               <li>90 000 programmes tirés au hasard à chaque série de tests, pour vérifier qu'aucun ne le fait planter.</li>
               <li>
                 Des tests sur Windows, Linux et macOS à chaque changement publié. <a href={DEPOT}>Vérifier dans le code</a>
@@ -209,15 +242,15 @@ export default async function Accueil() {
       <section className="section marine" id="bibliotheques">
         <div className="large">
           <div className="eco-tete">
-            <h2>Vos possibilités ne s'arrêtent pas à Feron.</h2>
+            <h2>Pour l'IA, les données et le web, des bibliothèques.</h2>
             <p>
-              Feron charge le vrai Python et ses bibliothèques, sans les imiter. C'est un accélérateur, pas une béquille :
-              un programme qui n'en a pas besoin ne le démarre jamais.
+              Elles existent déjà et appartiennent à leurs auteurs. Un programme Feron les importe avec des mots français.
+              Elles demandent Python, compris dans les fichiers à télécharger ; sans elles, il ne démarre pas.
             </p>
           </div>
           <Bibliotheques />
           <p className="suite-liens">
-            <Link href="/docs/bibliotheques-approuvees">Des bibliothèques pour l'IA, les données et le web</Link>
+            <Link href="/docs/bibliotheques-approuvees">Choisir une bibliothèque, par usage</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
           </p>
         </div>
@@ -245,12 +278,11 @@ export default async function Accueil() {
           <div>
             <h2>Emportez la forge chez vous.</h2>
             <p>
-              Gratuit, sous licence MIT. Rien d'autre à installer : Python est compris, et n'importe quel éditeur de texte
-              convient.
+              Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient.
             </p>
             <p>
-              La <Link href="/docs/version-0-7">0.7.0</Link> apporte de grands entiers sans Python, des explications plus complètes
-              et des commandes pour gérer vos bibliothèques.
+              La <Link href="/docs/version-0-7">0.7.0</Link> apporte des explications plus complètes, de grands entiers et des
+              commandes pour gérer vos bibliothèques.
             </p>
             <Telecharger />
           </div>

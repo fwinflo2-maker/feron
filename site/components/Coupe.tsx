@@ -34,7 +34,7 @@ export function Coupe({
   const etapes: { nom: string; fichier?: string; texte: string; vue: ReactNode }[] = [
     {
       nom: "Code source",
-      texte: "Un fichier .feron, ou la console.",
+      texte: "Un fichier .fe, ou la console.",
       vue: <code>{colorer(source, "feron")}</code>,
     },
     {
@@ -100,8 +100,8 @@ export function Coupe({
         <div>
           <h3>Sur votre ordinateur</h3>
           <p>
-            La commande <code>feron</code> lit vos fichiers et vos modules. Si le programme a besoin de Python, un pont
-            PyO3 relie l'interpréteur à CPython. Sinon, Python ne démarre pas.
+            La commande <code>feron</code> lit vos fichiers et vos modules. Python ne démarre que si le
+            programme importe une bibliothèque externe, appelle <code>ouvrir</code> ou emploie <code>attendre</code>.
           </p>
         </div>
         <div>

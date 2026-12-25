@@ -28,8 +28,9 @@ export default function GuideEnseigner() {
           navigateur, sans compte. Une fois la page chargée, les programmes s'exécutent sur l'appareil.
         </li>
         <li>
-          Les idées sont celles de Python : ce qui est appris ici sert ensuite. La page{" "}
-          <Link href="/docs/depuis-python">Venir de Python</Link> se lit dans les deux sens.
+          Variables, conditions, boucles et fonctions existent dans la plupart des langages : ce qui est appris ici sert
+          ensuite. Pour passer à Python, <Link href="/docs/depuis-python">la table de traduction</Link> se lit dans les
+          deux sens.
         </li>
       </ul>
 

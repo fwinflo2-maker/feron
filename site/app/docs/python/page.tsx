@@ -58,7 +58,7 @@ export default function BibliothequesPython() {
       <h2>Importer</h2>
       <p>
         Les formes sont les mêmes que pour un <Link href="/docs/modules">module Feron</Link>. Si un fichier{" "}
-        <code>.feron</code> du projet porte le même nom, c'est lui qui est pris.
+        <code>.fe</code> du projet porte le même nom, c'est lui qui est pris.
       </p>
       <ExemplePython nom="imports" />
 

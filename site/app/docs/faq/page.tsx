@@ -4,7 +4,7 @@ import { DEPOT } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Questions fréquentes",
-  description: "Les vraies questions sur Feron : pourquoi pas Python, performances, limites, installation, licence.",
+  description: "Les vraies questions sur Feron : à quoi il sert, performances, limites, installation, licence.",
 };
 
 export default function Questions() {
@@ -20,10 +20,10 @@ export default function Questions() {
       </p>
       <h3>Pourquoi ne pas simplement utiliser Python ?</h3>
       <p>
-        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron suit son propre chemin : un
-        langage pensé en français, qui sait <Link href="/docs/pourquoi">expliquer une valeur ou annuler une opération</Link>,
-        et qui garde l'accès aux bibliothèques Python. Le prix à
-        payer est une communauté beaucoup plus petite et un langage encore jeune.
+        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron vise un terrain précis : des
+        programmes de gestion en français, qui savent <Link href="/docs/pourquoi">justifier une valeur et annuler une
+        opération</Link>. Le prix à payer est une communauté beaucoup plus petite et un langage encore jeune. La page{" "}
+        <Link href="/docs/comparaison">Feron et les autres langages</Link> détaille ce choix.
       </p>
       <h3>Les mots-clés anglais sont peu nombreux. Pourquoi les traduire ?</h3>
       <p>
@@ -33,9 +33,9 @@ export default function Questions() {
       </p>
       <h3>Apprendre Feron, n'est-ce pas du temps perdu ?</h3>
       <p>
-        Les variables, les boucles, les fonctions et les classes fonctionnent comme en Python, avec la même disposition.
-        Pour passer à Python, il reste à apprendre les mots correspondants et quelques différences, toutes réunies dans{" "}
-        <Link href="/docs/depuis-python">Venir de Python</Link>.
+        Non. Variables, conditions, boucles, fonctions et classes existent dans la plupart des langages. Ce sont les idées qui
+        demandent du temps, pas les mots. Pour passer à Python, par exemple, la table de traduction tient sur{" "}
+        <Link href="/docs/depuis-python">une page</Link>.
       </p>
       <h3>Un programme en français ne coupe-t-il pas du reste du monde ?</h3>
       <p>
@@ -45,7 +45,8 @@ export default function Questions() {
       </p>
       <h3>Que peut-on faire avec ?</h3>
       <p>
-        Des scripts, des calculs, des outils en ligne de commande, et, avec les bibliothèques Python, de l'
+        Des calculs de paie, de facture ou de stock, des outils en ligne de commande, de petites applications graphiques. Avec
+        une bibliothèque externe, de l'
         <Link href="/docs/guides/donnees">analyse de données</Link>, des{" "}
         <Link href="/docs/guides/graphiques">graphiques</Link>, des <Link href="/docs/guides/site-web">sites web</Link> ou
         de l'<Link href="/docs/guides/apprentissage-automatique">apprentissage automatique</Link>.
@@ -113,8 +114,9 @@ export default function Questions() {
       <h2>Python et Rust</h2>
       <h3>Feron est-il une traduction de Python ?</h3>
       <p>
-        Non. Feron a son propre interpréteur, écrit en Rust. Il ne transforme pas votre programme en Python : il
-        l'exécute lui-même, et appelle Python seulement pour ses bibliothèques. L'
+        Non. Feron a son propre interpréteur, écrit en Rust, et exécute vos programmes lui-même. Python ne démarre que pour
+        une bibliothèque externe, <code>ouvrir</code> et <code>attendre</code>. Les deux langages se ressemblent par la
+        disposition en blocs indentés ; leurs règles diffèrent sur l'argent, les types et les erreurs. L'
         <Link href="/docs/architecture">architecture</Link> est décrite en détail.
       </p>
       <h3>Faut-il installer Python ?</h3>
@@ -128,7 +130,7 @@ export default function Questions() {
         toutes. La page <Link href="/docs/bibliotheques-approuvees">Bibliothèques pour Feron</Link> les présente par
         usage, et <Link href="/docs/bibliotheques-fonctionnement">Comment ça marche</Link> explique le reste.
       </p>
-      <h3>Que veut dire une bibliothèque « approuvée » ?</h3>
+      <h3>Que veut dire une bibliothèque « approuvée » ?</h3>
       <p>
         Que notre essai automatique l'a installée et employée avec succès sous Windows, Linux et macOS, avec un petit programme.
         Ce n'est pas une garantie de sécurité. Elle appartient à ses auteurs : Feron ne l'a pas écrite.

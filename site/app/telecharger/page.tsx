@@ -37,7 +37,7 @@ export default function PageTelecharger() {
           Chaque fichier a une empreinte SHA-256. Sous Windows, <code>certutil -hashfile fichier SHA256</code> donne celle
           du fichier reçu ; sous Linux, <code>sha256sum fichier</code> ; sous macOS, <code>shasum -a 256 fichier</code>.
         </p>
-        <div className="tableau">
+        <div className="tableau" tabIndex={0} role="region" aria-label="Les fichiers à télécharger">
           <table>
             <thead>
               <tr>

@@ -71,17 +71,17 @@ python outils/assembler.py`}</Code>
         Un programme Feron est un fichier texte en UTF-8, avec l'extension <code>.fe</code> ou <code>.feron</code>. N'importe quel éditeur
         de texte convient, à condition d'indenter avec des espaces.
       </p>
-      <Code titre="bonjour.feron">{`# Mon premier programme
+      <Code titre="bonjour.fe">{`# Mon premier programme
 nom = "Awa"
 pour salut dans ["Bonjour", "Bonsoir"]:
     afficher(salut, nom, "!")`}</Code>
-      <Code langue="texte" titre="feron bonjour.feron">{`Bonjour Awa !
+      <Code langue="texte" titre="feron bonjour.fe">{`Bonjour Awa !
 Bonsoir Awa !`}</Code>
       <p>
         Dans un fichier, seul <code>afficher</code> écrit à l'écran : la valeur de la dernière ligne n'est pas montrée.
         Pour poser une question, employez <code>demander</code>, qui donne toujours un texte :
       </p>
-      <Code titre="age.feron">{`réponse = demander("Votre âge ? ")
+      <Code titre="age.fe">{`réponse = demander("Votre âge ? ")
 afficher("Dans dix ans :", entier(réponse) + 10)`}</Code>
 
       <h2>Utiliser la console interactive</h2>

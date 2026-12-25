@@ -45,10 +45,9 @@ export default function Grammaire() {
         {ebnf}
       </Code>
 
-      <h2>Les écarts avec Python</h2>
+      <h2>Les choix du langage</h2>
       <p>
-        Feron suit Python, sauf sur ces points. <Link href="/docs/depuis-python">Venir de Python</Link> donne la liste de
-        ce qui n'existe pas.
+        Quand une règle pouvait se décider de plusieurs façons, voici ce que fait Feron.
       </p>
       <Tableau titres={["Sujet", "Choix de Feron"]} lignes={CHOIX} />
 

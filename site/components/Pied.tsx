@@ -25,7 +25,7 @@ const COLONNES: { besoin: string; liens: Lien[] }[] = [
       { href: "/pourquoi", titre: "Pourquoi Feron" },
       { href: "/visite", titre: "Visite guidée" },
       { href: "/exemples", titre: "Exemples" },
-      ...docs("premier-projet", "depuis-python", "faq"),
+      ...docs("premier-projet", "comparaison", "faq"),
     ],
   },
   {
