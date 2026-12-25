@@ -40,6 +40,19 @@ jobs:
           cargo test -p feron --features bureau --bin feron ide
           feron="$PWD/target/debug/feron"
           for projet in gestion galerie concepteur; do (cd ../applications/$projet && "$feron" verifier && "$feron" tester); done
+      # Pour regarder l'IDE sans l'ouvrir ; les essais ci-dessus disent s'il marche.
+      - name: Images de Feron IDE
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        run: |
+          mkdir -p target/images
+          FERON_IMAGES="$PWD/target/images" cargo test -p feron --features bureau --bin feron images
+      - uses: actions/upload-artifact@v7
+        if: runner.os == 'Windows'
+        with:
+          name: feron-ide-images
+          path: feron/target/images
+          if-no-files-found: ignore
       - name: Outils livrés avec Feron
         run: |
           cargo build
