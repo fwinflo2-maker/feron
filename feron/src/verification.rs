@@ -223,10 +223,19 @@ pub fn meme_programme(avant: &str, apres: &str, ancien: &str, nouveau: &str) -> 
     let (Some(a), Some(b)) = (places(avant), places(apres)) else {
         return false;
     };
+    let memes = |a: &str, b: &str| a == b || a == ancien && b == nouveau;
+    // Un nom caché contient celui de l'auteur, et parfois sa colonne :
+    // `·attribut·titre`.
+    let nombre = |t: &str| t.parse::<usize>().is_ok();
+    let caches = |a: &str, b: &str| {
+        a.starts_with('·')
+            && a.split('·').count() == b.split('·').count()
+            && (a.split('·').zip(b.split('·'))).all(|(a, b)| memes(a, b) || nombre(a) && nombre(b))
+    };
     a.len() == b.len()
-        && a.iter().zip(&b).all(|((nom_a, x), (nom_b, y))| {
-            x == y && (nom_a == nom_b || nom_a == ancien && nom_b == nouveau)
-        })
+        && a.iter()
+            .zip(&b)
+            .all(|((nom_a, x), (nom_b, y))| x == y && (memes(nom_a, nom_b) || caches(nom_a, nom_b)))
 }
 
 /// Où se trouve un module.
