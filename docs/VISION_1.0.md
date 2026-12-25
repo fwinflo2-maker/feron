@@ -36,6 +36,8 @@ Sauf mention contraire, les comportements décrits ont été exécutés avec la 
 | Les 23 suites Rust de `feron` | 303 réussis, 0 échec |
 | Suite `https` | **0 test exécuté** : elle demande l'option `https`, absente de cette compilation |
 | `cargo fmt --all --check` | aucun écart |
+| `cargo clippy -p feron --all-targets` | aucun avertissement |
+| Exécutable comparé à WebAssembly | 22 programmes, 0 écart |
 | Tests des applications (0.6.0 installée) | 63 réussis, 0 échec |
 | Débogueur avec Python | réussi |
 | Programmes d'essai du pont Python et des versions publiées | 31 réussis ; ceux qui demandent NumPy, pandas, scikit-learn, TensorFlow ou Flask ont été **sautés**, ces bibliothèques n'étant pas installées |
@@ -44,8 +46,8 @@ Sauf mention contraire, les comportements décrits ont été exécutés avec la 
 | Extension VS Code | 6 réussis, 0 échec |
 | Intégration continue de `main` | marquée en échec, mais aucun test n'échoue : des travaux macOS ont été annulés faute de machine |
 
-Non vérifié ici : HTTPS, clippy, comparaison WebAssembly, Feron UI. L'intégration continue couvre
-les trois premiers.
+Non vérifié ici : HTTPS, les bibliothèques sautées ci-dessus, Feron UI. L'intégration continue couvre
+HTTPS et une partie de ces bibliothèques.
 
 ## 3. Ce que font réellement les trois mécanismes
 
