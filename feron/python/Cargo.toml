@@ -1,6 +1,6 @@
 [package]
 name = "feron-python"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "Pont entre Feron et Python : il donne accès aux bibliothèques Python."
 publish = false

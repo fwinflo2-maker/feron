@@ -1,0 +1,8 @@
+TensorFlow 2.22.1
+[[ 8. 11.]
+ [16. 23.]]
+dérivée : 8.0
+tf.function : 12.0
+données : [0, 1, 4, 9, 16]
+prédiction pour 3 : 7.0
+erreur attrapée : {{function_node __wrapped__AddV2_device_/job:localhost/repli

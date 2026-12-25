@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.8.0-146cb1?style=flat-square" alt="Version 0.8.0"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.9.0-146cb1?style=flat-square" alt="Version 0.9.0"></a>
   <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-3%20sur%204-c8401a?style=flat-square" alt="Phase 3 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>

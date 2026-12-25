@@ -1,0 +1,67 @@
+# Une petite machine à calculer : décorateur, bloc « avec » et suivi des erreurs.
+
+COMMANDES = {}
+
+fonction commande(nom, nombre):
+    fonction enregistrer(f):
+        COMMANDES[nom] = (f, nombre)
+        retourner f
+    retourner enregistrer
+
+@commande("+", 2)
+fonction plus(a, b):
+    retourner a + b
+
+@commande("*", 2)
+fonction fois(a, b):
+    retourner a * b
+
+@commande("/", 2)
+fonction diviser(a, b):
+    retourner a / b
+
+@commande("carré", 1)
+fonction carré(a):
+    retourner a ** 2
+
+# Rend à la pile son contenu d'avant si le calcul échoue.
+classe Essai:
+    fonction __créer__(soi, pile):
+        soi.pile = pile
+
+    fonction __entrer__(soi):
+        soi.copie = soi.pile[:]
+        retourner soi.pile
+
+    fonction __sortir__(soi, genre, valeur, trace):
+        si genre != rien:
+            soi.pile[:] = soi.copie
+        retourner faux
+
+fonction calculer(ligne, pile):
+    avec Essai(pile) comme p:
+        pour mot dans ligne.séparer():
+            si mot dans COMMANDES:
+                f, nombre = COMMANDES[mot]
+                si longueur(p) < nombre:
+                    échouer(f"« {mot} » attend {nombre} valeurs")
+                valeurs = p[-nombre:]
+                supprimer p[-nombre:]
+                p.ajouter(f(*valeurs))
+            sinon:
+                p.ajouter(décimal(mot))
+
+pile = []
+erreurs = 0
+pour ligne dans ["3 4 +", "2 *", "0 /", "carré 1 +", "+ +", "sept"]:
+    essayer:
+        calculer(ligne, pile)
+    sauf (ErreurCalcul, ErreurValeur) comme e:
+        erreurs += 1
+        résultat = f"impossible, {e}"
+    sauf comme e:
+        erreurs += 1
+        résultat = f"refusé, {e}"
+    finalement:
+        afficher(f"{ligne:<10} -> {pile}")
+afficher(f"{erreurs} erreurs ; la dernière : {résultat}")
