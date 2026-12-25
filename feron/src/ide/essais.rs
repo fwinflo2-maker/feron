@@ -861,7 +861,7 @@ fn le_terminal_execute_de_vraies_commandes() {
 /// Un projet sous Git, avec une première version. L'auteur est donné ici :
 /// l'essai ne dépend pas des réglages de la machine.
 fn sous_git(fichiers: &[(&str, &str)]) -> Banc {
-    let b = Banc::nouveau(fichiers);
+    let mut b = Banc::nouveau(fichiers);
     for a in [
         &["init", "-q", "-b", "principale"][..],
         &["config", "user.name", "Essai"],
@@ -873,6 +873,9 @@ fn sous_git(fichiers: &[(&str, &str)]) -> Banc {
     ] {
         lire_git(&b, a);
     }
+    // L'IDE relit le dossier de temps en temps ; ici, sans attendre.
+    b.ide.relire_le_dossier();
+    b.montrer();
     b
 }
 
@@ -1033,6 +1036,7 @@ fn l_arbre_montre_ce_qui_a_change() {
     assert_eq!(signe(&b, "projet"), Some('M'));
     assert_eq!(signe(&b, "projet/neuf.fe"), Some('?'));
     b.ide.cote = Some(Cote::Fichiers);
+    b.ide.relire_le_dossier();
     b.montrer();
     b.trouver(|e| e.noeud.texte == "M");
     b.trouver(|e| e.noeud.texte == "•");
