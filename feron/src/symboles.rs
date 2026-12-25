@@ -451,7 +451,7 @@ impl Lecture<'_> {
 
     /// Vrai si la valeur se partage entre plusieurs noms : `a, b` ou `(a, b)`.
     fn plusieurs(&self, fin: usize) -> bool {
-        !matches!(self.genre(self.pos), Some(Nom(_)))
+        matches!(self.genre(self.pos), Some(Symbole("(" | "[" | "*")))
             || self.trouver(self.pos, fin, &[","]).is_some()
     }
 
@@ -924,6 +924,8 @@ impl Lecture<'_> {
             match self.genre(i) {
                 Some(Symbole("[")) => crochets += 1,
                 Some(Symbole("]")) => crochets -= 1,
+                // `(a, b) = paire` ; après un nom, ce serait un appel.
+                Some(Symbole("(")) if crochets == 0 && !self.suit_une_valeur(i) => {}
                 Some(Nom(_)) if crochets == 0 && !self.apres_point(i) => {
                     let suivie =
                         self.est(i + 1, ".") || self.est(i + 1, "[") || self.est(i + 1, "(");
@@ -955,6 +957,11 @@ impl Lecture<'_> {
             }
             self.pos += 1;
         }
+    }
+
+    fn suit_une_valeur(&self, i: usize) -> bool {
+        let avant = i.checked_sub(1).and_then(|a| self.genre(a));
+        matches!(avant, Some(Nom(_) | Symbole(")" | "]")))
     }
 
     fn apres_point(&self, i: usize) -> bool {

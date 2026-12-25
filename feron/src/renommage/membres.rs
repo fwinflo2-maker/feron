@@ -872,6 +872,15 @@ impl Projet<'_> {
             let module = c.python.as_ref();
             module.map(|m| format!("ce projet emploie « {m} », qui n'est pas écrit en Feron"))
         };
+        // Une classe dont aucune autre du projet n'est la base accepte ses héritières.
+        let premiere = c.famille(famille).find(|x| {
+            let du_projet = |b: &Trouve| match b {
+                Trouve::Classe(cle) => c.rangs.get(cle).is_some_and(|r| !c.liste[*r].fournie),
+                _ => false,
+            };
+            !x.bases.iter().any(du_projet)
+        });
+        let conseillee = &premiere.unwrap_or(&c.liste[famille]).nom;
         let mut places: BTreeMap<PathBuf, Vec<Etendue>> = BTreeMap::new();
         for (fichier, (chemin, lu)) in c.fichiers.iter().enumerate() {
             let s = &lu.symboles;
@@ -883,7 +892,7 @@ impl Projet<'_> {
                      changez ce nom à la main",
                     nom_court(chemin),
                     place.ligne,
-                    classe = c.liste[famille].nom,
+                    classe = conseillee,
                 )),
             };
             let montrer = |m: &Membre| match (m.objet.as_str(), m.voisin.as_str()) {
@@ -1243,6 +1252,7 @@ afficher(d.nom, autre(nom=\"Abla\"))
             let refus = essayer(&format!("melee{essai}"), &fichiers, "feuilleter");
             let refus = refus.expect_err(programme);
             assert!(refus.contains("« livre.lire »"), "{programme}\n{refus}");
+            assert!(refus.contains("liste[Livre]"), "{refus}");
         }
     }
 
