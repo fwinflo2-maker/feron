@@ -23,8 +23,9 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 23 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le 24 décembre.
+Relevé du 25 décembre 2026. La colonne « version » donne la première version
+qui contient le travail. La dernière à télécharger est la 0.7.0, publiée le 25 décembre.
+« Branche » désigne `reunion` : écrit et testé, absent de la 0.7.0.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -33,19 +34,20 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Erreurs situées | terminé | `src/erreurs.rs`, `tests/langage.rs` | 0.1.0 | mesurer l'aide apportée | |
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
 | Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer à chaque version | |
-| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | lister et finir les changements incompatibles, puis geler | |
+| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | décider des quatre points de la [liste](COMPATIBILITE.md), puis geler | |
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés avec la 0.3.0, la 0.4.0 et la 0.5.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.6.0 | 0.5.0 | y ajouter ceux de la 0.7.0, puis de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
-| Archives macOS | terminé | `feron-0.5.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
+| Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
 | Signature des programmes | bloqué | aucune étape de signature dans `publier.yml` | | certificats payants | budget |
 | Sommes et inventaire | en cours | `publier.yml`, `outils/inventaire.py` | 0.5.0 | refaire à chaque version | |
 | **2. Autonomie** | | | | | |
 | Fichiers, JSON, CSV, dates, hasard, maths | terminé | `tests/fournis.rs` | 0.4.0 | étendre, voir ci-dessous | |
-| Paquets Feron | partiel | `src/paquets.rs` | 0.4.0 | catalogue, signature | |
+| Paquets Feron | partiel | `src/paquets.rs` | 0.4.0 | signature | |
+| Catalogue de paquets | en cours | `src/catalogue.rs`, `tests/outils.rs`, `catalogue/` | branche | page de recherche du site, essai avec le vrai dépôt | |
 | Verrou des dépendances | en cours | `src/paquets.rs` | 0.5.0 | retours d'autres personnes | |
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
@@ -54,7 +56,7 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
 | Fuseaux horaires | expérimental | `tests/fournis.rs`, `src/zoneinfo.rs` | 0.6.0 | navigateur | |
 | Fichiers en octets | réalisé | `tests/fournis.rs` | 0.6.0 | | |
-| Fichiers COBOL | expérimental | `src/cobol.rs`, `tests/cobol.rs` | 0.6.0 | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
+| Fichiers COBOL | expérimental | `src/cobol.rs`, `tests/cobol.rs` | 0.6.0 ; `REDEFINES` : branche | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
 | **3. Innovation** | | | | | |
 | `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
@@ -67,10 +69,10 @@ qui contient le travail. La dernière à télécharger est la 0.5.0, publiée le
 | **4. Écosystème** | | | | | |
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
-| Serveur de langage | en cours | `tests/serveur.rs` | 0.5.0 | renommage multi-fichiers | |
+| Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : branche | renommage des membres de classe | |
 | Extension VS Code | en cours | `editeurs/vscode/essais.mjs` | branche `main` | essai dans un vrai VS Code | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
-| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 | essai dans un vrai VS Code ; modifier une variable | |
+| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais.mjs` | 0.5.0 ; modifier une variable : branche | essai dans un vrai VS Code | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
 | Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0 | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
@@ -118,22 +120,36 @@ Feron UI, nombres exacts, ramasseur de cycles, borne de mémoire, débogueur, mo
 chemins, ensembles, accents, programmes anciens et règles reliées à leurs essais : tous
 écrits et testés, la plupart expérimentaux.
 
+### Fait dans la 0.6.0
+
+Feron IDE sous Windows et ses extensions, code intermédiaire, calcul sur plusieurs cœurs,
+réseau et HTTPS sans Python, fichiers en octets, fuseaux horaires, fichiers COBOL.
+
+### Fait dans la 0.7.0
+
+`pourquoi`, `toujours` et `tout ou rien` revus selon [Vision 1.0](VISION_1.0.md), grands entiers,
+commandes pour les bibliothèques Python et 242 bibliothèques essayées.
+
+### Écrit, pour la version suivante
+
+`modifie`, renommage dans tout le projet, `REDEFINES` pour COBOL,
+changement d'une variable pendant un arrêt du débogueur, catalogue de paquets Feron.
+
 ### Ensuite
 
-1. Liste des derniers changements incompatibles, puis gel de la syntaxe.
-2. Essai de l'extension et du débogueur dans un vrai VS Code ; renommage dans plusieurs fichiers.
+1. Décider des quatre points de la [compatibilité](COMPATIBILITE.md), puis geler la syntaxe.
+2. Essai de l'extension et du débogueur dans un vrai VS Code.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Réseau sans Python : écrit, à essayer sur les trois systèmes.
+4. Conversation de Feron IDE essayée avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 
 ### Plus tard, si les mesures le justifient
 
 7. Accélérer encore les appels de fonction dans la forme intermédiaire.
-8. Registre de paquets : seulement quand il y aura assez de paquets.
-9. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
+8. PostgreSQL, interface web en Feron : [études](BIBLIOTHEQUES.md#études).
 
 ### Pas prévu
 
-Un éditeur autonome, une traduction des mots-clés en anglais, une dépendance à un
+Une traduction des mots-clés en anglais, une dépendance à un
 service en ligne.

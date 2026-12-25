@@ -122,7 +122,7 @@ use Nature::{Reserve, Souple};
 use Statut::{Experimental, Stable};
 
 #[rustfmt::skip]
-pub const TERMES: [Terme; 62] = [
+pub const TERMES: [Terme; 63] = [
     terme("si", Reserve, Condition, Stable, "si condition:", "Exécute le bloc si la condition est vraie.", "if"),
     terme("sinon si", Reserve, Condition, Stable, "sinon si condition:", "Essaie une autre condition.", "else if"),
     terme("sinon", Reserve, Condition, Stable, "sinon:", "Exécute le bloc dans les autres cas.", "else"),
@@ -157,6 +157,7 @@ pub const TERMES: [Terme; 62] = [
     terme("est une", Souple, Objet, Experimental, "x est une Facture", "Comme « est un », devant un nom féminin.", "instanceof"),
     terme("supprimer", Souple, Valeur, Stable, "supprimer nom", "Retire un nom, un élément ou un attribut.", "delete"),
     terme("constante", Souple, Valeur, Experimental, "constante TVA = 0.2", "Nom qui ne reçoit qu'une seule valeur.", "const"),
+    terme("modifie", Souple, Valeur, Experimental, "modifie compteur", "Au début d'une fonction : change la variable du dehors.", "global, nonlocal"),
     terme("toujours", Souple, Valeur, Stable, "toujours total = prix * quantité", "Formule relue à chaque usage : la valeur reste à jour.", "calcul réactif"),
     terme("pourquoi", Souple, Garantie, Stable, "pourquoi total", "Montre d'où vient une valeur.", "propre à Feron"),
     terme("exige", Souple, Garantie, Stable, "exige montant > 0, \"message\"", "Condition à remplir pour continuer.", "précondition"),
@@ -205,7 +206,7 @@ pub fn est_souple(mot: &str) -> bool {
 }
 
 /// Mots souples qui ouvrent une instruction devant un nom ou une condition.
-pub const DEBUTS: [&str; 8] = [
+pub const DEBUTS: [&str; 9] = [
     "avec",
     "toujours",
     "pourquoi",
@@ -214,6 +215,7 @@ pub const DEBUTS: [&str; 8] = [
     "exige",
     "garantit",
     "constante",
+    "modifie",
 ];
 
 /// Place d'un membre ou d'une classe : l'adjectif s'accorde avec le nom qu'il

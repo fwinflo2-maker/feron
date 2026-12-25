@@ -135,6 +135,12 @@ pub(crate) enum Geste {
     Tout,
 }
 
+/// Ce que l'éditeur change dans une collection ou un objet.
+pub(crate) enum Membre<'a> {
+    Element(&'a Valeur),
+    Attribut(&'a str),
+}
+
 type Suivie = (Weak<RefCell<Option<Valeur>>>, Rc<Raison>);
 
 /// Raisons des variables et des collections que plusieurs fonctions voient.
@@ -1131,6 +1137,31 @@ impl Evaluateur {
             }
             s.imposee = Some(Rc::new(raison));
         }
+    }
+
+    /// Une valeur va être changée depuis l'éditeur, comme `ecrit` le montre :
+    /// aucune ligne du programme n'en est la cause.
+    pub(crate) fn imposer_le_debogueur(&mut self, ecrit: String) {
+        if let Some(s) = &mut self.suivi {
+            let ici = Etendue::nouvelle(1, 1, ecrit.chars().count());
+            let mut raison = s.raison(Cause::Calcul, ici, Vec::new());
+            raison.condition = None;
+            raison.source = Rc::new(Source {
+                nom: "débogueur".into(),
+                texte: ecrit,
+            });
+            s.imposee = Some(Rc::new(raison));
+        }
+    }
+
+    /// `objet[rang]`, ou `objet.nom`, vient d'être changé depuis l'éditeur.
+    pub(crate) fn noter_membre_change(&mut self, objet: &Valeur, rang: Membre, ecrit: String) {
+        let place = match rang {
+            Membre::Element(rang) => place(objet, rang),
+            Membre::Attribut(nom) => Some(attribut(nom)),
+        };
+        let geste = place.map_or(Geste::Tout, |p| Geste::Element(ecrit, p));
+        self.noter_changement(objet, geste);
     }
 
     #[inline]

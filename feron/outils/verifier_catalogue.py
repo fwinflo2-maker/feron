@@ -25,6 +25,8 @@ def reglages(chemin):
 def verifier(nom, voulue):
     """La raison du refus, ou rien."""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as dossier:
+        # Sans cette liste, Feron remonterait jusqu'à un dossier parent qui a la sienne.
+        Path(dossier, "paquets.txt").touch()
         fait = subprocess.run(
             [FERON, "paquet", "ajouter", nom],
             cwd=dossier,

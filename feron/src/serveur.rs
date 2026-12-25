@@ -14,9 +14,10 @@ use crate::formatage::formater;
 use crate::fournis;
 use crate::internes::{Interne, Methode};
 use crate::monde::{racine_des_tests, trouver};
-use crate::symboles::{contient, Import, Occurrence, Sorte, Symboles};
+use crate::renommage::{self, meme_fichier, Demande};
+use crate::symboles::{contient, Import, Membre, Occurrence, Sorte, Symboles};
 use crate::valeurs::Valeur;
-use crate::verification::{fichiers_de, meme_programme, verifier_avec, ModulesPython, Reglages};
+use crate::verification::{verifier_avec, ModulesPython, Reglages};
 use crate::vocabulaire;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
@@ -136,6 +137,8 @@ struct Serveur<'a> {
     documents: BTreeMap<String, Document>,
     a_verifier: HashSet<String>,
     types: bool,
+    /// Dossier ouvert dans l'éditeur.
+    racine: Option<PathBuf>,
     python: ModulesPython<'a>,
     /// Réponses de Python, demandées une seule fois par module.
     connus: RefCell<BTreeMap<String, bool>>,
@@ -158,6 +161,7 @@ pub fn commander(python: ModulesPython) -> i32 {
         documents: BTreeMap::new(),
         a_verifier: HashSet::new(),
         types: true,
+        racine: None,
         python,
         connus: RefCell::default(),
         arret: false,
@@ -242,6 +246,7 @@ impl Serveur<'_> {
         if let Some(Valeur::Booleen(types)) = champ(params, "initializationOptions.types") {
             self.types = types;
         }
+        self.racine = champ_texte(params, "rootUri").and_then(|uri| vers_chemin(&uri));
         let oui = || J::Oui(true);
         let declencheurs = J::Liste(vec![texte(".")]);
         J::Objet(vec![
@@ -471,15 +476,12 @@ impl Serveur<'_> {
         let document = self.document(params)?;
         let (ligne, colonne) = document.place(params)?;
         let s = &document.symboles;
-        let membre = s
-            .membres
-            .iter()
-            .find(|(_, _, e)| contient(*e, ligne, colonne));
-        let contenu = if let Some((objet, nom, _)) = membre {
+        let membre = s.membres.iter().find(|m| contient(m.place, ligne, colonne));
+        let contenu = if let Some(Membre { voisin, nom, .. }) = membre {
             let import = s
                 .imports
                 .iter()
-                .find(|i| i.nom == *objet && i.membre.is_none());
+                .find(|i| i.nom == *voisin && i.membre.is_none());
             match import {
                 Some(import) => self.presenter_membre(document, &import.module, nom)?,
                 None => presenter(decrire_methode(nom)?),
@@ -519,15 +521,12 @@ impl Serveur<'_> {
         let document = self.document(params)?;
         let (ligne, colonne) = document.place(params)?;
         let s = &document.symboles;
-        let membre = s
-            .membres
-            .iter()
-            .find(|(_, _, e)| contient(*e, ligne, colonne));
-        let (module, nom) = if let Some((objet, nom, _)) = membre {
+        let membre = s.membres.iter().find(|m| contient(m.place, ligne, colonne));
+        let (module, nom) = if let Some(Membre { voisin, nom, .. }) = membre {
             let i = s
                 .imports
                 .iter()
-                .find(|i| i.nom == *objet && i.membre.is_none())?;
+                .find(|i| i.nom == *voisin && i.membre.is_none())?;
             (&i.module, Some(nom.as_str()))
         } else {
             let o = s.sous(ligne, colonne)?;
@@ -607,102 +606,37 @@ impl Serveur<'_> {
         ])]))
     }
 
-    /// Renomme une variable, une fonction ou une classe dans son fichier. Dans
-    /// le doute, rien n'est changé et la raison est donnée.
+    /// Renomme une variable, une fonction ou une classe dans tout le projet.
     fn renommer(&self, params: &Valeur) -> Result<J, String> {
         let nouveau = champ_texte(params, "newName").ok_or("nouveau nom manquant")?;
-        let mot = nouveau.trim();
-        let valable = mot.starts_with(|c: char| c.is_alphabetic() || c == '_')
-            && mot.chars().all(|c| c.is_alphanumeric() || c == '_')
-            && vocabulaire::chercher(mot).is_none();
-        if !valable {
-            return Err(format!("« {mot} » ne peut pas être un nom"));
-        }
         let document = self.document(params).ok_or("document inconnu")?;
-        let s = Symboles::lire(&document.texte)
-            .map_err(|e| format!("corrigez d'abord le programme : {}", e.message))?;
         let (ligne, colonne) = document.place(params).ok_or("place inconnue")?;
-        let o = s
-            .sous(ligne, colonne)
-            .ok_or("seuls les noms de variables, de fonctions et de classes se renomment")?;
-        let origine = s
-            .origine(o)
-            .ok_or(format!("« {} » est fourni par Feron", o.nom))?;
-        let places = s.memes(o);
-        if places
-            .iter()
-            .any(|o| matches!(o.ecrite, Some(Sorte::Module | Sorte::Importe)))
-        {
-            return Err("ce nom vient d'un autre module : écrivez « comme » dans l'import".into());
-        }
-        if s.portees[origine].classe {
-            return Err("les membres d'une classe ne se renomment pas encore".into());
-        }
-        let parametre = places.iter().any(|o| o.ecrite == Some(Sorte::Parametre));
-        if parametre && s.nommes.contains(&o.nom) {
-            return Err(format!(
-                "un appel donne sa valeur par son nom : {}=... ; changez-le à la main",
-                o.nom
-            ));
-        }
-        if origine == 0 {
-            if let Some(autre) = self.employe_ailleurs(document, &o.nom) {
-                return Err(format!(
-                    "« {} » est aussi employé dans {} ; changez-le à la main",
-                    o.nom,
-                    autre.display()
-                ));
-            }
-        }
-        let essai = remplacer(&document.texte, &places, mot);
-        if !meme_programme(&document.texte, &essai, &o.nom, mot) {
-            return Err(format!(
-                "ce changement modifierait le programme : « {mot} » y a peut-être déjà un sens"
-            ));
-        }
-        let changements = places
-            .iter()
-            .map(|o| {
+        let textes = self.documents.values();
+        let changements = renommage::renommer(&Demande {
+            chemin: &document.chemin,
+            ligne,
+            colonne,
+            nouveau: &nouveau,
+            racine: self.racine.as_deref(),
+            ouverts: &textes
+                .map(|d| (d.chemin.clone(), d.texte.clone()))
+                .collect(),
+        })?;
+        let fichiers = changements.into_iter().map(|c| {
+            let mut documents = self.documents.values();
+            let ouvert = documents.find(|d| meme_fichier(&d.chemin, &c.chemin));
+            let uri = ouvert.map_or_else(|| vers_uri(&c.chemin), |d| d.uri.clone());
+            let places = c.places.iter().map(|e| {
                 J::Objet(vec![
-                    ("range", document.zone(o.etendue)),
-                    ("newText", texte(mot)),
+                    ("range", zone(&c.texte, *e)),
+                    ("newText", texte(nouveau.trim())),
                 ])
-            })
-            .collect();
-        let fichiers = J::Table(vec![(document.uri.clone(), J::Liste(changements))]);
+            });
+            (uri, J::Liste(places.collect()))
+        });
+        let fichiers = J::Table(fichiers.collect());
         Ok(J::Objet(vec![("changes", fichiers)]))
     }
-
-    /// Autre fichier du dossier qui semble lire ce nom dans celui-ci.
-    fn employe_ailleurs(&self, document: &Document, nom: &str) -> Option<PathBuf> {
-        let module = document.chemin.file_stem()?.to_string_lossy().into_owned();
-        let fichiers = fichiers_de(document.chemin.parent()?).ok()?;
-        fichiers.into_iter().find(|chemin| {
-            let ouvert = self.documents.values().find(|d| d.chemin == *chemin);
-            let contenu = match ouvert {
-                Some(d) => d.texte.clone(),
-                None => std::fs::read_to_string(chemin).unwrap_or_default(),
-            };
-            *chemin != document.chemin && contenu.contains(&module) && contenu.contains(nom)
-        })
-    }
-}
-
-/// Remplace des noms, en partant de la fin pour garder les places justes.
-fn remplacer(source: &str, places: &[&Occurrence], mot: &str) -> String {
-    let source = source.strip_prefix('\u{feff}').unwrap_or(source);
-    let mut lignes: Vec<Vec<char>> = source.split('\n').map(|l| l.chars().collect()).collect();
-    let mut places: Vec<Etendue> = places.iter().map(|o| o.etendue).collect();
-    places.sort_by_key(|e| std::cmp::Reverse((e.ligne, e.colonne)));
-    for e in places {
-        if let Some(ligne) = lignes.get_mut(e.ligne - 1) {
-            let debut = (e.colonne - 1).min(ligne.len());
-            let fin = (debut + e.longueur).min(ligne.len());
-            ligne.splice(debut..fin, mot.chars());
-        }
-    }
-    let lignes: Vec<String> = lignes.into_iter().map(String::from_iter).collect();
-    lignes.join("\n")
 }
 
 fn diagnostic(contenu: &str, e: &Erreur) -> J {
@@ -780,9 +714,9 @@ fn proposition(nom: &str, sorte: usize, detail: String, aide: &str) -> J {
 /// Méthodes de Feron, et membres déjà employés avec cet objet.
 fn membres_d_un_objet(s: &Symboles, objet: &str) -> Vec<J> {
     let mut noms: BTreeSet<&str> = BTreeSet::new();
-    for (o, nom, _) in &s.membres {
-        if o == objet && Methode::depuis_nom(nom).is_none() {
-            noms.insert(nom);
+    for m in &s.membres {
+        if m.voisin == objet && Methode::depuis_nom(&m.nom).is_none() {
+            noms.insert(&m.nom);
         }
     }
     if objet == "soi" {

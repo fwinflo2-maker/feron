@@ -185,7 +185,7 @@ fn dialogue_complet() {
     for (colonne, nom, raison) in [
         (1, "doubler", "modifierait le programme"),
         (1, "si", "ne peut pas être un nom"),
-        (18, "autre", "vient d'un autre module"),
+        (18, "doubler", "déjà un sens"),
     ] {
         let refus = e.a(
             "rename",
@@ -222,6 +222,23 @@ fn dialogue_complet() {
         plan.contains(r#""end":{"line":6,"character":19}"#),
         "{plan}"
     );
+
+    // Le fichier fermé change aussi, à partir d'un emploi ou de l'import.
+    for (ligne, colonne) in [(0, 25), (9, 18), (10, 32)] {
+        let noms = e.a(
+            "rename",
+            &principal,
+            ligne,
+            colonne,
+            r#","newName":"soutenir""#,
+        );
+        assert_eq!(noms.matches("soutenir").count(), 4, "{noms}");
+        assert!(noms.contains("outils.fe"), "{noms}");
+        assert!(
+            noms.contains(r#""start":{"line":1,"character":9}"#),
+            "{noms}"
+        );
+    }
 
     e.demander("shutdown", "null");
     e.prevenir("exit", "null");

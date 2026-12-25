@@ -3,6 +3,16 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## En développement
+
+- `modifie total`, au début d'une fonction : elle change la variable du programme ou de la
+  fonction qui l'entoure. `tout ou rien` la remet comme avant si le bloc échoue. Expérimental.
+- Éditeur : un renommage change tous les fichiers du dossier, imports compris. Dans le
+  doute, rien n'est changé et la raison est donnée.
+- Débogueur : une variable, un élément de liste ou un attribut se change pendant un arrêt.
+- Module `cobol` : `REDEFINES`, une même zone lue de plusieurs façons.
+- Catalogue : un paquet écrit en Feron s'ajoute et se cherche par son nom, sans son adresse.
+
 ## 0.7.0, décembre 2026
 
 Les raisons sont dans [Vision 1.0](docs/VISION_1.0.md).

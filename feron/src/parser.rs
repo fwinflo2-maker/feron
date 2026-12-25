@@ -13,7 +13,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::fiches;
 use crate::internes::{equivalent, Methode};
 use crate::lexer::{Fragment, Jeton, MotCle, TypeJeton};
-use crate::portee::ecrites;
+use crate::portee::{ecrites, emprunteuse, verifier_empruntees};
 use crate::vocabulaire::Adjectif;
 use std::rc::Rc;
 
@@ -107,6 +107,16 @@ fn verifier_constantes(constantes: &[(Rc<str>, Etendue)], corps: &mut Bloc) -> R
                 *etendue,
             )
             .avec_aide("retirez « constante », ou choisissez un autre nom pour l'autre valeur"));
+        }
+        if let Some(fonction) = emprunteuse(corps, nom) {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                format!("la constante « {nom} » est changée par la fonction « {fonction} »"),
+                *etendue,
+            )
+            .avec_aide(format!(
+                "retirez « constante », ou « modifie {nom} » dans cette fonction"
+            )));
         }
     }
     Ok(())
@@ -362,6 +372,7 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Nom(_)) if self.est_debut("toujours") => self.toujours(),
             Some(TypeJeton::Nom(_)) if self.est_debut("attribut") => self.attribut(),
             Some(TypeJeton::Nom(_)) if self.est_debut("constante") => self.constante(),
+            Some(TypeJeton::Nom(_)) if self.est_debut("modifie") => self.modifie(),
             Some(TypeJeton::Nom(_)) if self.est_debut("pourquoi") => {
                 self.pos += 1;
                 let question = self.expression(TOUT)?;
@@ -970,6 +981,34 @@ impl<'a> Parser<'a> {
         Ok(Action::Fonction(depart, Rc::new(definition)))
     }
 
+    /// `modifie compteur, total`
+    fn modifie(&mut self) -> Result<Action, Erreur> {
+        if !self.directement_dans_fonction {
+            return Err(self
+                .erreur("« modifie » s'écrit directement dans le corps d'une fonction")
+                .avec_aide("placez-le au début de la fonction ; hors d'une fonction, une variable se change sans ce mot"));
+        }
+        self.pos += 1;
+        let mut variables = Vec::new();
+        loop {
+            let nom = self.nom(
+                "nom de la variable à modifier attendu",
+                "écrivez : modifie compteur",
+            )?;
+            if self.est_symbole("=") {
+                return Err(self
+                    .erreur("« modifie » ne donne pas de valeur")
+                    .avec_aide(format!(
+                        "écrivez « modifie {nom} », puis « {nom} = ... » à la ligne suivante"
+                    )));
+            }
+            variables.push(Variable::nouvelle(&nom));
+            if !self.passer(",") {
+                return Ok(Action::Emprunter(variables));
+            }
+        }
+    }
+
     /// `constante TVA = 0.2`
     fn constante(&mut self) -> Result<Action, Erreur> {
         if self.boucles > 0 {
@@ -1338,7 +1377,10 @@ impl<'a> Parser<'a> {
             self.objet = parametres.first().map(|p| p.nom.clone());
         }
         let englobante = std::mem::replace(&mut self.fonction, nom.clone());
-        let corps = self.bloc("fonction").map(avec_garanties);
+        let corps = self.bloc("fonction").and_then(|mut corps| {
+            verifier_empruntees(&parametres, &self.constantes, &mut corps)?;
+            Ok(avec_garanties(corps))
+        });
         self.fonction = englobante;
         self.boucles = boucles;
         self.dans_fonction = dans_fonction;

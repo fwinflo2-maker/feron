@@ -15,13 +15,15 @@
 | `valeurs.rs`, `dico.rs` | valeurs et dictionnaires |
 | `fournis.rs`, `fournis/` | bibliothèque écrite en Rust et en Feron |
 | `monde.rs` | tout ce qui vient de l'extérieur : écran, clavier, heure, hasard, arguments, Python |
-| `verification.rs`, `types.rs` | erreurs trouvées sans exécuter |
+| `verification.rs`, `types.rs`, `veille.rs` | erreurs trouvées sans exécuter |
 | `formatage.rs`, `symboles.rs`, `serveur.rs`, `essais.rs`, `rejeu.rs` | outils |
 | `vocabulaire.rs` | catalogue des mots-clés, seule source pour l'analyse et les outils |
 | `modele.rs`, `annotations.rs` | membres déclarés, visibilité, interfaces ; types vérifiés à l'exécution |
 | `fiches.rs` | prototype : réécrit une `fiche` en classe |
 | `exact.rs` | arithmétique décimale exacte |
 | `copie.rs`, `parallele.rs` | module `parallèle` : copie de valeurs d'un fil à l'autre, distribution des tâches |
+| `renommage.rs` | renommage dans tous les fichiers d'un projet |
+| `paquets.rs`, `catalogue.rs` | paquets écrits en Feron ; leur recherche par nom |
 | `rechargement.rs`, `profil.rs` | `feron suivre` et `feron profiler` |
 | `adaptateur.rs`, `debogueur.rs` | `feron deboguer` : le premier parle à l'éditeur, le second arrête le programme |
 | `dialogue.rs` | messages JSON, communs au serveur et au débogueur |

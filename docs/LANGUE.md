@@ -24,7 +24,7 @@ comptages du corpus et des applications sont des mesures.
 | Constat | Exemple | Suite |
 | --- | --- | --- |
 | Une classe de données répète chaque champ quatre fois ou plus | attribut, paramètre, `soi.x = x`, égalité, texte | prototype `fiche` |
-| Aucun mot ne change une variable du module depuis une fonction | il faut un dictionnaire ou un objet | proposition `modifie` |
+| Aucun mot ne change une variable du module depuis une fonction | il fallait un dictionnaire ou un objet | `modifie`, en développement |
 | Pas de choix multiple | `si signe == … sinon si …` | proposition `selon`, reportée |
 | Type des collections emprunté | `liste[entier]` | idée : `liste de entier` |
 | Genre des mots | `x est un liste` | idée ; dans les noms fournis, seul `est_un(x, liste)` évite la faute |
@@ -78,7 +78,7 @@ B donne ses idées, pas ses phrases** (le but dans la documentation, `exige`, `g
 | --- | --- | --- |
 | `fiche` | prototype | un constructeur sur quatre en profite ; les règles sont à côté des champs |
 | `selon` / `cas` | proposition | deux emplois en 5 677 lignes ne justifient pas un mot de plus |
-| `modifie compteur` dans une fonction | proposition | utile, mais un objet convient souvent mieux ; à comparer sur de vrais cas |
+| `modifie compteur` dans une fonction | prototype | utile, mais un objet convient souvent mieux ; à comparer sur de vrais cas |
 | `règle` | idée | attend les besoins de [Feron Métier](METIER.md) |
 | phrases à articles et accords (B) | écarté | plusieurs lectures possibles, pas moins de mots |
 | tout déclaratif (C seul) | écarté | une action se décrit mal sans ordre |
@@ -145,7 +145,7 @@ son remplacement, et `feron moderniser` fait le changement.
 
 1. Faire lire A et `fiche` à des personnes qui débutent, et mesurer : temps, erreurs.
 2. Décider du sort de `fiche` après ces essais, avant de geler la grammaire.
-3. Traiter `modifie` : c'est le seul manque qui oblige à un détour.
+3. Comparer `modifie` sur de vrais programmes, puis le garder ou le retirer.
 4. Ne geler que ce qui est publié et employé. Tout le reste garde son statut.
 
 ## Limites de cette étude
