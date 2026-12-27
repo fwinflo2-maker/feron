@@ -61,7 +61,7 @@ pourquoi valeur`}</Essai>
           installer.
         </li>
         <li>
-          Vous programmez déjà : <Link href="/docs/comparaison">Feron et les autres langages</Link> le situe honnêtement,
+          Vous programmez déjà : <Link href="/docs/comparaison">Feron et les autres langages</Link> montre le même programme en trois langages,
           et <Link href="/docs/depuis-python">Venir de Python</Link> sert de table de traduction.
         </li>
         <li>

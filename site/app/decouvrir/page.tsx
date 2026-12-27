@@ -14,8 +14,8 @@ export const metadata: Metadata = {
 const PORTES = [
   { href: `/visite/${LECONS[0].id}`, titre: "Apprendre pas à pas", texte: `${LECONS.length} leçons courtes, sans rien installer.` },
   { href: "/exemples", titre: "Lire des programmes", texte: `${NOMBRE_EXEMPLES} exemples à ouvrir et à modifier.` },
-  { href: "/pourquoi", titre: "Comprendre le choix du français", texte: "Pour qui, et quand choisir autre chose." },
-  { href: "/docs/comparaison", titre: "Comparer avec d'autres langages", texte: "Le même programme ailleurs, et quand choisir autre chose que Feron." },
+  { href: "/pourquoi", titre: "Comprendre le choix du français", texte: "Pour qui, et ce que l'on y gagne." },
+  { href: "/docs/comparaison", titre: "Comparer avec d'autres langages", texte: "Le même programme en Feron, en Python et en JavaScript." },
   { href: "/docs/vision", titre: "Voir où va le projet", texte: "Ce que Feron apprend des autres, et ce qu'il doit prouver." },
 ];
 

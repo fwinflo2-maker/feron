@@ -11,7 +11,7 @@ import { executerIci } from "@/lib/feron-construction";
 export const metadata: Metadata = {
   title: "Pourquoi Feron",
   description:
-    "Pourquoi un langage en français qui justifie ses résultats, pour qui, ce que Rust apporte et quand choisir autre chose.",
+    "Pourquoi un langage en français qui justifie ses résultats, pour qui, et ce que Rust apporte.",
 };
 
 const PAIE = `brut = exact("2400.00")
@@ -83,8 +83,8 @@ export default async function Pourquoi() {
       <div className="cadre pourquoi">
         <h1>Pourquoi Feron</h1>
         <p className="chapeau">
-          Un langage de plus demande de bonnes raisons. Voici les nôtres, avec des programmes à l'appui, puis les cas où
-          Feron n'est pas le bon choix.
+          Parce qu'un programme qui calcule une paie, une facture ou un stock doit pouvoir s'expliquer. Voici nos raisons, avec
+          des programmes à l'appui.
         </p>
 
         <section>
@@ -101,8 +101,8 @@ export default async function Pourquoi() {
           </div>
           <p>
             Deux autres instructions vont avec. <code>toujours</code> tient une formule à jour, <code>tout ou rien</code>{" "}
-            annule une opération qui échoue en route. Aucune de ces idées n'est nouvelle prise seule. Feron les réunit dans le
-            langage même, avec des mots français. <Link href="/docs/pourquoi">Voir leurs règles et leurs limites</Link>
+            annule une opération qui échoue en route. Feron les réunit dans le langage même, avec des mots
+            français. <Link href="/docs/pourquoi">Voir leurs règles et leurs limites</Link>
           </p>
         </section>
 
@@ -204,25 +204,25 @@ export default async function Pourquoi() {
         </section>
 
         <section>
-          <h2>Quand choisir autre chose.</h2>
+          <h2>Ce que vous y gagnez.</h2>
           <dl className="liste-questions">
             <div>
-              <dt>Votre équipe travaille en anglais</dt>
-              <dd>Un code que tous lisent vaut mieux qu'un code que vous seul préférez. Gardez le langage de l'équipe.</dd>
+              <dt>Vous répondez tout de suite</dt>
+              <dd>« Pourquoi ce montant ? » La réponse est une instruction du programme, pas une matinée de recherche.</dd>
             </div>
             <div>
-              <dt>Vous avez besoin d'une syntaxe figée</dt>
-              <dd>Feron n'a pas atteint sa version 1. D'ici là, un programme peut demander des retouches.</dd>
+              <dt>Vous faites relire la règle à qui la connaît</dt>
+              <dd>La comptable, le chef de rayon ou l'enseignante lisent le même texte que vous.</dd>
             </div>
             <div>
-              <dt>Votre programme repose sur des générateurs</dt>
-              <dd>Feron n'a pas d'équivalent de yield. Une liste ou une compréhension convient souvent, pas toujours.</dd>
+              <dt>Vous gardez les bibliothèques de Python</dt>
+              <dd>NumPy, pandas et les autres s'importent quand le programme en a besoin.</dd>
             </div>
             <div>
-              <dt>Vous cherchez avant tout la vitesse</dt>
+              <dt>Vous êtes libre</dt>
               <dd>
-                Un langage compilé convient mieux. Nos <Link href="/docs/mesures">mesures</Link> montrent où Feron se
-                place, y compris quand il perd.
+                Feron est gratuit et son code est public. Des mots peuvent encore changer avant la
+                version 1, et chaque changement est <Link href="/docs/nouveautes">annoncé</Link>.
               </dd>
             </div>
           </dl>
