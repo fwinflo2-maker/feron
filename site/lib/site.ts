@@ -77,7 +77,7 @@ export const DOCS = [
 /** Version de l'archive pour les Mac à processeur Intel : elle peut suivre avec un peu de retard. */
 export const VERSION_MAC_INTEL: string = "0.13.0";
 /** La même, pour les Mac à puce Apple. */
-export const VERSION_MAC_APPLE: string = "0.12.0";
+export const VERSION_MAC_APPLE: string = "0.13.0";
 const APPLE = VERSION_MAC_APPLE === VERSION ? "" : `, version ${VERSION_MAC_APPLE}`;
 const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTEL}`;
 
@@ -90,7 +90,7 @@ export const FICHIERS = [
   { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 21220027, sha256: "70b6120b3c520d8ac052df740f45082a5e296201424b3d4eaef1331ac8be3a88" },
   { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 29376262, sha256: "62a68d48fc544586343fbe0e2310e2ed7313caf70c59fbeb64cd20983d07d5ad" },
   { id: "ide", systeme: "Windows", detail: "Feron IDE, avec Feron compris", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 21219548, sha256: "4d836b7479aa377316bef239aa9f1bf115a77c6d7981cb252a208a908ecc5c30" },
-  { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 26523442, sha256: "04af224673152538d2f546d727d1131fb850832297073d84319319e3112d7242", version: VERSION_MAC_APPLE },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 26524554, sha256: "c3011eb89619e96dc30407c00acd6f68b28fd08c933868e9602e02ffa47f2cb9", version: VERSION_MAC_APPLE },
   { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 26438824, sha256: "b08481209c8d3a1e034f0d6b30e3f4fed2eee35bde90799e3a7da8133eb9ace6", version: VERSION_MAC_INTEL },
   { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35410448, sha256: "1b28315ce5a99f8283a2460a4f607de2eaf45f33d4d2440fc2c005637d9cccf4" },
   { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 30956645, sha256: "ad9e16a1f90545bacf21dcb8c9c0fb32a9cd11c09c71c6b897900c7979750ba1" },
