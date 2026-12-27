@@ -915,10 +915,16 @@ impl Drop for Depose {
 
 /// Écrit un nouveau fichier sans jamais suivre ni remplacer un fichier existant.
 fn ecrire_temporaire(chemin: &Path, texte: &str) -> io::Result<()> {
-    let mut fichier = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(chemin)?;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    // Le texte peut contenir du code privé : aucun autre compte local ne doit
+    // pouvoir le lire dans le répertoire temporaire partagé.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut fichier = options.open(chemin)?;
     if let Err(erreur) = fichier.write_all(texte.as_bytes()) {
         drop(fichier);
         let _ = std::fs::remove_file(chemin);
@@ -978,6 +984,47 @@ mod tests {
             std::fs::read_to_string(&chemin).expect("le fichier doit rester lisible"),
             "contenu original"
         );
+        std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn un_lien_symbolique_existant_n_est_pas_suivi() {
+        use std::os::unix::fs::symlink;
+
+        let dossier = dossier_essai();
+        let cible = dossier.join("cible.txt");
+        let lien = dossier.join("lien.txt");
+        std::fs::write(&cible, "contenu original").expect("la cible doit être écrite");
+        symlink(&cible, &lien).expect("le lien symbolique doit être créé");
+
+        let erreur = ecrire_temporaire(&lien, "contenu hostile")
+            .expect_err("la création exclusive doit refuser le lien existant");
+
+        assert_eq!(erreur.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            std::fs::read_to_string(&cible).expect("la cible doit rester lisible"),
+            "contenu original"
+        );
+        std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn le_fichier_temporaire_est_prive() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dossier = dossier_essai();
+        let chemin = dossier.join("prive.txt");
+        ecrire_temporaire(&chemin, "texte privé").expect("le fichier privé doit être créé");
+
+        let mode = std::fs::metadata(&chemin)
+            .expect("les métadonnées doivent être accessibles")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "seul le propriétaire doit avoir accès au fichier");
+
         std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
     }
 
