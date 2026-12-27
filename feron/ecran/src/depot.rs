@@ -41,7 +41,7 @@ impl Place {
 #[derive(Debug, Clone, Copy)]
 pub struct Prise {
     pub id: u64,
-    depart: (f32, f32),
+    pub depart: (f32, f32),
     /// La souris a assez bougé : ce n'est plus un clic.
     pub tire: bool,
 }
