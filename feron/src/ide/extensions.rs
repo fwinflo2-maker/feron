@@ -9,7 +9,7 @@ use ecran::editeur::Place;
 use ecran::Moteur;
 use feron::dialogue::{champ, champ_liste, champ_texte, comprendre};
 use feron::valeurs::Valeur;
-use std::io;
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -913,12 +913,86 @@ impl Drop for Depose {
     }
 }
 
+/// Écrit un nouveau fichier sans jamais suivre ni remplacer un fichier existant.
+fn ecrire_temporaire(chemin: &Path, texte: &str) -> io::Result<()> {
+    let mut fichier = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(chemin)?;
+    if let Err(erreur) = fichier.write_all(texte.as_bytes()) {
+        drop(fichier);
+        let _ = std::fs::remove_file(chemin);
+        return Err(erreur);
+    }
+    Ok(())
+}
+
 /// Met un texte dans un fichier provisoire, que le programme lira.
 fn deposer_le_texte(texte: &str) -> Result<Depose, String> {
     static NUMERO: AtomicUsize = AtomicUsize::new(0);
-    let n = NUMERO.fetch_add(1, Ordering::Relaxed);
-    let nom = format!("feron-ide-texte-{}-{n}.txt", std::process::id());
-    let f = Depose(std::env::temp_dir().join(nom));
-    std::fs::write(&f.0, texte).map_err(|e| format!("texte impossible à transmettre ({e})"))?;
-    Ok(f)
+    const ESSAIS_MAX: usize = 128;
+
+    for _ in 0..ESSAIS_MAX {
+        let n = NUMERO.fetch_add(1, Ordering::Relaxed);
+        let nom = format!("feron-ide-texte-{}-{n}.txt", std::process::id());
+        let chemin = std::env::temp_dir().join(nom);
+        match ecrire_temporaire(&chemin, texte) {
+            Ok(()) => return Ok(Depose(chemin)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(format!("texte impossible à transmettre ({e})")),
+        }
+    }
+
+    Err("impossible de créer un fichier temporaire : trop de noms sont déjà utilisés".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn dossier_essai() -> PathBuf {
+        let instant = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("l'horloge doit être après l'époque Unix")
+            .as_nanos();
+        let dossier = std::env::temp_dir().join(format!(
+            "feron-ide-extensions-test-{}-{instant}",
+            std::process::id()
+        ));
+        std::fs::create_dir(&dossier).expect("le dossier d'essai doit être créé");
+        dossier
+    }
+
+    #[test]
+    fn un_fichier_temporaire_existant_n_est_jamais_ecrase() {
+        let dossier = dossier_essai();
+        let chemin = dossier.join("deja-la.txt");
+        std::fs::write(&chemin, "contenu original").expect("le fichier d'essai doit être écrit");
+
+        let erreur = ecrire_temporaire(&chemin, "contenu hostile")
+            .expect_err("la création exclusive doit refuser le fichier existant");
+
+        assert_eq!(erreur.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(
+            std::fs::read_to_string(&chemin).expect("le fichier doit rester lisible"),
+            "contenu original"
+        );
+        std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[test]
+    fn le_texte_depose_est_lisible_puis_supprime() {
+        let fichier = deposer_le_texte("texte transmis à l'extension")
+            .expect("le fichier temporaire doit être créé");
+        let chemin = fichier.0.clone();
+
+        assert_eq!(
+            std::fs::read_to_string(&chemin).expect("le texte doit être lisible"),
+            "texte transmis à l'extension"
+        );
+
+        drop(fichier);
+        assert!(!chemin.exists(), "le fichier doit disparaître à la fin de son usage");
+    }
 }
