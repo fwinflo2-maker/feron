@@ -475,22 +475,36 @@ impl<'a, F: Flux> Corps<'a, F> {
         (self.delai * DELAIS_PAR_CORPS + merite).saturating_sub(self.debut.elapsed())
     }
 
-    fn regler(&self) -> io::Result<()> {
+    /// Règle l'attente suivante. Vrai si le temps laissé au corps l'écourte.
+    fn regler(&self) -> io::Result<bool> {
         if !self.liaison.buffer().is_empty() {
-            return Ok(());
+            return Ok(false);
         }
         let reste = self.reste();
-        match reste.is_zero() {
-            true => Err(io::Error::other("la réponse arrive trop lentement")),
-            false => self.liaison.get_ref().patienter(reste.min(self.delai)),
+        if reste.is_zero() {
+            return Err(trop_lente());
         }
+        self.liaison.get_ref().patienter(reste.min(self.delai))?;
+        Ok(reste < self.delai)
+    }
+}
+
+fn trop_lente() -> io::Error {
+    io::Error::other("la réponse arrive trop lentement")
+}
+
+/// Une attente écourtée qui expire : c'est le corps entier qui a trop duré.
+fn juger(cause: io::Error, ecourtee: bool) -> io::Error {
+    match ecourtee && lent(&cause) {
+        true => trop_lente(),
+        false => cause,
     }
 }
 
 impl<F: Flux> Read for Corps<'_, F> {
     fn read(&mut self, vers: &mut [u8]) -> io::Result<usize> {
-        self.regler()?;
-        let n = self.liaison.read(vers)?;
+        let ecourtee = self.regler()?;
+        let n = self.liaison.read(vers).map_err(|e| juger(e, ecourtee))?;
         self.recus += n as u64;
         Ok(n)
     }
@@ -498,8 +512,8 @@ impl<F: Flux> Read for Corps<'_, F> {
 
 impl<F: Flux> BufRead for Corps<'_, F> {
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        self.regler()?;
-        self.liaison.fill_buf()
+        let ecourtee = self.regler()?;
+        self.liaison.fill_buf().map_err(|e| juger(e, ecourtee))
     }
 
     fn consume(&mut self, n: usize) {

@@ -51,8 +51,10 @@ classe Réponse:
 
 
 # `paramètres` s'ajoute à l'adresse. `json` devient le corps ; sinon `corps`, un
-# texte. `délai` : secondes d'attente au plus, à chaque étape. `maximum` : octets
-# acceptés dans la réponse. Une connexion sert de nouveau à la demande suivante.
+# texte. `délai` : secondes d'attente au plus, à chaque étape ; le corps de la
+# réponse doit finir en 10 fois ce temps, plus une seconde par Kio reçu.
+# `maximum` : octets acceptés dans la réponse. Une connexion sert de nouveau à la
+# demande suivante.
 fonction demander(méthode, adresse, paramètres=rien, json=rien, corps=rien, entêtes=rien, délai=10, maximum=16000000, redirections=5):
     retourner envoyer_à(méthode, adresse, paramètres, json, corps, entêtes, délai, maximum, redirections, rien)
 
