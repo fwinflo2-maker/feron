@@ -176,6 +176,19 @@
 .acte-liens { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 14px 0 0 -12px; }
 .instructions > .large > .suite-liens { margin-top: 64px; }
 
+/* Face aux autres langages : un tableau à lire, puis où aller sinon. */
+.comparer .tableau { margin-top: clamp(32px, 4vw, 56px); }
+.comparer .tableau table { font-size: 16.5px; }
+.comparer .tableau :is(th, td) { padding-block: 18px; padding-right: 32px; }
+.comparer .tableau td { color: var(--texte); }
+.comparer .tableau td:first-child { font: 650 16.5px/1.5 var(--titres); color: var(--marine); }
+.comparer .tableau td:nth-child(2) { color: var(--marine); }
+.ailleurs-titre { margin-top: clamp(40px, 5vw, 64px); font-size: 1.4rem; }
+.ailleurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 clamp(28px, 4vw, 56px); margin: 18px 0 32px; }
+.ailleurs div { padding-block: 16px; border-top: 1px solid var(--ligne); }
+.ailleurs dt { font: 650 1.1rem/1.4 var(--titres); }
+.ailleurs dd { margin: 4px 0 0; color: var(--texte); }
+
 /* 4. Les cas d'emploi : une question, un programme, une réponse. */
 .capacites { background: var(--voile); }
 .capacites h2 { max-width: 14em; }

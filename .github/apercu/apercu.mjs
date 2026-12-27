@@ -46,6 +46,7 @@ const SECTIONS = {
   pourquoi: "#instruction-pourquoi",
   toujours: "#instruction-toujours",
   "tout-ou-rien": "#instruction-tout-ou-rien",
+  comparaison: "#comparaison",
   emplois: "#capacites",
   console: ".atelier-vif",
   moteur: "#architecture",

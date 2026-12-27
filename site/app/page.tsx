@@ -24,6 +24,7 @@ import { executerIci } from "@/lib/feron-construction";
 import { tracer } from "@/lib/moteur";
 import { DEPOT, TELECHARGEMENT, VERSION } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
+import { Tableau } from "./docs/_tableau";
 import "./accueil.css";
 
 // Chaque réponse affichée sur cette page est produite par Feron pendant la
@@ -60,6 +61,49 @@ sauf comme erreur:
     afficher("Annulé :", erreur)
 afficher(stock)`,
   },
+];
+
+// Tout ce qui est dit d'un autre langage a sa source dans /docs/comparaison.
+const BESOINS = [
+  [
+    "Expliquer un montant",
+    "`pourquoi` rédige l'explication, étape par étape",
+    "Excel montre les cellules d'une formule. Python se suit pas à pas dans un débogueur",
+  ],
+  [
+    "Garder une valeur à jour",
+    "`toujours`, devant une variable ordinaire",
+    "`property` en Python et `get` en JavaScript, dans une classe ou un objet",
+  ],
+  [
+    "Annuler une opération qui échoue",
+    "`tout ou rien` remet la mémoire comme avant",
+    "Une base de données annule ce qu'elle contient, depuis Python ou Java. Feron aussi en a besoin pour ce qui doit durer",
+  ],
+  [
+    "Compter l'argent au centime",
+    "`exact` n'arrondit jamais sans qu'on le demande",
+    "Python, Java, C# et COBOL ont leur type décimal. JavaScript, Go et Rust n'en fournissent pas",
+  ],
+  [
+    "Lire le code et ses erreurs",
+    "En français, des mots du langage aux messages",
+    "En anglais pour les mots du langage. Les fonctions d'Excel ont des noms français",
+  ],
+  [
+    "Trouver de l'aide et du travail",
+    "Très peu de gens écrivent en Feron, encore en version 0",
+    "Un langage répandu est le bon choix",
+  ],
+];
+
+const AILLEURS = [
+  ["Python", "Analyser des données, faire de l'apprentissage automatique"],
+  ["JavaScript", "Une page web qui réagit, et son serveur"],
+  ["Kotlin ou Java", "Une application Android"],
+  ["C#", "Une application pour téléphone et ordinateur à la fois"],
+  ["Go", "Un service réseau, avec beaucoup de tâches en même temps"],
+  ["Rust", "La vitesse, la mémoire, un appareil embarqué"],
 ];
 
 const INSTRUCTIONS = ["total = 3 * (4 + 1)", "admis = 14 >= 10 et non faux", 'phrase = "Fer" + "on" * 3'];
@@ -165,6 +209,33 @@ export default async function Accueil() {
           </article>
           <p className="suite-liens">
             <Link href="/docs/pourquoi">Leurs règles et leurs limites</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="section comparer" id="comparaison">
+        <div className="large">
+          <div className="philo-tete">
+            <h2>Feron, face aux autres langages.</h2>
+            <p>
+              D'autres savent déjà faire une partie de ce que fait Feron, et mieux que lui sur bien des terrains. Voici où il se
+              distingue, et quand prendre un autre outil.
+            </p>
+          </div>
+          <Tableau titres={["Le besoin", "En Feron", "Ailleurs"]} lignes={BESOINS} />
+          <h3 className="ailleurs-titre">Quand choisir un autre langage</h3>
+          <dl className="ailleurs">
+            {AILLEURS.map(([langage, terrain]) => (
+              <div key={langage}>
+                <dt>{langage}</dt>
+                <dd>{terrain}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="suite-liens">
+            <Link href="/docs/comparaison">La comparaison complète, avec ses sources</Link>
+            <Link href="/docs/depuis-python">Venir de Python</Link>
+            <Link href="/docs/mesures">La vitesse, mesurée</Link>
           </p>
         </div>
       </section>
