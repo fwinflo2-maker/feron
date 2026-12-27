@@ -130,7 +130,7 @@ impl Moteur {
     }
 
     /// Suit la souris. Vrai si un bord est tenu.
-    pub(crate) fn etirer(&mut self, x: f32, y: f32) -> bool {
+    pub(crate) fn suivre_le_bord(&mut self, x: f32, y: f32) -> bool {
         let Some(mut e) = self.etirement.take() else {
             return false;
         };

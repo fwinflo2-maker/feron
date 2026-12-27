@@ -566,7 +566,7 @@ impl Moteur {
         match entree {
             Entree::Souris(x, y) => {
                 self.souris = (x, y);
-                if self.etirer(x, y) {
+                if self.suivre_le_bord(x, y) {
                     self.survole = None;
                     return sorties;
                 }
