@@ -566,7 +566,7 @@ fn preparer(d: &mut Definition) {
             preparer(interieure);
             interieure.libres.iter().for_each(|nom| ajouter(nom, true));
         }
-        Visite::Ecrite(_) | Visite::Faite(_) => {}
+        Visite::Ecrite(_) | Visite::Faite(_) | Visite::Question => {}
     });
     d.libres = libres;
 }
