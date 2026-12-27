@@ -1059,7 +1059,10 @@ mod tests {
             .permissions()
             .mode()
             & 0o777;
-        assert_eq!(mode, 0o600, "seul le propriétaire doit avoir accès au fichier");
+        assert_eq!(
+            mode, 0o600,
+            "seul le propriétaire doit avoir accès au fichier"
+        );
 
         std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
     }
@@ -1076,6 +1079,9 @@ mod tests {
         );
 
         drop(fichier);
-        assert!(!chemin.exists(), "le fichier doit disparaître à la fin de son usage");
+        assert!(
+            !chemin.exists(),
+            "le fichier doit disparaître à la fin de son usage"
+        );
     }
 }
