@@ -119,6 +119,21 @@ e.fermer()
     }
 
     #[test]
+    fn un_logo_illisible_se_dit() {
+        let source = "depuis écran importer lancer, Texte\nlancer(Texte(\"a\"), logo=\"LOGO\")\n";
+        let (reussi, texte) = executer("logo", &source.replace("LOGO", "absent.png"), &[]);
+        assert!(
+            !reussi && texte.contains("impossible de lire le logo « absent.png »"),
+            "{texte}"
+        );
+        let (reussi, texte) = executer("logo", &source.replace("LOGO", "essai.fe"), &[]);
+        assert!(
+            !reussi && texte.contains("n'est pas une image PNG"),
+            "{texte}"
+        );
+    }
+
+    #[test]
     fn l_image_est_un_png() {
         let (reussi, texte) = executer("image", SIMPLE, &[]);
         assert!(reussi, "{texte}");

@@ -3,14 +3,14 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "La version 0.12 en détail",
-  description: "Feron IDE propose la suite du programme pendant la frappe : comment l'activer, ce qui est envoyé, et ce qui change pour les extensions.",
+  description: "Feron IDE propose la suite du programme pendant la frappe : et le logo de votre application se pose d'un clic.",
 };
 
 export default function Version012() {
   return (
     <>
       <h1>La version 0.12 en détail</h1>
-      <p className="chapo">Vous commencez une ligne, l'assistant propose la suite.</p>
+      <p className="chapo">Vous commencez une ligne, l'assistant propose la suite. Et votre application porte votre logo.</p>
       <p>
         Elle se trouve à la page <Link href="/telecharger">Télécharger</Link>. Le langage n'a pas changé : un programme de la 0.11.0
         marche tel quel.
@@ -50,6 +50,21 @@ export default function Version012() {
         <strong>Ce qui est envoyé.</strong> À chaque pause dans un programme Feron, le texte autour du curseur part chez Anthropic :
         6000 lettres avant et 2000 après, au plus. Vos autres fichiers ne partent pas. Chaque demande compte dans l'usage de votre
         compte. Un clic en bas de la fenêtre arrête tout.
+      </p>
+
+      <h2>Votre logo, au coin de la fenêtre</h2>
+      <figure className="capture">
+        <img src="/ecran/ide-logo.png" width={1280} height={800} alt="Feron IDE : la fenêtre dessinée porte un logo au coin gauche de sa barre, suivi de son titre. À droite, ses réglages." />
+        <figcaption>La fenêtre dessinée ressemble à celle que verront vos utilisateurs.</figcaption>
+      </figure>
+      <ol>
+        <li>Dans le dessin, cliquez sur <strong>Logo</strong>, au coin gauche de la fenêtre.</li>
+        <li>Choisissez une image PNG. Elle s'affiche aussitôt.</li>
+        <li>Lancez le programme : le logo est dans la fenêtre et dans la barre des tâches.</li>
+      </ol>
+      <p>
+        L'IDE écrit le choix dans votre programme. Sans l'IDE, une option suffit :{" "}
+        <code>lancer(vue, titre="Ma caisse", logo="logo.png")</code>.
       </p>
 
       <h2>Des extensions à jour d'un clic</h2>

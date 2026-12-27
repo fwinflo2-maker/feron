@@ -731,7 +731,7 @@ pub fn changer_titre(h: isize, titre: &str) {
 }
 
 /// Donne à la fenêtre son icône : petite pour le titre, grande pour la barre
-/// des tâches. Les images sont des PNG carrés.
+/// des tâches. Les images sont des PNG carrés de 32 et 64 pixels.
 pub fn changer_icone(h: isize, petite: &[u8], grande: &[u8]) {
     for (rang, image, cote) in [(0, petite, 32), (1, grande, 64)] {
         // SAFETY : Windows lit l'image pendant l'appel et en garde une copie ;
@@ -751,6 +751,12 @@ pub fn changer_icone(h: isize, petite: &[u8], grande: &[u8]) {
             }
         }
     }
+}
+
+/// La même chose à partir d'une seule image, de n'importe quelle taille.
+pub fn changer_logo(h: isize, image: &crate::Image) {
+    let [petite, grande] = [32, 64].map(|c| crate::png::encoder_image(&image.carree(c)));
+    changer_icone(h, &petite, &grande);
 }
 
 pub fn fermer(h: isize) {

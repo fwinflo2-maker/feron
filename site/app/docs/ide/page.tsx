@@ -29,6 +29,15 @@ export default function Ide() {
         <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
         <li>Ctrl+Z annule un geste, comme une frappe.</li>
       </ol>
+      <h3>Poser votre logo</h3>
+      <figure className="capture">
+        <img src="/ecran/ide-logo.png" width={1280} height={800} alt="Feron IDE : la fenêtre dessinée porte un logo au coin gauche de sa barre, suivi de son titre." />
+        <figcaption>Le logo est au coin gauche de la fenêtre, comme vos utilisateurs le verront.</figcaption>
+      </figure>
+      <p>
+        Cliquez sur <strong>Logo</strong>, au coin gauche de la fenêtre dessinée, puis sur une image PNG. Elle s'affiche aussitôt, et
+        votre programme la montre aussi dans la barre des tâches. Un clic sur le titre permet de le changer.
+      </p>
       <h3>Changer une taille</h3>
       <p>
         Choisissez un bouton, un champ, une grille ou un autre élément, puis tirez une des poignées qui l'entourent. Sa taille

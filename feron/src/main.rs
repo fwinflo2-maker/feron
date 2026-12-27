@@ -38,12 +38,12 @@ fn main() -> ExitCode {
 }
 
 #[cfg(feature = "bureau")]
-fn bureau_du_systeme() -> Option<Rc<dyn Bureau>> {
-    Some(Rc::new(bureau::Ecran::default()))
+fn bureau_du_systeme(racine: Option<&Path>) -> Option<Rc<dyn Bureau>> {
+    Some(Rc::new(bureau::Ecran::nouveau(racine)))
 }
 
 #[cfg(not(feature = "bureau"))]
-fn bureau_du_systeme() -> Option<Rc<dyn Bureau>> {
+fn bureau_du_systeme(_: Option<&Path>) -> Option<Rc<dyn Bureau>> {
     None
 }
 
@@ -66,7 +66,7 @@ fn contexte(racine: Option<&Path>, arguments: &[&str]) -> Contexte {
         horloge: horloge(heure::decalage),
         fuseaux: fuseau::decalage,
         arguments: arguments.iter().map(|a| a.to_string()).collect(),
-        bureau: bureau_du_systeme(),
+        bureau: bureau_du_systeme(racine),
         #[cfg(feature = "https")]
         protection: Some(&https::Https),
         ..Contexte::nouveau(sortie)

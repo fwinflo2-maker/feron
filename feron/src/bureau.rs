@@ -6,11 +6,12 @@ use ecran::arbre::{
 };
 use ecran::depot::Place;
 use ecran::moteur::Action;
-use ecran::{theme::THEMES, Entree, Genre, Moteur, Noeud, Sortie, Taille, Theme, Touche};
+use ecran::{theme::THEMES, Entree, Genre, Image, Moteur, Noeud, Sortie, Taille, Theme, Touche};
 use feron::monde::Bureau;
 use feron::valeurs::Valeur;
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 /// Au-delà, une description se contient sans doute elle-même.
@@ -36,6 +37,36 @@ pub struct Ecran {
     /// négatif.
     essais: RefCell<HashMap<i64, Moteur>>,
     fonctions: RefCell<HashMap<i64, Vec<Fonctions>>>,
+    /// Dossier du programme.
+    racine: Option<PathBuf>,
+}
+
+impl Ecran {
+    pub fn nouveau(racine: Option<&Path>) -> Self {
+        Self {
+            racine: racine.map(Path::to_path_buf),
+            ..Self::default()
+        }
+    }
+
+    /// Une image, cherchée d'ici puis à côté du programme : un logo suit son
+    /// programme, d'où qu'on le lance.
+    fn lire_logo(&self, v: &Valeur) -> Result<Option<Image>, String> {
+        if matches!(v, Valeur::Rien) {
+            return Ok(None);
+        }
+        let ecrit = texte(v, "le logo")?;
+        let autre = self.racine.as_ref().map(|r| r.join(&ecrit));
+        let chemin = match autre {
+            Some(a) if !Path::new(&ecrit).is_file() => a,
+            _ => PathBuf::from(&ecrit),
+        };
+        let octets = std::fs::read(chemin)
+            .map_err(|c| format!("impossible de lire le logo « {ecrit} » : {c}"))?;
+        Image::lire(&octets)
+            .map(Some)
+            .map_err(|raison| format!("le logo « {ecrit} » ne convient pas : {raison}"))
+    }
 }
 
 fn texte(v: &Valeur, quoi: &str) -> Result<String, String> {
@@ -526,8 +557,12 @@ impl Bureau for Ecran {
             }
             "ouvrir" => {
                 let titre = texte(un(0), "le titre")?;
-                return fenetres::ouvrir(&titre, cote(1)?, cote(2)?, lire_theme(un(3))?)
-                    .map(Valeur::Entier);
+                let logo = self.lire_logo(un(4))?;
+                let id = fenetres::ouvrir(&titre, cote(1)?, cote(2)?, lire_theme(un(3))?)?;
+                if let Some(logo) = logo {
+                    fenetres::logo(id, &logo);
+                }
+                return Ok(Valeur::Entier(id));
             }
             "essai" => {
                 let echelle = nombre(un(3), "l'échelle")?;
@@ -578,6 +613,11 @@ impl Bureau for Ecran {
                 }
             }
             "titre" => fenetres::titre(id, &texte(un(1), "le titre")?),
+            "logo" => {
+                if let Some(logo) = self.lire_logo(un(1))? {
+                    fenetres::logo(id, &logo);
+                }
+            }
             "thème" => {
                 let theme = lire_theme(un(1))?;
                 match id < 0 {
@@ -696,7 +736,7 @@ impl Bureau for Ecran {
 /// Fenêtres du système. Seul Windows en a pour l'instant.
 #[cfg(windows)]
 mod fenetres {
-    use ecran::{windows, Moteur, Noeud, Sortie, Theme};
+    use ecran::{windows, Image, Moteur, Noeud, Sortie, Theme};
 
     pub fn avec<R>(id: i64, agir: impl FnOnce(&mut Moteur) -> R) -> Result<R, String> {
         windows::avec(id as isize, agir)
@@ -725,6 +765,10 @@ mod fenetres {
         windows::changer_titre(id as isize, titre);
     }
 
+    pub fn logo(id: i64, logo: &Image) {
+        windows::changer_logo(id as isize, logo);
+    }
+
     pub fn theme(id: i64, theme: Theme) -> Result<(), String> {
         windows::changer_theme(id as isize, theme)
     }
@@ -732,7 +776,7 @@ mod fenetres {
 
 #[cfg(not(windows))]
 mod fenetres {
-    use ecran::{Moteur, Noeud, Sortie, Theme};
+    use ecran::{Image, Moteur, Noeud, Sortie, Theme};
 
     fn refus<T>() -> Result<T, String> {
         Err("les fenêtres ne s'ouvrent pour l'instant que sous Windows ; « Essai » montre une interface sans fenêtre".into())
@@ -757,6 +801,8 @@ mod fenetres {
     pub fn fermer(_: i64) {}
 
     pub fn titre(_: i64, _: &str) {}
+
+    pub fn logo(_: i64, _: &Image) {}
 
     pub fn theme(_: i64, _: Theme) -> Result<(), String> {
         refus()

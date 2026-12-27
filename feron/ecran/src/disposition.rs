@@ -133,7 +133,10 @@ impl Disposition<'_> {
                 (l.fold(0.0, f32::max).ceil(), lignes.len() as f32 * ligne)
             }
             Genre::Bouton => {
-                let icone = n.icone.map_or(0.0, |_| crate::icones::cote(corps));
+                let icone = match n.icone.is_some() || n.image.is_some() {
+                    true => crate::icones::cote(corps),
+                    false => 0.0,
+                };
                 let l = match (n.texte.is_empty(), icone > 0.0) {
                     (true, true) => icone + 12.0,
                     (_, avec) => {

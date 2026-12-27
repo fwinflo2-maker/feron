@@ -802,3 +802,101 @@ fn un_element_de_grille_garde_sa_taille() {
     // Sans largeur à lui, un élément remplit sa colonne.
     assert_eq!(rects(&m)[2], (220.0, 0.0, 200.0, 30.0));
 }
+
+/// Un PNG compressé par un autre outil : filtres, codes propres, opacité.
+#[test]
+fn une_image_png_se_lit() {
+    let lue = ecran::Image::lire(include_bytes!("../../src/ide/icone-64.png")).unwrap();
+    assert_eq!((lue.largeur, lue.hauteur), (64, 64));
+    assert!(lue.pixels.iter().any(|c| c.3 == 0) && lue.pixels.iter().any(|c| c.3 == 255));
+    // Écrite puis relue, elle est la même.
+    let copie = ecran::Image::lire(&ecran::png::encoder_image(&lue)).unwrap();
+    assert_eq!(copie, lue);
+    let mut coupee = include_bytes!("../../src/ide/icone-64.png").to_vec();
+    coupee.truncate(900);
+    assert!(ecran::Image::lire(&coupee).is_err());
+    assert!(ecran::Image::lire(b"GIF89a").is_err());
+}
+
+/// Nom, fichier et pixels attendus, quatre octets chacun. Écrits par un script à
+/// part, avec la compression de zlib.
+const FORMES: &[(&str, &[u8], &[u8])] = &[
+    (
+        "gris-1",
+        include_bytes!("images/gris-1.png"),
+        include_bytes!("images/gris-1.rvbo"),
+    ),
+    (
+        "gris-4-percee",
+        include_bytes!("images/gris-4-percee.png"),
+        include_bytes!("images/gris-4-percee.rvbo"),
+    ),
+    (
+        "gris-16",
+        include_bytes!("images/gris-16.png"),
+        include_bytes!("images/gris-16.rvbo"),
+    ),
+    (
+        "couleurs-8",
+        include_bytes!("images/couleurs-8.png"),
+        include_bytes!("images/couleurs-8.rvbo"),
+    ),
+    (
+        "couleurs-16-percee",
+        include_bytes!("images/couleurs-16-percee.png"),
+        include_bytes!("images/couleurs-16-percee.rvbo"),
+    ),
+    (
+        "palette-2",
+        include_bytes!("images/palette-2.png"),
+        include_bytes!("images/palette-2.rvbo"),
+    ),
+    (
+        "palette-8",
+        include_bytes!("images/palette-8.png"),
+        include_bytes!("images/palette-8.rvbo"),
+    ),
+    (
+        "gris-opacite",
+        include_bytes!("images/gris-opacite.png"),
+        include_bytes!("images/gris-opacite.rvbo"),
+    ),
+    (
+        "opacite-16",
+        include_bytes!("images/opacite-16.png"),
+        include_bytes!("images/opacite-16.rvbo"),
+    ),
+    (
+        "opacite-8",
+        include_bytes!("images/opacite-8.png"),
+        include_bytes!("images/opacite-8.rvbo"),
+    ),
+];
+
+#[test]
+fn les_formes_de_png_donnent_les_memes_pixels() {
+    for (nom, octets, attendus) in FORMES {
+        let lue = ecran::Image::lire(octets).unwrap_or_else(|e| panic!("{nom} : {e}"));
+        let mut pixels = Vec::new();
+        lue.pixels
+            .iter()
+            .for_each(|c| pixels.extend([c.0, c.1, c.2, c.3]));
+        assert_eq!((lue.largeur, lue.hauteur), (11, 9), "{nom}");
+        assert!(pixels == *attendus, "{nom}");
+    }
+}
+
+#[test]
+fn une_image_etroite_reste_au_milieu_de_son_carre() {
+    let rouge = ecran::Couleur(200, 0, 0, 255);
+    let image = ecran::Image {
+        largeur: 20,
+        hauteur: 10,
+        pixels: vec![rouge; 200],
+    };
+    let c = image.carree(8);
+    assert_eq!((c.largeur, c.hauteur), (8, 8));
+    assert_eq!(c.pixels[0].3, 0);
+    assert_eq!(c.pixels[3 * 8 + 4], rouge);
+    assert_eq!(image.carree(40).pixels[20 * 40 + 20], rouge);
+}

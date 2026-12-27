@@ -181,6 +181,8 @@ pub struct Noeud {
     /// Nom d'une icône, seule ou devant le texte d'un bouton. Un bouton sans
     /// texte montre son nom quand la souris s'y arrête.
     pub icone: Option<&'static str>,
+    /// Une image, à la même place et de la même taille qu'une icône.
+    pub image: Option<Rc<crate::Image>>,
     /// « principal », « discret » ou « danger ».
     pub variante: String,
     pub bornes: (f32, f32),

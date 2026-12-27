@@ -2382,7 +2382,11 @@ impl Ide {
             s.fond = s.fond.take().or(Some("fond".into()));
             s.rayon = Some(s.rayon.unwrap_or(4.0));
         });
-        // La page est une feuille posée sur un plan de travail.
+        // La fenêtre du programme, avec sa barre, posée sur un plan de travail.
+        let page = colonne(vec![barre_de_la_fenetre(o), separateur(), page]).s(|s| {
+            (s.grandir, s.bordure, s.rayon) = (1.0, true, Some(6.0));
+            s.fond = Some("surface".into());
+        });
         let bord = if place < 420.0 { 12.0 } else { 28.0 };
         let page = defilant(vec![page]).cle("page").s(|s| {
             (s.interieur, s.fond) = ([bord; 4], Some("relief".into()));
@@ -2525,6 +2529,9 @@ impl Ide {
                 .s(|s| s.espace = 8.0),
             );
             b.extend(self.actions_de_la_piece(o, d, p));
+            if o.choisi.is_empty() {
+                b.push(groupe("Fenêtre", reglages_de_la_fenetre(o)));
+            }
             let options = reglages(p);
             let partie = |nom: &str| {
                 let siennes = options.iter().filter(|(option, _)| famille(option) == nom);
@@ -2876,19 +2883,46 @@ impl Ide {
                 ici,
                 texte: ecrit,
                 erreur,
-                extension,
+                pour,
             } => {
                 largeur = 560.0;
-                let (nom, mot) = match extension {
-                    true => ("Installer depuis un dossier", "Choisir ce dossier"),
-                    false => ("Ouvrir un dossier", "Ouvrir ce dossier"),
+                let logo = *pour == Pour::Logo;
+                let (nom, mot) = match pour {
+                    Pour::Extension => ("Installer depuis un dossier", "Choisir ce dossier"),
+                    Pour::Projet => ("Ouvrir un dossier", "Ouvrir ce dossier"),
+                    Pour::Logo => ("Choisir le logo de la fenêtre", "Choisir cette image"),
                 };
                 let mut b = vec![
                     titre(nom),
-                    champ("Dossier", ecrit, "Chemin du dossier", Msg::Champ).cle("dialogue"),
+                    champ(
+                        if logo { "Image" } else { "Dossier" },
+                        ecrit,
+                        "Chemin complet",
+                        Msg::Champ,
+                    )
+                    .cle("dialogue"),
                 ];
                 faute(&mut b, erreur);
+                let entrees = contenu(ici);
                 let mut lignes = Vec::new();
+                if logo {
+                    // Les images d'abord : souvent, le logo est déjà là.
+                    let images = entrees.iter().filter(|(_, nom, dossier)| {
+                        !dossier && nom.to_lowercase().ends_with(".png")
+                    });
+                    lignes.extend(images.take(200).map(|(chemin, nom, _)| {
+                        rang(
+                            vec![icone("image", 15.0, "accent"), court(nom).grandir()],
+                            Msg::Logo(chemin.clone()),
+                            nom,
+                            false,
+                        )
+                        .cle(format!("image {nom}"))
+                    }));
+                    if lignes.is_empty() {
+                        lignes.push(vide("Pas d'image PNG dans ce dossier."));
+                    }
+                }
                 match ici.parent() {
                     Some(p) => lignes.push(rang(
                         vec![texte("Dossier parent")],
@@ -2911,7 +2945,7 @@ impl Ide {
                             }),
                     ),
                 }
-                lignes.extend(contenu(ici).into_iter().filter(|e| e.2).take(500).map(
+                lignes.extend(entrees.into_iter().filter(|e| e.2).take(500).map(
                     |(chemin, nom, _)| {
                         rang(
                             vec![icone("dossier", 15.0, "info"), court(&nom).grandir()],
@@ -2927,7 +2961,12 @@ impl Ide {
                         .cle("dossiers")
                         .s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Points(300.0))),
                 );
-                b.push(boutons(vec![renoncer(), oui(mot)]));
+                let pose = self.onglet().is_some_and(|o| o.logo.is_some());
+                let mut choix = vec![renoncer(), oui(mot)];
+                if logo && pose {
+                    choix.insert(1, bouton("Retirer le logo", Msg::RetirerLogo));
+                }
+                b.push(boutons(choix));
                 (nom, b)
             }
             Dialogue::Supprimer(c) => {
@@ -3036,6 +3075,96 @@ impl Ide {
                 };
             })
     }
+}
+
+/// Le haut de la fenêtre dessinée : son logo au coin gauche, puis son titre.
+fn barre_de_la_fenetre(o: &Onglet) -> V {
+    let image = o.logo.as_ref().and_then(|(_, i)| i.clone());
+    let logo = match image {
+        Some(i) => {
+            let mut v = discret("", Msg::ChoisirLogo).nom("Changer le logo de la fenêtre");
+            v.n.image = Some(i);
+            v.s(|s| (s.largeur, s.taille) = (Taille::Points(30.0), Some(16.0)))
+        }
+        None => bouton("Logo", Msg::ChoisirLogo)
+            .icone("image")
+            .nom("Choisir le logo de la fenêtre")
+            .s(|s| s.taille = Some(12.0)),
+    };
+    let ecrit = o.cadre.as_ref().and_then(|c| c.titre.clone());
+    let sans = o
+        .chemin
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned());
+    let titre = court(ecrit.or(sans).unwrap_or_default()).s(|s| s.taille = Some(12.0));
+    // Un clic sur le titre montre les réglages de la fenêtre.
+    let titre = rang(
+        vec![titre],
+        Msg::Piece(Vec::new()),
+        "Titre de la fenêtre",
+        false,
+    );
+    let signe = |nom| icone(nom, 12.0, "discret");
+    ligne(vec![
+        logo.s(|s| s.hauteur = Taille::Points(24.0)),
+        titre.s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+        signe("réduire"),
+        signe("agrandir"),
+        signe("fermer"),
+    ])
+    .cle("barre de la fenêtre")
+    .s(|s| {
+        (s.espace, s.hauteur) = (10.0, Taille::Points(34.0));
+        s.interieur = [0.0, 12.0, 0.0, 6.0];
+    })
+}
+
+fn reglages_de_la_fenetre(o: &Onglet) -> Vec<V> {
+    let Some(c) = &o.cadre else {
+        return vec![petit(
+            "Ce programme n'ouvre pas de fenêtre : « lancer(vue) » lui en donne une.",
+        )];
+    };
+    let mut b = Vec::new();
+    let mut etiquette = petit("Titre");
+    etiquette.n.muet = true;
+    if c.titre_calcule {
+        b.push(petit("Son titre est calculé par le programme."));
+    } else {
+        let ecrit = c.titre.clone().unwrap_or_default();
+        b.push(
+            colonne(vec![
+                etiquette,
+                champ("Titre de la fenêtre", &ecrit, "Feron", Msg::TitreDeFenetre).cle("valeur"),
+            ])
+            .s(|s| s.espace = 3.0),
+        );
+    }
+    match &o.logo {
+        None => {
+            b.push(ligne(vec![
+                bouton("Choisir un logo", Msg::ChoisirLogo).icone("image"),
+                ressort(),
+            ]));
+            b.push(petit(
+                "Une image PNG. Elle paraît aussi dans la barre des tâches.",
+            ));
+        }
+        Some((nom, image)) => {
+            b.push(
+                ligne(vec![
+                    bouton("Changer le logo", Msg::ChoisirLogo).icone("image"),
+                    discret("Retirer le logo", Msg::RetirerLogo),
+                ])
+                .s(|s| (s.espace, s.retour) = (4.0, true)),
+            );
+            b.push(petit(match image {
+                Some(_) => nom.clone(),
+                None => format!("« {nom} » est introuvable ou n'est pas une image PNG."),
+            }));
+        }
+    }
+    b
 }
 
 fn montrer_les_variables(variables: &[Variable], chemin: &mut Vec<usize>, lignes: &mut Vec<V>) {

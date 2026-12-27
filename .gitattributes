@@ -2,3 +2,5 @@
 *.wasm binary
 *.fe linguist-language=Python
 *.feron linguist-language=Python
+*.rvbo binary
+*.png binary

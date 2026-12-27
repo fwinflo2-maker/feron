@@ -851,6 +851,78 @@ fn le_dessin_a_sa_boite_a_outils_et_ses_reglages() {
     assert_eq!(b.ide.largeur_reglages, 330.0);
 }
 
+/// Une image pleine, d'une seule couleur.
+fn image_png(l: usize, h: usize, c: ecran::Couleur) -> Vec<u8> {
+    ecran::png::encoder_image(&ecran::Image {
+        largeur: l,
+        hauteur: h,
+        pixels: vec![c; l * h],
+    })
+}
+
+#[test]
+fn le_logo_se_pose_au_coin_de_la_fenetre() {
+    let vert = ecran::Couleur(10, 200, 40, 255);
+    let mut b = Banc::dessin(&["Titre"]);
+    std::fs::write(b.dossier.join("logo.png"), image_png(48, 48, vert)).unwrap();
+    std::fs::write(b.dossier.join("faux.png"), "pas une image").unwrap();
+    // Au-dessus de la page, contre son bord gauche.
+    let coin = b.trouver(|e| e.noeud.nom == "Choisir le logo de la fenêtre");
+    let titre = b.trouver(|e| e.noeud.nom == "Titre Titre");
+    let (coin, titre) = (b.m.elements[coin].montre, b.m.elements[titre].montre);
+    assert!(coin.y + coin.h <= titre.y && coin.x <= titre.x);
+    b.appuyer("Choisir le logo de la fenêtre");
+    // Une image illisible est refusée, et la liste reste ouverte.
+    b.appuyer("faux.png");
+    let Some(Dialogue::Dossier { erreur, .. }) = &b.ide.dialogue else {
+        panic!("la liste devrait rester");
+    };
+    assert!(erreur.contains("pas une image PNG"), "{erreur}");
+    b.appuyer("logo.png");
+    assert!(b.ide.dialogue.is_none());
+    let attendu = "titre=\"Aperçu\", logo=\"logo.png\")";
+    assert!(b.texte().contains(attendu), "{}", b.texte());
+    // L'image est vraiment peinte.
+    b.m.peindre();
+    let (x, y) = b.centre(b.trouver(|e| e.noeud.nom == "Changer le logo de la fenêtre"));
+    assert_eq!(b.m.toile.lire(x as usize, y as usize), vert);
+    // Une image rangée ailleurs est copiée à côté du programme.
+    let loin = b.dossier.join("ailleurs");
+    std::fs::create_dir_all(&loin).unwrap();
+    let programme = b.ide.onglet().unwrap().chemin.clone();
+    let rouge = image_png(20, 10, ecran::Couleur(200, 0, 0, 255));
+    std::fs::write(loin.join("logo.png"), &rouge).unwrap();
+    assert_eq!(
+        super::cadre::a_cote(&loin, &loin.join("logo.png"), &rouge),
+        Ok("logo.png".into())
+    );
+    let chez = programme.parent().unwrap();
+    std::fs::write(chez.join("logo.png"), image_png(4, 4, vert)).unwrap();
+    let hors = std::env::temp_dir().join(format!("feron-logo-{}", std::process::id()));
+    std::fs::create_dir_all(&hors).unwrap();
+    std::fs::write(hors.join("logo.png"), &rouge).unwrap();
+    b.ide.cliquer(&mut b.m, Msg::Logo(hors.join("logo.png")));
+    b.montrer();
+    assert!(b.texte().contains("logo=\"logo 2.png\""), "{}", b.texte());
+    assert_eq!(std::fs::read(chez.join("logo 2.png")).unwrap(), rouge);
+    std::fs::remove_dir_all(&hors).unwrap();
+    // Le titre de la fenêtre, puis le retrait du logo.
+    b.appuyer("Titre de la fenêtre");
+    let i = b.trouver(|e| e.noeud.genre == Genre::Champ && e.noeud.nom == "Titre de la fenêtre");
+    b.cliquer(i);
+    b.touche(Touche::Fin);
+    b.ecrire(" vert");
+    assert!(b.texte().contains("titre=\"Aperçu vert\""), "{}", b.texte());
+    b.appuyer("Retirer le logo");
+    assert!(!b.texte().contains("logo="), "{}", b.texte());
+    b.trouver(|e| e.noeud.nom == "Choisir le logo de la fenêtre");
+    b.faire(Cmd::Annuler);
+    assert!(b.texte().contains("logo=\"logo 2.png\""), "{}", b.texte());
+    b.faire(Cmd::Verifier);
+    b.attendre("la vérification", |b| b.ide.commande.is_none());
+    assert!(b.ide.sortie.contains("terminé]"), "{}", b.ide.sortie);
+}
+
 #[test]
 fn sans_dossier_l_ide_propose_d_en_ouvrir_un() {
     let b = Banc::nouveau(&[("a.fe", "a = 1\n")]);
@@ -1355,7 +1427,7 @@ fn images() {
         return;
     };
     let source = "# Une facture, au centime près.\nfonction total(prix, nombre):\n    renvoyer prix * nombre\n\n\npour chaque n dans intervalle(1, 4):\n    afficher(f\"{n} : {total(12.5, n)}\")\n";
-    let vue = "depuis écran importer Bouton, Carte, Champ, Colonne, Ligne, Titre\n\n\nfonction vue(valeurs, gestes):\n    renvoyer Colonne(\n        Titre(\"Nouveau client\"),\n        Carte(\n            Champ(\"Nom\", valeurs.obtenir(\"Nom\", \"\"), gestes.obtenir(\"Nom\")),\n            Ligne(\n                Bouton(\"Enregistrer\", gestes.obtenir(\"Enregistrer\"), variante=\"principal\"),\n                Bouton(\"Annuler\", gestes.obtenir(\"Annuler\")),\n                espace=12,\n            ),\n        ),\n        espace=12,\n        intérieur=24,\n    )\n";
+    let vue = "depuis écran importer Bouton, Carte, Champ, Colonne, Ligne, Titre, lancer\n\n\nfonction vue(valeurs, gestes):\n    renvoyer Colonne(\n        Titre(\"Nouveau client\"),\n        Carte(\n            Champ(\"Nom\", valeurs.obtenir(\"Nom\", \"\"), gestes.obtenir(\"Nom\")),\n            Ligne(\n                Bouton(\"Enregistrer\", gestes.obtenir(\"Enregistrer\"), variante=\"principal\"),\n                Bouton(\"Annuler\", gestes.obtenir(\"Annuler\")),\n                espace=12,\n            ),\n        ),\n        espace=12,\n        intérieur=24,\n    )\n\n\nsi __name__ == \"__main__\":\n    lancer(fonction(): vue({}, {}), titre=\"Clients\")\n";
     let mut b = Banc::nouveau(&[
         ("facture.fe", source),
         ("client.fe", vue),
@@ -1480,6 +1552,14 @@ fn images() {
     b.ide.changer_mode(Mode::Dessin);
     b.ide.onglets[1].choisi = vec![1, 1, 0];
     garder(&mut b, "6-dessin");
+    std::fs::write(b.dossier.join("logo.png"), include_bytes!("icone-64.png")).unwrap();
+    b.appuyer("Choisir le logo de la fenêtre");
+    garder(&mut b, "6-choix-du-logo");
+    b.appuyer("logo.png");
+    b.appuyer("Titre de la fenêtre");
+    garder(&mut b, "6-logo");
+    // Les images suivantes restent comme avant.
+    b.faire(Cmd::Annuler);
     b.ide.onglets[1].choisi = vec![1, 1, 1];
     b.montrer();
     let (x, y) = b.etirer(38.0, 0.0);

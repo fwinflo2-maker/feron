@@ -14,6 +14,10 @@ Le langage n'a pas changé : les programmes de la 0.11.0 marchent tels quels.
 - Feron IDE : l'assistant complète le code pendant la frappe. À chaque pause, la suite proposée
   paraît en gris ; Tab l'accepte, Échap la refuse. Il demande l'extension Claude Code, un compte
   Anthropic et votre accord : [ce qui est envoyé](docs/EXTENSIONS_IDE.md#compléter-pendant-la-frappe).
+- Feron IDE : le dessin montre la fenêtre du programme, avec son titre. Son logo se pose d'un clic,
+  au coin gauche : choisissez une image PNG, l'IDE écrit le reste.
+- Module `écran` : `lancer` et `Fenêtre` acceptent `logo="logo.png"`, une image PNG montrée au coin de
+  la fenêtre et dans la barre des tâches. `fenêtre.changer_logo(…)` la remplace.
 - Feron IDE : une extension livrée avec l'IDE se met à jour d'un clic.
 
 ## 0.11.0, décembre 2026

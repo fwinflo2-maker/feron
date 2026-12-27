@@ -65,8 +65,12 @@ Une option inconnue est une erreur qui la nomme. Les couleurs d'un thème ont un
 Quatre thèmes : `clair`, `sombre`, `papier`, `contraste`.
 
 `lancer(vue, titre, largeur, hauteur, thème=…, raccourcis={"ctrl+n": f},
-rythme=1000, au_rythme=f)` ouvre une fenêtre. Pour plusieurs fenêtres : `Fenêtre(…)`
+rythme=1000, au_rythme=f, logo="logo.png")` ouvre une fenêtre. Pour plusieurs fenêtres : `Fenêtre(…)`
 pour chacune, puis `suivre_fenêtres()`.
+
+`logo` est une image PNG. Elle paraît au coin gauche de la fenêtre et dans la barre des tâches.
+Son chemin part du dossier courant, sinon de celui du programme. `fenêtre.changer_logo("autre.png")`
+la remplace.
 
 ## Tester sans fenêtre
 

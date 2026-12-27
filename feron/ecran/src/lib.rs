@@ -23,6 +23,7 @@ mod disposition;
 pub mod editeur;
 pub mod etirer;
 pub mod icones;
+pub mod image;
 pub mod moteur;
 mod peinture;
 pub mod png;
@@ -35,6 +36,7 @@ pub mod toile;
 pub mod windows;
 
 pub use arbre::{Genre, Noeud, Style, Taille};
+pub use image::Image;
 pub use moteur::{Entree, Moteur, Sortie, Touche, Valeur};
 pub use theme::Theme;
 pub use toile::{Couleur, Toile};

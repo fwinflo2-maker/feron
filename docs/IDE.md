@@ -78,10 +78,18 @@ F4 passe du code au dessin, puis aux deux côte à côte.
 | --- | --- |
 | À gauche | les éléments à glisser sur la page, puis la structure du dessin |
 | Au-dessus de la page | annuler, rétablir, les cadres autour de l'élément choisi, monter, descendre, dupliquer, retirer |
-| Au milieu | la page |
+| Au milieu | la fenêtre du programme : son logo au coin gauche, son titre, puis la page |
 | À droite | les réglages de l'élément choisi ; sous la page si la place manque |
 
 Un élément se déplace dans la page ou dans la structure.
+
+### Le logo et le titre de la fenêtre
+
+Cliquez sur **Logo**, au coin gauche de la fenêtre dessinée, puis sur une image PNG. Elle s'affiche
+aussitôt, et `lancer` reçoit `logo="…"`. Une image rangée ailleurs est copiée à côté du programme,
+qui se déplace ainsi avec elle. Un nouveau clic la change ou la retire.
+
+Un clic sur le titre de la fenêtre ouvre ses réglages à droite.
 
 ### Changer une taille
 
@@ -151,6 +159,7 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `mod.rs` | état, commandes et gestes |
 | `vue.rs` | description de la fenêtre |
 | `langage.rs`, `seance.rs` | conversation avec le serveur et le débogueur |
+| `cadre.rs` | titre et logo de la fenêtre, dans l'appel à `lancer` |
 | `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
 | `conversation.rs` | échanges avec l'assistant d'une extension |
 | `souffleur.rs` | suite proposée pendant la frappe |

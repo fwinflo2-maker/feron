@@ -252,8 +252,11 @@ impl Moteur {
     /// Le nom d'un bouton qui n'a qu'une icône.
     fn bulle_de(&self, i: usize) -> Option<&str> {
         let n = &self.elements[i].noeud;
-        (n.genre == Genre::Bouton && n.icone.is_some() && n.texte.is_empty() && !n.nom.is_empty())
-            .then_some(n.nom.as_str())
+        (n.genre == Genre::Bouton
+            && (n.icone.is_some() || n.image.is_some())
+            && n.texte.is_empty()
+            && !n.nom.is_empty())
+        .then_some(n.nom.as_str())
     }
 
     /// Une marque de survol va bientôt paraître.

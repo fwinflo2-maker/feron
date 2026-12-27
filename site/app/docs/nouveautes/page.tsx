@@ -14,11 +14,15 @@ export default function Nouveautes() {
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
       <h2>Feron 0.12.0, décembre 2026</h2>
-      <p>Feron IDE propose la suite de votre programme. Le langage n'a pas changé.</p>
+      <p>Feron IDE propose la suite de votre programme, et votre application reçoit son logo. Le langage n'a pas changé.</p>
       <ul>
         <li>
           <Link href="/docs/ide">Feron IDE</Link> : à chaque pause, un assistant propose la suite en gris. Tab l'accepte, Échap la
           refuse. Il demande l'extension Claude Code, un compte Anthropic et votre accord.
+        </li>
+        <li>
+          Le logo de votre application se pose d'un clic dans le dessin, au coin gauche de la fenêtre. Le module{" "}
+          <Link href="/docs/feron-ui">écran</Link> l'accepte aussi : <code>lancer(vue, logo="logo.png")</code>.
         </li>
         <li>Feron IDE : une extension livrée avec l'IDE se met à jour d'un clic.</li>
       </ul>

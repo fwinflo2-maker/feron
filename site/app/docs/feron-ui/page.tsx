@@ -94,8 +94,8 @@ lancer(vue, "Accueil", 480, 320)`}</Code>
       <h2>La fenêtre</h2>
       <p>
         <code>lancer(vue, titre, largeur, hauteur)</code> ouvre une fenêtre. Elle accepte aussi <code>thème</code>,{" "}
-        <code>raccourcis</code> (par exemple <code>{`{"ctrl+n": nouveau}`}</code>), <code>rythme</code> et{" "}
-        <code>au_rythme</code>. Pour plusieurs fenêtres : <code>Fenêtre(…)</code> pour chacune, puis{" "}
+        <code>raccourcis</code> (par exemple <code>{`{"ctrl+n": nouveau}`}</code>), <code>rythme</code>,{" "}
+        <code>au_rythme</code> et <code>logo</code>, une image PNG montrée au coin de la fenêtre et dans la barre des tâches. Pour plusieurs fenêtres : <code>Fenêtre(…)</code> pour chacune, puis{" "}
         <code>suivre_fenêtres()</code>.
       </p>
 

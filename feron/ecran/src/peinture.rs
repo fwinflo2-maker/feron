@@ -28,6 +28,7 @@ pub fn empreinte(n: &Noeud) -> u64 {
         n.secret,
         n.plusieurs,
         n.icone,
+        n.image.as_ref().map(|i| &i.pixels),
     )
         .hash(&mut h);
     (
@@ -303,7 +304,10 @@ impl Moteur {
                 if let Some(bord) = bord {
                     self.toile.contour(r, rayon, 1.0, bord.opacite(o));
                 }
-                let cote = n.icone.map_or(0.0, |_| crate::icones::cote(taille));
+                let cote = match n.icone.is_some() || n.image.is_some() {
+                    true => crate::icones::cote(taille),
+                    false => 0.0,
+                };
                 let devant = match cote > 0.0 && !n.texte.is_empty() {
                     true => cote + ECART,
                     false => cote,
@@ -315,7 +319,10 @@ impl Moteur {
                     Some(crate::arbre::Aligner::Debut) => r.x + 14.0_f32.min((r.l - l) / 2.0),
                     _ => r.x + (r.l - l) / 2.0,
                 };
-                if let Some(nom) = n.icone {
+                if let Some(image) = &n.image {
+                    let y = r.y + (r.h - cote) / 2.0;
+                    self.toile.image(x, y, cote, image, o);
+                } else if let Some(nom) = n.icone {
                     let y = r.y + (r.h - cote) / 2.0;
                     self.icone(nom, x, y, cote, encre.opacite(o));
                 }

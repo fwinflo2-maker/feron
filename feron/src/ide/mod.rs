@@ -9,6 +9,7 @@
 
 mod actions;
 mod branches;
+mod cadre;
 mod conversation;
 mod couleurs;
 mod dessin;
@@ -27,12 +28,13 @@ mod terminal;
 mod vue;
 
 use actions::Effet;
+use cadre::Cadre;
 use conversation::Conversation;
 use dessin::{Chemin, Dessin, Piece, Refus};
 use ecran::editeur::{Document, Encre, Place};
 use ecran::moteur::Action;
 use ecran::theme::THEMES;
-use ecran::{windows, Genre, Moteur, Sortie, Taille, Valeur};
+use ecran::{windows, Genre, Image, Moteur, Sortie, Taille, Valeur};
 use extensions::{Extension, Promesse, Remplacement};
 use feron::monde::est_un_programme;
 use fichiers::{Entree, Trouve};
@@ -42,6 +44,7 @@ use service::Commande;
 use souffleur::Souffleur;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
@@ -418,6 +421,11 @@ pub enum Msg {
     Effet(usize),
     OterEffet(usize),
     AjouterVue,
+    // La fenêtre autour de la page.
+    TitreDeFenetre,
+    ChoisirLogo,
+    Logo(PathBuf),
+    RetirerLogo,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -458,8 +466,7 @@ pub enum Dialogue {
         ici: PathBuf,
         texte: String,
         erreur: String,
-        /// Pour installer une extension, et non pour changer de projet.
-        extension: bool,
+        pour: Pour,
     },
     /// Une action à confirmer, avec la commande exacte qu'elle lancera.
     Promettre {
@@ -477,6 +484,15 @@ pub enum Dialogue {
     Fermer(usize),
     Quitter,
     Raccourcis,
+}
+
+/// Ce que l'on cherche en parcourant les dossiers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Pour {
+    Projet,
+    Extension,
+    /// L'image d'une fenêtre dessinée.
+    Logo,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -505,6 +521,9 @@ pub struct Onglet {
     a_dire: bool,
     pub mode: Mode,
     pub dessin: Result<Dessin, Refus>,
+    /// La fenêtre que le programme ouvre, et l'image de son logo.
+    pub cadre: Option<Cadre>,
+    pub logo: Option<(String, Option<Rc<Image>>)>,
     pub choisi: Chemin,
     /// Le texte que garde la dernière version, et les lignes qui en diffèrent.
     pub base: Option<String>,
@@ -905,6 +924,8 @@ impl Ide {
             feron,
             enregistre: lu.texte.clone(),
             dessin: Dessin::lire(&lu.texte),
+            cadre: None,
+            logo: None,
             texte: lu.texte,
             crlf: lu.crlf,
             bom: lu.bom,
@@ -925,6 +946,7 @@ impl Ide {
             replies: Vec::new(),
             chemin,
         });
+        self.relire_le_dessin(self.onglets.len() - 1);
         self.montrer_onglet(self.onglets.len() - 1);
         true
     }
@@ -1110,6 +1132,17 @@ impl Ide {
     fn relire_le_dessin(&mut self, i: usize) {
         let o = &mut self.onglets[i];
         o.dessin = Dessin::lire(&o.texte);
+        o.cadre = Cadre::lire(&o.texte);
+        let voulu = o.cadre.as_ref().and_then(|c| c.logo.clone());
+        if o.logo.as_ref().map(|(nom, _)| nom) != voulu.as_ref() {
+            // La même taille pour toutes : la barre du dessin est petite.
+            let chez = o.chemin.parent().map(Path::to_path_buf).unwrap_or_default();
+            let image = |nom: &str| {
+                let lue = lire_une_image(&chez.join(nom)).ok()?.1;
+                Some(Rc::new(lue.carree(64)))
+            };
+            o.logo = voulu.map(|nom| (nom.clone(), image(&nom)));
+        }
         // L'élément choisi a pu disparaître.
         if let Ok(d) = &o.dessin {
             while d.racine.sous(&o.choisi).is_none() {
@@ -1341,6 +1374,9 @@ impl Ide {
             (Msg::Champ, Action::Changement) => self.ecrire_dans_le_dialogue(ecrit),
             (Msg::Champ, Action::Validation) => self.valider(m),
             (Msg::Reglage(option), Action::Changement) => self.regler_en_tapant(m, option, ecrit),
+            (Msg::TitreDeFenetre, Action::Changement) => {
+                self.regler_la_fenetre(m, "titre", Some(&ecrit));
+            }
             (Msg::Effet(n), Action::Changement) => self.regler_l_effet(m, n, &ecrit),
             (Msg::Piece(chemin), Action::Depot(place)) => self.deposer(m, &chemin, &ecrit, place),
             (Msg::Piece(chemin), Action::Taille(l, h)) => {
@@ -1441,17 +1477,14 @@ impl Ide {
                 self.valider(m);
             }
             Msg::Descendre(vers) => {
-                let extension = matches!(
-                    self.dialogue,
-                    Some(Dialogue::Dossier {
-                        extension: true,
-                        ..
-                    })
-                );
-                self.dialogue = Some(dialogue_de_dossier(vers, extension));
+                let pour = match self.dialogue {
+                    Some(Dialogue::Dossier { pour, .. }) => pour,
+                    _ => Pour::Projet,
+                };
+                self.dialogue = Some(dialogue_de_dossier(vers, pour));
             }
             Msg::ChercherExtension => {
-                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), true))
+                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), Pour::Extension))
             }
             Msg::InstallerExtension(id) => self.installer_l_extension(&id),
             Msg::ActualiserExtension(id) => self.actualiser_l_extension(&id),
@@ -1525,6 +1558,12 @@ impl Ide {
             Msg::Agir(n) => self.agir(m, n),
             Msg::OterEffet(n) => self.oter_l_effet(m, n),
             Msg::AjouterVue => self.ajouter_vue(m),
+            Msg::ChoisirLogo => self.choisir_un_logo(),
+            Msg::Logo(image) => self.mettre_le_logo(m, &image),
+            Msg::RetirerLogo => {
+                self.dialogue = None;
+                self.regler_la_fenetre(m, "logo", None);
+            }
             _ => {}
         }
     }
@@ -1556,7 +1595,7 @@ impl Ide {
         // Sans dossier, demander d'abord lequel, puis reprendre.
         if range && !self.ouvert {
             self.apres_dossier = Some(commande);
-            self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false));
+            self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), Pour::Projet));
             return;
         }
         match commande {
@@ -1586,7 +1625,7 @@ impl Ide {
             Cmd::FermerDossier => self.fermer_le_dossier(m),
             Cmd::OuvrirDossier => {
                 self.apres_dossier = None;
-                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false));
+                self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), Pour::Projet));
             }
             Cmd::Raccourcis => self.dialogue = Some(Dialogue::Raccourcis),
             Cmd::Enregistrer => drop(self.enregistrer(self.actif)),
@@ -2013,18 +2052,25 @@ impl Ide {
             Some(Dialogue::Dossier {
                 ici,
                 texte,
-                extension,
+                pour: Pour::Logo,
                 ..
+            }) => {
+                let image = ici.join(texte.trim());
+                self.dialogue = Some(dialogue_de_dossier(ici, Pour::Logo));
+                self.mettre_le_logo(m, &image);
+            }
+            Some(Dialogue::Dossier {
+                ici, texte, pour, ..
             }) => {
                 let vise = PathBuf::from(texte.trim());
                 match vise.is_absolute() && vise.is_dir() {
-                    true if extension => {
+                    true if pour == Pour::Extension => {
                         if let Err(erreur) = self.proposer_le_dossier(&vise) {
                             self.dialogue = Some(Dialogue::Dossier {
                                 ici,
                                 texte,
                                 erreur,
-                                extension,
+                                pour,
                             });
                         }
                     }
@@ -2042,7 +2088,7 @@ impl Ide {
                             ici,
                             texte,
                             erreur,
-                            extension,
+                            pour,
                         });
                     }
                 }
@@ -2252,6 +2298,53 @@ impl Ide {
         o.choisi = choisi;
         o.frappe = frappe;
         self.relire_le_dessin(i);
+    }
+
+    /// Change le titre ou le logo de la fenêtre que le programme ouvre.
+    fn regler_la_fenetre(&mut self, m: &mut Moteur, option: &str, valeur: Option<&str>) {
+        let i = self.actif;
+        let Some(o) = self.onglets.get(i) else { return };
+        let Some(c) = Cadre::lire(&o.texte) else {
+            return;
+        };
+        let texte = c.regler(&o.texte, option, valeur);
+        self.ecrire(m, i, |doc| doc.recevoir(&texte));
+        self.relire_le_dessin(i);
+    }
+
+    fn choisir_un_logo(&mut self) {
+        let Some(o) = self.onglet() else { return };
+        if o.cadre.is_none() {
+            return self.dire("Ce programme n'ouvre pas de fenêtre : il lui faut « lancer(vue) »");
+        }
+        let ici = o.chemin.parent().map(Path::to_path_buf);
+        let ici = ici.unwrap_or_else(|| self.dossier.clone());
+        self.dialogue = Some(dialogue_de_dossier(ici, Pour::Logo));
+    }
+
+    fn mettre_le_logo(&mut self, m: &mut Moteur, image: &Path) {
+        let Some(chez) = self.onglet().and_then(|o| o.chemin.parent()) else {
+            return;
+        };
+        let chez = chez.to_path_buf();
+        let nom = match image.is_dir() {
+            true => Err("Choisissez une image PNG".into()),
+            false => lire_une_image(image).and_then(|(o, _)| cadre::a_cote(&chez, image, &o)),
+        };
+        match nom {
+            Ok(nom) => {
+                self.dialogue = None;
+                // Le même fichier a pu changer depuis.
+                self.onglets[self.actif].logo = None;
+                self.regler_la_fenetre(m, "logo", Some(&nom));
+                self.relire_le_dossier();
+            }
+            Err(raison) => {
+                if let Some(Dialogue::Dossier { erreur, .. }) = &mut self.dialogue {
+                    *erreur = raison;
+                }
+            }
+        }
     }
 
     /// Un réglage tapé à moitié ne vaut plus quand un autre geste le change.
@@ -2991,12 +3084,19 @@ fn creer(chemin: &Path, faire: impl FnOnce(&Path) -> std::io::Result<()>) -> Res
     })
 }
 
-fn dialogue_de_dossier(ici: PathBuf, extension: bool) -> Dialogue {
+/// Une image PNG et ses octets.
+fn lire_une_image(chemin: &Path) -> Result<(Vec<u8>, Image), String> {
+    let octets = std::fs::read(chemin).map_err(|e| format!("Impossible de lire l'image ({e})"))?;
+    let image = Image::lire(&octets).map_err(|e| format!("« {} » : {e}", nom_de(chemin)))?;
+    Ok((octets, image))
+}
+
+fn dialogue_de_dossier(ici: PathBuf, pour: Pour) -> Dialogue {
     Dialogue::Dossier {
         texte: ici.display().to_string(),
         ici,
         erreur: String::new(),
-        extension,
+        pour,
     }
 }
 

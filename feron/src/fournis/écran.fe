@@ -303,13 +303,17 @@ classe abstraite Affichage:
 
 
 classe Fenêtre hérite de Affichage:
-    constructeur(soi, vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien):
-        parent().constructeur(moteur("ouvrir", titre, largeur, hauteur, thème), vue, raccourcis)
+    # `logo` est une image PNG, à côté du programme.
+    constructeur(soi, vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien, logo=rien):
+        parent().constructeur(moteur("ouvrir", titre, largeur, hauteur, thème, logo), vue, raccourcis)
         ouvertes[soi.numéro] = soi
         soi.montrer()
 
     fonction changer_titre(soi, titre):
         moteur("titre", soi.numéro, titre)
+
+    fonction changer_logo(soi, chemin):
+        moteur("logo", soi.numéro, chemin)
 
     fonction fermer(soi):
         si soi.numéro dans ouvertes:
@@ -348,8 +352,8 @@ fonction suivre_fenêtres(rythme=rien, au_rythme=rien):
 
 
 # Ouvre une fenêtre sur `vue` et attend qu'elle se ferme.
-fonction lancer(vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien, rythme=rien, au_rythme=rien):
-    Fenêtre(vue, titre, largeur, hauteur, thème, raccourcis)
+fonction lancer(vue, titre="Feron", largeur=960, hauteur=640, thème="clair", raccourcis=rien, rythme=rien, au_rythme=rien, logo=rien):
+    Fenêtre(vue, titre, largeur, hauteur, thème, raccourcis, logo)
     suivre_fenêtres(rythme, au_rythme)
 
 

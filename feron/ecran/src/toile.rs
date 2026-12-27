@@ -1,5 +1,7 @@
 //! Surface de pixels et tracé logiciel, avec bords lissés.
 
+use crate::image::Image;
+
 /// Rouge, vert, bleu, opacité.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Couleur(pub u8, pub u8, pub u8, pub u8);
@@ -285,6 +287,20 @@ impl Toile {
                         *part as f32 / 255.0,
                     );
                 }
+            }
+        }
+    }
+
+    /// Une image entière dans un carré de ce côté.
+    pub fn image(&mut self, x: f32, y: f32, cote: f32, image: &Image, opacite: f32) {
+        let e = self.echelle;
+        let (x, y) = ((x * e).round() as i32, (y * e).round() as i32);
+        let l = (cote * e).round().max(1.0) as usize;
+        let [x0, y0, x1, y1] = self.coupe;
+        for (rang, c) in image.carree(l).pixels.iter().enumerate() {
+            let (px, py) = (x + (rang % l) as i32, y + (rang / l) as i32);
+            if px >= x0 && px < x1 && py >= y0 && py < y1 {
+                self.poser(py as usize * self.largeur + px as usize, *c, opacite);
             }
         }
     }
