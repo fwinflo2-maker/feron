@@ -370,10 +370,7 @@ fn remplacer_fichier(dossier: &Path, nom: &str, contenu: &str) -> io::Result<()>
 
     for _ in 0..ESSAIS_MAX {
         let n = NUMERO.fetch_add(1, Ordering::Relaxed);
-        let temporaire = dossier.join(format!(
-            ".feron-mise-a-jour-{}-{n}.tmp",
-            std::process::id()
-        ));
+        let temporaire = dossier.join(format!(".feron-mise-a-jour-{}-{n}.tmp", std::process::id()));
         let mut fichier = match std::fs::OpenOptions::new()
             .write(true)
             .create_new(true)
@@ -1070,8 +1067,7 @@ mod tests {
             "contenu original"
         );
         assert_eq!(
-            std::fs::read_to_string(&destination)
-                .expect("le nouveau fichier doit être lisible"),
+            std::fs::read_to_string(&destination).expect("le nouveau fichier doit être lisible"),
             "nouveau contenu"
         );
         std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
@@ -1087,10 +1083,8 @@ mod tests {
         let dossier = racine.join("compter-les-mots");
         let cible = parent.join("cible.json");
         std::fs::create_dir_all(&dossier).expect("le dossier de l'extension doit être créé");
-        std::fs::write(&cible, "contenu extérieur")
-            .expect("le fichier extérieur doit être écrit");
-        symlink(&cible, dossier.join(DESCRIPTION))
-            .expect("le lien symbolique doit être créé");
+        std::fs::write(&cible, "contenu extérieur").expect("le fichier extérieur doit être écrit");
+        symlink(&cible, dossier.join(DESCRIPTION)).expect("le lien symbolique doit être créé");
         std::fs::write(dossier.join("compter.fe"), "ancien programme")
             .expect("l'ancien programme doit être écrit");
 
