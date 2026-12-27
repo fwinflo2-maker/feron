@@ -368,7 +368,10 @@ impl Evaluateur {
     #[cold]
     #[inline(never)]
     fn sans_cas(&mut self, sujet: &Expression) -> Box<Erreur> {
-        let valeur = match self.evaluer(sujet).and_then(|v| self.representation(&v)) {
+        let valeur = match self
+            .evaluer(sujet)
+            .and_then(|v| Ok(self.representation(&v)?))
+        {
             Ok(texte) => texte,
             Err(erreur) => return erreur,
         };

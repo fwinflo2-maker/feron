@@ -28,7 +28,7 @@ un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raiso
 Mots arrivés avec la 0.5. `renvoyer`, `rattraper` et `enfin` sont stables, comme `exige` et
 `garantit`. Restent expérimentaux : `chaque`, `pas dans`,
 `est`, `n'est pas`, `est un`, `est une`, `constante`, `modifie`, `interface`, `hérite de`, `respecte`,
-`attribut`, `constructeur`, `propriété`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
+`attribut`, `constructeur`, `propriété`, `énumération`, `selon`, `cas`, `à défaut`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
 des noms ailleurs qu'à leur place. Liste et choix : [Vocabulaire](../../docs/VOCABULAIRE.md).
 
 Après un point, un mot-clé est un nom comme un autre : `regle.si`.
@@ -42,6 +42,7 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Indiquer un type | `âge: entier = 30` ; le type n'est pas vérifié |
 | Supprimer | `supprimer x`, `supprimer d["a"], l[0], soi.x`, `supprimer l[1:3]` |
 | Choisir | `si …:`, `sinon si …:`, `sinon:` |
+| Choisir d'après une valeur | `selon statut:`, puis `cas "a", "b":`, `cas un Cercle:`, `sinon:` |
 | Répéter | `tant que …:`, `pour x dans …:`, `pour i, x dans énumérer(l):`, avec `arrêter` et `continuer` |
 | Définir | `fonction nom(…):`, `retourner …`, `classe Nom(Base):` |
 | Décorer | `@décorateur` sur la ligne au-dessus d'une fonction ou d'une classe |
@@ -100,6 +101,16 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 - Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi.
 - Un `retourner` ou un `arrêter` anticipé n'apparaît pas parmi les conditions de ce qui suit.
 
+### `selon` et `cas`
+
+`selon valeur:` lit la valeur une seule fois et exécute le premier `cas` qui lui est égal. Un cas ne
+continue jamais dans le suivant.
+
+- Un cas a une ou plusieurs valeurs, séparées par des virgules : `cas 1, 2:`. `cas un Cercle:` demande la classe, comme `est un`.
+- `cas x:` compare à la valeur de `x` ; il ne crée pas de variable.
+- Sans `sinon`, une valeur qu'aucun cas n'attend est une `ErreurValeur`.
+- `feron verifier` avertit d'un membre d'énumération oublié et d'un cas écrit deux fois.
+
 ### Erreurs
 
 Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
@@ -128,15 +139,16 @@ De la plus faible à la plus forte. Sur une même ligne, le calcul va de gauche 
 | 3 | `et` | renvoie l'une des deux valeurs |
 | 4 | `non` | |
 | 5 | `==` `!=` `<` `<=` `>` `>=` `dans` `pas dans` `est` `n'est pas` `est un` `n'est pas un` | s'enchaînent : `0 <= x < 10` |
-| 6 | `\|` | bits, ou booléens |
-| 7 | `^` | bits, ou booléens |
-| 8 | `&` | bits, ou booléens |
-| 9 | `<<` `>>` | |
-| 10 | `+` `-` | |
-| 11 | `*` `/` `//` `%` `@` | |
-| 12 | `+x` `-x` `~x` | |
-| 13 | `**` | de droite à gauche ; `-2 ** 2` vaut `-4`, `2 ** -1` vaut `0.5` |
-| 14 | `f(…)` `x.nom` `x[…]` | |
+| 6 | `x à défaut y` | la droite remplace `rien`, et seulement `rien` ; elle n'est calculée que dans ce cas |
+| 7 | `\|` | bits, ou booléens |
+| 8 | `^` | bits, ou booléens |
+| 9 | `&` | bits, ou booléens |
+| 10 | `<<` `>>` | |
+| 11 | `+` `-` | |
+| 12 | `*` `/` `//` `%` `@` | |
+| 13 | `+x` `-x` `~x` | |
+| 14 | `**` | de droite à gauche ; `-2 ** 2` vaut `-4`, `2 ** -1` vaut `0.5` |
+| 15 | `f(…)` `x.nom` `x[…]` | |
 
 `@` appelle les méthodes `__matmul__` et `__rmatmul__` d'un objet. Aucune valeur de Feron ne
 le définit.
@@ -179,6 +191,8 @@ classe Chien(Animal):
 - Une classe peut avoir plusieurs bases. L'ordre de recherche est celui de Python.
 - `parent()` donne accès aux méthodes et aux attributs des bases. Il s'écrit toujours sans valeur.
 - `fiche Nom:` (prototype) décrit des données et leurs règles : voir [Langue](../../docs/LANGUE.md).
+- `énumération Nom:` décrit une liste fermée de valeurs, une par ligne : `brouillon`, ou `payée = "P"`. Chaque membre a un `nom` et une `valeur` ; sans `=`, la valeur est le nom.
+- `Statut.trouver(valeur)` rend le membre qui a cette valeur ; `pour s dans Statut` les parcourt dans l'ordre. Une énumération ne change pas, ne s'appelle pas et n'a pas d'héritière.
 - `@propriété` : la méthode se lit comme un attribut. Elle ne peut pas être affectée ; pour cela, écrivez `propriété modifiée`.
 - `@statique` : la méthode ne reçoit pas l'objet. `@de_classe` : elle reçoit la classe.
 
@@ -416,7 +430,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 
 - `yield` et les générateurs, ainsi que `__next__`.
 - `global` et `nonlocal`. Pour changer une variable du dehors, écrivez `modifie` ; un objet convient souvent mieux.
-- `assert`, `match`, `:=`, et `else` après une boucle ou un `essayer`.
+- `assert`, `match` (voir `selon`), `:=`, et `else` après une boucle ou un `essayer`.
 - L'écriture `{1, 2}` d'un ensemble : le module `ensembles` donne `en_ensemble([1, 2])`.
 - `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.
 - Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.

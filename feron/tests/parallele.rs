@@ -45,6 +45,16 @@ fn echoue(nom: &str, options: &[&str], programme: &str) -> (Option<i32>, String,
 }
 
 #[test]
+fn un_membre_d_enumeration_reste_le_meme() {
+    affiche(
+        "enumeration",
+        "énumération S:\n    a\n    b\nfonction f(s):\n    renvoyer (s, s est S.b)\n\
+         r = appliquer(f, [S.a, S.b])\nafficher(r, r[1][0] est S.b)\n",
+        "[(S.a, faux), (S.b, vrai)] vrai\n",
+    );
+}
+
+#[test]
 fn les_resultats_gardent_l_ordre_des_elements() {
     affiche(
         "ordre",

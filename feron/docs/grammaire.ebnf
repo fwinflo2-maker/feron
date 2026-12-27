@@ -13,7 +13,11 @@
      constante, modifie        en début d'instruction (expérimental) ;
      rattraper, enfin          comme « sauf » et « finalement » ;
      chaque                    après « pour » (expérimental) ;
-     pas, est                  après une valeur (expérimental) ;
+     pas, est, à défaut        après une valeur (expérimental) ;
+     selon                     en début d'instruction, si la ligne finit par « : »
+                               (expérimental) ;
+     cas                       dans un bloc « selon » (expérimental) ;
+     énumération               devant « Nom : » (expérimental) ;
      interface, hérite, respecte, attribut, constructeur, propriété et les
      qualités                  dans ou devant une classe (expérimental) ;
      parent                    suivi de « () », dans une méthode.
@@ -22,8 +26,9 @@
 programme    = { NOUVELLE_LIGNE | instruction } ;
 
 instruction  = simple NOUVELLE_LIGNE
-             | si | tant_que | pour | essayer | tout_ou_rien | avec
-             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) | interface | fiche ;
+             | si | selon | tant_que | pour | essayer | tout_ou_rien | avec
+             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) | interface | fiche
+             | enumeration ;
 
 simple       = expression
              | cibles "=" valeurs
@@ -59,6 +64,11 @@ importer_de  = "importer" noms "depuis" module ;
 module       = MEMBRE { "." MEMBRE } ;
 
 (* Instructions à blocs. *)
+(* Expérimental. Sans « sinon », une valeur sans cas est une erreur. *)
+selon        = "selon" condition ":" NOUVELLE_LIGNE INDENTATION cas { cas }
+               [ "sinon" bloc ] DESINDENTATION ;
+cas          = "cas" motif { "," motif } bloc ;
+motif        = [ "un" | "une" ] defaut ;
 bloc         = ":" NOUVELLE_LIGNE INDENTATION instruction { instruction }
                DESINDENTATION ;
 
@@ -104,6 +114,12 @@ ligne_fiche  = NOM ":" expression [ "=" expression ] NOUVELLE_LIGNE
              | "exige" expression [ "," expression ] NOUVELLE_LIGNE
              | "toujours" NOM "=" expression NOUVELLE_LIGNE
              | TEXTE NOUVELLE_LIGNE | fonction ;
+(* Expérimental : réécrite en classe finale à attributs partagés. *)
+enumeration  = "énumération" NOM ":" NOUVELLE_LIGNE INDENTATION
+               ligne_enumeration { ligne_enumeration } DESINDENTATION ;
+               (* ? au moins un membre ? *)
+ligne_enumeration = NOM [ "=" expression ] NOUVELLE_LIGNE
+             | TEXTE NOUVELLE_LIGNE | fonction | propriete ;
 interface    = "interface" NOM [ "hérite" "de" bases ] corps ;
                (* ? ses fonctions et propriétés n'ont pas de bloc ? *)
 
@@ -123,9 +139,10 @@ choix        = disjonction [ "si" disjonction "sinon" expression ] ;
 disjonction  = conjonction { "ou" conjonction } ;
 conjonction  = negation { "et" negation } ;
 negation     = "non" negation | comparaison ;
-comparaison  = ou_bits { comparateur ou_bits } ;
+comparaison  = defaut { comparateur defaut } ;
 comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | [ "pas" ] "dans"
              | "est" [ "un" | "une" ] | "n'est pas" [ "un" | "une" ] ;
+defaut       = ou_bits { "à" "défaut" ou_bits } ;
 ou_bits      = ou_exclusif { "|" ou_exclusif } ;
 ou_exclusif  = et_bits { "^" et_bits } ;
 et_bits      = decalage { "&" decalage } ;
@@ -140,8 +157,8 @@ postfixe     = primaire { "(" [ arguments ] ")" | "." MEMBRE | "[" rangs "]" } ;
 arguments    = argument { "," argument } [ "," ] ;
 argument     = expression [ suite_comp ]
              | ( NOM | MOT_CLE ) "=" expression
-             | "*" ou_bits
-             | "**" ou_bits ;
+             | "*" defaut
+             | "**" defaut ;
                (* ? une valeur sans nom ne suit ni « nom= » ni « ** » ? *)
 rangs        = rang { "," rang } [ "," ] ;             (* avec virgule : tuple *)
 rang         = expression

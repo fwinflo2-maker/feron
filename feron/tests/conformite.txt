@@ -828,10 +828,10 @@ fonction f():
 fonction f():
     global x
 !! global
-§ `assert`, `match`, `:=`
+§ `assert`, `match` (voir `selon`), `:=`
 assert vrai
 !! assert
-§ `assert`, `match`, `:=`
+§ `assert`, `match` (voir `selon`), `:=`
 x := 1
 !! :
 § L'écriture `{1, 2}` d'un ensemble
@@ -884,3 +884,46 @@ g()
 !! trop d'appels imbriqués
 § Dans le navigateur : moins d'appels imbriqués
 >> outils/comparer_wasm.mjs
+§ `selon statut:`, puis `cas "a", "b":`
+statut = "b"
+selon statut:
+    cas "a", "b":
+        afficher("connu")
+    sinon:
+        afficher("inconnu")
+-- connu
+§ `selon valeur:` lit la valeur une seule fois
+>> selon_lit_la_valeur_une_fois selon_ne_continue_pas_dans_le_cas_suivant
+§ Un cas a une ou plusieurs valeurs
+selon 2.5:
+    cas 1, 2:
+        afficher("un ou deux")
+    cas un décimal:
+        afficher("décimal")
+-- décimal
+§ `cas x:` compare à la valeur de `x`
+x = 1
+selon 1:
+    cas x:
+        afficher("même valeur")
+afficher(x)
+-- même valeur
+1
+§ Sans `sinon`, une valeur qu'aucun cas n'attend
+selon 3:
+    cas 1:
+        rien
+!! aucun cas
+§ avertit d'un membre d'énumération oublié
+>> verifier_voit_les_membres_oublies verifier_voit_les_fautes_sans_executer
+§ `x à défaut y`
+afficher(rien à défaut 1, 0 à défaut 1)
+-- 1 0
+§ `énumération Nom:` décrit une liste fermée
+énumération Statut:
+    brouillon
+    payée = "P"
+afficher(Statut.payée, Statut.payée.valeur, Statut.brouillon.valeur)
+-- Statut.payée P brouillon
+§ `Statut.trouver(valeur)` rend le membre
+>> enumeration_decrit_une_liste_fermee enumeration_ne_change_pas

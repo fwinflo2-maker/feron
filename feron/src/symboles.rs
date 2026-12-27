@@ -791,8 +791,9 @@ impl Lecture<'_> {
                         && self.est(fin - 1, ":")
                         && !matches!(suite, Some(Symbole("=" | "." | ":"))) =>
                 {
+                    let est_cas = mot == "cas";
                     self.pos += 1;
-                    let article = mot == "cas"
+                    let article = est_cas
                         && matches!(self.genre(self.pos), Some(Nom(m)) if m == "un" || m == "une")
                         && matches!(self.genre(self.pos + 1), Some(Nom(_)));
                     self.pos += usize::from(article);
