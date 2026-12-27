@@ -23,8 +23,8 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 25 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.9.0, publiée le 25 décembre.
+Relevé du 27 décembre 2026. La colonne « version » donne la première version
+qui contient le travail. La dernière à télécharger est la 0.10.0, publiée le 27 décembre.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ qui contient le travail. La dernière à télécharger est la 0.9.0, publiée le
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.8.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.9.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
 | Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
@@ -139,6 +139,11 @@ l'assistant, plusieurs curseurs, menus, et son propre installateur.
 
 Renommage des méthodes, attributs et champs de fiche, avec les objets d'une liste. Feron IDE : repli des blocs,
 fichiers changés marqués dans la liste, branches Git. Extension VS Code publiée en préversion.
+
+### Fait dans la 0.10.0
+
+Feron IDE : dessin refait, avec boîte à outils, réglages à droite et tailles à la souris ; accueil et
+projets récents. `renvoyer`, `rattraper` et `enfin` stables ; un objet à égalité propre n'est plus une clé.
 
 ### Ensuite
 

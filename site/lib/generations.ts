@@ -181,6 +181,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Un catalogue : un paquet écrit en Feron s'ajoute par son nom, sans son adresse", version: "0.8.0", lien: "/docs/paquets" },
       { texte: "Dans l'éditeur, renommer une méthode, un attribut ou un champ dans tout le projet, héritage compris", version: "0.9.0", lien: "/docs/version-0-9" },
       { texte: "Feron IDE : replier un bloc, voir les fichiers changés, changer de branche Git", version: "0.9.0", lien: "/docs/ide" },
+      { texte: "Feron IDE : redimensionner un élément du dessin à la souris, et retrouver ses projets récents", version: "0.10.0", lien: "/docs/version-0-10" },
     ],
     developpement: [
       { texte: "Une extension VS Code qui se sert de ces outils, publiée en préversion le 25 décembre 2026" },
@@ -267,6 +268,15 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.10.0",
+    generations: "Écosystème",
+    apport: "Dessin de Feron IDE refait, tailles à la souris, projets récents ; `renvoyer`, `rattraper` et `enfin` stables",
+    tests: [
+      { titre: "l'IDE", href: preuve("0.10.0", "feron/src/ide/essais.rs") },
+      { titre: "les tailles à la souris", href: preuve("0.10.0", "feron/ecran/tests/moteur.rs") },
+    ],
+  },
   {
     version: "0.9.0",
     generations: "Écosystème",

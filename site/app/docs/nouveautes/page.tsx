@@ -13,6 +13,27 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.10.0, décembre 2026</h2>
+      <p>Le dessin de Feron IDE est refait, et l'IDE s'ouvre sur vos projets.</p>
+      <ul>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> : un bouton, un champ ou une grille change de taille à la souris. Les éléments à
+          poser sont à gauche, la page au milieu, les réglages à droite.
+        </li>
+        <li>Feron IDE : sans projet à rouvrir, l'accueil propose d'ouvrir un dossier ou de reprendre un projet récent.</li>
+        <li>
+          Une <code>fiche</code>, ou un objet dont la classe définit <code>__égal__</code>, ne sert plus de clé de dictionnaire.
+          Une <code>Date</code> et un <code>Montant</code> non plus.
+        </li>
+        <li>
+          <code>renvoyer</code>, <code>rattraper</code> et <code>enfin</code> sont stables.
+        </li>
+        <li>Avec le module écran, un élément de grille garde la largeur ou la hauteur qu'on lui donne.</li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-10">version 0.10 en détail</Link> dit quoi corriger dans un ancien programme.
+      </p>
+
       <h2>Feron 0.9.0, décembre 2026</h2>
       <p>Des outils qui comprennent mieux un projet. Le langage n'a pas changé.</p>
       <ul>

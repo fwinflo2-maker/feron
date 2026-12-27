@@ -1,0 +1,57 @@
+# Python modifie des valeurs de Feron dans un bloc annulé, ou pour répondre à
+# une question.
+importer bisect
+importer builtins
+importer heapq
+importer operator
+
+classe Compte:
+    fonction __créer__(soi):
+        soi.solde = 10
+        soi.notes = [3]
+
+l = [1, 3]
+tas = [5]
+d = {"a": [1], "b": ([2],)}
+c = Compte()
+tout ou rien:
+    bisect.insort(l, 2)
+    heapq.heappush(tas, 1)
+    operator.setitem(d, "c", 1)
+    # Le contenu imbriqué compte aussi.
+    operator.setitem(d["a"], 0, 9)
+    bisect.insort(d["b"][0], 0)
+    builtins.setattr(c, "solde", 0)
+    bisect.insort(c.notes, 1)
+    échouer("raté")
+sauf comme e:
+    afficher(e, l, tas, d, c.solde, c.notes)
+
+# Python reçoit la collection qui contient, et modifie ce qu'elle contient.
+dehors = {"dedans": [1]}
+modifier = builtins.eval("lambda d: d['dedans'].append(2)")
+tout ou rien:
+    modifier(dehors)
+    échouer("raté")
+sauf:
+    afficher(dehors)
+modifier(dehors)
+afficher(dehors)
+
+# Une collection qui se contient elle-même.
+boucle = [1]
+boucle.ajouter(boucle)
+tout ou rien:
+    operator.setitem(boucle, 0, 7)
+    échouer("raté")
+sauf:
+    afficher(boucle[0], longueur(boucle))
+
+# Une question ne change rien non plus.
+pourquoi heapq.heappop(tas)
+afficher(tas)
+
+# Une liste partie chez Python : ses changements ne sont plus suivis, et c'est dit.
+notes = [1, 2]
+bisect.insort(notes, 0)
+pourquoi notes

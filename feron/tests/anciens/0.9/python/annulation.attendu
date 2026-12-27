@@ -1,0 +1,9 @@
+raté [1, 3] [5] {"a": [1], "b": ([2],)} 10 [3]
+{"dedans": [1]}
+{"dedans": [1, 2]}
+1 2
+heapq.heappop(tas) vaut 5
+├─ heapq valait un module, ligne 5 : importer heapq
+└─ tas valait une liste (partage avec Python, changements non suivis), ligne 14
+[5]
+notes vaut une liste (partage avec Python, changements non suivis), ligne 55

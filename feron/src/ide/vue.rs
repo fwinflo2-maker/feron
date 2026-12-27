@@ -1369,7 +1369,10 @@ impl Ide {
             let mut v = discret(genre, Msg::Palette(genre))
                 .icone(genre)
                 .cle(*genre)
-                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
+                .s(|s| {
+                    (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0));
+                    s.aligner = Some(Aligner::Debut);
+                });
             v.n.deplacable = Some(format!("nouveau {genre}"));
             v.nom(format!("Ajouter {genre}"))
         };

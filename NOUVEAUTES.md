@@ -5,6 +5,13 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
+Rien pour l'instant.
+
+## 0.10.0, décembre 2026
+
+Deux programmes de la 0.9.0 sont à corriger : celui qui prend une `fiche` ou un objet à égalité
+propre comme clé, et celui qui donne une taille à un élément de `Grille`.
+
 - Une `fiche`, ou un objet dont la classe définit `__égal__`, ne sert plus de clé de dictionnaire :
   deux objets égaux y donnaient deux clés. C'est aussi le cas des `Date`, `Moment`, `Durée`,
   `Montant` et `Ensemble` fournis. Prenez pour clé un champ, ou un tuple de champs.

@@ -20,15 +20,24 @@ export default function Ide() {
 
       <h2>Dessiner une interface</h2>
       <figure className="capture">
-        <img src="/ecran/ide-dessin.webp" width={1280} height={712} alt="Feron IDE : à gauche le programme, à droite la fenêtre dessinée et la liste des actions du bouton choisi." />
-        <figcaption>Le code à gauche, le dessin à droite. Chaque geste dans l'un change l'autre.</figcaption>
+        <img src="/ecran/ide-dessin.png" width={1280} height={800} alt="Feron IDE : à gauche les éléments à poser et la structure de la page, au milieu le programme, à droite la page dessinée et les réglages du bouton choisi, entouré de poignées." />
+        <figcaption>Le code et le dessin côte à côte. Chaque geste dans l'un change l'autre.</figcaption>
       </figure>
       <ol>
         <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin, puis aux deux côte à côte.</li>
-        <li>Glissez un élément de la palette vers la page : le code s'écrit à mesure.</li>
+        <li>Glissez un élément de la boîte à outils, à gauche, vers la page : le code s'écrit à mesure.</li>
         <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
         <li>Ctrl+Z annule un geste, comme une frappe.</li>
       </ol>
+      <h3>Changer une taille</h3>
+      <p>
+        Choisissez un bouton, un champ, une grille ou un autre élément, puis tirez une des poignées qui l'entourent. Sa taille
+        s'affiche et s'aligne sur celle de ses voisins. Échap abandonne ; deux clics sur un bord rendent la taille automatique.
+      </p>
+      <p>
+        Les réglages, à droite, offrent aussi trois choix : <strong>Auto</strong> suit le contenu, <strong>Remplir</strong> prend
+        toute la place, <strong>Fixe</strong> demande un nombre de points.
+      </p>
       <h3>Dire ce que fait un bouton</h3>
       <p>
         Cliquez sur un bouton du dessin. Une liste propose des actions d'après les éléments présents : vider le champ « Nom »,
@@ -52,7 +61,8 @@ export default function Ide() {
       <p>
         Le terminal, les versions du projet, les menus, plusieurs curseurs et le renommage dans tout le projet arrivent avec la{" "}
         <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
-        <Link href="/docs/version-0-9">0.9.0</Link>.
+        <Link href="/docs/version-0-9">0.9.0</Link>. Les tailles à la souris et les projets récents, avec la{" "}
+        <Link href="/docs/version-0-10">0.10.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />
@@ -92,11 +102,14 @@ export default function Ide() {
       </p>
       <Code langue="texte">{`feron ide mon-projet
 feron ide essai.fe`}</Code>
-      <p>Sans rien après, il rouvre le dernier dossier et ses onglets.</p>
+      <p>
+        Sans rien après, il rouvre le dernier dossier et ses onglets. S'il n'y en a pas, l'accueil propose d'ouvrir un dossier, de
+        créer un projet ou d'en reprendre un récent. <strong>Fermer le dossier</strong>, dans le menu Fichier, y revient.
+      </p>
 
       <h2>Se repérer</h2>
       <ul>
-        <li>À gauche, les icônes montrent les fichiers, la recherche, les versions, le plan du fichier, le débogueur et les extensions.</li>
+        <li>À gauche, les icônes montrent les fichiers, les éléments du dessin, la recherche, les versions, le plan du fichier, le débogueur et les extensions.</li>
         <li>En haut, les menus contiennent les commandes, et un champ trouve un fichier ; tapez <code>&gt;</code> pour chercher une commande.</li>
         <li>Au centre, le code, le dessin, ou les deux côte à côte. En bas, la sortie du programme et ses erreurs.</li>
         <li>Une icône dit son nom quand la souris s'y arrête. Tirez le bord d'un panneau pour changer sa taille.</li>

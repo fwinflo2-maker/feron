@@ -99,8 +99,8 @@ afficher(élèves)`}</Essai>
         booléen, <code>rien</code>, un objet ou un tuple de ces valeurs. Une liste ne peut pas servir de clé.
       </p>
       <p>
-        En développement, pour la prochaine version : une <code>fiche</code>, ou un objet dont la classe définit{" "}
-        <code>__égal__</code>, ne pourra plus servir de clé, car deux objets égaux y donnent aujourd'hui deux clés.
+        Depuis la <Link href="/docs/version-0-10">0.10.0</Link>, une <code>fiche</code>, ou un objet dont la classe définit{" "}
+        <code>__égal__</code>, ne sert plus de clé : deux objets égaux y donnaient deux clés. Prenez un de ses champs.
       </p>
       <Essai>{`capitales = {"Cameroun": "Yaoundé", "France": "Paris"}
 capitales["Sénégal"] = "Dakar"

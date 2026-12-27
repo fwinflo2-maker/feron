@@ -79,6 +79,7 @@ fn les_programmes_des_anciennes_versions_marchent_encore() {
     assert_eq!(comparer("tests/anciens/0.6"), 13);
     assert_eq!(comparer("tests/anciens/0.7"), 13);
     assert_eq!(comparer("tests/anciens/0.8"), 13);
+    assert_eq!(comparer("tests/anciens/0.9"), 13);
 }
 
 #[test]
