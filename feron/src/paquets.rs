@@ -164,12 +164,27 @@ pub fn verifier_nom(nom: &str) -> Result<(), String> {
             "Erreur de paquet : « {nom} » n'est pas un nom de paquet\n   = aide : écrivez un seul mot, avec des lettres, des chiffres et « _ »"
         ));
     }
+    if reserve_par_windows(nom) {
+        return Err(format!(
+            "Erreur de paquet : « {nom} » est un nom réservé par Windows, qui ne peut pas en faire un dossier\n   = aide : choisissez un autre nom"
+        ));
+    }
     if fournis::noms().any(|n| n == nom) {
         return Err(format!(
             "Erreur de paquet : « {nom} » est déjà un module fourni avec Feron\n   = aide : choisissez un autre nom"
         ));
     }
     Ok(())
+}
+
+/// Les périphériques de Windows. Refusés partout : un paquet se partage.
+fn reserve_par_windows(nom: &str) -> bool {
+    let nom = nom.to_ascii_uppercase();
+    matches!(nom.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ["COM", "LPT"].iter().any(|debut| {
+            let numero = nom.strip_prefix(debut);
+            numero.is_some_and(|n| n.len() == 1 && matches!(n.as_bytes()[0], b'1'..=b'9'))
+        })
 }
 
 /// Exécute `feron paquet ...`.
@@ -666,10 +681,13 @@ impl Chantier {
         let git = || {
             let mut git = Command::new("git");
             git.env("GIT_TERMINAL_PROMPT", "0");
+            // Une adresse ne lance pas de commande, et aucun crochet ne s'exécute.
+            git.args(["-c", "protocol.ext.allow=never"]);
+            git.args(["-c", "core.hooksPath=/dev/null"]);
             git
         };
         let mut commande = git();
-        commande.args(["clone", "--quiet"]);
+        commande.args(["clone", "--quiet", "--no-recurse-submodules"]);
         if source.version.is_none() {
             commande.args(["--depth", "1"]);
         }
@@ -750,21 +768,41 @@ impl Chantier {
                 ));
             }
         }
+        // Paquets déjà en place, pour les défaire si l'un des suivants échoue.
+        let mut faits: Vec<(&String, bool)> = Vec::new();
         for nom in self.prets.keys() {
             let (pret, but) = (self.travail.join("prets").join(nom), self.paquets.join(nom));
             let ancien = self.travail.join(format!("ancien-{nom}"));
+            let remplace = but.exists();
             let mut echange = Ok(());
-            if but.exists() {
+            if remplace {
                 echange = fs::rename(&but, &ancien);
             }
             echange = echange.and_then(|()| {
                 fs::rename(&pret, &but).inspect_err(|_| {
-                    let _ = fs::rename(&ancien, &but);
+                    if remplace {
+                        let _ = fs::rename(&ancien, &but);
+                    }
                 })
             });
-            echange.map_err(|e| erreur("d'installer", &but, &e))?;
+            if let Err(cause) = echange {
+                self.defaire(&faits);
+                return Err(erreur("d'installer", &but, &cause));
+            }
+            faits.push((nom, remplace));
         }
         self.verrouiller()
+    }
+
+    /// Remet les anciens paquets, du dernier placé au premier.
+    fn defaire(&self, faits: &[(&String, bool)]) {
+        for (nom, remplace) in faits.iter().rev() {
+            let but = self.paquets.join(nom);
+            let retire = fs::rename(&but, self.travail.join("prets").join(nom));
+            if retire.is_ok() && *remplace {
+                let _ = fs::rename(self.travail.join(format!("ancien-{nom}")), &but);
+            }
+        }
     }
 
     /// Note les versions installées ; un dossier local n'en a pas.
@@ -831,7 +869,8 @@ fn copier(source: &Path, but: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{verifier_nom, Source};
+    use super::{verifier_nom, Chantier, Source, DESCRIPTION, PAQUETS};
+    use std::fs;
 
     #[test]
     fn noms_et_sources() {
@@ -840,6 +879,15 @@ mod tests {
         }
         for nom in ["", "..", "a/b", "a b", "si", "dates", "2d", "a.b", ".."] {
             assert!(verifier_nom(nom).is_err(), "{nom}");
+        }
+        for nom in [
+            "CON", "con", "Prn", "aux", "nul", "COM1", "com9", "LPT1", "lpt9",
+        ] {
+            let refus = verifier_nom(nom).unwrap_err();
+            assert!(refus.contains("réservé par Windows"), "{refus}");
+        }
+        for nom in ["com", "com0", "com10", "lpt", "console", "nulle"] {
+            assert_eq!(verifier_nom(nom), Ok(()));
         }
         for texte in [
             "../geo",
@@ -859,5 +907,35 @@ mod tests {
         for dehors in ["../../../x", "/etc", "C:/x", "\\\\serveur\\x"] {
             assert_eq!(voisin(dehors), None, "{dehors}");
         }
+    }
+
+    #[test]
+    fn un_echec_remet_tous_les_anciens_paquets() {
+        let racine = std::env::temp_dir().join(format!("feron-retour-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&racine);
+        let poser = |nom: &str, contenu: &str| {
+            let dossier = racine.join(PAQUETS).join(nom);
+            fs::create_dir_all(&dossier).unwrap();
+            fs::write(dossier.join(DESCRIPTION), contenu).unwrap();
+        };
+        poser("alpha", "ancien");
+        poser("gamma", "ancien");
+        let mut chantier = Chantier::ouvrir(&racine).unwrap();
+        // « gamma » n'a rien de préparé : sa mise en place échoue, après les autres.
+        for nom in ["alpha", "beta", "gamma"] {
+            let exacte = Source::lire("../ailleurs");
+            chantier.prets.insert(nom.into(), exacte);
+            if nom != "gamma" {
+                let pret = chantier.travail.join("prets").join(nom);
+                fs::create_dir_all(&pret).unwrap();
+                fs::write(pret.join(DESCRIPTION), "nouveau").unwrap();
+            }
+        }
+        assert!(chantier.terminer().is_err());
+        let lu = |nom: &str| fs::read_to_string(racine.join(PAQUETS).join(nom).join(DESCRIPTION));
+        assert_eq!(lu("alpha").unwrap(), "ancien");
+        assert_eq!(lu("gamma").unwrap(), "ancien");
+        assert!(!racine.join(PAQUETS).join("beta").exists());
+        fs::remove_dir_all(&racine).unwrap();
     }
 }

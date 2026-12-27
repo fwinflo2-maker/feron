@@ -12,8 +12,8 @@ use crate::parallele::Tache;
 use crate::valeurs::{Dico, Valeur, TEXTE_MAX};
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::net::{IpAddr, Ipv6Addr, Shutdown, TcpListener, TcpStream, ToSocketAddrs};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::net::{IpAddr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -24,12 +24,24 @@ const ENTETES_MAX: usize = 200;
 /// Une connexion inemployée plus longtemps a sans doute été fermée en face.
 const REPOS_MAX: Duration = Duration::from_secs(10);
 const CONNEXIONS_MAX: usize = 8;
-/// Connexions lues en même temps par un service.
+/// Connexions lues en même temps par un service, et demandes lues qu'il peut
+/// garder en attente. Au-delà, le client reçoit un refus.
 const LECTURES_MAX: usize = 64;
 /// Temps donné à un client pour finir d'envoyer ce que personne ne lira.
 const VIDAGE_MAX: Duration = Duration::from_secs(1);
+/// Le corps d'une réponse dispose de ce nombre de fois le délai, plus une
+/// seconde par [`DEBIT_MIN`] octets reçus.
+const DELAIS_PAR_CORPS: u32 = 10;
+const DEBIT_MIN: u64 = 1024;
 /// Ces entêtes ne suivent pas une redirection vers un autre serveur.
 const PRIVES: [&str; 3] = ["authorization", "cookie", "proxy-authorization"];
+/// Ceux-là décrivent le corps : ils partent avec lui.
+const DU_CORPS: [&str; 4] = [
+    "content-type",
+    "content-encoding",
+    "content-language",
+    "content-location",
+];
 /// Ceux-là décrivent le message lui-même : les laisser au programme
 /// permettrait d'en glisser un second dans le premier.
 const RESERVES: [&str; 4] = ["host", "content-length", "transfer-encoding", "connection"];
@@ -438,6 +450,78 @@ impl<F: Flux> BufRead for Presse<'_, F> {
     }
 }
 
+/// Corps d'une réponse : chaque attente dure au plus `delai`, et le tout doit
+/// avancer. Un gros corps a le temps qu'il lui faut ; un envoi au compte-gouttes
+/// ne nous retient pas sans fin.
+struct Corps<'a, F> {
+    liaison: &'a mut BufReader<F>,
+    delai: Duration,
+    debut: Instant,
+    recus: u64,
+}
+
+impl<'a, F: Flux> Corps<'a, F> {
+    fn nouveau(liaison: &'a mut BufReader<F>, delai: Duration) -> Self {
+        Self {
+            liaison,
+            delai,
+            debut: Instant::now(),
+            recus: 0,
+        }
+    }
+
+    fn reste(&self) -> Duration {
+        let merite = Duration::from_secs(self.recus / DEBIT_MIN);
+        (self.delai * DELAIS_PAR_CORPS + merite).saturating_sub(self.debut.elapsed())
+    }
+
+    /// Règle l'attente suivante. Vrai si le temps laissé au corps l'écourte.
+    fn regler(&self) -> io::Result<bool> {
+        if !self.liaison.buffer().is_empty() {
+            return Ok(false);
+        }
+        let reste = self.reste();
+        if reste.is_zero() {
+            return Err(trop_lente());
+        }
+        self.liaison.get_ref().patienter(reste.min(self.delai))?;
+        Ok(reste < self.delai)
+    }
+}
+
+fn trop_lente() -> io::Error {
+    io::Error::other("la réponse arrive trop lentement")
+}
+
+/// Une attente écourtée qui expire : c'est le corps entier qui a trop duré.
+fn juger(cause: io::Error, ecourtee: bool) -> io::Error {
+    match ecourtee && lent(&cause) {
+        true => trop_lente(),
+        false => cause,
+    }
+}
+
+impl<F: Flux> Read for Corps<'_, F> {
+    fn read(&mut self, vers: &mut [u8]) -> io::Result<usize> {
+        let ecourtee = self.regler()?;
+        let n = self.liaison.read(vers).map_err(|e| juger(e, ecourtee))?;
+        self.recus += n as u64;
+        Ok(n)
+    }
+}
+
+impl<F: Flux> BufRead for Corps<'_, F> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
+        let ecourtee = self.regler()?;
+        self.liaison.fill_buf().map_err(|e| juger(e, ecourtee))
+    }
+
+    fn consume(&mut self, n: usize) {
+        self.recus += n as u64;
+        self.liaison.consume(n);
+    }
+}
+
 /// Lit une ligne, sans sa fin. `reste` : octets encore permis.
 fn ligne(liaison: &mut impl BufRead, reste: &mut usize) -> io::Result<String> {
     let mut lue = Vec::new();
@@ -669,7 +753,7 @@ impl Client<'_> {
             // Comme les navigateurs : seuls 307 et 308 renvoient le même message.
             if matches!(reponse.code, 301..=303) && methode != "HEAD" {
                 (methode, corps) = ("GET", None);
-                entetes.retain(|(nom, _)| nom != "content-type");
+                entetes.retain(|(nom, _)| !DU_CORPS.contains(&nom.as_str()));
             }
             adresse = suivante;
         }
@@ -745,32 +829,16 @@ impl Client<'_> {
                 Err(_) => Vec::new(),
             },
         };
-        let mut cause = None;
-        for machine in &machines {
-            match TcpStream::connect_timeout(machine, delai) {
-                Ok(flux) => {
-                    let regle = flux.set_nodelay(true).and_then(|()| flux.patienter(delai));
-                    regle.map_err(|cause| echec(adresse, delai, &cause))?;
-                    let flux: Box<dyn Flux> = match (adresse.protegee, self.protection) {
-                        (true, Some(protection)) => protection
-                            .proteger(hote, flux)
-                            .map_err(|cause| echec(adresse, delai, &cause))?,
-                        _ => Box::new(flux),
-                    };
-                    return Ok(BufReader::new(flux));
-                }
-                // Le système a renoncé de lui-même, avant le délai demandé.
-                Err(refus) if lent(&refus) && refus.raw_os_error().is_some() => {
-                    let phrase = format!("{} n'a pas répondu", adresse.nu());
-                    cause = Some(Panne::Reseau(phrase));
-                }
-                Err(refus) => cause = Some(echec(adresse, delai, &refus)),
-            }
-        }
-        match cause {
-            Some(panne) => Err(panne),
-            None => reseau(format!("le serveur {hote} est introuvable")),
-        }
+        let flux = joindre(adresse, &machines, delai)?;
+        let regle = flux.set_nodelay(true).and_then(|()| flux.patienter(delai));
+        regle.map_err(|cause| echec(adresse, delai, &cause))?;
+        let flux: Box<dyn Flux> = match (adresse.protegee, self.protection) {
+            (true, Some(protection)) => protection
+                .proteger(hote, flux)
+                .map_err(|cause| echec(adresse, delai, &cause))?,
+            _ => Box::new(flux),
+        };
+        Ok(BufReader::new(flux))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -799,8 +867,6 @@ impl Client<'_> {
                 }
                 debut = ligne(&mut presse, &mut reste)?;
             };
-            // Un gros corps peut prendre plus longtemps, s'il avance.
-            liaison.get_ref().patienter(delai)?;
             let vide = methode == "HEAD" || matches!(code, 204 | 304);
             let taille = match vide {
                 true => Longueur::Connue(0),
@@ -808,19 +874,25 @@ impl Client<'_> {
             };
             let ferme = entete(&entetes, "connection")
                 .is_some_and(|c| c.to_ascii_lowercase().contains("close"));
-            let garder = moderne && !ferme && !matches!(taille, Longueur::Fermeture);
+            // Les deux longueurs à la fois : un intermédiaire a pu couper le
+            // message autrement, la connexion ne resservira pas.
+            let ambigu = ["transfer-encoding", "content-length"]
+                .iter()
+                .all(|nom| entete(&entetes, nom).is_some());
+            let garder = moderne && !ferme && !ambigu && !matches!(taille, Longueur::Fermeture);
+            let mut corps = Corps::nouveau(&mut liaison, delai);
             let mut octets = Vec::new();
             match vers {
                 Vers::Fichier(ouvrir) if (200..300).contains(&code) => {
                     let mut fichier = io::BufWriter::new(ouvrir()?);
-                    lire_corps(&mut liaison, taille, maximum, &mut fichier)?;
+                    lire_corps(&mut corps, taille, maximum, &mut fichier)?;
                     fichier.flush()?;
                 }
                 // Même pour un téléchargement : un refus ou une redirection ne
                 // va pas dans le fichier.
                 _ => {
                     let maximum = maximum.min(TEXTE_MAX as u64);
-                    lire_corps(&mut liaison, taille, maximum, &mut octets)?;
+                    lire_corps(&mut corps, taille, maximum, &mut octets)?;
                 }
             }
             let reponse = Reponse {
@@ -841,6 +913,37 @@ impl Client<'_> {
             });
         }
         Ok(reponse)
+    }
+}
+
+/// Essaie les machines d'un nom l'une après l'autre. Le délai vaut pour
+/// l'ensemble : chacune reçoit une part égale de ce qui reste, pour qu'une
+/// adresse muette ne prive pas les suivantes de leur tour.
+fn joindre(adresse: &Adresse, machines: &[SocketAddr], delai: Duration) -> Issue<TcpStream> {
+    let limite = Instant::now() + delai;
+    let mut cause = None;
+    for (rang, machine) in machines.iter().enumerate() {
+        let reste = limite.saturating_duration_since(Instant::now());
+        if reste.is_zero() {
+            cause = Some(echec(adresse, delai, &io::ErrorKind::TimedOut.into()));
+            break;
+        }
+        let restantes = u32::try_from(machines.len() - rang).unwrap_or(u32::MAX);
+        // Une attente nulle n'est pas acceptée par le système.
+        let part = (reste / restantes).max(Duration::from_millis(1));
+        match TcpStream::connect_timeout(machine, part) {
+            Ok(flux) => return Ok(flux),
+            // Le système a renoncé de lui-même, avant le délai demandé.
+            Err(refus) if lent(&refus) && refus.raw_os_error().is_some() => {
+                let phrase = format!("{} n'a pas répondu", adresse.nu());
+                cause = Some(Panne::Reseau(phrase));
+            }
+            Err(refus) => cause = Some(echec(adresse, delai, &refus)),
+        }
+    }
+    match cause {
+        Some(panne) => Err(panne),
+        None => reseau(format!("le serveur {} est introuvable", adresse.nu())),
     }
 }
 
@@ -910,7 +1013,7 @@ struct Correspondant {
 pub(crate) struct Ecoute {
     port: TcpListener,
     client: Option<Correspondant>,
-    depot: Sender<(Recue, Correspondant)>,
+    depot: SyncSender<(Recue, Correspondant)>,
     lues: Receiver<(Recue, Correspondant)>,
     /// Chaque fil qui lit en garde une copie : leur nombre est donc connu.
     lecteurs: Arc<()>,
@@ -953,7 +1056,7 @@ impl Ecoute {
         let ouvert = TcpListener::bind((hote, port))?;
         ouvert.set_nonblocking(true)?;
         let numero = ouvert.local_addr()?.port();
-        let (depot, lues) = channel();
+        let (depot, lues) = sync_channel(LECTURES_MAX);
         let ecoute = Self {
             port: ouvert,
             client: None,
@@ -1009,21 +1112,19 @@ impl Ecoute {
                         sans_corps: recue.methode == "HEAD",
                         delai,
                     };
-                    // Le port a pu se fermer entre-temps.
-                    let _ = depot.send((recue, client));
+                    // Sans attendre : le programme a peut-être trop de retard.
+                    // Si le port s'est fermé entre-temps, rien à répondre.
+                    if let Err(TrySendError::Full((_, client))) = depot.try_send((recue, client)) {
+                        client.refuser(503);
+                    }
                 }
                 Err(Refusee(code)) => {
-                    let corps = format!("{}\n", raison(code));
-                    let genre = vec![(
-                        "content-type".to_string(),
-                        "text/plain; charset=utf-8".to_string(),
-                    )];
                     let client = Correspondant {
                         liaison,
                         sans_corps: false,
                         delai,
                     };
-                    client.recevoir(&rediger(code, genre, &corps, false));
+                    client.refuser(code);
                 }
             }
         };
@@ -1066,6 +1167,17 @@ fn rediger(code: u16, entetes: Entetes, corps: &str, sans_corps: bool) -> String
 }
 
 impl Correspondant {
+    /// Répond à la place du programme, qui ne verra pas la demande.
+    fn refuser(self, code: u16) {
+        let corps = format!("{}\n", raison(code));
+        let genre = vec![(
+            "content-type".to_string(),
+            "text/plain; charset=utf-8".to_string(),
+        )];
+        let message = rediger(code, genre, &corps, self.sans_corps);
+        self.recevoir(&message);
+    }
+
     /// Lui envoie sa réponse, puis ferme la connexion.
     fn recevoir(mut self, message: &str) {
         let flux = self.liaison.get_mut();
@@ -1495,6 +1607,26 @@ mod tests {
         serveur.join().unwrap();
     }
 
+    /// Trois machines qui ne répondent pas ne valent pas trois délais.
+    #[test]
+    fn un_delai_pour_toutes_les_machines() {
+        let adresse = Adresse::lire("http://ex.org/").unwrap();
+        // Adresses réservées à la documentation : personne n'y répond.
+        let machines = ["192.0.2.1:9", "192.0.2.2:9", "192.0.2.3:9"].map(|m| m.parse().unwrap());
+        let debut = Instant::now();
+        assert!(joindre(&adresse, &machines, Duration::from_secs(1)).is_err());
+        assert!(debut.elapsed() < Duration::from_millis(2500));
+    }
+
+    /// Une première adresse muette laisse son tour à la suivante.
+    #[test]
+    fn une_adresse_muette_ne_prend_pas_tout() {
+        let adresse = Adresse::lire("http://ex.org/").unwrap();
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let machines = ["192.0.2.1:9".parse().unwrap(), port.local_addr().unwrap()];
+        assert!(joindre(&adresse, &machines, Duration::from_secs(4)).is_ok());
+    }
+
     fn corps(message: &str, longueur: Longueur, maximum: u64) -> io::Result<String> {
         let mut vers = Vec::new();
         lire_corps(&mut message.as_bytes(), longueur, maximum, &mut vers)?;
@@ -1549,6 +1681,54 @@ mod tests {
         for (nom, contenu) in [("a", "1\r\nb: 2"), ("a b", "1"), ("", "1"), ("Host", "x")] {
             assert!(un(nom, contenu).is_err(), "{nom}");
         }
+    }
+
+    /// Le programme ne prend aucune demande : la file se remplit, puis les
+    /// suivantes sont refusées sans qu'aucun fil reste bloqué.
+    #[test]
+    fn file_pleine() {
+        const EN_TROP: usize = 8;
+        let (ecoute, port) = Ecoute::ouvrir("127.0.0.1", 0).unwrap();
+        let clients: Vec<TcpStream> = (0..LECTURES_MAX + EN_TROP)
+            .map(|_| {
+                let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+                client
+                    .write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+                    .unwrap();
+                let flux = loop {
+                    match ecoute.port.accept() {
+                        Ok((flux, _)) => break flux,
+                        Err(cause) if cause.kind() == io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(1));
+                        }
+                        Err(cause) => panic!("{cause}"),
+                    }
+                };
+                ecoute.lire_a_part(flux, String::new(), Duration::from_secs(20), 1000);
+                client
+            })
+            .collect();
+        let limite = Instant::now() + Duration::from_secs(20);
+        while Arc::strong_count(&ecoute.lecteurs) > 1 {
+            assert!(
+                Instant::now() < limite,
+                "un fil de lecture est resté bloqué"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Lâcher les demandes en attente ferme leurs connexions sans réponse.
+        assert_eq!(ecoute.lues.try_iter().count(), LECTURES_MAX);
+        drop(ecoute);
+        let refus = clients
+            .into_iter()
+            .filter(|client| {
+                let mut recu = String::new();
+                let _ = (&*client).read_to_string(&mut recu);
+                recu.starts_with("HTTP/1.1 503 Service Unavailable\r\n")
+                    && recu.contains("connection: close\r\n")
+            })
+            .count();
+        assert_eq!(refus, EN_TROP);
     }
 
     #[test]

@@ -184,10 +184,12 @@ fn redirections() {
         .into_bytes(),
     ]);
     let affiche = sortie(&format!(
-        "importer réseau\nr = réseau.envoyer(\"{adresse}/a\", {{\"n\": 1}}, entêtes={{\"Authorization\": \"secret\", \"X-Suivi\": \"7\"}})\nafficher(r.code, r.texte(), r.adresse)\n"
+        "importer réseau\nr = réseau.envoyer(\"{adresse}/a\", {{\"n\": 1}}, entêtes={{\"Authorization\": \"secret\", \"X-Suivi\": \"7\", \"Content-Encoding\": \"identity\", \"Content-Language\": \"fr\", \"Content-Location\": \"/a\"}})\nafficher(r.code, r.texte(), r.adresse)\n"
     ));
     assert_eq!(affiche, format!("200 arrivé {autre}/c\n"));
-    assert!(attendu(&recus).starts_with("POST /a "));
+    let premier = attendu(&recus);
+    assert!(premier.starts_with("POST /a "), "{premier}");
+    assert!(premier.contains("content-language: fr"), "{premier}");
     let second = attendu(&recus);
     // 302 : la suite se demande sans renvoyer le message, comme un navigateur.
     assert!(second.starts_with("GET /b?x=1 "), "{second}");
@@ -312,6 +314,48 @@ fn reponse_lente_mais_reguliere() {
     ));
     assert_eq!(affiche, "aaaaaa\n");
     assert!(debut.elapsed() > Duration::from_secs(2));
+}
+
+/// Chaque octet arrive à temps, mais le corps n'avance pas assez pour finir.
+#[test]
+fn corps_au_compte_gouttes() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let adresse = format!("http://{}", port.local_addr().unwrap());
+    thread::spawn(move || {
+        let (mut flux, _) = port.accept().unwrap();
+        message(&mut flux);
+        let _ = flux.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n");
+        while flux.write_all(b"a").is_ok() {
+            thread::sleep(Duration::from_millis(50));
+        }
+    });
+    let debut = Instant::now();
+    let recu = erreur(&format!("réseau.obtenir(\"{adresse}\", délai=0.5)"));
+    assert!(recu.contains("trop lentement"), "{recu}");
+    assert!(debut.elapsed() < Duration::from_secs(30));
+}
+
+/// Une réponse qui donne deux longueurs ne laisse pas sa connexion resservir.
+#[test]
+fn deux_longueurs() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap();
+    let adresse = format!("http://{}", port.local_addr().unwrap());
+    thread::spawn(move || {
+        let mut gardees = Vec::new();
+        for _ in 0..2 {
+            let (mut flux, _) = port.accept().unwrap();
+            message(&mut flux);
+            let _ = flux.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n",
+            );
+            gardees.push(flux);
+        }
+        thread::sleep(Duration::from_secs(10));
+    });
+    let affiche = sortie(&format!(
+        "importer réseau\nafficher(réseau.obtenir(\"{adresse}\", délai=5).texte())\nafficher(réseau.obtenir(\"{adresse}\", délai=5).texte())\n"
+    ));
+    assert_eq!(affiche, "ok\nok\n");
 }
 
 #[test]
