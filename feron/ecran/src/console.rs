@@ -363,8 +363,11 @@ mod tests {
         c.taper("echo [%ESSAI_FERON%]\r".as_bytes());
         attendre("[été]");
         c.redimensionner(90, 12);
-        c.taper(b"mode con\r");
+        // Taper la suite pendant que `mode` tourne encore la ferait perdre.
+        // Le « ^ » empêche de prendre la commande tapée pour sa réponse.
+        c.taper(b"mode con & echo ter^mine\r");
         attendre("90");
+        attendre("termine");
         assert_eq!(c.fini(), None);
         c.taper(b"exit 7\r");
         while c.fini().is_none() {
