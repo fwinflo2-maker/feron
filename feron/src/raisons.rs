@@ -735,6 +735,9 @@ impl Raison {
     }
 }
 
+/// Raisons des arguments d'un appel, chacun avec son nom s'il en a un.
+pub(crate) type Notes = Vec<(Option<Rc<str>>, Rc<Raison>)>;
+
 /// Les crochets de l'évaluateur. Sans `pourquoi`, `suivi` est vide et chacun
 /// se réduit à un test.
 impl Evaluateur {
@@ -1049,9 +1052,7 @@ impl Evaluateur {
         Some((nom.cloned(), Rc::new(raison)))
     }
 
-    pub(crate) fn mettre_de_cote_les_arguments(
-        &mut self,
-    ) -> Option<(Vec<(Option<Rc<str>>, Rc<Raison>)>, bool)> {
+    pub(crate) fn mettre_de_cote_les_arguments(&mut self) -> Option<(Notes, bool)> {
         let s = self.suivi.as_mut()?;
         Some((
             std::mem::take(&mut s.arguments),
