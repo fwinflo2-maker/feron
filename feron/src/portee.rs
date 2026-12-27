@@ -109,8 +109,9 @@ impl Globales {
     }
 }
 
-/// Donne une adresse à chaque variable du programme.
-pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Globales) {
+/// Donne une adresse à chaque variable du programme. Vrai s'il contient
+/// l'instruction `pourquoi`, à quelque profondeur que ce soit.
+pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Globales) -> bool {
     bloc(programme, &mut |noeud| {
         if let Visite::Fonction(d) = noeud {
             preparer(d);
@@ -122,8 +123,10 @@ pub fn resoudre(programme: &mut Bloc, source: &Rc<Source>, globales: &mut Global
         compteur: Some(&Cell::new(0)),
         fonction: None,
         interieures: None,
+        interroge: false,
     };
     portee.bloc(programme);
+    portee.interroge
 }
 
 /// Définitions d'un programme dont les adresses viennent d'être données, selon
@@ -152,6 +155,7 @@ pub(crate) fn resoudre_seule(d: &mut Definition, source: &Rc<Source>, globales: 
         compteur: None,
         fonction: None,
         interieures: None,
+        interroge: false,
     };
     portee.definition(d);
 }
@@ -175,6 +179,7 @@ pub(crate) fn resoudre_dans(
         compteur: None,
         fonction: connues,
         interieures: None,
+        interroge: false,
     };
     portee.bloc(instructions);
 }
@@ -201,6 +206,8 @@ enum Visite<'a> {
     Fonction(&'a mut Definition),
     /// La même, une fois visitée.
     Faite(&'a Rc<Definition>),
+    /// Une instruction `pourquoi`.
+    Question,
 }
 
 fn bloc(instructions: &mut [Instruction], voir: &mut dyn FnMut(Visite)) {
@@ -250,6 +257,7 @@ fn bloc(instructions: &mut [Instruction], voir: &mut dyn FnMut(Visite)) {
             Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
             Action::Retourner(Some(e)) => expression(e, voir),
             Action::Pourquoi(e, v) => {
+                voir(Visite::Question);
                 expression(e, voir);
                 if let Some(v) = v {
                     voir(Visite::Ecrite(v));
@@ -670,6 +678,8 @@ struct Portee<'a> {
     /// Noms que voient les fonctions intérieures, s'ils diffèrent : une classe
     /// ne leur montre pas ses membres.
     interieures: Option<HashMap<Rc<str>, Adresse>>,
+    /// Vrai si une instruction `pourquoi` a été rencontrée.
+    interroge: bool,
 }
 
 impl Portee<'_> {
@@ -684,6 +694,7 @@ impl Portee<'_> {
             }
             Visite::Fonction(d) => self.definition(d),
             Visite::Faite(_) => {}
+            Visite::Question => self.interroge = true,
         });
     }
 
@@ -736,7 +747,42 @@ impl Portee<'_> {
             compteur: self.compteur,
             fonction: Some(adresses),
             interieures,
+            interroge: false,
         };
         interieur.bloc(&mut d.corps);
+        self.interroge |= interieur.interroge;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pourquoi_se_voit_a_toute_profondeur() {
+        let interroge = |texte: &str| {
+            let mut programme = crate::analyser(texte).unwrap();
+            let source = Rc::new(Source {
+                nom: String::new(),
+                texte: texte.into(),
+            });
+            resoudre(&mut programme, &source, &mut Globales::default())
+        };
+        for oui in [
+            "x = 1\npourquoi x\n",
+            "x = 1\npourquoi (x + 1)\n",
+            "si vrai:\n    pourquoi 1\n",
+            "fonction f():\n    fonction g():\n        pourquoi 1\n",
+            "classe C:\n    fonction f(soi):\n        pourquoi soi\n",
+        ] {
+            assert!(interroge(oui), "{oui}");
+        }
+        for non in [
+            "pourquoi = 1\n",
+            "afficher(\"pourquoi x\")\n",
+            "# pourquoi x\n",
+        ] {
+            assert!(!interroge(non), "{non}");
+        }
     }
 }

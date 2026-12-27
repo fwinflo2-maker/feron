@@ -148,11 +148,12 @@ impl Session {
             texte: source.into(),
         });
         let principal = self.principal.clone();
+        let mut interroge = false;
         self.au_large(&mut || {
             let mut globales = principal.globales.borrow_mut();
-            portee::resoudre(&mut programme, &source, &mut globales);
+            interroge = portee::resoudre(&mut programme, &source, &mut globales);
         });
-        if raisons::demandees(&source.texte) {
+        if interroge {
             self.monde.observer.set(true);
         }
         let mut evaluateur = Evaluateur::nouveau(self.monde.clone(), self.principal.clone());

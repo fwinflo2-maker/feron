@@ -12,7 +12,6 @@ use crate::ast::{Adresse, Argument, Definition, Expression, Noeud, Sorte, Source
 use crate::erreurs::Etendue;
 use crate::eval::{Evaluateur, Flux};
 use crate::internes::Methode;
-use crate::lexer::{decouper, TypeJeton};
 use crate::monde::Module;
 use crate::operations::rang;
 use crate::valeurs::{Case, Cle, Dictionnaire, Fonction, Liste, Objet, Resultat, Valeur};
@@ -190,17 +189,6 @@ pub(crate) struct Appelant {
     cumule: bool,
     internes: Vec<Rc<str>>,
     omises: usize,
-}
-
-/// Vrai si le programme contient l'instruction `pourquoi`.
-pub(crate) fn demandees(source: &str) -> bool {
-    source.contains("pourquoi")
-        && decouper(source).is_ok_and(|jetons| {
-            jetons.windows(2).any(|j| {
-                matches!(&j[0].genre, TypeJeton::Nom(n) if n == "pourquoi")
-                    && matches!(j[1].genre, TypeJeton::Nom(_))
-            })
-        })
 }
 
 fn sans_endroit() -> Etendue {
