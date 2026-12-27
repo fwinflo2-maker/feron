@@ -2048,7 +2048,6 @@ impl Moteur {
             let h = lignes.len() as f32 * m.ligne;
             let fond = Rect::new(m.zone.x, haut, m.zone.l, h);
             toile.rectangle(fond, 0.0, t.relief.opacite(o));
-            toile.rectangle(Rect::new(m.zone.x, haut, 2.0, h), 0.0, t.accent.opacite(o));
             for (k, l) in lignes.iter().enumerate() {
                 let ici = haut + k as f32 * m.ligne + retrait;
                 let gauche = x((p.0, 0));

@@ -5,6 +5,10 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
+Rien pour l'instant.
+
+## 0.11.0, décembre 2026
+
 Le langage n'a pas changé : les programmes de la 0.10.0 marchent tels quels.
 
 - Feron IDE : l'assistant complète le code pendant la frappe. À chaque pause, la suite proposée

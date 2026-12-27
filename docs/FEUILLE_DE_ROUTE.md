@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 27 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.10.0, publiée le 27 décembre.
+qui contient le travail. La dernière à télécharger est la 0.11.0, publiée le 27 décembre.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -145,12 +145,17 @@ fichiers changés marqués dans la liste, branches Git. Extension VS Code publi�
 Feron IDE : dessin refait, avec boîte à outils, réglages à droite et tailles à la souris ; accueil et
 projets récents. `renvoyer`, `rattraper` et `enfin` stables ; un objet à égalité propre n'est plus une clé.
 
+### Fait dans la 0.11.0
+
+Feron IDE : l'assistant complète le code pendant la frappe, avec l'extension Claude Code. Une extension livrée
+avec l'IDE se met à jour d'un clic.
+
 ### Ensuite
 
 1. Geler la syntaxe : la [compatibilité](COMPATIBILITE.md) est tranchée.
 2. Emploi de l'extension VS Code, publiée le 25 décembre 2026, sur de vrais projets.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Conversation de Feron IDE essayée avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
+4. Conversation et complétion de Feron IDE essayées avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 

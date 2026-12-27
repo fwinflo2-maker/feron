@@ -1,0 +1,11 @@
+[[1, 2], {"a": [1], "b": 2}]
+annulé : raté
+[1, 2] {"a": [1], "b": 2} 10
+[[1, 2], [5, 6]]
+[1] [5]
+« tout ou rien » ne saurait pas remettre un objet SimpleNamespace comme avant
+1 1
+{"total": 3}
+[8]
+total vaut 7, ligne 54 : toujours total = somme(l)
+└─ l valait une liste (partage avec Python, changements non suivis), ligne 9

@@ -2284,3 +2284,20 @@ fn une_reponse_se_met_en_page() {
         [Morceau::Texte("un ` seul **".into())]
     );
 }
+
+#[test]
+fn une_extension_livree_se_met_a_jour() {
+    let mut b = Banc::avec_extensions(&[("a.fe", "")]);
+    let racine = b.ide.greffes.clone().unwrap();
+    let ancienne = r#"{"nom": "Compter", "auteur": "Feron", "version": "0.1.0",
+        "commandes": [{"nom": "Compter", "programme": "compter.fe"}]}"#;
+    let d = b.poser_une_extension("compter-les-mots", ancienne, "");
+    extensions::copier(&d, &racine).unwrap();
+    b.ide.relire_les_extensions();
+    assert!(b.ide.extensions[0].a_mettre_a_jour());
+    b.ide.voir_cote(Cote::Extensions);
+    b.montrer();
+    b.lancer("Mettre à jour l'extension Compter");
+    assert!(!b.ide.extensions[0].a_mettre_a_jour());
+    assert_eq!(b.ide.message, "L'extension est à jour");
+}
