@@ -281,7 +281,7 @@ pourquoi remise
 ";
     let texte = sortie(source);
     assert!(texte.contains("remise vaut 10"), "{texte}");
-    assert!(texte.contains("s vaut \"or\""), "{texte}");
+    assert!(texte.contains("s valait \"or\""), "{texte}");
 }
 
 #[test]

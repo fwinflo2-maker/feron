@@ -715,6 +715,7 @@ impl<'a> Projet<'a> {
         let oublies: Vec<String> = c
             .declarations
             .iter()
+            .filter(|d| d.partage && d.genre == GenreMembre::Attribut)
             .filter(|d| membres.iter().all(|(_, m)| **m != *d.nom))
             .map(|d| format!("{}.{}", v.nom, d.nom))
             .collect();

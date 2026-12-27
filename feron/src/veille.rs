@@ -171,7 +171,10 @@ impl<'a> Veille<'a> {
                 self.atomiques -= usize::from(essai.atomique);
                 self.attendue = avant;
                 for sauf in &essai.saufs {
-                    self.avalee(sauf);
+                    // « tout ou rien » a déjà remis les valeurs en place.
+                    if !essai.atomique {
+                        self.avalee(sauf);
+                    }
                     let avant = self.connues.clone();
                     if let Some(nom) = &sauf.nom {
                         self.ecrire(nom, None, e);
