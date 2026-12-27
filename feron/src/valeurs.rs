@@ -547,6 +547,7 @@ pub(crate) fn ordre_mixte(a: i64, b: f64) -> Ordering {
 }
 
 /// Ordre entre deux nombres ou deux textes.
+#[inline]
 fn ordre_simple(a: &Valeur, b: &Valeur) -> Option<Ordering> {
     match (a, b) {
         (Entier(a), Entier(b)) => Some(a.cmp(b)),
@@ -679,6 +680,9 @@ fn ordre_a(
     profondeur: usize,
     s: &mut dyn Secours,
 ) -> Resultat<Option<Ordering>> {
+    if let Some(ordre) = ordre_simple(a, b) {
+        return Ok(Some(ordre));
+    }
     if a.est_speciale() || b.est_speciale() {
         return s.ordre(a, b);
     }
@@ -789,6 +793,21 @@ fn dernier<'a, T: ?Sized, C>(valeur: &Rc<T>, contenu: &'a RefCell<C>) -> Option<
     }
 }
 
+/// Vrai si la valeur en contient d'autres : la libérer demande [`demonter`].
+#[inline]
+fn contient(v: &Valeur) -> bool {
+    matches!(
+        v,
+        Valeur::Liste(_)
+            | Valeur::Tuple(_)
+            | Valeur::Dictionnaire(_)
+            | Valeur::Fonction(_)
+            | Valeur::Formule(_)
+            | Valeur::Objet(_)
+            | Valeur::Methode(_)
+    )
+}
+
 impl Dictionnaire {
     fn vider_dans(&mut self, pile: &mut Vec<Valeur>) {
         self.0.get_mut().vider_dans(pile);
@@ -806,23 +825,33 @@ impl Fonction {
     }
 }
 
+// Une collection de valeurs simples se libère d'elle-même, sans pile.
+
 impl Drop for Liste {
     fn drop(&mut self) {
-        demonter(std::mem::take(self.0.get_mut()));
+        let elements = self.0.get_mut();
+        if elements.iter().any(contient) {
+            demonter(std::mem::take(elements));
+        }
     }
 }
 
 impl Drop for Tuple {
     fn drop(&mut self) {
-        demonter(std::mem::take(&mut self.0));
+        if self.0.iter().any(contient) {
+            demonter(std::mem::take(&mut self.0));
+        }
     }
 }
 
 impl Drop for Dictionnaire {
     fn drop(&mut self) {
-        let mut pile = Vec::new();
-        self.vider_dans(&mut pile);
-        demonter(pile);
+        let entrees = self.0.get_mut();
+        if entrees.paires().any(|(c, v)| contient(c) || contient(v)) {
+            let mut pile = Vec::new();
+            self.vider_dans(&mut pile);
+            demonter(pile);
+        }
     }
 }
 
@@ -836,7 +865,11 @@ impl Drop for Fonction {
 
 impl Drop for Objet {
     fn drop(&mut self) {
-        let attributs = std::mem::take(self.attributs.get_mut());
+        let attributs = self.attributs.get_mut();
+        if !attributs.0.iter().any(|(_, v)| contient(v)) {
+            return;
+        }
+        let attributs = std::mem::take(attributs);
         demonter(attributs.0.into_iter().map(|(_, v)| v).collect());
     }
 }

@@ -110,6 +110,187 @@ const APPELS: [&str; 5] = [
      pour n dans intervalle(6):\n    pour m dans [1, 2]:\n        afficher(n, m, premier([1, 2, 3], n))\n",
 ];
 
+/// `essayer`, les textes `f"..."`, les dictionnaires et les affectations
+/// multiples ont chacun leur chemin dans la machine.
+const FORMES: [&str; 9] = [
+    // Toutes les façons de quitter un bloc, dans des boucles et des fonctions.
+    r#"
+fonction agir(n, façon):
+    vus = []
+    pour i dans intervalle(n):
+        essayer:
+            pour j dans [2, 1, 0]:
+                essayer:
+                    si j == façon:
+                        continuer
+                    si i == façon:
+                        arrêter
+                    si i + j == 9:
+                        retourner (i, j, vus)
+                    vus.ajouter(6 // j)
+                sauf ErreurType:
+                    vus.ajouter("type")
+            vus.ajouter(i)
+        sauf ErreurCalcul comme e:
+            si i > 3:
+                retourner f"{e} après {longueur(vus)}"
+            si i == 2:
+                arrêter
+            continuer
+    retourner vus
+pour façon dans intervalle(-1, 6):
+    afficher(façon, agir(façon + 2, façon), agir(12, façon))
+"#,
+    // Une erreur dans un `sauf`, et une qui traverse plusieurs fonctions.
+    r#"
+fonction fond(n):
+    si n == 0:
+        retourner [1][5]
+    essayer:
+        retourner fond(n - 1) + 1
+    sauf ErreurValeur:
+        afficher("jamais")
+fonction reprise(n):
+    essayer:
+        essayer:
+            fond(n)
+        sauf ErreurAccès comme e:
+            afficher("premier", e)
+            1 // 0
+    sauf comme e:
+        afficher("second", type(e), e)
+        retourner n * 2
+    retourner "non"
+afficher([reprise(n) pour n dans intervalle(4)])
+fond(3)
+"#,
+    // Un texte interrompu par une erreur ne laisse rien au suivant.
+    r#"
+fonction dire(x, y):
+    essayer:
+        retourner f"début {x} milieu {x // y} fin {x:>5}"
+    sauf comme e:
+        retourner f"raté : {e} [{f'{x}/{y}'}]"
+pour y dans [2, 0, 1.5, "a", rien]:
+    afficher(f"<{dire(7, y)}> {y}", f"{dire(y, 2)}{{}}")
+afficher(f"{1.0} {0.1 + 0.2:.2f} {vrai} {[1, 'é']} {'été':>6}|{12:05}|{-9223372036854775807 - 1}")
+afficher(f"{12:zz}")
+"#,
+    // Un objet qui s'affiche avec son propre texte `f"..."`.
+    r#"
+classe Prix:
+    fonction __créer__(soi, n):
+        soi.n = n
+    fonction __texte__(soi):
+        retourner f"{soi.n} F" si soi.n > 0 sinon f"{1 // soi.n}"
+fonction montrer(p):
+    essayer:
+        retourner f"[{p}|{texte(p)}|{p.n:>4}]"
+    sauf comme e:
+        retourner f"({e})"
+afficher(montrer(Prix(5)), montrer(Prix(0)), f"a{Prix(3)}b")
+"#,
+    // Les clés égales, les clés absentes et ce que valent les fiches.
+    r#"
+fonction fiche(a, b):
+    d = {"nom": a, "âge": b, 3: [a]}
+    d["âge"] += 1
+    d[3] += [b]
+    d[3.0] = d[3] + [a]
+    d[vrai] = "un"
+    d[1.0] = d[1] + "!"
+    d["neuf"] = {"dedans": d["nom"]}
+    d["neuf"]["dedans"] = longueur(d)
+    retourner d
+afficher(fiche(1, 2), fiche("x", 0.5))
+pour k dans ["nom", 3, 3.0, 1, vrai, "rien", 9, 2.5, (1, 2)]:
+    d = fiche(7, 8)
+    essayer:
+        afficher(k, k dans d, d.obtenir(k), d.obtenir(k, "-"), d[k])
+    sauf comme e:
+        afficher(type(e), e)
+essayer:
+    fiche(1, "z")
+sauf comme e:
+    afficher(e)
+g = {"a": 1, "a": 2, "b": {}}
+afficher(g, {1: "x", 1.0: "y"}, {})
+g["b"][[1]] = 2
+"#,
+    // Un grand dictionnaire, avec des retraits.
+    r#"
+d = {}
+pour i dans intervalle(3000):
+    c = f"clé {i % 700}"
+    si c dans d:
+        d[c] += i
+    sinon:
+        d[c] = i
+    si i % 5 == 0:
+        d[i] = c
+    si i % 11 == 0:
+        d.retirer(c)
+afficher(longueur(d), somme([d.obtenir(f"clé {i}", 0) pour i dans intervalle(800)]))
+afficher(longueur([c pour c dans d si type(c) == "entier"]))
+"#,
+    // Des affectations multiples, justes ou non.
+    r#"
+fonction prendre(v):
+    a = b = 0
+    essayer:
+        a, b = v
+        a, b = b, a
+        l = [a, b]
+        l, a = l
+        retourner (a, b, l)
+    sauf comme e:
+        retourner (a, b, texte(e))
+m = [[1, 2], [3, 4]]
+pour v dans [(1, 2), [3, 4], "ab", [1], (1, 2, 3), 5, {"x": 1}, intervalle(2), m]:
+    afficher(prendre(v))
+pour x, y dans m:
+    afficher(x, y)
+x, y, z = "1;2;3".séparer(";")
+toujours t = x + y
+afficher(x, y, z, m, t)
+x, t = 4, 5
+"#,
+    // Les fonctions natives d'une seule valeur.
+    r#"
+pour v dans ["12", " -7 ", "9223372036854775808", "1.5", "x", 3, 2.75, -2.75, 1e30, vrai, rien, [1], {}]:
+    pour f dans [entier, décimal, texte, longueur]:
+        essayer:
+            afficher(f(v))
+        sauf comme e:
+            afficher(type(e), e)
+"#,
+    // Les tris : clés simples, mêlées, égales, déjà rangées.
+    r#"
+l = [5, 3, 9, 3, -1, 7]
+t = ["été", "a", "Zoé", "", "a"]
+afficher(trier(l), trier(l, inversé=vrai), trier(t), trier(t, inversé=vrai))
+afficher(trier([2.5, -0.0, 0.0, 1e9]), trier([1, 2.5, 0]), trier([vrai, 0, 2]))
+p = [("b", 1), ("a", 2), ("b", 0), ("a", 1)]
+afficher(trier(p), trier(p, clé=fonction(x): x[0]), trier(p, clé=fonction(x): x[0], inversé=vrai))
+l.trier()
+afficher(l)
+afficher(trier([1, "a"]))
+"#,
+];
+
+#[test]
+fn les_formes() {
+    au_large(|| {
+        for programme in FORMES {
+            for tours in [u64::MAX, 60, 9] {
+                if let Some(texte) = difference(programme, tours) {
+                    panic!("{texte}");
+                }
+            }
+        }
+    });
+}
+
 #[test]
 fn les_appels() {
     au_large(|| {
@@ -190,7 +371,7 @@ impl Auteur {
             auteur.expression(moins)
         };
         let (x, y, z) = (autre(self), autre(self), autre(self));
-        match self.h.sous(22) {
+        match self.h.sous(27) {
             0..=5 => {
                 let op = self
                     .h
@@ -219,6 +400,11 @@ impl Auteur {
             18 => format!("p.{}", self.h.choisir(&["pas", "double", "manque"])),
             19 => format!("[k + {x} pour k dans {y} si k != {z}]"),
             20 => format!("[{x}, {y}]"),
+            21 => format!("f\"{{{x}}} et {{{y}}}\""),
+            22 => format!("f\"{{{x}:>4}}\""),
+            23 => format!("{{\"a\": {x}, 2: {y}}}"),
+            24 => format!("d[{x}]"),
+            25 => format!("d.obtenir({x}, {y})"),
             _ => format!("(fonction(n): n + {x})({y})"),
         }
     }
@@ -285,7 +471,7 @@ impl Auteur {
             6 => self.ligne(marge, &format!("afficher({cible}, {e})")),
             7 => {
                 let autre = self.expression(1);
-                let texte = match self.h.sous(9) {
+                let texte = match self.h.sous(11) {
                     0 => format!("a, b = {e}, {autre}"),
                     1 => format!("l.ajouter({e})"),
                     2 => format!("p.pas = {e}"),
@@ -294,6 +480,8 @@ impl Auteur {
                     5 => format!("supprimer {}", self.h.choisir(&["l[0]", "d[\"a\"]", "t"])),
                     6 => format!("p.pas += {e}"),
                     7 => format!("compter({e})"),
+                    8 => format!("d[{autre}] += {e}"),
+                    9 => format!("a, b, c = {e}"),
                     _ => format!("toujours g = {e}"),
                 };
                 self.ligne(marge, &texte);

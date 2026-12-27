@@ -25,6 +25,16 @@ env:
   DEPART: 48e300f
 
 jobs:
+  # Une erreur se voit ici en quelques minutes ; « Vérifier » reste la règle.
+  essais:
+    name: Essais du moteur
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - run: cargo clippy -p feron --all-targets -- -D warnings
+      - run: cargo test -p feron --no-fail-fast
+
   comparer:
     name: Comparer (${{ matrix.systeme }})
     runs-on: ${{ matrix.systeme }}

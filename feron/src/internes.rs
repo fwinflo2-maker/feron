@@ -546,7 +546,7 @@ pub(crate) fn extrait(t: &str) -> String {
     }
 }
 
-fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
+pub(crate) fn en_entier(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     Ok(match v {
         Entier(_) | Valeur::Grand(_) => v.clone(),
         Booleen(b) => Entier(i64::from(*b)),
@@ -584,11 +584,14 @@ fn est_nombre(v: &Valeur) -> bool {
 /// La partie entière d'un décimal. Seule une bibliothèque Python en donne
 /// d'infinis.
 pub(crate) fn tronquer(d: f64, e: Etendue) -> Result<Valeur, Erreur> {
+    if d.abs() < 9_223_372_036_854_775_808.0 {
+        return Ok(Entier(d as i64));
+    }
     let entier = Grand::depuis_decimal(d).map(Grand::en_valeur);
     entier.ok_or_else(|| erreur_de_valeur("ce décimal n'a pas de partie entière", e))
 }
 
-fn en_decimal(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
+pub(crate) fn en_decimal(v: &Valeur, e: Etendue) -> Resultat<Valeur> {
     Ok(Decimal(match v {
         Entier(n) => *n as f64,
         Valeur::Grand(n) => approcher(n, e)?,
@@ -706,12 +709,68 @@ pub(crate) fn option(nommes: &mut Vec<Nommee>, nom: &str) -> Option<Valeur> {
     Some(nommes.remove(rang).1)
 }
 
+/// Les valeurs dans cet ordre ; chaque rang ne sert qu'une fois.
+fn extraire(valeurs: &mut [Valeur], rangs: Vec<usize>) -> Vec<Valeur> {
+    let prendre = |r: usize| std::mem::replace(&mut valeurs[r], Rien);
+    rangs.into_iter().map(prendre).collect()
+}
+
+/// L'ordre des clés, si elles sont toutes des entiers, toutes des textes ou
+/// toutes des décimaux : comparer deux d'entre elles ne peut ni échouer ni
+/// exécuter du code. Des clés égales gardent leur ordre de départ.
+fn trier_simples(cles: &[Valeur], inverse: bool) -> Option<Vec<usize>> {
+    fn ranger<'a, K>(
+        cles: &'a [Valeur],
+        inverse: bool,
+        lire: impl Fn(&'a Valeur) -> Option<K>,
+        ordre: impl Fn(&K, &K) -> Ordering,
+    ) -> Option<Vec<usize>> {
+        let mut paires = Vec::with_capacity(cles.len());
+        for (rang, cle) in cles.iter().enumerate() {
+            paires.push((lire(cle)?, rang));
+        }
+        if inverse {
+            paires.sort_by(|a, b| ordre(&b.0, &a.0));
+        } else {
+            paires.sort_by(|a, b| ordre(&a.0, &b.0));
+        }
+        Some(paires.into_iter().map(|(_, rang)| rang).collect())
+    }
+    match cles.first()? {
+        Entier(_) => {
+            let lire = |v: &Valeur| match v {
+                Entier(n) => Some(*n),
+                _ => None,
+            };
+            ranger(cles, inverse, lire, i64::cmp)
+        }
+        Texte(_) => ranger(
+            cles,
+            inverse,
+            |v| match v {
+                Texte(t) => Some(t.as_str()),
+                _ => None,
+            },
+            |a, b| a.cmp(b),
+        ),
+        Decimal(_) => {
+            let lire = |v: &Valeur| match v {
+                Decimal(d) if !d.is_nan() => Some(*d),
+                _ => None,
+            };
+            let ordre = |a: &f64, b: &f64| a.partial_cmp(b).unwrap_or(Ordering::Equal);
+            ranger(cles, inverse, lire, ordre)
+        }
+        _ => None,
+    }
+}
+
 impl Evaluateur {
     /// Tri par fusion : stable, et il s'arrête à la première paire de valeurs
     /// qui ne se comparent pas.
     fn trier(
         &mut self,
-        valeurs: Vec<Valeur>,
+        mut valeurs: Vec<Valeur>,
         cle: Option<Valeur>,
         inverse: bool,
         e: Etendue,
@@ -722,10 +781,14 @@ impl Evaluateur {
                 for v in &valeurs {
                     cles.push(self.appeler(&f, Donnees::simples(vec![v.clone()]), e)?);
                 }
-                cles
+                Some(cles)
             }
-            _ => valeurs.clone(),
+            _ => None,
         };
+        let cles = cles.as_deref().unwrap_or(&valeurs);
+        if let Some(rangs) = trier_simples(cles, inverse) {
+            return Ok(extraire(&mut valeurs, rangs));
+        }
         let mut rangs: Vec<usize> = (0..valeurs.len()).collect();
         let mut largeur = 1;
         while largeur < rangs.len() {
@@ -749,7 +812,7 @@ impl Evaluateur {
             rangs = suivants;
             largeur *= 2;
         }
-        Ok(rangs.into_iter().map(|r| valeurs[r].clone()).collect())
+        Ok(extraire(&mut valeurs, rangs))
     }
 
     /// Tous les éléments d'une collection.
@@ -1278,11 +1341,13 @@ fn methode_dictionnaire(
                 .collect(),
         ),
         Methode::Copier => Valeur::dictionnaire(dico.copier()),
-        Methode::Obtenir => dico
-            .obtenir(&cle(&arguments[0], e)?)
-            .or(arguments.get(1))
-            .cloned()
-            .unwrap_or(Rien),
+        Methode::Obtenir => match dico.lire(&arguments[0]) {
+            Some(trouvee) => trouvee,
+            None => dico.obtenir(&cle(&arguments[0], e)?),
+        }
+        .or(arguments.get(1))
+        .cloned()
+        .unwrap_or(Rien),
         _ => {
             drop(dico);
             let cherchee: Cle = cle(&arguments[0], e)?;
@@ -1339,6 +1404,10 @@ fn methode_texte(
         Methode::Separer => {
             let morceaux: Vec<Valeur> = if arguments.is_empty() {
                 t.split_whitespace().map(Valeur::texte).collect()
+            } else if let [seul] = a.as_bytes() {
+                // Un texte d'un octet est un caractère simple, que Rust
+                // cherche plus vite qu'un texte.
+                t.split(char::from(*seul)).map(Valeur::texte).collect()
             } else {
                 t.split(a).map(Valeur::texte).collect()
             };

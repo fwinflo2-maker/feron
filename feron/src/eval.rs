@@ -15,7 +15,7 @@ use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONC
 use crate::modele::Modele;
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
-use crate::operations::{cle, MELANGE};
+use crate::operations::{cle, ecrire_entier, MELANGE};
 use crate::parallele::Tache;
 use crate::parser::nom_affiche;
 use crate::raisons::{longueur_suivie, Geste, Suivi};
@@ -35,7 +35,7 @@ pub(crate) const PLACE_MAX: usize = 4_000;
 /// Place prise par l'appel lui-même, en plus du corps de la fonction.
 pub(crate) const PLACE_APPEL: usize = 3;
 /// Au-delà de cette taille, en octets, le tampon des textes est rendu.
-const TAMPON_MAX: usize = 64 * 1024;
+pub(crate) const TAMPON_MAX: usize = 64 * 1024;
 
 /// Ce qui suit une instruction.
 pub(crate) enum Flux {
@@ -85,8 +85,11 @@ pub struct Evaluateur {
     /// Adresse sous laquelle il faut changer de pile ; 0 si `place` suffit.
     pub(crate) plancher: usize,
     recoltes: Vec<Recolte>,
-    /// Place où s'écrivent les textes formatés.
-    tampon: String,
+    /// Place où s'écrivent les textes formatés, l'un dans l'autre si une de
+    /// leurs valeurs en écrit un aussi.
+    pub(crate) tampon: String,
+    /// Place gardée d'un appel à l'autre pour les arguments d'une méthode.
+    arguments: Vec<Valeur>,
     /// Erreurs traitées par les blocs `sauf` en cours.
     pub(crate) traitees: Vec<Erreur>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
@@ -124,6 +127,7 @@ impl Evaluateur {
             plancher,
             recoltes: Vec::new(),
             tampon: String::new(),
+            arguments: Vec::new(),
             traitees: Vec::new(),
             suivi: None,
             source: Rc::default(),
@@ -600,7 +604,12 @@ impl Evaluateur {
         }
     }
 
-    fn rattraper(&mut self, essai: &Essai, erreur: Box<Erreur>, e: Etendue) -> Resultat<Flux> {
+    pub(crate) fn rattraper(
+        &mut self,
+        essai: &Essai,
+        erreur: Box<Erreur>,
+        e: Etendue,
+    ) -> Resultat<Flux> {
         for sauf in &essai.saufs {
             if let Some(types) = &sauf.types {
                 let valeur = self.evaluer(types)?;
@@ -1050,13 +1059,9 @@ impl Evaluateur {
                     self.noter_element(ou, (&objet, &r, &avant), (debut, apres));
                 }
                 let droite = self.evaluer(valeur)?;
-                let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
-                let apres = self.binaire_en_place(op, avant, droite, e)?;
-                let change = self.changer_element(&objet, &r, apres.clone(), rang.etendue);
-                if self.agrandie(liste, &apres, change)? {
-                    return Ok(());
+                if !self.modifier_element((&objet, &r), op, (avant, droite), (e, rang.etendue))? {
+                    self.noter_element_ecrit(ou, &objet, &r);
                 }
-                self.noter_element_ecrit(ou, &objet, &r);
                 Ok(())
             }
             Cible::Attribut(ou, nom, place) => {
@@ -1084,6 +1089,21 @@ impl Evaluateur {
             )
             .into()),
         }
+    }
+
+    /// La fin de `objet[rang] += droite` ; `avant` est la valeur qu'avait
+    /// l'élément. Vrai si une liste s'est agrandie sur place.
+    pub(crate) fn modifier_element(
+        &mut self,
+        (objet, rang): (&Valeur, &Valeur),
+        op: OpBinaire,
+        (avant, droite): (Valeur, Valeur),
+        (e, e_rang): (Etendue, Etendue),
+    ) -> Resultat<bool> {
+        let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
+        let apres = self.binaire_en_place(op, avant, droite, e)?;
+        let change = self.changer_element(objet, rang, apres.clone(), e_rang);
+        self.agrandie(liste, &apres, change)
     }
 
     /// Après `l += [...]` dans un élément ou un attribut : si celui-ci a refusé
@@ -1352,32 +1372,14 @@ impl Evaluateur {
         match noeud {
             Noeud::Points => Ok(Valeur::Points),
             Noeud::Format(morceaux) => {
-                // Tout s'écrit dans un tampon gardé d'un texte à l'autre ; le
-                // résultat en est une copie à la bonne taille.
-                let mut texte = std::mem::take(&mut self.tampon);
-                texte.clear();
-                for morceau in morceaux {
-                    match morceau {
-                        Morceau::Texte(t) => texte.push_str(t),
-                        Morceau::Valeur(expression, format) => {
-                            let valeur = self.evaluer(expression)?;
-                            let e = expression.etendue;
-                            if format.is_empty() {
-                                self.ajouter_texte(&mut texte, &valeur, e)?;
-                            } else {
-                                texte.push_str(&self.formater(&valeur, format, e)?);
-                            }
-                        }
-                    }
-                    if texte.len() > crate::valeurs::TEXTE_MAX {
-                        return Err(crate::operations::texte_trop_long(e).into());
+                let debut = self.tampon.len();
+                match self.ecrire_morceaux(morceaux, debut, e) {
+                    Ok(()) => Ok(self.finir_texte(debut)),
+                    Err(erreur) => {
+                        self.tampon.truncate(debut);
+                        Err(erreur)
                     }
                 }
-                let resultat = Valeur::texte(texte.as_str());
-                if texte.capacity() <= TAMPON_MAX {
-                    self.tampon = texte;
-                }
-                Ok(resultat)
             }
             Noeud::Tranche(bornes) => {
                 let mut valeurs = [Rien, Rien, Rien];
@@ -1401,6 +1403,53 @@ impl Evaluateur {
             }
             _ => unreachable!("les autres nœuds sont traités par evaluer"),
         }
+    }
+
+    fn ecrire_morceaux(&mut self, morceaux: &[Morceau], debut: usize, e: Etendue) -> Resultat<()> {
+        for morceau in morceaux {
+            match morceau {
+                Morceau::Texte(t) => self.tampon.push_str(t),
+                Morceau::Valeur(expression, format) => {
+                    let valeur = self.evaluer(expression)?;
+                    self.ecrire_valeur(&valeur, format, expression.etendue)?;
+                }
+            }
+            self.verifier_texte(debut, e)?;
+        }
+        Ok(())
+    }
+
+    /// Écrit une valeur dans le tampon.
+    pub(crate) fn ecrire_valeur(&mut self, v: &Valeur, format: &str, e: Etendue) -> Resultat<()> {
+        match v {
+            Texte(t) if format.is_empty() => self.tampon.push_str(t),
+            Entier(n) if format.is_empty() => ecrire_entier(&mut self.tampon, *n),
+            // Afficher un objet peut exécuter du code, qui a son propre texte.
+            _ => {
+                let texte = self.formater(v, format, e)?;
+                self.tampon.push_str(&texte);
+            }
+        }
+        Ok(())
+    }
+
+    #[inline]
+    pub(crate) fn verifier_texte(&self, debut: usize, e: Etendue) -> Resultat<()> {
+        if self.tampon.len() - debut > crate::valeurs::TEXTE_MAX {
+            return Err(crate::operations::texte_trop_long(e).into());
+        }
+        Ok(())
+    }
+
+    /// Le texte écrit depuis `debut`, copié à la bonne taille.
+    #[inline]
+    pub(crate) fn finir_texte(&mut self, debut: usize) -> Valeur {
+        let resultat = Valeur::texte(&self.tampon[debut..]);
+        self.tampon.truncate(debut);
+        if self.tampon.capacity() > TAMPON_MAX && debut == 0 {
+            self.tampon = String::new();
+        }
+        resultat
     }
 
     #[inline(never)]
@@ -1682,13 +1731,24 @@ impl Evaluateur {
             }
             return self.methode_posee(&objet, nom, base, e);
         }
-        let mut positions = Vec::with_capacity(places.len());
+        let mut positions = std::mem::take(&mut self.arguments);
         positions.extend(
             self.locales[places.start + 1..places.end]
                 .iter_mut()
                 .filter_map(Option::take),
         );
-        self.methode(&objet, nom, methode, Donnees::simples(positions), e)
+        let mut donnees = Donnees::simples(positions);
+        if let (Some(m), false) = (methode, objet.est_ailleurs()) {
+            if matches!(objet, Valeur::Liste(_) | Valeur::Dictionnaire(_) | Texte(_)) {
+                let resultat = self.methode_connue(&objet, m, &donnees, e);
+                if !matches!(resultat, Ok(None)) {
+                    donnees.positions.clear();
+                    self.arguments = donnees.positions;
+                    return resultat.map(|v| v.unwrap_or(Rien));
+                }
+            }
+        }
+        self.methode(&objet, nom, methode, donnees, e)
     }
 
     /// La fonction que `objet.nom(...)` appelle, dans le cas courant où ses

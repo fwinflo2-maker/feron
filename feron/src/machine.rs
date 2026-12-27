@@ -4,19 +4,21 @@
 //! liste et un rang) et laisse le reste aux fonctions de l'évaluateur : les
 //! règles du langage ne sont écrites qu'une fois.
 
-use crate::ast::{Definition, Instruction, Noeud, OpBinaire, OpComparaison, Sorte};
-use crate::code::{Code, Lieu, Op};
-use crate::erreurs::Etendue;
+use crate::ast::{Action, Definition, Instruction, Noeud, OpBinaire, OpComparaison, Sorte};
+use crate::code::{Code, Lieu, Op, GLOBALE, SANS_FORMAT};
+use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{
     appels_sans_fin, sommet, trop_ou_trop_peu, Donnees, Evaluateur, Flux, Parcours, PLACE_APPEL,
     PLACE_MAX,
 };
+use crate::internes::{en_decimal, en_entier, Interne};
 use crate::modele::Modele;
 use crate::monde::Module;
 use crate::objets::formule_fixe;
+use crate::operations::ecrire_entier;
 use crate::ramasseur::relie;
 use crate::valeurs::Valeur::{self, Booleen, Decimal, Entier, Rien};
-use crate::valeurs::{Fonction, Resultat};
+use crate::valeurs::{Dico, Fonction, Resultat};
 use std::rc::Rc;
 
 /// Une collection en cours de parcours.
@@ -54,6 +56,96 @@ struct Cadre {
     ailleurs: bool,
 }
 
+/// Un bloc `essayer` en cours.
+struct Garde {
+    instruction: u16,
+    fermer: u16,
+    fin: u32,
+    arreter: u32,
+    continuer: u32,
+    /// Ce qui était en cours en y entrant : appels, boucles, places de travail
+    /// et texte.
+    pile: usize,
+    boucles: usize,
+    haut: usize,
+    tampon: usize,
+}
+
+/// Où en est l'exécution d'un code.
+struct Course {
+    /// La fonction en cours ; `None` pour le code de départ.
+    active: Option<Rc<Fonction>>,
+    /// Celles qui l'attendent.
+    pile: Vec<Cadre>,
+    boucles: Vec<Etape>,
+    gardes: Vec<Garde>,
+    rendue: Rendue,
+    haut: usize,
+    i: usize,
+}
+
+/// Un nombre lu sur place.
+#[derive(Clone, Copy)]
+enum Nombre {
+    Aucun,
+    Entier(i64),
+    Decimal(f64),
+}
+
+#[inline(always)]
+fn nombre(v: Option<&Valeur>) -> Nombre {
+    match v {
+        Some(Entier(n)) => Nombre::Entier(*n),
+        Some(Decimal(d)) => Nombre::Decimal(*d),
+        _ => Nombre::Aucun,
+    }
+}
+
+/// Deux nombres dont l'un au moins est à virgule.
+#[inline(always)]
+fn approches(a: Nombre, b: Nombre) -> Option<(f64, f64)> {
+    // Au-delà, un entier n'a pas toujours d'équivalent exact.
+    let exact = |n: i64| (n.unsigned_abs() < 1 << 53).then_some(n as f64);
+    let (a, b) = match (a, b) {
+        (Nombre::Decimal(a), Nombre::Decimal(b)) => (a, b),
+        (Nombre::Decimal(a), Nombre::Entier(b)) => (a, exact(b)?),
+        (Nombre::Entier(a), Nombre::Decimal(b)) => (exact(a)?, b),
+        _ => return None,
+    };
+    (!a.is_nan() && !b.is_nan()).then_some((a, b))
+}
+
+#[inline(always)]
+fn calcul_nombres(op: OpBinaire, a: Nombre, b: Nombre) -> Option<Valeur> {
+    if let (Nombre::Entier(a), Nombre::Entier(b)) = (a, b) {
+        return calcul(op, a, b).map(Entier);
+    }
+    let (a, b) = approches(a, b)?;
+    calcul_decimal(op, a, b).map(Decimal)
+}
+
+#[inline(always)]
+fn comparer_nombres(op: OpComparaison, a: Nombre, b: Nombre) -> Option<bool> {
+    if let (Nombre::Entier(a), Nombre::Entier(b)) = (a, b) {
+        return ordre(op, a, b);
+    }
+    let (a, b) = approches(a, b)?;
+    ordre(op, a, b)
+}
+
+/// Remplace une valeur qui n'a rien à libérer. Rend faux pour les autres.
+#[inline(always)]
+fn remplacer(place: &mut Option<Valeur>, valeur: Valeur) -> bool {
+    let simple = matches!(
+        place,
+        None | Some(Entier(_) | Decimal(_) | Booleen(_) | Rien)
+    );
+    if simple {
+        *place = Some(valeur);
+    }
+    simple
+}
+
 /// Module et règles de classe du code de départ.
 type Depart = (Rc<Module>, Option<Rc<Modele>>);
 
@@ -69,7 +161,7 @@ struct Entree {
 /// Le code de la fonction en cours, ou celui du départ.
 #[inline]
 fn code_de<'a>(active: &'a Option<Rc<Fonction>>, depart: &'a Code) -> &'a Code {
-    let corps = |f: &'a Rc<Fonction>| f.definition.code.corps(&f.definition);
+    let corps = |f: &'a Rc<Fonction>| f.definition.code.traduit();
     active.as_ref().and_then(corps).unwrap_or(depart)
 }
 
@@ -323,12 +415,153 @@ impl Evaluateur {
     /// `liste[rang]` quand les deux sont ordinaires.
     #[inline(always)]
     fn element_court(&self, code: &Code, haut: usize, objet: Lieu, rang: Lieu) -> Option<Valeur> {
-        let rang = usize::try_from(self.entier(haut, rang)?).ok()?;
+        let place = || usize::try_from(self.entier(haut, rang)?).ok();
         self.regarder(code, haut, objet, |objet| match objet {
-            Valeur::Liste(l) if l.1.get().is_none() => l.0.borrow().get(rang).cloned(),
-            Valeur::Tuple(t) => t.0.get(rang).cloned(),
+            Valeur::Liste(l) if l.1.get().is_none() => l.0.borrow().get(place()?).cloned(),
+            Valeur::Tuple(t) => t.0.get(place()?).cloned(),
+            Valeur::Dictionnaire(d) if d.1.get().is_none() => {
+                let d = d.0.borrow();
+                self.regarder(code, haut, rang, |rang| d.lire(rang)?.cloned())
+            }
             _ => None,
         })
+    }
+
+    /// Range un nombre calculé. Rend faux, sans rien changer, si l'ancienne
+    /// valeur demande un soin.
+    #[inline(always)]
+    fn ranger_nombre(&mut self, premiere: usize, vers: u16, valeur: Valeur) -> bool {
+        if vers & GLOBALE != 0 {
+            let mut globales = self.module.globales.borrow_mut();
+            return remplacer(&mut globales.valeurs[usize::from(vers & !GLOBALE)], valeur);
+        }
+        remplacer(&mut self.locales[premiere + usize::from(vers)], valeur)
+    }
+
+    /// Les fonctions natives les plus appelées, sur une valeur ordinaire.
+    #[inline]
+    fn interne_court(&mut self, f: Interne, place: usize, e: Etendue) -> Option<Resultat<Valeur>> {
+        let v = self.locales[place].as_ref()?;
+        let resultat = match (f, v) {
+            (Interne::Longueur, Valeur::Liste(l)) if l.1.get().is_none() => {
+                Ok(Entier(l.0.borrow().len() as i64))
+            }
+            (Interne::Longueur, Valeur::Dictionnaire(d)) if d.1.get().is_none() => {
+                Ok(Entier(d.0.borrow().longueur() as i64))
+            }
+            (Interne::Longueur, Valeur::Texte(t)) => Ok(Entier(t.chars().count() as i64)),
+            (Interne::Entier, Valeur::Texte(_) | Entier(_) | Decimal(_)) => en_entier(v, e),
+            (Interne::Decimal, Valeur::Texte(_) | Entier(_) | Decimal(_)) => en_decimal(v, e),
+            (Interne::Texte, Entier(n)) => {
+                let mut texte = String::new();
+                ecrire_entier(&mut texte, *n);
+                Ok(Valeur::texte(texte))
+            }
+            _ => return None,
+        };
+        self.locales[place] = None;
+        Some(resultat)
+    }
+
+    /// `a, b = valeur` entre variables ordinaires, quand le nombre y est. Rend
+    /// faux sans avoir rien fait pour les autres cas.
+    #[inline]
+    fn repartir_court(
+        &mut self,
+        code: &Code,
+        haut: usize,
+        lieux: &[Lieu],
+        valeur: &mut Valeur,
+    ) -> Resultat<bool> {
+        let mut prises: [Option<Valeur>; 4] = [None, None, None, None];
+        if lieux.len() > prises.len() {
+            return Ok(false);
+        }
+        // Une liste que rien d'autre ne garde donne ses valeurs.
+        match valeur {
+            Valeur::Liste(l) if l.1.get().is_none() && l.0.borrow().len() == lieux.len() => {
+                match Rc::get_mut(l) {
+                    Some(l) => prises
+                        .iter_mut()
+                        .zip(l.0.get_mut().drain(..))
+                        .for_each(|(place, v)| *place = Some(v)),
+                    None => prises
+                        .iter_mut()
+                        .zip(l.0.borrow().iter())
+                        .for_each(|(place, v)| *place = Some(v.clone())),
+                }
+            }
+            Valeur::Tuple(t) if t.0.len() == lieux.len() => prises
+                .iter_mut()
+                .zip(&t.0)
+                .for_each(|(place, v)| *place = Some(v.clone())),
+            _ => return Ok(false),
+        }
+        for (lieu, valeur) in lieux.iter().zip(prises) {
+            self.poser(code, haut, *lieu, valeur.unwrap_or(Rien))?;
+        }
+        Ok(true)
+    }
+
+    /// Écrit une valeur dans le texte en cours.
+    #[inline]
+    fn ecrire_morceau(
+        &mut self,
+        code: &Code,
+        haut: usize,
+        (a, format): (Lieu, u16),
+        e: Etendue,
+    ) -> Resultat<()> {
+        if format == SANS_FORMAT {
+            let mut tampon = std::mem::take(&mut self.tampon);
+            let ecrit = self.regarder(code, haut, a, |v| match v {
+                Valeur::Texte(t) => {
+                    tampon.push_str(t);
+                    Some(())
+                }
+                Entier(n) => {
+                    ecrire_entier(&mut tampon, *n);
+                    Some(())
+                }
+                _ => None,
+            });
+            self.tampon = tampon;
+            if ecrit.is_some() {
+                self.liberer(haut, a);
+                return Ok(());
+            }
+        }
+        let valeur = self.valeur(code, haut, a)?;
+        let format = match format {
+            SANS_FORMAT => "",
+            rang => &code.morceaux[usize::from(rang)],
+        };
+        self.ecrire_valeur(&valeur, format, e)
+    }
+
+    /// Où commence le texte en cours d'écriture.
+    #[inline]
+    fn debut_du_texte(&self, haut: usize, place: u16) -> usize {
+        match self.locales[haut + usize::from(place)] {
+            Some(Entier(n)) => n as usize,
+            _ => 0,
+        }
+    }
+
+    /// Quitte autant de blocs `essayer`.
+    fn fermer(&mut self, gardes: &mut Vec<Garde>, nombre: u16) {
+        for _ in 0..nombre {
+            gardes.pop();
+            self.compter_essai(false);
+        }
+    }
+
+    /// Quitte ceux de la fonction en cours, qui a `appels` appelants.
+    #[inline]
+    fn fermer_fonction(&mut self, gardes: &mut Vec<Garde>, appels: usize) {
+        while gardes.last().is_some_and(|g| g.pile == appels) {
+            self.fermer(gardes, 1);
+        }
     }
 
     /// Vide une place de travail lue sur place.
@@ -409,33 +642,138 @@ impl Evaluateur {
     /// l'appelant les retire.
     pub(crate) fn executer_code(&mut self, depart: &Code) -> Resultat<Flux> {
         let origine = (self.module.clone(), self.modele.clone());
-        let (mut active, mut pile) = (None, Vec::new());
-        let resultat = self.derouler(depart, &origine, &mut active, &mut pile);
-        resultat.map_err(|mut erreur| {
-            // Chaque fonction en cours rend sa place et laisse sa trace.
-            while let (Some(finie), Some(cadre)) = (active.take(), pile.pop()) {
-                let ligne = code_de(&cadre.appelant, depart).endroits[cadre.e as usize].ligne;
-                let d = &finie.definition;
-                erreur.traverser(&d.nom, &d.source, ligne);
-                active = self.revenir(&finie, cadre, &origine);
+        let haut = self.locales.len();
+        debug_assert!(depart.locales == 0 || haut == self.base + depart.locales);
+        self.locales.resize_with(haut + depart.temporaires, || None);
+        let tampon = self.tampon.len();
+        let mut course = Course {
+            active: None,
+            pile: Vec::new(),
+            boucles: Vec::new(),
+            gardes: Vec::new(),
+            rendue: Rendue::Rien,
+            haut,
+            i: 0,
+        };
+        loop {
+            let mut erreur = match self.derouler(depart, &origine, &mut course) {
+                Ok(flux) => return Ok(flux),
+                Err(erreur) => erreur,
+            };
+            loop {
+                match self.attraper(depart, &origine, &mut course, erreur) {
+                    Ok(None) => break,
+                    Ok(Some(flux)) => return Ok(flux),
+                    // Un bloc `sauf` peut échouer à son tour.
+                    Err(autre) if !course.gardes.is_empty() || !course.pile.is_empty() => {
+                        erreur = autre;
+                    }
+                    Err(autre) => {
+                        self.tampon.truncate(tampon);
+                        return Err(autre);
+                    }
+                }
             }
-            erreur
-        })
+        }
     }
 
-    /// Le code d'une fonction que la machine peut exécuter elle-même. `None`
-    /// si elle demande un soin que seul l'évaluateur a : variables partagées,
-    /// types à vérifier, temps à mesurer, pile presque pleine.
-    #[inline]
-    fn admettre<'a>(&self, fonction: &'a Fonction, sommet: usize) -> Option<&'a Code> {
+    /// Mène une erreur au bloc `essayer` le plus proche et exécute son `sauf`.
+    /// Chaque fonction quittée rend sa place et laisse sa trace. Renvoie ce que
+    /// le code de départ retourne, s'il s'arrête là.
+    #[cold]
+    #[inline(never)]
+    fn attraper(
+        &mut self,
+        depart: &Code,
+        origine: &Depart,
+        course: &mut Course,
+        mut erreur: Box<Erreur>,
+    ) -> Resultat<Option<Flux>> {
+        // Une sortie fermée ou un arrêt demandé de l'extérieur doivent terminer
+        // le programme.
+        let garde = match erreur.genre {
+            Genre::Interruption | Genre::Sortie => None,
+            _ => course.gardes.pop(),
+        };
+        let appels = garde.as_ref().map_or(0, |g| g.pile);
+        while course.pile.len() > appels {
+            let (Some(finie), Some(cadre)) = (course.active.take(), course.pile.pop()) else {
+                break;
+            };
+            let ligne = code_de(&cadre.appelant, depart).endroits[cadre.e as usize].ligne;
+            let d = &finie.definition;
+            erreur.traverser(&d.nom, &d.source, ligne);
+            let fin = cadre.fin as usize;
+            course.active = self.revenir(&finie, cadre, fin, origine);
+        }
+        let Some(garde) = garde else {
+            for _ in course.gardes.drain(..) {
+                self.compter_essai(false);
+            }
+            return Err(erreur);
+        };
+        self.compter_essai(false);
+        self.tampon.truncate(garde.tampon);
+        course.boucles.truncate(garde.boucles);
+        course.haut = garde.haut;
+        let code = code_de(&course.active, depart);
+        self.locales.truncate(garde.haut);
+        self.locales
+            .resize_with(garde.haut + code.temporaires, || None);
+        let essai = &code.instructions[usize::from(garde.instruction)];
+        let Action::Essayer(corps) = &essai.action else {
+            return Err(erreur);
+        };
+        match self.rattraper(corps, erreur, essai.etendue)? {
+            Flux::Suite => course.i = garde.fin as usize,
+            Flux::Arreter => {
+                self.fermer(&mut course.gardes, garde.fermer);
+                course.i = garde.arreter as usize;
+            }
+            Flux::Continuer => {
+                self.fermer(&mut course.gardes, garde.fermer);
+                course.i = garde.continuer as usize;
+            }
+            Flux::Retour(valeur) => {
+                self.fermer_fonction(&mut course.gardes, course.pile.len());
+                let (Some(cadre), Some(finie)) = (course.pile.pop(), course.active.take()) else {
+                    return Ok(Some(Flux::Retour(valeur)));
+                };
+                course.rendue = Rendue::Autre(cadre.vers, valeur);
+                course.i = cadre.i as usize;
+                course.haut = cadre.haut as usize;
+                course.boucles.truncate(cadre.boucles as usize);
+                let fin = cadre.fin as usize;
+                course.active = self.revenir(&finie, cadre, fin, origine);
+            }
+        }
+        Ok(None)
+    }
+
+    /// Hauteur que peut avoir une fonction exécutée ici même : zéro si toutes
+    /// demandent un soin que seul l'évaluateur a, comme des types à vérifier ou
+    /// un temps à mesurer.
+    fn marge(&self) -> usize {
+        if self.monde.profil.is_some() || self.monde.types {
+            return 0;
+        }
+        match self.plancher {
+            0 => usize::MAX,
+            // Les appels de la machine n'emploient pas la pile du système : son
+            // sommet ne bouge pas d'ici.
+            plancher => sommet().saturating_sub(plancher) / (crate::PILE / PLACE_MAX),
+        }
+    }
+
+    /// Le code d'une fonction que la machine peut exécuter elle-même.
+    #[inline(always)]
+    fn admettre(fonction: &Fonction, marge: usize) -> Option<&Code> {
         let d = &*fonction.definition;
-        let code = d.code.corps(d).filter(|code| code.leger)?;
-        let particulier = self.monde.profil.is_some()
-            || d.signature
-                .as_ref()
-                .is_some_and(|s| self.monde.types || s.exacts)
-            || self.plancher != 0 && sommet < self.plancher + d.hauteur * (crate::PILE / PLACE_MAX);
-        (!particulier).then_some(code)
+        let code = match d.code.traduit() {
+            Some(code) => code,
+            None => d.code.corps(d)?,
+        };
+        (code.direct && code.hauteur <= marge).then_some(code)
     }
 
     /// Commence l'exécution d'une fonction admise, comme
@@ -486,9 +824,17 @@ impl Evaluateur {
         })
     }
 
-    /// Rend à l'appelant ses variables et ses droits, et le désigne.
+    /// Rend à l'appelant ses variables et ses droits, et le désigne. Les places
+    /// de la fonction finie se vident jusqu'à `fin` : ses places de travail le
+    /// sont déjà si elle s'est terminée sans erreur.
     #[inline]
-    fn revenir(&mut self, finie: &Fonction, cadre: Cadre, depart: &Depart) -> Option<Rc<Fonction>> {
+    fn revenir(
+        &mut self,
+        finie: &Fonction,
+        cadre: Cadre,
+        fin: usize,
+        depart: &Depart,
+    ) -> Option<Rc<Fonction>> {
         self.place -= finie.definition.hauteur + PLACE_APPEL;
         let base = std::mem::replace(&mut self.base, cadre.base as usize);
         if cadre.ailleurs {
@@ -501,7 +847,7 @@ impl Evaluateur {
         }
         // Un entier n'a rien à libérer : il reste là, et l'appel suivant écrit
         // par-dessus.
-        for place in &mut self.locales[base..cadre.fin as usize] {
+        for place in &mut self.locales[base..fin] {
             if !matches!(place, None | Some(Entier(_))) {
                 *place = None;
             }
@@ -509,23 +855,19 @@ impl Evaluateur {
         cadre.appelant
     }
 
-    /// Exécute les opérations. `active` est la fonction en cours et `pile`
-    /// celles qui l'attendent : en cas d'erreur, l'appelant les y retrouve.
-    fn derouler(
-        &mut self,
-        depart: &Code,
-        origine: &Depart,
-        active: &mut Option<Rc<Fonction>>,
-        pile: &mut Vec<Cadre>,
-    ) -> Resultat<Flux> {
-        let mut haut = self.locales.len();
-        self.locales.resize_with(haut + depart.temporaires, || None);
-        let mut boucles: Vec<Etape> = Vec::new();
-        let mut rendue = Rendue::Rien;
-        let mut i = 0;
-        // Les appels de la machine n'emploient pas la pile du système : son
-        // sommet ne bouge pas d'ici.
-        let sommet = sommet();
+    /// Exécute les opérations. En cas d'erreur, `course` dit ce qui était en
+    /// cours.
+    fn derouler(&mut self, depart: &Code, origine: &Depart, course: &mut Course) -> Resultat<Flux> {
+        let mut rendue = std::mem::replace(&mut course.rendue, Rendue::Rien);
+        let (mut haut, mut i) = (course.haut, course.i);
+        let Course {
+            active,
+            pile,
+            boucles,
+            gardes,
+            ..
+        } = course;
+        let marge = self.marge();
         // Un tour de cette boucle pour chaque fonction où l'on entre, et pour
         // chacune où l'on revient.
         'fonction: loop {
@@ -535,11 +877,78 @@ impl Evaluateur {
                 Rendue::Entier(vers, n) => self.poser_entier(code, haut, vers, n)?,
                 Rendue::Autre(vers, valeur) => self.poser(code, haut, vers, valeur)?,
             }
+            let premiere = haut - code.locales;
+            macro_rules! place {
+                ($rang:expr) => {
+                    nombre(self.locales[premiere + usize::from($rang)].as_ref())
+                };
+            }
+            macro_rules! globale {
+                ($rang:expr) => {
+                    nombre(self.module.globales.borrow().valeurs[usize::from($rang)].as_ref())
+                };
+            }
+            macro_rules! constante {
+                ($rang:expr) => {
+                    nombre(Some(&code.constantes[usize::from($rang)]))
+                };
+            }
+            // Un calcul fait saute la forme générale, qui le suit.
+            macro_rules! calculer {
+                ($op:expr, $a:expr, $b:expr, $vers:expr) => {{
+                    let (a, b) = ($a, $b);
+                    if let Some(valeur) = calcul_nombres($op, a, b) {
+                        if self.ranger_nombre(premiere, $vers, valeur) {
+                            i += 1;
+                        }
+                    }
+                }};
+            }
+            macro_rules! sauter {
+                ($op:expr, $a:expr, $b:expr, $sinon:expr) => {{
+                    let (a, b) = ($a, $b);
+                    match comparer_nombres($op, a, b) {
+                        Some(true) => i += 1,
+                        Some(false) => i = $sinon as usize,
+                        None => {}
+                    }
+                }};
+            }
             let endroit = |e: u32| code.endroits[e as usize];
             let flux = loop {
                 let op = &code.ops[i];
                 i += 1;
                 match *op {
+                    Op::CalculPP { op, a, b, vers } => calculer!(op, place!(a), place!(b), vers),
+                    Op::CalculPG { op, a, b, vers } => calculer!(op, place!(a), globale!(b), vers),
+                    Op::CalculPE { op, a, b, vers } => {
+                        calculer!(op, place!(a), Nombre::Entier(i64::from(b)), vers)
+                    }
+                    Op::CalculPC { op, a, b, vers } => {
+                        calculer!(op, place!(a), constante!(b), vers)
+                    }
+                    Op::CalculGP { op, a, b, vers } => calculer!(op, globale!(a), place!(b), vers),
+                    Op::CalculGG { op, a, b, vers } => {
+                        calculer!(op, globale!(a), globale!(b), vers)
+                    }
+                    Op::CalculGE { op, a, b, vers } => {
+                        calculer!(op, globale!(a), Nombre::Entier(i64::from(b)), vers)
+                    }
+                    Op::CalculGC { op, a, b, vers } => {
+                        calculer!(op, globale!(a), constante!(b), vers)
+                    }
+                    Op::SiPP { op, a, b, sinon } => sauter!(op, place!(a), place!(b), sinon),
+                    Op::SiPG { op, a, b, sinon } => sauter!(op, place!(a), globale!(b), sinon),
+                    Op::SiPE { op, a, b, sinon } => {
+                        sauter!(op, place!(a), Nombre::Entier(i64::from(b)), sinon)
+                    }
+                    Op::SiPC { op, a, b, sinon } => sauter!(op, place!(a), constante!(b), sinon),
+                    Op::SiGP { op, a, b, sinon } => sauter!(op, globale!(a), place!(b), sinon),
+                    Op::SiGG { op, a, b, sinon } => sauter!(op, globale!(a), globale!(b), sinon),
+                    Op::SiGE { op, a, b, sinon } => {
+                        sauter!(op, globale!(a), Nombre::Entier(i64::from(b)), sinon)
+                    }
+                    Op::SiGC { op, a, b, sinon } => sauter!(op, globale!(a), constante!(b), sinon),
                     Op::Copier { a, vers } => {
                         if let Some(n) = self.entier(haut, a) {
                             self.poser_entier(code, haut, vers, n)?;
@@ -668,6 +1077,7 @@ impl Evaluateur {
                     } => {
                         if let Some(valeur) = self.element_court(code, haut, objet, rang) {
                             self.liberer(haut, objet);
+                            self.liberer(haut, rang);
                             self.poser(code, haut, vers, valeur)?;
                             continue;
                         }
@@ -689,6 +1099,27 @@ impl Evaluateur {
                         let objet = self.valeur(code, haut, objet)?;
                         let rang = self.valeur(code, haut, rang)?;
                         self.changer_element(&objet, &rang, valeur, endroit(e))?;
+                    }
+                    Op::PrendreElement { place, e } => {
+                        let (objet, rang) = (Lieu::Temporaire(place), Lieu::Temporaire(place + 1));
+                        let avant = match self.element_court(code, haut, objet, rang) {
+                            Some(avant) => avant,
+                            None => {
+                                let place = haut + usize::from(place);
+                                let objet = self.locales[place].clone().unwrap_or(Rien);
+                                let rang = self.locales[place + 1].clone().unwrap_or(Rien);
+                                self.element(&objet, &rang, endroit(e))?
+                            }
+                        };
+                        self.poser(code, haut, Lieu::Temporaire(place + 2), avant)?;
+                    }
+                    Op::ModifierElement { op, place, b, e } => {
+                        let droite = self.valeur(code, haut, b)?;
+                        let mut prendre = |rang| self.valeur(code, haut, Lieu::Temporaire(rang));
+                        let (objet, rang) = (prendre(place)?, prendre(place + 1)?);
+                        let avant = prendre(place + 2)?;
+                        let endroits = (endroit(e), endroit(e + 1));
+                        self.modifier_element((&objet, &rang), op, (avant, droite), endroits)?;
                     }
                     Op::Attribut {
                         objet,
@@ -755,7 +1186,7 @@ impl Evaluateur {
                                 if f.definition.simple && f.definition.sorte == Sorte::Fonction =>
                             {
                                 let places = place + 1..fin;
-                                if let Some(corps) = self.admettre(&f, sommet) {
+                                if let Some(corps) = Self::admettre(&f, marge) {
                                     let endroit = endroit(e);
                                     let entree = self.descendre(&f, corps, places, endroit)?;
                                     // Une place est bornée par `PLACE_MAX`, bien en
@@ -784,7 +1215,14 @@ impl Evaluateur {
                                 }
                                 self.executer_fonction(&f, base, endroit(e))?
                             }
-                            f => {
+                            f => 'natif: {
+                                if let (Valeur::Interne(f), 1) = (&f, nombre) {
+                                    if let Some(resultat) =
+                                        self.interne_court(*f, place + 1, endroit(e))
+                                    {
+                                        break 'natif resultat?;
+                                    }
+                                }
                                 // Une place de plus : l'objet d'une méthode vient
                                 // devant.
                                 let mut positions = Vec::with_capacity(usize::from(nombre) + 1);
@@ -815,7 +1253,7 @@ impl Evaluateur {
                             _ => None,
                         };
                         if let Some(f) = trouvee {
-                            let admise = self.admettre(&f, sommet);
+                            let admise = Self::admettre(&f, marge);
                             if let Some(corps) =
                                 admise.filter(|_| f.definition.parametres.len() == fin - place)
                             {
@@ -862,6 +1300,56 @@ impl Evaluateur {
                         };
                         self.poser(code, haut, vers, valeur)?;
                     }
+                    Op::Fiche { cles, place, vers } => {
+                        let cles = &code.fiches[usize::from(cles)];
+                        let place = haut + usize::from(place);
+                        let valeurs = &mut self.locales[place..place + cles.len()];
+                        let valeurs = valeurs.iter_mut().map(|v| v.take().unwrap_or(Rien));
+                        let valeur = Valeur::dictionnaire(Dico::fiche(cles, valeurs));
+                        self.poser(code, haut, vers, valeur)?;
+                    }
+                    Op::TexteDebut(place) => {
+                        let debut = Entier(self.tampon.len() as i64);
+                        self.locales[haut + usize::from(place)] = Some(debut);
+                    }
+                    Op::TexteFixe { morceau, debut, e } => {
+                        self.tampon.push_str(&code.morceaux[usize::from(morceau)]);
+                        self.verifier_texte(self.debut_du_texte(haut, debut), endroit(e))?;
+                    }
+                    Op::TexteValeur {
+                        a,
+                        format,
+                        debut,
+                        e,
+                    } => {
+                        self.ecrire_morceau(code, haut, (a, format), endroit(e))?;
+                        self.verifier_texte(self.debut_du_texte(haut, debut), endroit(e + 1))?;
+                    }
+                    Op::TexteFin { debut, vers } => {
+                        let texte = self.finir_texte(self.debut_du_texte(haut, debut));
+                        self.poser(code, haut, vers, texte)?;
+                    }
+                    Op::Essayer {
+                        instruction,
+                        fermer,
+                        fin,
+                        arreter,
+                        continuer,
+                    } => {
+                        self.compter_essai(true);
+                        gardes.push(Garde {
+                            instruction,
+                            fermer,
+                            fin,
+                            arreter,
+                            continuer,
+                            pile: pile.len(),
+                            boucles: boucles.len(),
+                            haut,
+                            tampon: self.tampon.len(),
+                        });
+                    }
+                    Op::Fermer(nombre) => self.fermer(gardes, nombre),
                     Op::Parcourir { a, e } => {
                         let valeur = self.valeur(code, haut, a)?;
                         boucles.push(match self.parcours(valeur, "pour", endroit(e))? {
@@ -898,21 +1386,29 @@ impl Evaluateur {
                         self.recolter_valeur(valeur, endroit(e))?;
                     }
                     Op::Affecter { cible, a, e } => {
-                        let valeur = self.valeur(code, haut, a)?;
+                        let mut valeur = self.valeur(code, haut, a)?;
+                        if let Some(lieux) = &code.repartitions[usize::from(cible)] {
+                            if self.repartir_court(code, haut, lieux, &mut valeur)? {
+                                continue;
+                            }
+                        }
                         self.affecter(&code.cibles[usize::from(cible)], valeur, endroit(e))?;
                     }
                     Op::Retourner(a) => {
                         if let Some(n) = self.entier(haut, a) {
+                            if !gardes.is_empty() {
+                                self.fermer_fonction(gardes, pile.len());
+                            }
                             let (Some(cadre), Some(finie)) = (pile.pop(), active.take()) else {
                                 return Ok(Flux::Retour(Entier(n)));
                             };
                             rendue = Rendue::Entier(cadre.vers, n);
                             i = cadre.i as usize;
-                            haut = cadre.haut as usize;
+                            let fin = std::mem::replace(&mut haut, cadre.haut as usize);
                             if boucles.len() > cadre.boucles as usize {
                                 boucles.truncate(cadre.boucles as usize);
                             }
-                            *active = self.revenir(&finie, cadre, origine);
+                            *active = self.revenir(&finie, cadre, fin, origine);
                             continue 'fonction;
                         }
                         break Flux::Retour(self.valeur(code, haut, a)?);
@@ -923,17 +1419,25 @@ impl Evaluateur {
                     }
                     Op::Executer {
                         instruction,
+                        fermer,
                         arreter,
                         continuer,
                     } => match self.instruction(&code.instructions[usize::from(instruction)])? {
                         Flux::Suite => {}
-                        Flux::Arreter => i = arreter as usize,
-                        Flux::Continuer => i = continuer as usize,
+                        Flux::Arreter => {
+                            self.fermer(gardes, fermer);
+                            i = arreter as usize;
+                        }
+                        Flux::Continuer => {
+                            self.fermer(gardes, fermer);
+                            i = continuer as usize;
+                        }
                         retour => break retour,
                     },
                     Op::Fin => break Flux::Suite,
                 }
             };
+            self.fermer_fonction(gardes, pile.len());
             let (Some(cadre), Some(finie)) = (pile.pop(), active.take()) else {
                 return Ok(flux);
             };
@@ -943,9 +1447,9 @@ impl Evaluateur {
             };
             rendue = Rendue::Autre(cadre.vers, valeur);
             i = cadre.i as usize;
-            haut = cadre.haut as usize;
+            let fin = std::mem::replace(&mut haut, cadre.haut as usize);
             boucles.truncate(cadre.boucles as usize);
-            *active = self.revenir(&finie, cadre, origine);
+            *active = self.revenir(&finie, cadre, fin, origine);
         }
     }
 

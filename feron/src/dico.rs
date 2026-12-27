@@ -10,7 +10,7 @@
 use crate::exact::Exact;
 use crate::grand::Grand;
 use crate::internes::Interne;
-use crate::valeurs::{identite, ordre_mixte, Valeur, AFFICHAGE_MAX};
+use crate::valeurs::{identite, ordre_mixte, Valeur, AFFICHAGE_MAX, ELEMENTS_MAX};
 use std::cmp::Ordering;
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
@@ -141,27 +141,13 @@ impl Cle {
     }
 
     fn empreinte_avec(&self, secret: (u64, u64)) -> u32 {
-        // Avec certains secrets, un seul pli laisse des clés régulières trop
-        // proches ; le second les sépare quel que soit le tirage.
-        let h = plier(self.melanger(secret.0, secret.1), 0x9E37_79B9_7F4A_7C15);
-        (h ^ (h >> 32)) as u32
+        reduire(self.melanger(secret.0, secret.1))
     }
 
     fn melanger(&self, h: u64, facteur: u64) -> u64 {
         match self {
             Self::Entier(n) => plier(h ^ *n as u64, facteur),
-            Self::Texte(t) => {
-                let mut h = h ^ t.len() as u64;
-                let (morceaux, reste) = t.as_bytes().as_chunks::<8>();
-                for m in morceaux {
-                    h = plier(h ^ u64::from_le_bytes(*m), facteur);
-                }
-                let mut fin = [0; 8];
-                for (place, octet) in fin.iter_mut().zip(reste) {
-                    *place = *octet;
-                }
-                plier(h ^ u64::from_le_bytes(fin), facteur).rotate_left(23)
-            }
+            Self::Texte(t) => melanger_texte(t, h, facteur),
             Self::Grand(n) => n
                 .morceaux()
                 .iter()
@@ -194,6 +180,28 @@ fn plier(a: u64, b: u64) -> u64 {
     produit as u64 ^ (produit >> 64) as u64
 }
 
+/// Avec certains secrets, un seul pli laisse des clés régulières trop proches ;
+/// le second les sépare quel que soit le tirage.
+#[inline]
+fn reduire(h: u64) -> u32 {
+    let h = plier(h, 0x9E37_79B9_7F4A_7C15);
+    (h ^ (h >> 32)) as u32
+}
+
+#[inline]
+fn melanger_texte(t: &str, h: u64, facteur: u64) -> u64 {
+    let mut h = h ^ t.len() as u64;
+    let (morceaux, reste) = t.as_bytes().as_chunks::<8>();
+    for m in morceaux {
+        h = plier(h ^ u64::from_le_bytes(*m), facteur);
+    }
+    let mut fin = 0;
+    for (rang, octet) in reste.iter().enumerate() {
+        fin |= u64::from(*octet) << (8 * rang);
+    }
+    plier(h ^ fin, facteur).rotate_left(23)
+}
+
 /// Nombres tirés au lancement. Sans eux, un visiteur malveillant pourrait
 /// envoyer des clés choisies pour tomber toutes à la même place.
 fn secret() -> (u64, u64) {
@@ -216,7 +224,7 @@ pub struct Dico {
     /// Une entrée retirée laisse un trou, comblé de temps en temps.
     entrees: Vec<Option<(Valeur, Valeur)>>,
     /// Vide tant que le dictionnaire est petit ; sinon, une puissance de deux.
-    table: Vec<Place>,
+    table: Box<[Place]>,
     longueur: usize,
 }
 
@@ -235,23 +243,109 @@ impl Dico {
         self.obtenir(&Cle::rangee(cle))
     }
 
+    /// Fiche dont les clés, des textes ou des entiers tous différents, sont
+    /// connues d'avance : rien n'est à comparer, et la place prise est juste.
+    pub(crate) fn fiche(cles: &[Valeur], valeurs: impl Iterator<Item = Valeur>) -> Self {
+        debug_assert!(cles.len() <= PETIT);
+        let mut entrees = Vec::with_capacity(cles.len());
+        entrees.extend(cles.iter().cloned().zip(valeurs).map(Some));
+        Self {
+            longueur: entrees.len(),
+            entrees,
+            table: Box::default(),
+        }
+    }
+
+    /// Nombre d'entrées jusqu'où [`Dico::fiche`] sert.
+    pub(crate) const FICHE_MAX: usize = PETIT;
+
+    /// Cherche une clé sans la copier. Le premier `None` dit qu'elle n'est ni
+    /// un texte ni un entier : elle demande une [`Cle`].
+    #[inline]
+    pub(crate) fn lire(&self, cle: &Valeur) -> Option<Option<&Valeur>> {
+        let rang = self.rang_direct(cle, &mut None)?;
+        Some(rang.and_then(|r| self.entrees[r].as_ref()).map(|(_, v)| v))
+    }
+
+    /// Range une valeur sous une clé lue sans la copier, et renvoie celle
+    /// qu'elle remplace. Rend `valeur` si la clé demande une [`Cle`], ou si le
+    /// dictionnaire est plein.
+    #[inline]
+    pub(crate) fn ranger(
+        &mut self,
+        cle: &Valeur,
+        valeur: Valeur,
+    ) -> Result<Option<Valeur>, Valeur> {
+        let mut empreinte = None;
+        let Some(rang) = self.rang_direct(cle, &mut empreinte) else {
+            return Err(valeur);
+        };
+        if let Some(rang) = rang {
+            if let Some((_, place)) = &mut self.entrees[rang] {
+                return Ok(Some(std::mem::replace(place, valeur)));
+            }
+        }
+        if self.longueur >= ELEMENTS_MAX {
+            return Err(valeur);
+        }
+        self.ajouter(cle.clone(), valeur, empreinte);
+        Ok(None)
+    }
+
+    /// Rang d'une clé courante, lue sur place.
+    #[inline]
+    fn rang_direct(&self, cle: &Valeur, empreinte: &mut Option<u32>) -> Option<Option<usize>> {
+        match cle {
+            Texte(t) => Some(self.trouver(
+                || {
+                    let (h, facteur) = secret();
+                    reduire(melanger_texte(t, h, facteur))
+                },
+                |c| matches!(c, Texte(autre) if Rc::ptr_eq(t, autre) || t == autre),
+                empreinte,
+            )),
+            Entier(n) => Some(self.trouver(
+                || Cle::Entier(*n).empreinte(),
+                |c| match c {
+                    Entier(autre) => n == autre,
+                    // `1.0` est la même clé que `1`.
+                    Decimal(_) | Valeur::Exact(_) => Cle::Entier(*n).designe(c),
+                    _ => false,
+                },
+                empreinte,
+            )),
+            _ => None,
+        }
+    }
+
     /// Rang de l'entrée. `empreinte` reçoit celle de la clé, si elle a servi.
     #[inline]
     fn rang(&self, cle: &Cle, empreinte: &mut Option<u32>) -> Option<usize> {
+        self.trouver(|| cle.empreinte(), |c| cle.designe(c), empreinte)
+    }
+
+    #[inline]
+    fn trouver(
+        &self,
+        hacher: impl FnOnce() -> u32,
+        designe: impl Fn(&Valeur) -> bool,
+        empreinte: &mut Option<u32>,
+    ) -> Option<usize> {
         if self.table.is_empty() {
             return self
                 .entrees
                 .iter()
-                .position(|e| matches!(e, Some((c, _)) if cle.designe(c)));
+                .position(|e| matches!(e, Some((c, _)) if designe(c)));
         }
-        let h = cle.empreinte();
+        let h = hacher();
         *empreinte = Some(h);
-        let place = self.place(cle, h)?;
+        let place = self.place(h, designe)?;
         Some(self.table[place].1 as usize)
     }
 
     /// Place de la clé dans la table.
-    fn place(&self, cle: &Cle, h: u32) -> Option<usize> {
+    #[inline]
+    fn place(&self, h: u32, designe: impl Fn(&Valeur) -> bool) -> Option<usize> {
         let masque = self.table.len() - 1;
         let mut place = h as usize & masque;
         // La table a toujours des places vides : la boucle se termine.
@@ -262,7 +356,7 @@ impl Dico {
             }
             if autre == h && rang != RETIREE {
                 if let Some((c, _)) = &self.entrees[rang as usize] {
-                    if cle.designe(c) {
+                    if designe(c) {
                         return Some(place);
                     }
                 }
@@ -279,6 +373,12 @@ impl Dico {
                 return Some(std::mem::replace(place, valeur));
             }
         }
+        self.ajouter(originale, valeur, empreinte);
+        None
+    }
+
+    /// Ajoute une clé absente. `empreinte` est la sienne, si elle est connue.
+    fn ajouter(&mut self, cle: Valeur, valeur: Valeur, empreinte: Option<u32>) {
         // Les marques comptent comme des entrées : il y en a au plus autant
         // que de trous.
         let table_pleine = self.entrees.len() + 1 > self.table.len() / 4 * 3;
@@ -286,13 +386,12 @@ impl Dico {
             self.agrandir();
         }
         let rang = self.entrees.len();
-        self.entrees.push(Some((originale, valeur)));
         self.longueur += 1;
         if !self.table.is_empty() {
-            let h = empreinte.unwrap_or_else(|| cle.empreinte());
+            let h = empreinte.unwrap_or_else(|| Cle::rangee(&cle).empreinte());
             poser(&mut self.table, h, rang as u32);
         }
-        None
+        self.entrees.push(Some((cle, valeur)));
     }
 
     /// Comble les trous et reconstruit la table, avec de la place pour la
@@ -301,11 +400,11 @@ impl Dico {
         let empreintes = self.empreintes();
         self.entrees.retain(Option::is_some);
         if self.longueur < PETIT {
-            self.table = Vec::new();
+            self.table = Box::default();
             return;
         }
         let taille = ((self.longueur + 1) * 2).next_power_of_two();
-        self.table = vec![(0, VIDE); taille];
+        self.table = vec![(0, VIDE); taille].into_boxed_slice();
         for (rang, h) in empreintes.into_iter().enumerate() {
             poser(&mut self.table, h, rang as u32);
         }
@@ -334,7 +433,7 @@ impl Dico {
         let rang = if self.table.is_empty() {
             self.rang(cle, &mut None)?
         } else {
-            let place = self.place(cle, cle.empreinte())?;
+            let place = self.place(cle.empreinte(), |c| cle.designe(c))?;
             std::mem::replace(&mut self.table[place].1, RETIREE) as usize
         };
         let retiree = self.entrees[rang].take().map(|(_, v)| v);
@@ -359,7 +458,7 @@ impl Dico {
 
     /// Retire tout et le confie à `pile`.
     pub(crate) fn vider_dans(&mut self, pile: &mut Vec<Valeur>) {
-        self.table.clear();
+        self.table = Box::default();
         self.longueur = 0;
         for (cle, valeur) in self.entrees.drain(..).flatten() {
             pile.push(cle);
@@ -417,6 +516,11 @@ mod tests {
                     Some(Entier(n)) => Some(*n),
                     _ => None,
                 };
+                // La lecture sans copie répond comme l'autre.
+                if let Some(directe) = dico.lire(&v) {
+                    let directe = directe.map(Valeur::representation);
+                    assert_eq!(directe, trouvee.map(|n| n.to_string()), "{nom}");
+                }
                 assert_eq!(trouvee, attendue.map(|a| a.1), "{nom}");
                 // Les phases de retrait font apparaître les trous.
                 if tirer(10) < if tour / 2_000 % 2 == 0 { 2 } else { 8 } {
@@ -427,7 +531,9 @@ mod tests {
                         modele[rang] = None;
                     }
                 } else {
-                    dico.inserer(cle(&v), v, Entier(tour));
+                    if tour % 2 == 0 || dico.ranger(&v, Entier(tour)).is_err() {
+                        dico.inserer(cle(&v), v, Entier(tour));
+                    }
                     match rangs.get(&nom) {
                         Some(rang) => modele[*rang] = Some((nom, tour)),
                         None => {

@@ -7,13 +7,13 @@
 //! chose que l'arbre ferait, dans le même ordre et avec les mêmes erreurs.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Expression, Instruction, Noeud,
-    OpBinaire, OpComparaison, OpUnaire, Sorte, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Expression, Instruction,
+    Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Sorte, Variable,
 };
 use crate::erreurs::Etendue;
 use crate::eval::PLACE_APPEL;
 use crate::internes::Methode;
-use crate::valeurs::Valeur;
+use crate::valeurs::{Dico, Valeur};
 use std::cell::OnceCell;
 use std::rc::Rc;
 
@@ -31,9 +31,126 @@ pub(crate) enum Lieu {
     NullePart,
 }
 
+/// Où se trouve un nombre, pour les opérations qui ne traitent que des
+/// nombres. Leur nom dit d'où viennent leurs opérandes : rien n'est à
+/// aiguiller pendant l'exécution.
+#[derive(Clone, Copy)]
+enum Source {
+    /// Variable de la fonction ou place de travail, comptée depuis la première
+    /// variable.
+    Place(u16),
+    Globale(u16),
+    Ecrit(i32),
+    Constante(u16),
+}
+
+/// Ce bit distingue une variable du programme dans la destination d'un calcul.
+pub(crate) const GLOBALE: u16 = 1 << 15;
+/// Le texte est écrit sans format.
+pub(crate) const SANS_FORMAT: u16 = u16::MAX;
+
 /// `e` est toujours le rang d'un endroit du programme, dans `Code::endroits`.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Op {
+    // Un calcul ou une comparaison de deux nombres. S'il réussit, l'opération
+    // suivante est sautée : c'est la forme générale du même calcul, qui traite
+    // tous les autres cas.
+    CalculPP {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    CalculPG {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    CalculPE {
+        op: OpBinaire,
+        a: u16,
+        vers: u16,
+        b: i32,
+    },
+    CalculPC {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    CalculGP {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    CalculGG {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    CalculGE {
+        op: OpBinaire,
+        a: u16,
+        vers: u16,
+        b: i32,
+    },
+    CalculGC {
+        op: OpBinaire,
+        a: u16,
+        b: u16,
+        vers: u16,
+    },
+    SiPP {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
+    SiPG {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
+    SiPE {
+        op: OpComparaison,
+        a: u16,
+        b: i32,
+        sinon: u32,
+    },
+    SiPC {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
+    SiGP {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
+    SiGG {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
+    SiGE {
+        op: OpComparaison,
+        a: u16,
+        b: i32,
+        sinon: u32,
+    },
+    SiGC {
+        op: OpComparaison,
+        a: u16,
+        b: u16,
+        sinon: u32,
+    },
     Copier {
         a: Lieu,
         vers: Lieu,
@@ -83,6 +200,20 @@ pub(crate) enum Op {
         rang: Lieu,
         e: u32,
     },
+    /// Lit `objet[rang]` sans vider leurs places, `place` et la suivante ; la
+    /// valeur va dans celle d'après.
+    PrendreElement {
+        place: u16,
+        e: u32,
+    },
+    /// La fin de `objet[rang] += b`. L'endroit du rang suit celui de
+    /// l'instruction.
+    ModifierElement {
+        op: OpBinaire,
+        place: u16,
+        b: Lieu,
+        e: u32,
+    },
     Attribut {
         objet: Lieu,
         nom: u16,
@@ -118,6 +249,42 @@ pub(crate) enum Op {
         tuple: bool,
         vers: Lieu,
     },
+    /// Un dictionnaire dont les clés sont écrites dans le programme ; ses
+    /// valeurs sont rangées à partir de `place`.
+    Fiche {
+        cles: u16,
+        place: u16,
+        vers: Lieu,
+    },
+    /// Commence un texte `f"..."` : `place` retient où il commence.
+    TexteDebut(u16),
+    TexteFixe {
+        morceau: u16,
+        debut: u16,
+        e: u32,
+    },
+    /// L'endroit du texte suit celui de la valeur.
+    TexteValeur {
+        a: Lieu,
+        format: u16,
+        debut: u16,
+        e: u32,
+    },
+    TexteFin {
+        debut: u16,
+        vers: Lieu,
+    },
+    /// Entre dans un bloc `essayer`. L'instruction garde les blocs `sauf`.
+    Essayer {
+        instruction: u16,
+        /// Blocs `essayer` à quitter avec la boucle qui contient celui-ci.
+        fermer: u16,
+        fin: u32,
+        arreter: u32,
+        continuer: u32,
+    },
+    /// Quitte autant de blocs `essayer`.
+    Fermer(u16),
     Aller(u32),
     /// Va à `sinon` si la comparaison est fausse. L'endroit de la condition
     /// suit celui de l'opérateur.
@@ -172,6 +339,7 @@ pub(crate) enum Op {
     /// Une instruction laissée à l'arbre.
     Executer {
         instruction: u16,
+        fermer: u16,
         arreter: u32,
         continuer: u32,
     },
@@ -186,11 +354,19 @@ pub(crate) struct Code {
     pub noeuds: Vec<Expression>,
     pub instructions: Vec<Instruction>,
     pub cibles: Vec<Cible>,
+    /// Pour chaque cible `a, b` faite de variables ordinaires, où elles sont.
+    pub repartitions: Vec<Option<Box<[Lieu]>>>,
+    /// Clés des dictionnaires écrits dans le programme.
+    pub fiches: Vec<Box<[Valeur]>>,
+    /// Textes et formats des `f"..."`.
+    pub morceaux: Vec<Rc<str>>,
     pub noms: Vec<(Rc<str>, Option<Methode>)>,
     pub endroits: Vec<Etendue>,
     /// Vrai pour une fonction dont l'appel ne demande rien de particulier :
     /// la machine l'exécute sans repasser par l'évaluateur.
-    pub leger: bool,
+    pub direct: bool,
+    /// Hauteur de l'arbre, pour mesurer la pile qu'il prendrait.
+    pub hauteur: usize,
     /// Nombre de variables de la fonction, et place que prend un appel.
     pub locales: usize,
     pub place: usize,
@@ -211,19 +387,28 @@ impl Cellule {
     #[inline]
     pub(crate) fn corps(&self, d: &Definition) -> Option<&Code> {
         let traduire = || {
-            let mut code = Traducteur::traduire(d.corps.iter())?;
-            code.leger =
-                d.simple && d.sorte == Sorte::Fonction && d.captures.is_empty() && d.partagees == 0;
-            code.locales = d.locales.len();
+            let mut code = Traducteur::traduire(d.corps.iter(), d.locales.len())?;
+            code.direct = d.simple
+                && d.sorte == Sorte::Fonction
+                && d.captures.is_empty()
+                && d.partagees == 0
+                && d.signature.as_ref().is_none_or(|s| !s.exacts);
+            code.hauteur = d.hauteur.max(1);
             code.place = d.hauteur + PLACE_APPEL;
             Some(code)
         };
         self.0.get_or_init(traduire).as_deref()
     }
 
+    /// Le code du corps, s'il a déjà été traduit.
+    #[inline(always)]
+    pub(crate) fn traduit(&self) -> Option<&Code> {
+        self.0.get()?.as_deref()
+    }
+
     #[inline]
     pub(crate) fn boucle(&self, boucle: &Instruction) -> Option<&Code> {
-        let traduire = || Traducteur::traduire(std::iter::once(boucle));
+        let traduire = || Traducteur::traduire(std::iter::once(boucle), 0);
         self.0.get_or_init(traduire).as_deref()
     }
 }
@@ -232,6 +417,8 @@ struct Boucle {
     debut: u32,
     /// Opérations dont la destination est la sortie de la boucle.
     sorties: Vec<usize>,
+    /// Blocs `essayer` déjà ouverts à son début.
+    essais: usize,
 }
 
 /// Trop de variables ou de nœuds pour les nombres courts des opérations :
@@ -245,6 +432,8 @@ struct Traducteur {
     code: Code,
     prochain: usize,
     boucles: Vec<Boucle>,
+    /// Blocs `essayer` ouverts ici.
+    essais: usize,
     /// Vrai si une opération au moins fait mieux que l'arbre.
     utile: bool,
 }
@@ -285,9 +474,33 @@ fn est_feuille(e: &Expression) -> bool {
     }
 }
 
+/// Les clés d'un dictionnaire, si ce sont des textes ou des entiers écrits
+/// dans le programme et tous différents.
+fn cles_ecrites(paires: &[(Expression, Expression)]) -> Option<Box<[Valeur]>> {
+    let mut cles: Vec<Valeur> = Vec::with_capacity(paires.len());
+    for (cle, _) in paires {
+        let cle = match &cle.noeud {
+            Noeud::Texte(t) => Valeur::Texte(t.clone()),
+            Noeud::Entier(n) => Valeur::Entier(*n),
+            _ => return None,
+        };
+        if cles.iter().any(|autre| autre.est_le_meme(&cle)) {
+            return None;
+        }
+        cles.push(cle);
+    }
+    Some(cles.into())
+}
+
 impl Traducteur {
-    fn traduire<'a>(suite: impl Iterator<Item = &'a Instruction>) -> Option<Box<Code>> {
+    /// `locales` est le nombre de variables de la fonction, zéro pour une
+    /// boucle traduite seule.
+    fn traduire<'a>(
+        suite: impl Iterator<Item = &'a Instruction>,
+        locales: usize,
+    ) -> Option<Box<Code>> {
         let mut t = Self::default();
+        t.code.locales = locales;
         for instruction in suite {
             t.instruction(instruction).ok()?;
         }
@@ -338,6 +551,15 @@ impl Traducteur {
         for rang in sauts {
             match &mut self.code.ops[rang] {
                 Op::Aller(cible)
+                | Op::SiPP { sinon: cible, .. }
+                | Op::SiPG { sinon: cible, .. }
+                | Op::SiPE { sinon: cible, .. }
+                | Op::SiPC { sinon: cible, .. }
+                | Op::SiGP { sinon: cible, .. }
+                | Op::SiGG { sinon: cible, .. }
+                | Op::SiGE { sinon: cible, .. }
+                | Op::SiGC { sinon: cible, .. }
+                | Op::Essayer { arreter: cible, .. }
                 | Op::SiCompare { sinon: cible, .. }
                 | Op::SiVrai { sinon: cible, .. }
                 | Op::Garder { cible, .. }
@@ -346,6 +568,79 @@ impl Traducteur {
                 _ => unreachable!("seuls les sauts ont une destination"),
             }
         }
+    }
+
+    /// Où un nombre se lit sans aiguillage, si c'est possible.
+    fn source(&self, lieu: Lieu) -> Option<Source> {
+        let courte = |n: usize| u16::try_from(n).ok().filter(|n| *n < GLOBALE);
+        Some(match lieu {
+            // Le code d'une boucle seule ne sait pas où sont ces variables.
+            Lieu::Locale(rang, _) if usize::from(rang) < self.code.locales => {
+                Source::Place(courte(usize::from(rang))?)
+            }
+            Lieu::Temporaire(rang) => Source::Place(courte(self.code.locales + usize::from(rang))?),
+            Lieu::Globale(rang, _) => Source::Globale(courte(usize::from(rang))?),
+            Lieu::Entier(n) => Source::Ecrit(n),
+            Lieu::Constante(rang) => match self.code.constantes[usize::from(rang)] {
+                Valeur::Entier(_) | Valeur::Decimal(_) => Source::Constante(rang),
+                _ => return None,
+            },
+            _ => return None,
+        })
+    }
+
+    /// Le calcul de deux nombres, à placer juste avant sa forme générale.
+    fn calcul(&mut self, op: OpBinaire, a: Lieu, b: Lieu, vers: Lieu) {
+        if !matches!(
+            op,
+            OpBinaire::Plus
+                | OpBinaire::Moins
+                | OpBinaire::Fois
+                | OpBinaire::Divise
+                | OpBinaire::DiviseEntier
+                | OpBinaire::Reste
+        ) {
+            return;
+        }
+        let vers = match self.source(vers) {
+            Some(Source::Place(rang)) => rang,
+            Some(Source::Globale(rang)) => rang | GLOBALE,
+            _ => return,
+        };
+        use Source::{Constante, Ecrit, Globale, Place};
+        let rapide = match (self.source(a), self.source(b)) {
+            (Some(Place(a)), Some(Place(b))) => Op::CalculPP { op, a, b, vers },
+            (Some(Place(a)), Some(Globale(b))) => Op::CalculPG { op, a, b, vers },
+            (Some(Place(a)), Some(Ecrit(b))) => Op::CalculPE { op, a, b, vers },
+            (Some(Place(a)), Some(Constante(b))) => Op::CalculPC { op, a, b, vers },
+            (Some(Globale(a)), Some(Place(b))) => Op::CalculGP { op, a, b, vers },
+            (Some(Globale(a)), Some(Globale(b))) => Op::CalculGG { op, a, b, vers },
+            (Some(Globale(a)), Some(Ecrit(b))) => Op::CalculGE { op, a, b, vers },
+            (Some(Globale(a)), Some(Constante(b))) => Op::CalculGC { op, a, b, vers },
+            _ => return,
+        };
+        self.gagner(rapide);
+    }
+
+    /// La comparaison de deux nombres, à placer juste avant sa forme générale.
+    fn si_nombres(&mut self, op: OpComparaison, a: Lieu, b: Lieu) -> Option<usize> {
+        if op == OpComparaison::Dans {
+            return None;
+        }
+        use Source::{Constante, Ecrit, Globale, Place};
+        let sinon = 0;
+        let rapide = match (self.source(a)?, self.source(b)?) {
+            (Place(a), Place(b)) => Op::SiPP { op, a, b, sinon },
+            (Place(a), Globale(b)) => Op::SiPG { op, a, b, sinon },
+            (Place(a), Ecrit(b)) => Op::SiPE { op, a, b, sinon },
+            (Place(a), Constante(b)) => Op::SiPC { op, a, b, sinon },
+            (Globale(a), Place(b)) => Op::SiGP { op, a, b, sinon },
+            (Globale(a), Globale(b)) => Op::SiGG { op, a, b, sinon },
+            (Globale(a), Ecrit(b)) => Op::SiGE { op, a, b, sinon },
+            (Globale(a), Constante(b)) => Op::SiGC { op, a, b, sinon },
+            _ => return None,
+        };
+        Some(self.gagner(rapide))
     }
 
     fn variable(&mut self, v: &Variable, e: Etendue) -> Fait<Option<Lieu>> {
@@ -434,6 +729,7 @@ impl Traducteur {
             Noeud::Binaire(op, a, b) => {
                 let [a, b] = self.operandes([a, b])?;
                 let e = self.endroit(place);
+                self.calcul(*op, a, b, vers);
                 self.gagner(Op::Binaire {
                     op: *op,
                     a,
@@ -548,12 +844,61 @@ impl Traducteur {
                     vers,
                 });
             }
-            _ => {
-                let noeud = ranger(&mut self.code.noeuds, expression.clone())?;
-                self.emettre(Op::Evaluer { noeud, vers });
+            Noeud::Dictionnaire(paires) if paires.len() <= Dico::FICHE_MAX => {
+                let Some(cles) = cles_ecrites(paires) else {
+                    return self.evaluer(expression, vers);
+                };
+                let premiere = self.reserver(paires.len())?;
+                for (i, (_, valeur)) in paires.iter().enumerate() {
+                    self.calculer(valeur, Lieu::Temporaire(premiere + i as u16))?;
+                }
+                let cles = ranger(&mut self.code.fiches, cles)?;
+                self.gagner(Op::Fiche {
+                    cles,
+                    place: premiere,
+                    vers,
+                });
             }
+            Noeud::Format(morceaux) => {
+                let debut = self.reserver(1)?;
+                self.gagner(Op::TexteDebut(debut));
+                for morceau in morceaux {
+                    let marque = self.prochain;
+                    match morceau {
+                        Morceau::Texte(t) => {
+                            let morceau = ranger(&mut self.code.morceaux, t.clone())?;
+                            let e = self.endroit(place);
+                            self.emettre(Op::TexteFixe { morceau, debut, e });
+                        }
+                        Morceau::Valeur(valeur, format) => {
+                            let [a] = self.operandes([valeur])?;
+                            let format = match format.is_empty() {
+                                true => SANS_FORMAT,
+                                false => ranger(&mut self.code.morceaux, format.clone())?,
+                            };
+                            let e = self.deux_endroits(valeur.etendue, place);
+                            self.emettre(Op::TexteValeur {
+                                a,
+                                format,
+                                debut,
+                                e,
+                            });
+                        }
+                    }
+                    self.prochain = marque;
+                }
+                self.emettre(Op::TexteFin { debut, vers });
+            }
+            _ => return self.evaluer(expression, vers),
         }
         self.prochain = marque;
+        Ok(())
+    }
+
+    /// Laisse une expression à l'arbre.
+    fn evaluer(&mut self, expression: &Expression, vers: Lieu) -> Fait {
+        let noeud = ranger(&mut self.code.noeuds, expression.clone())?;
+        self.emettre(Op::Evaluer { noeud, vers });
         Ok(())
     }
 
@@ -575,13 +920,15 @@ impl Traducteur {
                 let (op, endroit, b) = &suites[0];
                 let [a, b] = self.operandes([a, b])?;
                 let e = self.deux_endroits(*endroit, condition.etendue);
-                vec![self.gagner(Op::SiCompare {
+                let mut sauts: Vec<usize> = self.si_nombres(*op, a, b).into_iter().collect();
+                sauts.push(self.gagner(Op::SiCompare {
                     op: *op,
                     a,
                     b,
                     e,
                     sinon: 0,
-                })]
+                }));
+                sauts
             }
             Noeud::Binaire(OpBinaire::Et, a, b) if est_logique(a) && est_logique(b) => {
                 let mut sauts = self.condition(a)?;
@@ -634,6 +981,7 @@ impl Traducteur {
                     vers
                 };
                 let [b] = self.operandes([valeur])?;
+                self.calcul(*op, a, b, x);
                 self.gagner(Op::EnPlace {
                     op: *op,
                     a,
@@ -641,6 +989,46 @@ impl Traducteur {
                     vers: x,
                     e,
                 });
+            }
+            Action::Modifier(Cible::Element(objet, rang), op, valeur) => {
+                let place = self.reserver(3)?;
+                self.calculer(objet, Lieu::Temporaire(place))?;
+                self.calculer(rang, Lieu::Temporaire(place + 1))?;
+                let e = self.endroit(rang.etendue);
+                self.gagner(Op::PrendreElement { place, e });
+                let [b] = self.operandes([valeur])?;
+                let e = self.deux_endroits(i.etendue, rang.etendue);
+                self.gagner(Op::ModifierElement {
+                    op: *op,
+                    place,
+                    b,
+                    e,
+                });
+            }
+            Action::Essayer(essai)
+                if !essai.atomique && essai.finalement.is_none() && !essai.saufs.is_empty() =>
+            {
+                let instruction = ranger(&mut self.code.instructions, i.clone())?;
+                let (fermer, continuer) = self.sortie_de_boucle()?;
+                let entree = self.gagner(Op::Essayer {
+                    instruction,
+                    fermer,
+                    fin: 0,
+                    arreter: 0,
+                    continuer,
+                });
+                if let Some(boucle) = self.boucles.last_mut() {
+                    boucle.sorties.push(entree);
+                }
+                self.essais += 1;
+                let fait = self.bloc(&essai.corps);
+                self.essais -= 1;
+                fait?;
+                self.emettre(Op::Fermer(1));
+                let ici = self.ici();
+                if let Op::Essayer { fin, .. } = &mut self.code.ops[entree] {
+                    *fin = ici;
+                }
             }
             Action::Si(branches, sinon) => {
                 let mut fins = Vec::new();
@@ -693,10 +1081,12 @@ impl Traducteur {
                 self.relier(vec![fin]);
             }
             Action::Arreter => {
+                self.fermer_essais()?;
                 let saut = self.emettre(Op::Aller(0));
                 self.boucles.last_mut().ok_or(Trop)?.sorties.push(saut);
             }
             Action::Continuer => {
+                self.fermer_essais()?;
                 let debut = self.boucles.last().ok_or(Trop)?.debut;
                 self.emettre(Op::Aller(debut));
             }
@@ -754,7 +1144,44 @@ impl Traducteur {
         }
     }
 
+    /// Blocs `essayer` à quitter pour sortir de la boucle en cours, et l'endroit
+    /// où elle recommence.
+    fn sortie_de_boucle(&self) -> Fait<(u16, u32)> {
+        match self.boucles.last() {
+            Some(b) => Ok((court(self.essais - b.essais)?, b.debut)),
+            None => Ok((0, 0)),
+        }
+    }
+
+    fn fermer_essais(&mut self) -> Fait {
+        let (fermer, _) = self.sortie_de_boucle()?;
+        if fermer > 0 {
+            self.emettre(Op::Fermer(fermer));
+        }
+        Ok(())
+    }
+
+    /// Où sont les variables de `a, b = ...`, si toutes sont ordinaires.
+    fn repartition(&mut self, cible: &Cible) -> Fait<Option<Box<[Lieu]>>> {
+        let Cible::Plusieurs(cibles, place) = cible else {
+            return Ok(None);
+        };
+        let mut lieux = Vec::with_capacity(cibles.len());
+        for cible in cibles {
+            let Cible::Nom(variable) = cible else {
+                return Ok(None);
+            };
+            match self.variable(variable, *place)? {
+                Some(lieu) => lieux.push(lieu),
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(lieux.into()))
+    }
+
     fn ranger_dans(&mut self, cible: &Cible, a: Lieu, place: Etendue) -> Fait {
+        let repartition = self.repartition(cible)?;
+        self.code.repartitions.push(repartition);
         let cible = ranger(&mut self.code.cibles, cible.clone())?;
         let e = self.endroit(place);
         self.emettre(Op::Affecter { cible, a, e });
@@ -767,6 +1194,7 @@ impl Traducteur {
         self.boucles.push(Boucle {
             debut,
             sorties: Vec::new(),
+            essais: self.essais,
         });
         let fait = self.bloc(corps);
         let boucle = self.boucles.pop();
@@ -783,9 +1211,10 @@ impl Traducteur {
             return Err(Trop);
         }
         let instruction = ranger(&mut self.code.instructions, i.clone())?;
-        let continuer = self.boucles.last().map_or(0, |b| b.debut);
+        let (fermer, continuer) = self.sortie_de_boucle()?;
         let rang = self.emettre(Op::Executer {
             instruction,
+            fermer,
             arreter: 0,
             continuer,
         });

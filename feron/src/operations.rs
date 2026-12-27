@@ -51,13 +51,13 @@ impl Secours for Juge<'_> {
 
 /// Écrit un entier chiffre à chiffre, plus vite que la mise en forme générale
 /// de Rust.
-fn ecrire_entier(sortie: &mut String, n: i64) {
-    let mut chiffres = ['0'; 20];
+pub(crate) fn ecrire_entier(sortie: &mut String, n: i64) {
+    let mut chiffres = [b'0'; 20];
     let mut debut = chiffres.len();
     let mut reste = n.unsigned_abs();
     loop {
         debut -= 1;
-        chiffres[debut] = char::from(b'0' + (reste % 10) as u8);
+        chiffres[debut] = b'0' + (reste % 10) as u8;
         reste /= 10;
         if reste == 0 {
             break;
@@ -66,7 +66,8 @@ fn ecrire_entier(sortie: &mut String, n: i64) {
     if n < 0 {
         sortie.push('-');
     }
-    sortie.extend(&chiffres[debut..]);
+    // Des chiffres sont toujours un texte.
+    sortie.push_str(std::str::from_utf8(&chiffres[debut..]).unwrap_or_default());
 }
 
 /// Méthodes spéciales d'un opérateur : quand l'objet est à gauche, à droite.
@@ -324,8 +325,11 @@ impl Evaluateur {
                 Ok(caractere.map_or(Rien, Valeur::texte))
             }
             Valeur::Dictionnaire(d) => {
-                let cherchee = cle(r, e)?;
                 let d = d.0.borrow();
+                if let Some(trouvee) = d.lire(r) {
+                    return trouvee.cloned().ok_or_else(|| cle_absente(r, e).into());
+                }
+                let cherchee = cle(r, e)?;
                 match d.obtenir(&cherchee) {
                     Some(v) => Ok(v.clone()),
                     None => Err(cle_absente(r, e).into()),
@@ -373,12 +377,18 @@ impl Evaluateur {
                 Some(std::mem::replace(&mut l[place], valeur))
             }
             Valeur::Dictionnaire(d) => {
-                let c = cle(r, e)?;
-                let mut d = d.0.borrow_mut();
-                if d.longueur() >= ELEMENTS_MAX && d.obtenir(&c).is_none() {
-                    return Err(trop_d_elements(e).into());
+                let range = d.0.borrow_mut().ranger(r, valeur);
+                match range {
+                    Ok(ancienne) => ancienne,
+                    Err(valeur) => {
+                        let c = cle(r, e)?;
+                        let mut d = d.0.borrow_mut();
+                        if d.longueur() >= ELEMENTS_MAX && d.obtenir(&c).is_none() {
+                            return Err(trop_d_elements(e).into());
+                        }
+                        d.inserer(c, r.clone(), valeur)
+                    }
                 }
-                d.inserer(c, r.clone(), valeur)
             }
             Texte(_) | Valeur::Tuple(_) | Valeur::Intervalle(_) => return Err(fige(objet, e)),
             autre => {
@@ -488,6 +498,14 @@ impl Evaluateur {
             (Decimal(a), Decimal(b)) => decimaux(op, *a, *b, e),
             (Entier(a), Decimal(b)) => decimaux(op, *a as f64, *b, e),
             (Decimal(a), Entier(b)) => decimaux(op, *a, *b as f64, e),
+            (Texte(a), Texte(b))
+                if op == OpBinaire::Plus && a.len().saturating_add(b.len()) <= TEXTE_MAX =>
+            {
+                let mut reunis = String::with_capacity(a.len() + b.len());
+                reunis.push_str(a);
+                reunis.push_str(b);
+                return Ok(Valeur::texte(reunis));
+            }
             _ => return self.binaire_autre(op, a, b, e),
         }?)
     }
@@ -573,7 +591,13 @@ impl Evaluateur {
                 }
                 Ok(false)
             }
-            (Valeur::Dictionnaire(d), _) => Ok(d.0.borrow().obtenir(&cle(v, e)?).is_some()),
+            (Valeur::Dictionnaire(d), _) => {
+                let d = d.0.borrow();
+                Ok(match d.lire(v) {
+                    Some(trouvee) => trouvee.is_some(),
+                    None => d.obtenir(&cle(v, e)?).is_some(),
+                })
+            }
             (Valeur::Intervalle(i), _) => Ok(match Cle::depuis(v) {
                 Some(Cle::Entier(n)) => i.contient(n),
                 _ => false,
@@ -638,6 +662,17 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Valeur> {
         use OpComparaison::*;
+        if let (Texte(a), Texte(b)) = (a, b) {
+            return Ok(Booleen(match op {
+                Egal => a == b,
+                Different => a != b,
+                Inferieur => a < b,
+                InferieurEgal => a <= b,
+                Superieur => a > b,
+                SuperieurEgal => a >= b,
+                Dans => b.contains(a.as_str()),
+            }));
+        }
         if let (Some(pont), true) = (self.pont(), a.est_ailleurs() || b.est_ailleurs()) {
             // « x == rien » demande si x est rien, même pour un tableau.
             if matches!(op, Egal | Different) && (a.est_rien() || b.est_rien()) {
