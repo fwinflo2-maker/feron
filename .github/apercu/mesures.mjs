@@ -17,7 +17,7 @@ for (const [largeur, hauteur] of [[1440, 900], [375, 812]]) {
     try {
       await page.addInitScript(() => {
         window.__m = { lcp: 0, cls: 0, long: 0 };
-        new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__m.lcp = e.startTime))).observe({ type: "largest-contentful-paint", buffered: true });
+        new PerformanceObserver((l) => l.getEntries().forEach((e) => ((window.__m.lcp = e.startTime), (window.__m.quoi = `${e.element?.tagName}.${e.element?.className} « ${e.element?.textContent?.trim().slice(0, 40)} »`)))).observe({ type: "largest-contentful-paint", buffered: true });
         new PerformanceObserver((l) => l.getEntries().forEach((e) => !e.hadRecentInput && (window.__m.cls += e.value))).observe({ type: "layout-shift", buffered: true });
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__m.long += Math.max(0, e.duration - 50)))).observe({ type: "longtask", buffered: true });
       });
@@ -36,7 +36,7 @@ for (const [largeur, hauteur] of [[1440, 900], [375, 812]]) {
         await page.waitForTimeout(60);
       }
       const m = await page.evaluate(() => window.__m);
-      const ligne = `${largeur} ${nom.padEnd(5)} : JS ${charge.js} Ko, CSS ${charge.css} Ko, total ${charge.total} Ko, LCP ${Math.round(m.lcp)} ms, CLS ${m.cls.toFixed(3)}, blocage ${Math.round(m.long)} ms`;
+      const ligne = `${largeur} ${nom.padEnd(5)} : JS ${charge.js} Ko, CSS ${charge.css} Ko, total ${charge.total} Ko, LCP ${Math.round(m.lcp)} ms (${m.quoi}), CLS ${m.cls.toFixed(3)}, blocage ${Math.round(m.long)} ms`;
       console.log(ligne);
       appendFileSync(`${DOSSIER}mesures.txt`, ligne + "\n");
       await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));

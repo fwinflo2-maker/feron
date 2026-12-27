@@ -37,7 +37,9 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   }, []);
 
   const suivre = useRef(aller);
-  suivre.current = aller;
+  useEffect(() => {
+    suivre.current = aller;
+  });
   useEffect(() => {
     if (!epingle) return;
     let dernierPas = -1;
@@ -54,16 +56,23 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
     window.addEventListener("scroll", defiler, { passive: true });
     return () => window.removeEventListener("scroll", defiler);
   }, [epingle, dernier, choix]);
+  // Épinglée, la scène suit le défilement : une étape choisie au bouton y mène
+  // aussi la page, sans quoi le défilement la reprendrait aussitôt.
+  function choisir(n: number) {
+    aller(n);
+    if (!epingle) return;
+    const r = piste.current!.getBoundingClientRect();
+    const course = r.height - window.innerHeight;
+    window.scrollTo({ top: window.scrollY + r.top + (n / dernier) * course, behavior: "instant" });
+  }
   const etape = pas < 4 ? pas : pas < dernier ? 4 : 5;
   const calcul = etape < 4 ? -1 : pas - 4;
   const fini = etape === 5;
 
   const largeur = t.mots.reduce((s, m) => s + m.texte.length + 1.6, 0);
-  let cumul = 0;
-  const places = t.mots.map((m) => {
-    const large = m.texte.length + 1.6;
-    const jeton = (cumul + large / 2) / largeur;
-    cumul += large;
+  const places = t.mots.map((m, i) => {
+    const avant = t.mots.slice(0, i).reduce((s, x) => s + x.texte.length + 1.6, 0);
+    const jeton = (avant + (m.texte.length + 1.6) / 2) / largeur;
     const point = m.noeud === null ? undefined : t.points[m.noeud];
     const fondu = point?.fond !== undefined && calcul >= point.fond;
     const vu = etape < 2 || (point && !fondu);
@@ -109,7 +118,7 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
       <ol className="moteur-rail" style={{ "--fait": etape / (ETAPES.length - 1) } as CSSProperties}>
         {ETAPES.map((e, i) => (
           <li key={e.nom} data-rust={e.fichier ? "" : undefined}>
-            <button type="button" aria-current={i === etape ? "step" : undefined} data-fait={i < etape || undefined} onClick={() => aller(i === 5 ? dernier : i)}>
+            <button type="button" aria-current={i === etape ? "step" : undefined} data-fait={i < etape || undefined} onClick={() => choisir(i === 5 ? dernier : i)}>
               <strong>{e.nom}</strong>
               <small>{e.fichier ?? "\u00a0"}</small>
             </button>
@@ -158,13 +167,13 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
           )}
         </p>
         <div className="moteur-gestes">
-          <button type="button" className="discret" disabled={pas === 0} onClick={() => aller(pas - 1)}>
+          <button type="button" className="discret" disabled={pas === 0} onClick={() => choisir(pas - 1)}>
             Reculer
           </button>
           <button type="button" className="executer" onClick={joue ? pause : rejouer}>
             {joue ? "Arrêter" : "Rejouer"}
           </button>
-          <button type="button" className="discret" disabled={fini} onClick={() => aller(pas + 1)}>
+          <button type="button" className="discret" disabled={fini} onClick={() => choisir(pas + 1)}>
             Avancer
           </button>
         </div>

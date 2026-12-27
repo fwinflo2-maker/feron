@@ -67,7 +67,7 @@ export default function Operateurs() {
       <h2>Les raccourcis d'affectation</h2>
       <p>
         <code>x += 2</code> équivaut à <code>x = x + 2</code>. Il existe un raccourci pour chaque opérateur de calcul :{" "}
-        <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code>, <code>%=</code>,{" "}
+        <code>+=</code>, <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>{"//="}</code>, <code>%=</code>,{" "}
         <code>**=</code>, <code>@=</code>, <code>&=</code>, <code>|=</code>, <code>^=</code>, <code>{"<<="}</code>,{" "}
         <code>{">>="}</code>.
       </p>

@@ -36,10 +36,10 @@
 .hero-halo { position: absolute; right: -4%; top: -8%; width: min(62vw, 900px); aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, rgb(20 108 177 / .5), rgb(20 108 177 / .14) 60%, transparent); }
 .hero-halo::before, .hero-halo::after { content: ""; position: absolute; inset: 17%; border: 1px solid rgb(125 200 230 / .28); border-radius: 50%; }
 .hero-halo::after { inset: 27%; border-style: dashed; border-color: rgb(255 154 77 / .35); }
-.hero-noyau { position: absolute; z-index: 1; right: max(28px, calc(50vw - 610px)); bottom: calc(var(--etabli) + 44px); padding: 8px 14px; border: 1px solid rgb(255 154 77 / .55); border-radius: 10px; background: rgb(10 23 48 / .86); font: 500 12.5px/1.45 var(--mono); color: #c3d8f0; pointer-events: none; }
-.hero-noyau b { display: block; color: var(--braise-vive); font-weight: 700; }
 
-.hero-nom { display: flex; gap: .02em; font: 850 clamp(4.4rem, min(12.5vw, 19svh), 12rem)/.86 var(--titres); letter-spacing: -.055em; margin-bottom: 18px; }
+.hero-nom { display: flex; gap: .02em; }
+/* Deux classes : la règle des paragraphes de l'accueil ne doit pas rapetisser le nom. */
+.hero .hero-texte p.hero-nom { margin: 0 0 16px; font: 850 clamp(3.6rem, min(9vw, 14svh), 9rem)/.86 var(--titres); letter-spacing: -.055em; }
 .hero-nom span { display: block; overflow: hidden; padding: .04em .03em; }
 .hero-nom b { display: block; font-weight: inherit; color: transparent; background: linear-gradient(175deg, #fff 30%, #a5dcf0 58%, var(--ciel) 74%, var(--bleu)); background-clip: text; -webkit-background-clip: text; }
 .hero .hero-texte { z-index: 1; }
@@ -64,7 +64,6 @@
   .hero-sol { animation: defiler-sol 3.6s linear infinite; }
   .hero-halo::before { animation: tour 46s linear infinite; }
   .hero-halo::after { animation: tour 31s linear infinite reverse; }
-  .hero-noyau { animation: monte-bloc .8s 2.4s backwards; }
 }
 .hero-halo::before { border-top-color: var(--ciel); }
 @keyframes lettre { from { transform: translateY(105%); } }
@@ -229,10 +228,9 @@
   .commencer-in { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 960px) {
-  .hero-noyau { display: none; }
   .hero-halo { right: -30%; top: 40%; width: 120vw; }
   .hero-sol { height: 34%; }
-  .hero-nom { font-size: clamp(4rem, 23vw, 9rem); }
+  .hero .hero-texte p.hero-nom { font-size: clamp(4rem, 23vw, 9rem); }
   .hero h1 { font-size: clamp(1.7rem, 6.4vw, 2.8rem); }
   .chaine { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 18px; row-gap: 0; }
   .traits { grid-template-columns: repeat(2, minmax(0, 1fr)); }

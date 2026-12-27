@@ -149,10 +149,6 @@ export default async function Accueil() {
           <i className="hero-halo" />
         </div>
         <AileVivante />
-        <p className="hero-noyau" aria-hidden="true">
-          <b>noyau Rust</b>
-          <span>le cœur d'exécution</span>
-        </p>
         <div className="large hero-in">
           <div className="hero-texte">
             <Nom />

@@ -47,7 +47,7 @@ export default function Expressions() {
 
       <h2>Calculer</h2>
       <p>
-        La division <code>/</code> donne toujours un décimal. La division entière <code>//</code> arrondit vers le bas,
+        La division <code>/</code> donne toujours un décimal. La division entière <code>{"//"}</code> arrondit vers le bas,
         et le reste <code>%</code> prend le signe du diviseur.
       </p>
       <Essai>{"afficher(6 / 2, 7 // 2, -7 // 2)\nafficher(7 % 3, -7 % 3)\n2 ** 10"}</Essai>

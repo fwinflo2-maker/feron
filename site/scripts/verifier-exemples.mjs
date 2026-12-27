@@ -27,9 +27,9 @@ const MODULE = join(SITE, "public/feron.wasm");
 // tournent exprès sans fin, jusqu'à la limite : plusieurs ouvriers font gagner
 // le temps que le plus lent ferait perdre à tous.
 if (!isMainThread) {
-  const module = new WebAssembly.Module(readFileSync(MODULE));
+  const compile = new WebAssembly.Module(readFileSync(MODULE));
   parentPort.on("message", (code) => {
-    const { exports: feron } = new WebAssembly.Instance(module);
+    const { exports: feron } = new WebAssembly.Instance(compile);
     // Une date fixe : les programmes qui lisent l'heure donnent toujours la même réponse.
     feron.regler_heure?.(Date.UTC(2026, 11, 22, 9, 30), 60);
     feron.vider();

@@ -33,7 +33,7 @@ export default function Instructions() {
       <h3>Modifier une valeur</h3>
       <p>
         <code>âge += 1</code> est le raccourci de <code>âge = âge + 1</code>. Il existe pour chaque opérateur de calcul :{" "}
-        <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>//=</code>, <code>%=</code>, <code>**=</code>.
+        <code>-=</code>, <code>*=</code>, <code>/=</code>, <code>{"//="}</code>, <code>%=</code>, <code>**=</code>.
       </p>
       <Essai>{"total = 100\ntotal += 50\ntotal *= 2\ntotal"}</Essai>
       <h3>Plusieurs variables à la fois</h3>
