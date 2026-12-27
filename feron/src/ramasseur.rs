@@ -14,7 +14,7 @@ use crate::internes::Interne;
 use crate::monde::Monde;
 use crate::valeurs::{demonter, Case, Classe, Dictionnaire, Fonction, Liste, Objet, Tuple, Valeur};
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::hash::{BuildHasherDefault, Hasher};
 use std::rc::{Rc, Weak};
 
@@ -124,9 +124,12 @@ impl Suspects {
         self.suivis.len() >= self.tri
     }
 
-    /// Oublie ce qui a disparu.
+    /// Oublie ce qui a disparu, et ce qui est suivi plusieurs fois : remplir
+    /// deux listes à tour de rôle les note à chaque fois.
     fn trier(&mut self) {
-        self.suivis.retain(Suspect::vivant);
+        let mut vus = HashSet::<_, BuildHasherDefault<Melange>>::default();
+        self.suivis
+            .retain(|suspect| suspect.vivant() && vus.insert(suspect.adresse()));
         self.tri = self.suivis.len() * 2 + LOT;
         if self.suivis.capacity() > self.tri * 2 {
             self.suivis.shrink_to(self.tri);
@@ -419,7 +422,6 @@ impl Monde {
     pub(crate) fn ramasser(&self) -> usize {
         let mut examen = Examen::default();
         {
-            // Une collection peut être suivie deux fois : une seule suffit.
             let mut suspects = self.suspects.borrow_mut();
             suspects.suivis.retain(|suspect| {
                 let connus = examen.noeuds.len();
@@ -447,5 +449,25 @@ impl Monde {
         // coût reste petit devant celui de leur création.
         suspects.recherche = suspects.suivis.len() * 4 + LOT.max(liens / 4);
         liberees
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn une_valeur_suivie_une_seule_fois() {
+        let (a, b) = (Valeur::liste(Vec::new()), Valeur::liste(Vec::new()));
+        let mut suspects = Suspects::default();
+        for _ in 0..10_000 {
+            suspects.collection(&a);
+            suspects.collection(&b);
+        }
+        suspects.trier();
+        assert_eq!(suspects.suivis.len(), 2);
+        drop(b);
+        suspects.trier();
+        assert_eq!(suspects.suivis.len(), 1);
     }
 }
