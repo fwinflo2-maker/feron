@@ -5,7 +5,19 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Rien pour l'instant.
+Le langage n'a pas changé. Des programmes en réseau ou à paquets peuvent le remarquer :
+
+- Module `réseau` : le corps d'une réponse doit avancer. Il dispose de 10 fois le `délai`, plus une
+  seconde par Kio reçu.
+- Module `réseau` : quand un nom a plusieurs adresses, le `délai` vaut pour leur ensemble, et chacune
+  en reçoit une part.
+- Module `réseau` : un service qui a 64 demandes en attente répond `503` aux suivantes.
+- Module `réseau` : une redirection qui passe à `GET` ne garde aucun entête décrivant le corps.
+- `feron paquet` : les noms réservés par Windows, comme `con`, `aux` ou `com1`, sont refusés. Git ne
+  lance plus de crochet, et une installation qui échoue remet tous les anciens paquets.
+- `exact` accepte un nombre dont seuls des zéros après le point dépassent les limites.
+- La mémoire d'un programme qui remplit plusieurs listes ou dictionnaires ne grandit plus à chaque
+  ajout.
 
 ## 0.13.0, décembre 2026
 
