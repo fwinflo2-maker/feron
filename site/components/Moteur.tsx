@@ -22,6 +22,9 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   const [choix, setChoix] = useState(0);
   const t = trajets[choix];
   const dernier = 4 + t.calculs.length;
+  // La piste garde la même hauteur d'une instruction à l'autre : sinon la page
+  // bougerait au changement, et ce défilement couperait la relecture.
+  const hauteur = 4 + Math.max(...trajets.map((x) => x.calculs.length));
   // Sur un grand écran, la page s'arrête ici et le défilement fait avancer
   // l'instruction ; ailleurs, la scène se joue seule. Les boutons marchent partout.
   const [epingle, setEpingle] = useState(false);
@@ -95,7 +98,7 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   });
 
   return (
-    <div className="moteur-piste" ref={piste} data-epingle={epingle || undefined} style={{ "--pas": dernier } as CSSProperties}>
+    <div className="moteur-piste" ref={piste} data-epingle={epingle || undefined} style={{ "--pas": hauteur } as CSSProperties}>
     <div className="moteur" ref={bloc} data-etape={etape}>
       <div className="moteur-choix" role="group" aria-label="Instruction à suivre">
         <span>Suivre</span>
