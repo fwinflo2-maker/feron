@@ -148,8 +148,8 @@ projets récents. `renvoyer`, `rattraper` et `enfin` stables ; un objet à égal
 ### Fait dans la 0.11.0
 
 Complétion des membres d'un objet et noms trouvés sans accent, plusieurs clients à la fois pour `servir`,
-`feron paquet actualiser`, débogueur essayé sur trois applications, extension VS Code sortie de la préversion
-et essayée sous macOS, blocs repliés gardés par Feron IDE.
+`feron paquet actualiser`, débogueur essayé sur trois applications, extension VS Code sortie de la préversion,
+blocs repliés gardés par Feron IDE.
 
 ### Ensuite
 

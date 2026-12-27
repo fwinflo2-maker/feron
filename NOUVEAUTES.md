@@ -22,7 +22,7 @@ Le langage n'a pas changé : les programmes de la 0.10.0 marchent tels quels.
 - Feron IDE : les blocs repliés le restent d'une séance à l'autre.
 - Débogueur : essayé sur trois applications en plusieurs fichiers, dont l'affichage doit rester
   identique.
-- Extension VS Code 0.5.0 : elle n'est plus une préversion. Essayée aussi sous macOS, et ses
+- Extension VS Code 0.5.0 : elle n'est plus une préversion. Ses
   couleurs sont comparées à celles du site sur tous ses exemples.
 
 ## 0.10.0, décembre 2026

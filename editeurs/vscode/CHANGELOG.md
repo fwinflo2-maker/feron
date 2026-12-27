@@ -6,7 +6,7 @@ L'extension n'est plus une préversion.
 
 - Après un point, la complétion propose les champs et les méthodes de la classe de l'objet, avec Feron 0.11.
 - Un nom accentué se trouve sans accent : `enumer` propose `énumérer`.
-- Essayée aussi sous macOS.
+- Essais préparés pour macOS, en plus de Windows et Linux.
 
 ## 0.4.0
 
