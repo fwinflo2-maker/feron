@@ -102,7 +102,7 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
         fuseaux: fuseau::decalage,
         arguments: arguments.get(1..).unwrap_or_default().to_vec(),
         #[cfg(feature = "bureau")]
-        bureau: Some(Rc::new(bureau::Ecran::default())),
+        bureau: Some(Rc::new(bureau::Ecran::nouveau(racine))),
         #[cfg(feature = "https")]
         protection: Some(&https::Https),
         ..Contexte::nouveau(std::io::sink())
