@@ -154,7 +154,10 @@ await Promise.all(
       await page.locator(".moteur").screenshot({ path: `${DOSSIER}vif-moteur-${i}.png` });
     }
     await page.locator(".moteur-choix button").nth(2).click();
-    await page.waitForSelector('.moteur[data-etape="5"]', { timeout: 20000 });
+    await page.waitForSelector('.moteur[data-etape="5"]', { timeout: 20000 }).catch(async (e) => {
+      const vu = await page.evaluate(() => `étape ${document.querySelector(".moteur").dataset.etape}, choix ${[...document.querySelectorAll(".moteur-choix button")].map((b) => b.ariaPressed)}, épinglé ${!!document.querySelector(".moteur-piste[data-epingle]")}, page à ${Math.round(scrollY)}`);
+      throw new Error(`${e.message.split("\n")[0]} (${vu})`);
+    });
   });
   await essai("générations : une version filtre les réalisations", async () => {
     await page.locator(".trajectoires").scrollIntoViewIfNeeded();

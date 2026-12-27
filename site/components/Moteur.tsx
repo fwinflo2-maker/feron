@@ -29,6 +29,9 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   // l'instruction ; ailleurs, la scène se joue seule. Les boutons marchent partout.
   const [epingle, setEpingle] = useState(false);
   const piste = useRef<HTMLDivElement>(null);
+  // Où était la page quand on a demandé à (re)jouer : tant qu'elle n'a pas
+  // vraiment bougé, le défilement ne reprend pas la main.
+  const repos = useRef<number | null>(null);
   const { bloc, pas, joue, aller, rejouer, pause } = useScene<HTMLDivElement>(dernier, duree, !epingle);
 
   useEffect(() => {
@@ -47,6 +50,10 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
     if (!epingle) return;
     let dernierPas = -1;
     function defiler() {
+      if (repos.current !== null) {
+        if (Math.abs(window.scrollY - repos.current) < 40) return;
+        repos.current = null;
+      }
       const r = piste.current!.getBoundingClientRect();
       const course = r.height - window.innerHeight;
       const n = Math.round(Math.max(0, Math.min(1, -r.top / Math.max(1, course))) * dernier);
@@ -108,6 +115,7 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
             type="button"
             aria-pressed={i === choix}
             onClick={() => {
+              repos.current = window.scrollY;
               setChoix(i);
               rejouer();
             }}
@@ -172,7 +180,11 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
           <button type="button" className="discret" disabled={pas === 0} onClick={() => choisir(pas - 1)}>
             Reculer
           </button>
-          <button type="button" className="executer" onClick={joue ? pause : rejouer}>
+          <button type="button" className="executer" onClick={() => {
+              if (joue) return pause();
+              repos.current = window.scrollY;
+              rejouer();
+            }}>
             {joue ? "Arrêter" : "Rejouer"}
           </button>
           <button type="button" className="discret" disabled={fini} onClick={() => choisir(pas + 1)}>
