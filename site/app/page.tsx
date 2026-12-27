@@ -159,7 +159,7 @@ export default async function Accueil() {
             <h2>Un calcul que l'on peut relire, puis défendre.</h2>
             <p>
               Un montant finit toujours par être discuté. La personne qui connaît la règle n'est pas toujours celle qui
-              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
+              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
               suivies s'éclairent ensemble.
             </p>
           </div>
@@ -176,7 +176,7 @@ export default async function Accueil() {
           <header className="instructions-tete">
             <h2>Trois instructions qui changent ce qu'un programme sait faire.</h2>
             <p>
-              Elles font partie du langage, sans bibliothèque à ajouter. Bougez les curseurs : le vrai moteur refait le
+              Elles font partie du langage, sans bibliothèque à ajouter. Bougez les curseurs : le vrai moteur refait le
               calcul ici.
             </p>
           </header>
@@ -308,7 +308,7 @@ export default async function Accueil() {
               <div className="monde-dedans">
                 <p className="noyau">
                   <strong>Le même noyau Rust</strong>
-                  Compilé en WebAssembly : {poids} Ko.
+                  Compilé en WebAssembly : {poids} Ko.
                 </p>
               </div>
               <p>Sans installation, sans serveur, sans Python. Votre code reste chez vous.</p>

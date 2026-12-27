@@ -36,20 +36,20 @@ feron paquet ajouter validation`}</Code>
         lignes={CATALOGUE.map((p) => [`\`${p.nom}\``, p.version, p.description])}
       />
       <p>
-        Sans mot, <code>chercher</code> montre tout. Ces paquets sont tous écrits par l'auteur de Feron : ce sont les
+        Sans mot, <code>chercher</code> montre tout. Ces paquets sont tous écrits par l'auteur de Feron : ce sont les
         bibliothèques expérimentales du projet. Feron contrôle que le paquet reçu est bien celui qui a été inscrit.
       </p>
 
       <h2>Passer à la version suivante</h2>
       <p>
         Une version installée ne change pas toute seule. Depuis la 0.11.0, une commande prend la suivante, pour un paquet ou
-        pour tous :
+        pour tous :
       </p>
       <Code langue="texte">{`feron paquet actualiser validation
 feron paquet actualiser`}</Code>
       <p>
         Un paquet du catalogue passe à la dernière version relue. Un paquet pris à son adresse passe à la dernière version de
-        son dépôt. Feron affiche l'ancienne et la nouvelle : essayez votre programme avant d'enregistrer le changement.
+        son dépôt. Feron affiche l'ancienne et la nouvelle : essayez votre programme avant d'enregistrer le changement.
       </p>
 
       <h2>Créer un paquet</h2>

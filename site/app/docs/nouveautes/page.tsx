@@ -39,7 +39,7 @@ export default function Nouveautes() {
           <Link href="/docs/ide">Feron IDE</Link> : un bouton, un champ ou une grille change de taille à la souris. Les éléments à
           poser sont à gauche, la page au milieu, les réglages à droite.
         </li>
-        <li>Feron IDE : sans projet à rouvrir, l'accueil propose d'ouvrir un dossier ou de reprendre un projet récent.</li>
+        <li>Feron IDE : sans projet à rouvrir, l'accueil propose d'ouvrir un dossier ou de reprendre un projet récent.</li>
         <li>
           Une <code>fiche</code>, ou un objet dont la classe définit <code>__égal__</code>, ne sert plus de clé de dictionnaire.
           Une <code>Date</code> et un <code>Montant</code> non plus.

@@ -10,7 +10,7 @@ import "../univers.css";
 export const metadata: Metadata = {
   title: "Construire",
   description:
-    "Créer, vérifier et partager un projet Feron ; l'état réel des outils et l'ordre dans lequel les suivants arrivent.",
+    "Créer, vérifier et partager un projet Feron ; l'état réel des outils et l'ordre dans lequel ils sont faits.",
 };
 
 const GESTES = [
@@ -42,7 +42,7 @@ export default function Construire() {
         <h1>Construire</h1>
         <p className="chapeau">
           Une seule commande, <code>feron</code>, accompagne un projet de sa création à son partage. Cette page montre ce
-          qu'elle fait aujourd'hui et les outils qui manquent encore.
+          qu'elle fait aujourd'hui, outil par outil.
         </p>
         <div className="actions">
           <Link className="bouton" href="/telecharger">

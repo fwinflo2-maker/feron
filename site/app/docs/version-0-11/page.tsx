@@ -33,7 +33,7 @@ afficher(livre.décrire())`}</Code>
         quelle classe est l'objet, il propose les méthodes qu'il connaît.
       </p>
       <p>
-        Les accents sont facultatifs : <code>enumer</code> propose <code>énumérer</code>.
+        Les accents sont facultatifs : <code>enumer</code> propose <code>énumérer</code>.
       </p>
 
       <h2>Mettre à jour ses paquets</h2>
@@ -46,7 +46,7 @@ feron paquet actualiser validation`}</Code>
 
       <h2>Plusieurs clients pour un service</h2>
       <p>
-        <code>réseau.servir</code> reçoit plusieurs clients à la fois : un client lent ne fait plus attendre les autres. Votre
+        <code>réseau.servir</code> reçoit plusieurs clients à la fois : un client lent ne fait plus attendre les autres. Votre
         fonction traite toujours une demande après l'autre. Voir <Link href="/docs/reseau">Le réseau</Link>.
       </p>
 
@@ -59,7 +59,7 @@ feron paquet actualiser validation`}</Code>
         <li>L'extension VS Code est essayée sous Windows, Linux et macOS.</li>
       </ul>
       <p>
-        La version précédente : <Link href="/docs/version-0-10">la 0.10 en détail</Link>.
+        La version précédente : <Link href="/docs/version-0-10">la 0.10 en détail</Link>.
       </p>
     </>
   );

@@ -41,7 +41,7 @@ réseau.servir(répondre, port=8765, demandes=2)`}</Code>
         sur votre ordinateur, sauf si vous donnez un autre <code>hôte</code>.
       </p>
       <p>
-        Depuis la <Link href="/docs/version-0-11">0.11.0</Link>, plusieurs clients sont reçus à la fois : celui qui envoie
+        Depuis la <Link href="/docs/version-0-11">0.11.0</Link>, plusieurs clients sont reçus à la fois : celui qui envoie
         lentement sa demande ne fait pas attendre les autres. Votre fonction, elle, traite une demande après l'autre.
       </p>
 
@@ -65,7 +65,7 @@ http://127.0.0.1:8765/absente a répondu 404`}</Code>
       <Tableau titres={["Écriture", "Effet"]} lignes={FONCTIONS} />
       <p>
         Une panne (nom inconnu, délai dépassé, certificat refusé) est une <code>ErreurRéseau</code>. Une adresse en{" "}
-        <code>https</code> emploie le chiffrement ; un certificat refusé arrête l'échange, et aucune option ne passe
+        <code>https</code> emploie le chiffrement ; un certificat refusé arrête l'échange, et aucune option ne passe
         outre.
       </p>
       <p>
