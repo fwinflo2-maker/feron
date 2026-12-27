@@ -111,7 +111,19 @@ impl Exact {
         if !correct(entiere) || !correct(decimale) {
             return None;
         }
-        let decimale = if chiffres.contains('.') { decimale } else { "" };
+        let mut decimale = if chiffres.contains('.') { decimale } else { "" };
+        // Les zéros de la fin ne comptent que s'ils tiennent : `12.50` les garde,
+        // et ceux qui dépassent les limites s'en vont sans changer la valeur.
+        let significatifs = |decimale: &str| {
+            let tout = entiere.bytes().chain(decimale.bytes());
+            tout.skip_while(|c| *c == b'0').count()
+        };
+        while decimale.ends_with('0')
+            && (decimale.len() > usize::from(DECIMALES_MAX)
+                || significatifs(decimale) > CHIFFRES_MAX)
+        {
+            decimale = &decimale[..decimale.len() - 1];
+        }
         let mut n: i128 = 0;
         for c in entiere.bytes().chain(decimale.bytes()) {
             let suivant = n
@@ -433,6 +445,31 @@ mod tests {
                 x("0").chiffres()
             ),
             (6, 1, 1)
+        );
+    }
+
+    #[test]
+    fn zeros_finaux_en_trop() {
+        let zeros = "0".repeat(60);
+        for (entiere, decimale, attendu) in [
+            ("1", "", "1.0000000000000000000000000000"),
+            ("12", "5", "12.5000000000000000000000000000"),
+            (
+                "123456789012345678901234567890",
+                "",
+                "123456789012345678901234567890.00000000",
+            ),
+            ("0", "", "0.0000000000000000000000000000"),
+        ] {
+            assert_eq!(
+                x(&format!("{entiere}.{decimale}{zeros}")).to_string(),
+                attendu
+            );
+        }
+        // Ce qui n'est pas un zéro reste refusé.
+        assert_eq!(
+            Exact::lire(&format!("1.{zeros}1")),
+            Some(Err(Faute::TropGrand))
         );
     }
 
