@@ -461,6 +461,12 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
             let champ = f.moteur.survole.and_then(|id| f.moteur.rang(id));
             let genre = champ.map(|i| f.moteur.elements[i].noeud.genre);
             let forme = match genre {
+                _ if f.moteur.bord_montre().is_some() => match f.moteur.bord_montre() {
+                    Some((_, 0)) => 32644,
+                    Some((0, _)) => 32645,
+                    Some((a, b)) if a == b => 32642,
+                    _ => 32643,
+                },
                 _ if f.moteur.prise.is_some_and(|p| p.tire) => 32646,
                 Some(crate::Genre::Separateur) => match champ.is_some_and(|i| f.moteur.debout(i)) {
                     true => 32644,

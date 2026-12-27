@@ -9,6 +9,15 @@ L'historique jusqu'à la 0.4.0 est sur le
   deux objets égaux y donnaient deux clés. C'est aussi le cas des `Date`, `Moment`, `Durée`,
   `Montant` et `Ensemble` fournis. Prenez pour clé un champ, ou un tuple de champs.
 - `renvoyer`, `rattraper` et `enfin` sont stables, comme `exige` et `garantit`.
+- Feron IDE, dessin : un élément se redimensionne à la souris par huit poignées. Sa taille
+  s'aligne sur celle de ses voisins et s'affiche pendant le geste. Deux clics sur un bord la
+  rendent automatique.
+- Feron IDE, dessin : boîte à outils et structure à gauche, page au milieu, réglages à droite,
+  rangés par parties. Largeur et hauteur ont trois choix : Auto, Remplir ou Fixe.
+- Feron IDE : sans projet à rouvrir, il s'ouvre sur l'accueil et les projets récents, et non
+  plus sur le dossier de l'utilisateur. « Fermer le dossier » y revient.
+- Écran : un élément de `Grille` qui a sa propre `largeur` ou `hauteur` la garde. Elle était
+  ignorée : retirez-la pour que l'élément remplisse de nouveau sa case.
 
 ## 0.9.0, décembre 2026
 

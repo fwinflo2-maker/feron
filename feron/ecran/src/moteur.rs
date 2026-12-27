@@ -95,6 +95,9 @@ pub enum Action {
     Marge,
     /// Un élément déplacé à la souris arrive ici.
     Depot(crate::depot::Place),
+    /// Largeur et hauteur données à la souris ; sans valeur, elle n'a pas
+    /// changé.
+    Taille(Option<arbre::Taille>, Option<arbre::Taille>),
     /// Une touche que rien n'a retenue, comme « ctrl+s ».
     Raccourci(String),
     Fermer,
@@ -186,9 +189,13 @@ pub struct Moteur {
     pub(crate) survole_depuis: f64,
     /// Séparateur tenu : son numéro, sa valeur et la place de la souris au départ.
     pub(crate) poignee: Option<(u64, f32, f32)>,
+    /// Bord d'un élément tenu par la souris, puis l'heure du dernier clic sur
+    /// un bord.
+    pub(crate) etirement: Option<crate::etirer::Etirement>,
+    pub(crate) clic_de_bord: Option<(u64, f64)>,
     pub(crate) heure: f64,
     pub(crate) tout: bool,
-    anime: bool,
+    pub(crate) anime: bool,
 }
 
 pub(crate) const DUREE_SURVOL: f64 = 110.0;
@@ -228,6 +235,8 @@ impl Moteur {
             icones: HashMap::new(),
             survole_depuis: 0.0,
             poignee: None,
+            etirement: None,
+            clic_de_bord: None,
             heure: 0.0,
             tout: true,
             anime: false,
@@ -265,6 +274,11 @@ impl Moteur {
         }
         self.prise = self.prise.filter(|p| vivants.contains(&p.id));
         self.poignee = self.poignee.filter(|p| vivants.contains(&p.0));
+        if (self.etirement.as_ref()).is_some_and(|e| !vivants.contains(&e.id)) {
+            self.etirement = None;
+        }
+        // Une description qui arrive pendant le geste ne l'interrompt pas.
+        self.imposer_la_taille();
         for e in &self.elements {
             let nouveau = !self.etats.contains_key(&e.id);
             let etat = self.etats.entry(e.id).or_default();
@@ -552,6 +566,10 @@ impl Moteur {
         match entree {
             Entree::Souris(x, y) => {
                 self.souris = (x, y);
+                if self.etirer(x, y) {
+                    self.survole = None;
+                    return sorties;
+                }
                 if self.tirer_la_poignee(x, y, &mut sorties) {
                     return sorties;
                 }
@@ -573,7 +591,7 @@ impl Moteur {
                 self.souris = (x, y);
                 self.survoler();
                 self.survole_depuis = f64::INFINITY;
-                if self.prendre_la_poignee(x, y) {
+                if self.prendre_un_bord(x, y) || self.prendre_la_poignee(x, y) {
                     return sorties;
                 }
                 self.focus_visible = false;
@@ -595,7 +613,7 @@ impl Moteur {
                 self.prendre(x, y);
             }
             Entree::Haut(x, y) => {
-                if self.poignee.take().is_some() {
+                if self.lacher_le_bord(&mut sorties) || self.poignee.take().is_some() {
                     self.survoler();
                     return sorties;
                 }
@@ -898,6 +916,9 @@ impl Moteur {
         if t == Touche::Fonction(12) && !self.f12_libre {
             self.inspecteur = !self.inspecteur;
             self.tout = true;
+            return;
+        }
+        if t == Touche::Echap && self.renoncer_a_etirer() {
             return;
         }
         if t == Touche::Echap && self.prise.take().is_some_and(|p| p.tire) {

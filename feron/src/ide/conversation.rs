@@ -408,6 +408,11 @@ impl Ide {
         if demande.is_empty() || c.attend() {
             return;
         }
+        // L'assistant lit et change les fichiers d'un projet, pas ceux de toute
+        // une session.
+        if !self.ouvert {
+            return self.dire("Ouvrez d'abord le dossier du projet");
+        }
         // L'assistant lit les fichiers sur le disque.
         if !self.enregistrer_tout() {
             return self.dire("Un fichier ne s'enregistre pas : rien n'est envoyé");

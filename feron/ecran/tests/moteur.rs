@@ -702,3 +702,103 @@ fn la_miniature_mene_partout() {
     assert_eq!(haut(&m), avant);
     m.peindre();
 }
+
+/// Une page où « a » est choisi, au-dessus de « b », large de 120 points.
+fn page_reglable(genre: Genre, axes: (bool, bool)) -> Noeud {
+    use ecran::arbre::{Depot, DEPOT};
+    let element = |cle: &str, l: f32| {
+        let mut n = boite(l, 40.0);
+        n.cle = Some(cle.into());
+        n.deplacable = Some(cle.into());
+        (n.actions, n.depot) = (CLIC | DEPOT, Depot::Autour);
+        n
+    };
+    let mut a = element("a", 60.0);
+    a.redimensionnable = axes;
+    let mut page = Noeud::nouveau(genre)
+        .avec(vec![a, element("b", 120.0)])
+        .style(|s| {
+            (s.espace, s.interieur) = (20.0, [10.0; 4]);
+            s.aligner = Some(Aligner::Debut);
+        });
+    page.actions = DEPOT;
+    page
+}
+
+#[test]
+fn un_element_change_de_taille_par_ses_poignees() {
+    let mut m = moteur(400, 300);
+    m.montrer(page_reglable(Genre::Colonne, (true, true)));
+    m.peindre();
+    // Le coin en bas à droite règle les deux côtés, au pas de 4 points.
+    assert_eq!(m.bord_sous(70.0, 50.0), Some((1, (1, 1))));
+    assert_eq!(m.bord_sous(40.0, 30.0), None);
+    m.recevoir(Entree::Bas(70.0, 50.0));
+    m.recevoir(Entree::Souris(91.0, 73.0));
+    assert_eq!(rects(&m)[1], (10.0, 10.0, 80.0, 64.0));
+    assert!(
+        !m.peindre().is_empty(),
+        "la taille se voit pendant le geste"
+    );
+    // Une description qui arrive en chemin ne change rien au geste.
+    m.montrer(page_reglable(Genre::Colonne, (true, true)));
+    assert_eq!(rects(&m)[1], (10.0, 10.0, 80.0, 64.0));
+    let s = m.recevoir(Entree::Haut(91.0, 73.0));
+    assert_eq!(s.len(), 1);
+    assert_eq!(s[0].noeud, Some(1));
+    let taille = Action::Taille(Some(Taille::Points(80.0)), Some(Taille::Points(64.0)));
+    assert_eq!(s[0].action, taille);
+}
+
+#[test]
+fn une_taille_s_aligne_sur_un_voisin_et_echap_la_rend() {
+    let mut m = moteur(400, 300);
+    m.montrer(page_reglable(Genre::Colonne, (true, true)));
+    // À trois points de la largeur du voisin, elle la prend.
+    m.recevoir(Entree::Bas(71.0, 30.0));
+    m.recevoir(Entree::Souris(128.0, 30.0));
+    assert_eq!(rects(&m)[1].2, 120.0);
+    // Jamais plus large que la page.
+    m.recevoir(Entree::Souris(900.0, 30.0));
+    assert_eq!(rects(&m)[1].2, 380.0);
+    m.recevoir(Entree::Touche {
+        touche: Touche::Echap,
+        maj: false,
+        ctrl: false,
+    });
+    assert_eq!(rects(&m)[1].2, 60.0);
+    assert!(m.recevoir(Entree::Haut(900.0, 30.0)).is_empty());
+}
+
+#[test]
+fn deux_clics_sur_un_bord_rendent_la_taille_naturelle() {
+    let mut m = moteur(400, 300);
+    m.montrer(page_reglable(Genre::Ligne, (true, false)));
+    let clic = |m: &mut Moteur| {
+        m.recevoir(Entree::Bas(71.0, 30.0));
+        m.recevoir(Entree::Haut(71.0, 30.0))
+    };
+    assert!(clic(&mut m).is_empty());
+    m.avancer(2000.0);
+    // Trop tard pour un double-clic.
+    assert!(clic(&mut m).is_empty());
+    let s = clic(&mut m);
+    assert_eq!(s[0].action, Action::Taille(Some(Taille::Auto), None));
+    // Sans hauteur à régler, le bord du bas ne se prend pas.
+    assert_eq!(m.bord_sous(40.0, 51.0), None);
+}
+
+#[test]
+fn un_element_de_grille_garde_sa_taille() {
+    let mut m = moteur(420, 200);
+    let mut libre = boite(0.0, 30.0);
+    libre = libre.style(|s| s.largeur = Taille::Auto);
+    m.montrer(
+        Noeud::nouveau(Genre::Grille)
+            .avec(vec![boite(50.0, 60.0), libre])
+            .style(|s| s.espace = 20.0),
+    );
+    assert_eq!(rects(&m)[1], (0.0, 0.0, 50.0, 60.0));
+    // Sans largeur à lui, un élément remplit sa colonne.
+    assert_eq!(rects(&m)[2], (220.0, 0.0, 200.0, 30.0));
+}

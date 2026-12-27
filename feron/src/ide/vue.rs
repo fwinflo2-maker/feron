@@ -336,13 +336,13 @@ fn reglages(p: &Piece) -> Vec<(&'static str, &'static str)> {
         "Titre" | "Texte" if p.vivant.is_some() => &[
             ("départ", "Texte au départ"),
             ("écrit", "Nom"),
-            ("taille", "Taille"),
+            ("taille", "Taille du texte"),
             ("gras", "Gras"),
             ("couleur", "Couleur"),
         ],
         "Titre" | "Texte" => &[
             ("écrit", "Texte"),
-            ("taille", "Taille"),
+            ("taille", "Taille du texte"),
             ("gras", "Gras"),
             ("couleur", "Couleur"),
         ],
@@ -376,20 +376,56 @@ fn reglages(p: &Piece) -> Vec<(&'static str, &'static str)> {
         ],
         false => &[],
     };
-    let place = [
-        ("largeur", "Largeur"),
-        ("hauteur", "Hauteur"),
-        ("grandir", "Part de la place libre"),
+    propres.iter().chain(cadre).copied().collect()
+}
+
+/// La partie des réglages où se range une option.
+fn famille(option: &str) -> &'static str {
+    match option {
+        "colonnes" | "espace" | "intérieur" | "aligner" | "répartir" => "Disposition",
+        "taille" | "gras" | "couleur" | "variante" | "fond" | "bordure" | "rayon" => "Apparence",
+        _ => "Contenu",
+    }
+}
+
+/// Une partie des réglages, sous son titre.
+fn groupe(nom: &str, reglages: Vec<V>) -> V {
+    let mut b = vec![
+        separateur(),
+        texte(nom).s(|s| (s.gras, s.interieur) = (true, [6.0, 0.0, 0.0, 0.0])),
     ];
-    propres.iter().chain(cadre).chain(&place).copied().collect()
+    b.extend(reglages);
+    colonne(b)
+        .cle(format!("partie {nom}"))
+        .s(|s| s.espace = 8.0)
+}
+
+/// Une taille du programme : des points, ou une part de la place.
+fn taille_de(p: &Piece, option: &str) -> Option<Taille> {
+    if let Some(n) = p.nombre(option) {
+        return Some(Taille::Points(n));
+    }
+    let part = p.texte(option)?;
+    let part: f32 = part.strip_suffix('%')?.trim().parse().ok()?;
+    Some(Taille::Part(part / 100.0))
+}
+
+/// Les côtés de l'élément choisi que la souris peut régler.
+fn axes_reglables(p: &Piece, chemin: &Chemin) -> (bool, bool) {
+    match p.modele.genre {
+        // La page suit la fenêtre, et un ressort la place libre.
+        _ if chemin.is_empty() => (false, false),
+        "Ressort" => (false, false),
+        "Séparateur" => (true, false),
+        _ => (true, true),
+    }
 }
 
 /// Reporte sur l'aperçu les options comprises.
 fn habiller(p: &Piece, s: &mut Style) {
     let n = |o: &str| p.nombre(o);
-    let points = |o: &str| n(o).map(Taille::Points);
-    s.largeur = points("largeur").unwrap_or(s.largeur);
-    s.hauteur = points("hauteur").unwrap_or(s.hauteur);
+    s.largeur = taille_de(p, "largeur").unwrap_or(s.largeur);
+    s.hauteur = taille_de(p, "hauteur").unwrap_or(s.hauteur);
     s.grandir = n("grandir").unwrap_or(s.grandir);
     s.espace = n("espace").unwrap_or(s.espace);
     s.interieur = n("intérieur").map_or(s.interieur, |v| [v; 4]);
@@ -439,6 +475,12 @@ fn saisissable(mut v: V, p: &Piece, chemin: &Chemin) -> V {
 /// L'élément comme il sera dans la fenêtre du programme.
 fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
     let vise = chemin == *choisi;
+    let axes = match vise {
+        true => axes_reglables(p, &chemin),
+        false => (false, false),
+    };
+    // Le moteur dessine le tour de ce qui se règle, avec ses poignées.
+    let contour = (vise && axes == (false, false)).then(|| "accent".to_string());
     if p.modele.cadre {
         let mut enfants: Vec<V> = p
             .enfants
@@ -459,7 +501,7 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
             "Grille" => Genre::Grille,
             _ => Genre::Colonne,
         };
-        let v = V::nouveau(genre, enfants).s(|s| {
+        let mut v = V::nouveau(genre, enfants).s(|s| {
             match p.modele.genre {
                 "Carte" => {
                     s.fond = Some("surface".into());
@@ -476,13 +518,15 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
             // Un cadre sans fond ni contenu resterait invisible.
             s.bordure |= vide || chemin.is_empty() || p.modele.genre == "Carte";
             if vide {
-                (s.hauteur_min, s.largeur_min) = (36.0, 36.0);
+                let mini = |t| if t == Taille::Auto { 36.0 } else { 0.0 };
+                (s.hauteur_min, s.largeur_min) = (mini(s.hauteur), mini(s.largeur));
                 if s.interieur == [0.0; 4] {
                     s.interieur = [9.0; 4];
                 }
             }
-            s.contour = vise.then(|| "accent".into());
+            s.contour = contour;
         });
+        v.n.redimensionnable = axes;
         return saisissable(v, p, &chemin);
     }
     let nom = p.nom();
@@ -498,6 +542,10 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
             let mut c = V::nouveau(Genre::Champ, Vec::new());
             c.n.valeur = Valeur::Texte(String::new());
             c.n.indication = p.texte("indication").unwrap_or_default();
+            // La taille est celle de la zone où l'on écrit, sans l'étiquette.
+            let mut c = c.s(|s| habiller(p, s)).s(|s| s.grandir = 0.0);
+            c.n.redimensionnable = axes;
+            c.msg = Some(Msg::Piece(chemin.clone()));
             colonne(vec![petit(&nom).s(|s| s.taille = Some(13.0)), c]).s(|s| s.espace = 5.0)
         }
         "Case" => {
@@ -528,10 +576,21 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
         "Ressort" => petit("↔ Ressort"),
         _ => texte(p.montre()).s(|s| s.taille = None),
     };
-    let dedans = dedans.s(|s| habiller(p, s)).s(|s| s.grandir = 0.0);
+    let champ = p.modele.genre == "Champ";
+    // L'enveloppe porte la taille, et l'élément la remplit.
+    let dedans = match champ {
+        true => dedans,
+        false => dedans.s(|s| habiller(p, s)).s(|s| {
+            (s.largeur, s.hauteur, s.grandir) = (Taille::Auto, Taille::Auto, 1.0);
+        }),
+    };
     let mut v = colonne(vec![dedans]).s(|s| {
+        if !champ {
+            s.largeur = taille_de(p, "largeur").unwrap_or_default();
+            s.hauteur = taille_de(p, "hauteur").unwrap_or_default();
+        }
         s.grandir = p.nombre("grandir").unwrap_or(0.0);
-        s.contour = vise.then(|| "accent".into());
+        s.contour = contour;
         s.rayon = Some(6.0);
         match p.modele.genre {
             // Trop fins pour la souris sans cette marge.
@@ -541,6 +600,9 @@ fn apercu(p: &Piece, chemin: Chemin, choisi: &Chemin) -> V {
         }
     });
     v.n.fige = true;
+    if !champ {
+        v.n.redimensionnable = axes;
+    }
     saisissable(v, p, &chemin)
 }
 
@@ -641,9 +703,13 @@ impl Ide {
                 (s.espace, s.repartir) = (4.0, place);
             })
         };
-        let projet = discret(&nom_de(&self.dossier), Msg::Faire(Cmd::OuvrirDossier))
+        let (nom, aide) = match self.ouvert {
+            true => (nom_de(&self.dossier), "Ouvrir un autre dossier"),
+            false => ("Ouvrir un dossier".into(), "Choisir le dossier du projet"),
+        };
+        let projet = discret(&nom, Msg::Faire(Cmd::OuvrirDossier))
             .icone("déplié")
-            .nom("Ouvrir un autre dossier")
+            .nom(aide)
             .s(|s| (s.gras, s.hauteur) = (true, Taille::Points(28.0)));
         let mut gauche = vec![icone("feron", 20.0, "texte")];
         let large = self.fenetre.0 >= 1000.0;
@@ -747,6 +813,7 @@ impl Ide {
         };
         let vers = [
             (Cote::Fichiers, "fichiers", "Fichiers".to_string()),
+            (Cote::Elements, "éléments", nom_de_commande(Cmd::Elements)),
             (
                 Cote::Recherche,
                 "recherche",
@@ -877,7 +944,9 @@ impl Ide {
     fn panneau(&self, c: Cote, l: f32) -> V {
         let nom = nom_de(&self.dossier);
         let (titre, outils) = match c {
-            Cote::Fichiers => (nom.as_str(), self.outils_des_fichiers()),
+            Cote::Fichiers if self.ouvert => (nom.as_str(), self.outils_des_fichiers()),
+            Cote::Fichiers => ("Fichiers", Vec::new()),
+            Cote::Elements => ("Éléments", Vec::new()),
             Cote::Recherche => ("Recherche", Vec::new()),
             Cote::Git => (
                 "Versions",
@@ -917,7 +986,9 @@ impl Ide {
             s.interieur = [0.0, 6.0, 0.0, 12.0];
         })];
         match c {
+            Cote::Fichiers | Cote::Git if !self.ouvert => b.push(self.sans_dossier_ouvert()),
             Cote::Fichiers => b.push(self.fichiers()),
+            Cote::Elements => b.extend(self.elements_du_dessin()),
             Cote::Recherche => self.recherche_projet(&mut b),
             Cote::Git => b.push(self.versions()),
             Cote::Plan => b.push(self.plan_du_fichier()),
@@ -1257,6 +1328,96 @@ impl Ide {
         b
     }
 
+    fn sans_dossier_ouvert(&self) -> V {
+        let principal = variante(
+            bouton("Ouvrir un dossier", Msg::Faire(Cmd::OuvrirDossier)),
+            "principal",
+        );
+        let boutons = colonne(vec![
+            principal,
+            bouton("Créer un projet", Msg::Faire(Cmd::NouveauProjet)),
+        ]);
+        colonne(vec![
+            vide("Aucun dossier n'est ouvert. Un projet Feron est un dossier : ouvrez le vôtre, ou créez-en un."),
+            boutons.s(|s| (s.espace, s.interieur) = (8.0, [0.0, 10.0, 0.0, 10.0])),
+        ])
+        .grandir()
+    }
+
+    /// La boîte à outils du dessin, puis tout ce qu'il contient.
+    fn elements_du_dessin(&self) -> Vec<V> {
+        const FAMILLES: [(&str, &[&str]); 3] = [
+            (
+                "Disposition",
+                &["Colonne", "Ligne", "Grille", "Carte", "Défilant", "Ressort"],
+            ),
+            ("Contenu", &["Titre", "Texte", "Progression", "Séparateur"]),
+            ("Saisie et action", &["Bouton", "Champ", "Case", "Curseur"]),
+        ];
+        let dessine = self.onglet().filter(|o| o.mode != Mode::Code);
+        let Some((o, d)) = dessine.and_then(|o| Some((o, o.dessin.as_ref().ok()?))) else {
+            return vec![
+                vide("Ouvrez un dessin, ou passez en mode Dessin : ce qui peut s'y poser s'affichera ici."),
+                colonne(vec![bouton(
+                    "Dessiner une interface",
+                    Msg::Faire(Cmd::NouveauDessin),
+                )])
+                .s(|s| s.interieur = [0.0, 10.0, 0.0, 10.0]),
+            ];
+        };
+        let outil = |genre: &&'static str| {
+            let mut v = discret(genre, Msg::Palette(*genre))
+                .icone(*genre)
+                .cle(*genre)
+                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
+            v.n.deplacable = Some(format!("nouveau {genre}"));
+            v.nom(format!("Ajouter {genre}"))
+        };
+        let mut boite = Vec::new();
+        for (nom, genres) in FAMILLES {
+            boite.push(titre_de_partie(nom));
+            boite.push(
+                V::nouveau(Genre::Grille, genres.iter().map(outil).collect()).s(|s| {
+                    (s.colonnes, s.espace) = (vec![1.0; 2], 2.0);
+                    (s.interieur, s.aligner) = ([0.0, 6.0, 0.0, 6.0], Some(Aligner::Etirer));
+                }),
+            );
+        }
+        let structure = d.racine.parcourir().into_iter().map(|(chemin, p)| {
+            let choisi = chemin == o.choisi;
+            let v = ligne(vec![
+                marge(chemin.len() as f32 * 12.0),
+                icone(
+                    p.modele.genre,
+                    14.0,
+                    if choisi { "accent" } else { "discret" },
+                ),
+                court(p.modele.genre),
+                petit(p.nom()).s(|s| {
+                    (s.abreger, s.grandir, s.largeur) = (true, 1.0, Taille::Points(0.0));
+                }),
+            ])
+            .cle(format!("s{}", chemin_ecrit(&chemin)))
+            .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [4.0, 8.0, 4.0, 8.0], Some(4.0)))
+            .si(choisi, |v| v.s(|s| s.fond = Some("relief".into())));
+            let v = saisissable(v, p, &chemin);
+            // Le même élément est aussi dans la page : son nom dit lequel c'est.
+            let nom = format!("{} dans la structure", v.n.nom);
+            v.nom(nom)
+        });
+        vec![colonne(vec![
+            // Dans une petite fenêtre, la boîte défile et la structure reste.
+            defilant(boite).s(|s| (s.grandir, s.hauteur) = (0.0, Taille::Auto)),
+            separateur(),
+            titre_de_partie("Structure"),
+            defilant(structure.collect())
+                .cle("structure")
+                .s(|s| s.interieur = [0.0, 6.0, 6.0, 6.0]),
+        ])
+        .cle("elements")
+        .grandir()]
+    }
+
     fn fichiers(&self) -> V {
         let mut lignes: Vec<V> = self
             .entrees
@@ -1481,14 +1642,13 @@ impl Ide {
 
     /// Où se trouve le fichier ouvert, depuis le dossier du projet.
     fn fil_d_ariane(&self, o: &Onglet) -> V {
-        let racine = nom_de(&self.dossier);
-        let mut noms = vec![racine];
+        let mut noms = vec![nom_de(&self.dossier)];
         match o.chemin.strip_prefix(&self.dossier) {
-            Ok(c) => noms.extend(
+            Ok(c) if self.ouvert => noms.extend(
                 c.components()
                     .map(|c| c.as_os_str().to_string_lossy().into_owned()),
             ),
-            Err(_) => noms = vec![o.chemin.display().to_string()],
+            _ => noms = vec![o.chemin.display().to_string()],
         }
         let mut b = Vec::new();
         for nom in noms {
@@ -1546,10 +1706,34 @@ impl Ide {
             .s(|s| s.espace = 2.0),
         ])
         .s(|s| s.espace = 18.0);
-        let parties = ligne(vec![
-            partie("Commencer", commencer.into()),
-            partie("Retrouver", aller.into()),
-        ])
+        let recents: Vec<V> = (self.recents.iter())
+            .filter(|r| !self.ouvert || **r != self.dossier)
+            .map(|r| {
+                let ou = r.parent().map(|p| p.display().to_string());
+                let noms = colonne(vec![
+                    court(nom_de(r)),
+                    petit(ou.unwrap_or_default()).s(|s| s.abreger = true),
+                ])
+                .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)));
+                rang(
+                    vec![icone("dossier", 17.0, "info"), noms],
+                    Msg::Rouvrir(r.clone()),
+                    &format!("Rouvrir {}", r.display()),
+                    false,
+                )
+                .cle(r.to_string_lossy())
+                .s(|s| (s.espace, s.interieur) = (12.0, [5.0, 10.0, 5.0, 10.0]))
+            })
+            .collect();
+        let commencer = partie("Commencer", commencer.into());
+        let aller = partie("Retrouver", aller.into());
+        let parties = ligne(match recents.is_empty() {
+            true => vec![commencer, aller],
+            false => vec![
+                colonne(vec![commencer, aller]).s(|s| s.espace = 14.0),
+                partie("Projets récents", recents),
+            ],
+        })
         .s(|s| {
             (s.espace, s.retour, s.aligner) = (28.0, true, Some(Aligner::Debut));
         });
@@ -1557,6 +1741,7 @@ impl Ide {
             (s.espace, s.largeur_max) = (26.0, Some(690.0));
         });
         colonne(vec![ensemble]).cle("accueil").s(|s| {
+            s.defiler = true;
             (s.grandir, s.interieur, s.fond) = (1.0, [32.0; 4], Some("surface".into()));
             (s.repartir, s.aligner, s.rayon) = (Repartir::Centre, Some(Aligner::Centre), Some(0.0));
         })
@@ -2145,52 +2330,116 @@ impl Ide {
             Ok(d) => d,
             Err(refus) => return self.sans_dessin(o, refus),
         };
-        // Avec un autre panneau ouvert à côté du code, les dessins suffisent.
-        let serre = o.mode == Mode::Deux && (self.causerie_visible || self.bas.is_some());
-        let palette = dessin::MODELES.iter().map(|m| {
-            let mot = if serre { "" } else { m.genre };
-            let mut v = discret(mot, Msg::Palette(m.genre))
-                .icone(m.genre)
-                .cle(m.genre)
-                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
-            v.n.deplacable = Some(format!("nouveau {}", m.genre));
-            v.nom(format!("Ajouter {}", m.genre))
-        });
-        let palette = ligne(palette.collect()).cle("palette").s(|s| {
-            (s.espace, s.retour, s.interieur) = (2.0, true, [6.0, 8.0, 6.0, 8.0]);
-            (s.fond, s.rayon) = (Some("surface".into()), Some(0.0));
-        });
+        let place = self.place_du_centre();
+        // À côté du code, la place se partage.
+        let place = if o.mode == Mode::Deux {
+            place / 2.0
+        } else {
+            place
+        };
         let page = apercu(&d.racine, Vec::new(), &o.choisi).s(|s| {
             (s.grandir, s.hauteur_min) = (1.0, 200.0);
             s.fond = s.fond.take().or(Some("fond".into()));
+            s.rayon = Some(s.rayon.unwrap_or(4.0));
         });
-        let page = defilant(vec![page])
-            .cle("page")
-            .s(|s| s.interieur = [12.0; 4]);
+        // La page est une feuille posée sur un plan de travail.
+        let bord = if place < 420.0 { 12.0 } else { 28.0 };
+        let page = defilant(vec![page]).cle("page").s(|s| {
+            (s.interieur, s.fond) = ([bord; 4], Some("relief".into()));
+            s.rayon = Some(0.0);
+        });
+        let atelier = colonne(vec![self.barre_du_dessin(o, d, place), separateur(), page]);
         let reglages = self.reglages_de_la_piece(o, d);
-        let ensemble = match o.mode {
-            // À côté du code, la place manque : les réglages passent dessous.
-            Mode::Deux => colonne(vec![
-                palette,
-                page,
+        let ensemble = match place >= 540.0 {
+            // Étroit : les réglages passent sous la page.
+            false => colonne(vec![
+                atelier.s(|s| (s.grandir, s.hauteur) = (1.0, Taille::Points(0.0))),
                 separateur(),
                 reglages.s(|s| (s.grandir, s.hauteur) = (1.1, Taille::Points(0.0))),
-            ])
-            .grandir(),
-            _ => V::nouveau(
-                Genre::Ligne,
-                vec![
-                    colonne(vec![palette, page])
-                        .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
-                    filet(None),
-                    reglages.s(|s| s.largeur = Taille::Points(270.0)),
-                ],
-            )
-            .s(|s| s.aligner = Some(Aligner::Etirer)),
+            ]),
+            true => {
+                let (min, max) = LARGEUR_REGLAGES;
+                let bornes = (min, (place - 280.0).clamp(min, max));
+                let l = self.largeur_reglages.clamp(bornes.0, bornes.1);
+                let trait_ = poignee("Largeur des réglages", Msg::LargeurReglages, l, bornes);
+                V::nouveau(
+                    Genre::Ligne,
+                    vec![
+                        atelier.s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0))),
+                        variante(trait_, "inverse").s(|s| s.largeur = Taille::Points(1.0)),
+                        reglages.s(|s| s.largeur = Taille::Points(l)),
+                    ],
+                )
+                .s(|s| s.aligner = Some(Aligner::Etirer))
+            }
         };
         ensemble
             .cle("dessin")
             .s(|s| (s.grandir, s.largeur) = (1.0, Taille::Points(0.0)))
+    }
+
+    /// Largeur laissée au milieu de la fenêtre par les panneaux.
+    fn place_du_centre(&self) -> f32 {
+        let cote = self.cote.map_or(0.0, |_| self.largeur);
+        let causerie = match self.causerie_visible {
+            true => self.largeur_causerie,
+            false => 0.0,
+        };
+        self.fenetre.0 - 48.0 - cote - causerie
+    }
+
+    /// Au-dessus de la page : ce qui se défait, où l'on est, et ce qui
+    /// s'applique à l'élément choisi.
+    fn barre_du_dessin(&self, o: &Onglet, d: &Dessin, place: f32) -> V {
+        let large = place >= 420.0;
+        let mut b = Vec::new();
+        if self.cote != Some(Cote::Elements) {
+            b.push(outil_de("éléments", Cmd::Elements));
+        }
+        if large {
+            b.extend([
+                outil_de("annuler", Cmd::Annuler),
+                outil_de("rétablir", Cmd::Retablir),
+                filet(Some(18.0)),
+            ]);
+        }
+        // Un clic sur un cadre du chemin le choisit : la souris l'atteint mal
+        // quand il est plein.
+        let montres = if large { 5 } else { 2 };
+        let debut = (o.choisi.len() + 1).saturating_sub(montres);
+        let mut chemin = Vec::new();
+        for n in debut..=o.choisi.len() {
+            let ici: Chemin = o.choisi[..n].to_vec();
+            let Some(p) = d.racine.sous(&ici) else { break };
+            if !chemin.is_empty() {
+                chemin.push(icone("plié", 10.0, "discret"));
+            }
+            let dernier = n == o.choisi.len();
+            let genre = p.modele.genre;
+            let pas = discret(genre, Msg::Piece(ici)).nom(format!("Choisir {genre}"));
+            chemin.push(pas.s(|s| {
+                (s.taille, s.hauteur) = (Some(12.0), Taille::Points(24.0));
+                s.interieur = [0.0, 6.0, 0.0, 6.0];
+                s.couleur = Some(if dernier { "texte" } else { "discret" }.into());
+            }));
+        }
+        b.push(ligne(chemin).s(|s| {
+            (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+        }));
+        if !o.choisi.is_empty() {
+            if large {
+                b.push(outil("monter", "Monter", Msg::MonterPiece(true)));
+                b.push(outil("descendre", "Descendre", Msg::MonterPiece(false)));
+            }
+            b.push(outil("copier", "Dupliquer", Msg::Faire(Cmd::Dupliquer)));
+            let retirer = outil("corbeille", "Retirer", Msg::RetirerPiece);
+            b.push(retirer.s(|s| s.couleur = Some("danger".into())));
+        }
+        ligne(b).cle("outils du dessin").s(|s| {
+            (s.espace, s.hauteur) = (4.0, Taille::Points(34.0));
+            (s.interieur, s.fond) = ([0.0, 8.0, 0.0, 8.0], Some("surface".into()));
+            s.rayon = Some(0.0);
+        })
     }
 
     fn sans_dessin(&self, o: &Onglet, refus: &Refus) -> V {
@@ -2235,44 +2484,26 @@ impl Ide {
                 ])
                 .s(|s| s.espace = 8.0),
             );
-            if !o.choisi.is_empty() {
-                b.push(
-                    ligne(vec![
-                        outil("monter", "Monter", Msg::MonterPiece(true)),
-                        outil("descendre", "Descendre", Msg::MonterPiece(false)),
-                        outil("copier", "Dupliquer", Msg::Faire(Cmd::Dupliquer)),
-                        outil("corbeille", "Retirer", Msg::RetirerPiece)
-                            .s(|s| s.couleur = Some("danger".into())),
-                    ])
-                    .s(|s| s.espace = 2.0),
-                );
-            }
             b.extend(self.actions_de_la_piece(o, d, p));
-            b.extend(
-                reglages(p)
-                    .into_iter()
-                    .map(|(option, nom)| reglage(o, p, option, nom)),
-            );
+            let options = reglages(p);
+            let partie = |nom: &str| {
+                let siennes = options.iter().filter(|(option, _)| famille(option) == nom);
+                siennes
+                    .map(|(option, etiquette)| reglage(o, p, option, etiquette))
+                    .collect::<Vec<_>>()
+            };
+            let ajouter = |b: &mut Vec<V>, nom: &str, lignes: Vec<V>| {
+                if !lignes.is_empty() {
+                    b.push(groupe(nom, lignes));
+                }
+            };
+            ajouter(&mut b, "Contenu", partie("Contenu"));
+            ajouter(&mut b, "Taille", taille_de_la_piece(o, d, p));
+            ajouter(&mut b, "Disposition", partie("Disposition"));
+            ajouter(&mut b, "Apparence", partie("Apparence"));
         }
-        b.push(texte("Structure").s(|s| (s.gras, s.interieur) = (true, [10.0, 0.0, 0.0, 0.0])));
-        b.extend(d.racine.parcourir().into_iter().map(|(chemin, p)| {
-            let marge =
-                colonne(Vec::new()).s(|s| s.largeur = Taille::Points(chemin.len() as f32 * 12.0));
-            let v = ligne(vec![
-                marge,
-                icone(p.modele.genre, 14.0, "discret"),
-                court(p.modele.genre),
-                petit(p.nom()).s(|s| (s.abreger, s.grandir) = (true, 1.0)),
-            ])
-            .cle(format!("s{}", chemin_ecrit(&chemin)))
-            .s(|s| (s.espace, s.interieur, s.rayon) = (6.0, [3.0, 6.0, 3.0, 6.0], Some(6.0)))
-            .si(chemin == o.choisi, |v| {
-                v.s(|s| s.fond = Some("relief".into()))
-            });
-            saisissable(v, p, &chemin)
-        }));
         defilant(b).cle("reglages").s(|s| {
-            (s.espace, s.interieur) = (8.0, [10.0; 4]);
+            (s.espace, s.interieur) = (10.0, [12.0; 4]);
             (s.grandir, s.hauteur) = (0.0, Taille::Auto);
         })
     }
@@ -2788,6 +3019,79 @@ fn montrer_les_variables(variables: &[Variable], chemin: &mut Vec<usize>, lignes
         }
         chemin.pop();
     }
+}
+
+/// La largeur et la hauteur de l'élément choisi : selon son contenu, toute la
+/// place, ou une mesure.
+fn taille_de_la_piece(o: &Onglet, d: &Dessin, p: &Piece) -> Vec<V> {
+    let (large, haut) = axes_reglables(p, &o.choisi);
+    let parent = o.choisi.split_last().and_then(|(_, c)| d.racine.sous(c));
+    let parent = parent.map_or("", |p| p.modele.genre);
+    let mut b = Vec::new();
+    for (en_largeur, option, nom) in [(true, "largeur", "Largeur"), (false, "hauteur", "Hauteur")] {
+        if !(if en_largeur { large } else { haut }) {
+            continue;
+        }
+        let ecrite = taille_de(p, option);
+        let grandit = match p.nombre("grandir") {
+            Some(n) => n > 0.0,
+            None => p.modele.genre == "Défilant",
+        };
+        let remplit =
+            ecrite == Some(Taille::Part(1.0)) || grandit && dessin::dans_l_axe(parent, en_largeur);
+        let frappe = o.frappe.as_ref().filter(|(vise, _)| vise == option);
+        let fixe = !remplit && p.brute(option).is_some() || frappe.is_some();
+        let choix = [
+            (
+                "Auto",
+                !remplit && !fixe,
+                Msg::Tailler(en_largeur, Taille::Auto),
+            ),
+            (
+                "Remplir",
+                remplit && !fixe,
+                Msg::Tailler(en_largeur, Taille::Part(1.0)),
+            ),
+            ("Fixe", fixe, Msg::Fixer(en_largeur)),
+        ]
+        .map(|(t, choisi, msg)| {
+            variante(bouton(t, msg), if choisi { "principal" } else { "" })
+                .nom(format!("{nom} : {t}"))
+                .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)))
+        });
+        let mut lignes = vec![
+            petit(nom),
+            ligne(choix.into()).s(|s| (s.espace, s.retour) = (4.0, true)),
+        ];
+        if fixe {
+            let actuelle = p.texte(option).or(p.brute(option).map(Into::into));
+            let ecrit = frappe.map(|(_, t)| t.clone()).or(actuelle);
+            lignes.push(
+                champ(
+                    nom,
+                    &ecrit.unwrap_or_default(),
+                    "120 ou 50%",
+                    Msg::Reglage(option),
+                )
+                .cle("valeur"),
+            );
+        }
+        b.push(
+            colonne(lignes)
+                .cle(format!("{option} {}", chemin_ecrit(&o.choisi)))
+                .s(|s| s.espace = 3.0),
+        );
+    }
+    // Une part précise, écrite dans le code, reste réglable.
+    if p.brute("grandir").is_some_and(|g| !matches!(g, "0" | "1")) {
+        b.push(reglage(o, p, "grandir", "Part de la place libre"));
+    }
+    if !b.is_empty() {
+        b.push(petit(
+            "Tirez aussi les poignées autour de l'élément. Deux clics sur un bord : taille automatique.",
+        ));
+    }
+    b
 }
 
 fn reglage(o: &Onglet, p: &Piece, option: &'static str, nom: &str) -> V {

@@ -49,12 +49,25 @@ pub(crate) enum Marque {
     Trait(Rect),
     Nom(Rect, String),
     Bulle(Rect, String),
+    /// Le tour de l'élément choisi, puis ses poignées.
+    Choisi(Rect),
+    Poignee(Rect),
+    /// Le trait d'un alignement, et un voisin de même taille.
+    Guide(Rect),
+    Pareil(Rect),
 }
 
 impl Marque {
     pub fn zone(&self) -> Rect {
         match self {
-            Self::Cadre(r) | Self::Trait(r) | Self::Nom(r, _) | Self::Bulle(r, _) => r.agrandi(3.0),
+            Self::Cadre(r)
+            | Self::Trait(r)
+            | Self::Nom(r, _)
+            | Self::Bulle(r, _)
+            | Self::Choisi(r)
+            | Self::Poignee(r)
+            | Self::Guide(r)
+            | Self::Pareil(r) => r.agrandi(3.0),
         }
     }
 }
@@ -161,7 +174,9 @@ impl Moteur {
 
     pub(crate) fn marques(&mut self) -> Vec<Marque> {
         let (Some(p), (x, y)) = (self.prise.filter(|p| p.tire), self.souris) else {
-            return self.marques_de_survol();
+            let mut marques = self.marques_de_taille();
+            marques.extend(self.marques_de_survol());
+            return marques;
         };
         let Some(pris) = self.rang(p.id) else {
             return Vec::new();
@@ -299,6 +314,20 @@ impl Moteur {
                     self.toile.contour(*r, 6.0, 2.0, accent);
                 }
                 Marque::Trait(r) => self.toile.rectangle(*r, 1.5, accent),
+                Marque::Choisi(r) => self.toile.contour(*r, 0.0, 1.5, accent),
+                Marque::Poignee(r) => {
+                    let fond = self.theme.surface;
+                    self.toile.rectangle(*r, 2.0, fond);
+                    self.toile.contour(*r, 2.0, 1.5, accent);
+                }
+                Marque::Guide(r) => {
+                    let couleur = self.theme.danger;
+                    self.toile.rectangle(*r, 0.0, couleur);
+                }
+                Marque::Pareil(r) => {
+                    let couleur = self.theme.danger;
+                    self.toile.contour(*r, 0.0, 1.0, couleur);
+                }
                 Marque::Bulle(r, nom) => {
                     let t = &self.theme;
                     let (fond, bord, encre) = (t.relief, t.bordure, t.texte);

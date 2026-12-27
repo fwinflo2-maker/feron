@@ -293,7 +293,7 @@ impl Ide {
     }
 
     pub(super) fn regarder_git(&mut self) {
-        if self.git_regarde {
+        if self.git_regarde || !self.ouvert {
             return;
         }
         self.git_regarde = true;

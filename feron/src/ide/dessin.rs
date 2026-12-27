@@ -84,6 +84,15 @@ pub const MODELES: [Modele; 14] = [
     piece("Ressort", false, Lien::Aucun, &[]),
 ];
 
+/// Vrai si un cadre de ce genre range ses éléments dans ce sens.
+pub fn dans_l_axe(parent: &str, en_largeur: bool) -> bool {
+    match parent {
+        "Ligne" => en_largeur,
+        "Grille" => false,
+        _ => !en_largeur,
+    }
+}
+
 fn modele(genre: &str) -> Option<&'static Modele> {
     MODELES.iter().find(|m| m.genre == genre)
 }
@@ -215,6 +224,37 @@ impl Piece {
             (Some(i), None) => drop(self.options.remove(i)),
             (None, Some(v)) => self.options.push((option.into(), v)),
             (None, None) => {}
+        }
+    }
+
+    /// Donne une taille dans un sens. `parent` est le genre du cadre : dans son
+    /// axe, remplir la place se dit `grandir`, qui l'emporterait sur une taille.
+    pub fn tailler(&mut self, en_largeur: bool, t: ecran::Taille, parent: Option<&str>) {
+        use ecran::Taille;
+        let option = if en_largeur { "largeur" } else { "hauteur" };
+        let axe = parent.is_some_and(|p| dans_l_axe(p, en_largeur));
+        let remplir = axe && t == Taille::Part(1.0);
+        // Une zone qui défile grandit d'elle-même : il faut le lui refuser.
+        let grandit = self.modele.genre == "Défilant";
+        self.regler(
+            option,
+            match t {
+                Taille::Points(n) => Some(n.to_string()),
+                Taille::Part(p) if !remplir => {
+                    Some(format!("\"{}%\"", (p * 10_000.0).round() / 100.0))
+                }
+                _ => None,
+            },
+        );
+        if axe {
+            self.regler(
+                "grandir",
+                match (remplir, grandit) {
+                    (true, false) => Some("1".into()),
+                    (false, true) => Some("0".into()),
+                    _ => None,
+                },
+            );
         }
     }
 

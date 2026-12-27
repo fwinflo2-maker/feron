@@ -8,10 +8,14 @@ ni navigateur, ni bibliothèque extérieure.
 seul système où Feron UI ouvre une fenêtre. Pour la compiler : l'option `bureau`.
 
 ```
-feron ide               rouvre le dernier dossier et ses onglets
+feron ide               rouvre le dernier projet et ses onglets
 feron ide mon-projet    ouvre un dossier
 feron ide essai.fe      ouvre un fichier et son dossier
 ```
+
+Sans projet à rouvrir, l'IDE montre l'accueil et les projets récents. Il n'ouvre pas
+de lui-même votre dossier personnel, le bureau ou les documents : un projet est un
+dossier que vous choisissez. « Fermer le dossier », dans le menu Fichier, revient à l'accueil.
 
 ## Ce qu'il fait
 
@@ -24,7 +28,7 @@ feron ide essai.fe      ouvre un fichier et son dossier
 | Terminal | de vraies consoles Windows (Ctrl+Maj+J), où `feron` est toujours trouvé |
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
 | Versions | avec Git : fichiers changés, comparaison, version gardée, retour en arrière, lignes changées dans la marge, branches |
-| Dessin | éléments glissés sur la page, actions des boutons, réglages, code et dessin côte à côte |
+| Dessin | éléments glissés sur la page et redimensionnés à la souris, actions des boutons, réglages, code et dessin côte à côte |
 | Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) ; ce qu'il change se relit, se garde ou s'annule |
 
 ## La fenêtre
@@ -34,7 +38,7 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 | Zone | Ce qu'on y trouve |
 | --- | --- |
 | En haut | menus, recherche d'un fichier ou d'une commande, exécution, panneaux à montrer |
-| Bord gauche | fichiers, recherche, versions, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
+| Bord gauche | fichiers, éléments du dessin, recherche, versions, plan, débogueur, extensions ; commandes, raccourcis et thème en bas |
 | Centre | onglets, chemin du fichier, code avec miniature, dessin ou les deux |
 | À droite | conversation avec un assistant, si une extension en ajoute un |
 | En bas | sortie du programme, problèmes, terminaux |
@@ -67,8 +71,35 @@ branche à créer. « Changer de branche » et « Nouvelle branche » sont aussi
 
 ## Dessiner
 
-F4 passe du code au dessin, puis aux deux côte à côte. Un élément se glisse depuis
-la palette, puis se déplace dans la page ou dans la liste de sa structure.
+F4 passe du code au dessin, puis aux deux côte à côte.
+
+| Place | Ce qu'on y trouve |
+| --- | --- |
+| À gauche | les éléments à glisser sur la page, puis la structure du dessin |
+| Au-dessus de la page | annuler, rétablir, les cadres autour de l'élément choisi, monter, descendre, dupliquer, retirer |
+| Au milieu | la page |
+| À droite | les réglages de l'élément choisi ; sous la page si la place manque |
+
+Un élément se déplace dans la page ou dans la structure.
+
+### Changer une taille
+
+Cliquez sur un élément, puis tirez une des huit poignées autour de lui : bouton, champ,
+grille, carte, texte ou autre. Sa taille s'affiche pendant le geste.
+
+- Elle prend celle d'un voisin, le bord d'un autre élément ou toute la place quand elle
+  en est proche ; un trait le montre. Sinon, elle avance de 4 points en 4 points.
+- Échap abandonne le geste. Ctrl+Z l'annule en une fois.
+- Deux clics sur un bord rendent la taille automatique.
+
+Les réglages donnent les mêmes tailles. « Auto » suit le contenu, « Remplir » prend toute
+la place et « Fixe » demande des points, ou une part comme `50%`. Le programme reçoit
+`largeur`, `hauteur` ou `grandir`.
+
+Un `Séparateur` n'a que sa largeur à régler. Un `Ressort` prend la place libre et la page
+suit la fenêtre : ils n'ont pas de poignées.
+
+### Ce qui est écrit
 
 Le programme reste la seule source : le dessin est lu dans
 `fonction vue(valeurs, gestes):` et récrit à cette place. L'IDE récrit aussi les

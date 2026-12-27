@@ -714,6 +714,197 @@ fn le_code_et_le_dessin_restent_d_accord() {
     assert!(b.texte().contains("Séparateur()"), "{}", b.texte());
 }
 
+impl Banc {
+    /// Un dessin neuf, avec ces éléments.
+    fn dessin(genres: &[&'static str]) -> Self {
+        let mut b = Self::nouveau(&[]);
+        b.faire(Cmd::NouveauDessin);
+        b.ecrire("fenêtre");
+        b.touche(Touche::Entree);
+        for g in genres {
+            b.ide.cliquer(&mut b.m, Msg::Palette(g));
+            b.montrer();
+        }
+        b
+    }
+
+    /// L'élément choisi du dessin, celui qui porte les poignées.
+    fn reglable(&self) -> usize {
+        self.trouver(|e| e.noeud.redimensionnable != (false, false))
+    }
+
+    /// Tire le coin en bas à droite de l'élément choisi, sans le lâcher.
+    fn etirer(&mut self, dx: f32, dy: f32) -> (f32, f32) {
+        let r = self.m.elements[self.reglable()].montre;
+        let (x, y) = (r.x + r.l, r.y + r.h);
+        self.donner(Entree::Bas(x, y));
+        self.donner(Entree::Souris(x + dx, y + dy));
+        (x + dx, y + dy)
+    }
+}
+
+/// Les options écrites dans le programme pour cet élément.
+fn option_ecrite(b: &Banc, chemin: &[usize], option: &str) -> Option<String> {
+    let d = b.ide.onglet().unwrap().dessin.as_ref();
+    let d = d.unwrap_or_else(|_| panic!("un dessin : {}", b.texte()));
+    d.racine.sous(chemin)?.brute(option).map(Into::into)
+}
+
+#[test]
+fn chaque_element_change_de_taille_a_la_souris() {
+    for genre in ["Bouton", "Champ", "Grille", "Carte", "Défilant", "Texte"] {
+        let mut b = Banc::dessin(&[genre]);
+        // Une largeur de départ : sinon l'élément remplit déjà la page.
+        b.ide
+            .cliquer(&mut b.m, Msg::Tailler(true, Taille::Points(120.0)));
+        b.montrer();
+        let avant = b.m.elements[b.reglable()].rect;
+        assert_eq!(avant.l, 120.0, "{genre}");
+        let (x, y) = b.etirer(80.0, 60.0);
+        // La taille se voit avant que la souris se relève, le code attend.
+        let pendant = b.m.elements[b.reglable()].rect;
+        assert_eq!(pendant.l, 200.0, "{genre}");
+        assert!(pendant.h > avant.h, "{genre}");
+        assert_eq!(option_ecrite(&b, &[0], "largeur").as_deref(), Some("120"));
+        b.donner(Entree::Haut(x, y));
+        assert_eq!(option_ecrite(&b, &[0], "largeur").as_deref(), Some("200"));
+        let h: f32 = option_ecrite(&b, &[0], "hauteur").unwrap().parse().unwrap();
+        let apres = b.m.elements[b.reglable()].rect;
+        assert_eq!((apres.l, apres.h), (200.0, h), "{genre} : {}", b.texte());
+        // Un seul Ctrl+Z défait tout le geste.
+        b.faire(Cmd::Annuler);
+        assert_eq!(option_ecrite(&b, &[0], "largeur").as_deref(), Some("120"));
+        assert_eq!(option_ecrite(&b, &[0], "hauteur"), None, "{genre}");
+    }
+}
+
+#[test]
+fn les_tailles_se_reglent_aussi_a_droite() {
+    let mut b = Banc::dessin(&["Ligne", "Bouton"]);
+    assert_eq!(b.ide.onglet().unwrap().choisi, vec![0, 0]);
+    // Dans l'axe d'une ligne, remplir la place se dit « grandir ».
+    b.appuyer("Largeur : Remplir");
+    assert_eq!(option_ecrite(&b, &[0, 0], "grandir").as_deref(), Some("1"));
+    b.appuyer("Hauteur : Remplir");
+    assert_eq!(
+        option_ecrite(&b, &[0, 0], "hauteur").as_deref(),
+        Some("\"100%\"")
+    );
+    b.appuyer("Hauteur : Auto");
+    assert_eq!(option_ecrite(&b, &[0, 0], "hauteur"), None);
+    // Une mesure remplace la part de la place.
+    b.appuyer("Largeur : Fixe");
+    assert_eq!(option_ecrite(&b, &[0, 0], "grandir"), None);
+    assert!(option_ecrite(&b, &[0, 0], "largeur").is_some());
+    let i = b.trouver(|e| e.noeud.genre == Genre::Champ && e.noeud.nom == "Largeur");
+    b.cliquer(i);
+    b.donner(Entree::Touche {
+        touche: Touche::Lettre('a'),
+        maj: false,
+        ctrl: true,
+    });
+    b.ecrire("50%");
+    assert_eq!(
+        option_ecrite(&b, &[0, 0], "largeur").as_deref(),
+        Some("\"50%\"")
+    );
+    // Deux clics sur un bord rendent la taille automatique.
+    let r = b.m.elements[b.reglable()].montre;
+    let (x, y) = (r.x + r.l, r.y + r.h / 2.0);
+    for _ in 0..2 {
+        b.donner(Entree::Bas(x, y));
+        b.donner(Entree::Haut(x, y));
+    }
+    assert_eq!(option_ecrite(&b, &[0, 0], "largeur"), None, "{}", b.texte());
+}
+
+#[test]
+fn le_dessin_a_sa_boite_a_outils_et_ses_reglages() {
+    let mut b = Banc::dessin(&["Carte", "Bouton"]);
+    assert_eq!(b.ide.cote, Some(Cote::Elements));
+    let place = |b: &Banc, cle: &str| {
+        let i = b.trouver(|e| e.noeud.cle.as_deref() == Some(cle));
+        b.m.elements[i].rect
+    };
+    let (boite, page, reglages) = (
+        place(&b, "elements"),
+        place(&b, "page"),
+        place(&b, "reglages"),
+    );
+    assert!(boite.x + boite.l <= page.x && page.x + page.l <= reglages.x);
+    for m in &dessin::MODELES {
+        b.trouver(|e| e.noeud.cle.as_deref() == Some(m.genre) && e.noeud.genre == Genre::Bouton);
+    }
+    // Le chemin au-dessus de la page choisit le cadre autour.
+    b.appuyer("Choisir Carte");
+    assert_eq!(b.ide.onglet().unwrap().choisi, vec![0]);
+    // Le panneau suit l'onglet : les fichiers à côté du code.
+    b.ide.changer_mode(Mode::Code);
+    assert_eq!(b.ide.cote, Some(Cote::Fichiers));
+    b.ide.changer_mode(Mode::Dessin);
+    b.montrer();
+    let i = b.trouver(|e| e.noeud.nom == "Largeur des réglages");
+    let (x, y) = b.centre(i);
+    b.donner(Entree::Bas(x, y));
+    b.donner(Entree::Souris(x - 30.0, y));
+    b.donner(Entree::Haut(x - 30.0, y));
+    assert_eq!(b.ide.largeur_reglages, 330.0);
+}
+
+#[test]
+fn sans_dossier_l_ide_propose_d_en_ouvrir_un() {
+    let b = Banc::nouveau(&[("a.fe", "a = 1\n")]);
+    let mut m = Moteur::nouveau(1280, 800, 1.0, THEMES[0].clone()).unwrap();
+    let mut ide = Ide::sans_dossier(feron(), std::env::temp_dir(), None);
+    ide.retrouver(&mut m, &format!("recent={}\n", b.dossier.display()));
+    let montrer = |ide: &mut Ide, m: &mut Moteur| {
+        let vue = ide.vue();
+        m.montrer(vue);
+        ide.appliquer(m);
+    };
+    montrer(&mut ide, &mut m);
+    assert!(!ide.ouvert && ide.entrees.is_empty());
+    let montre = |m: &Moteur, nom: &str| {
+        let mut tous = m.elements.iter();
+        tous.any(|e| e.noeud.nom == nom || e.noeud.texte == nom)
+    };
+    assert!(montre(&m, "Créer un projet") && montre(&m, "Projets récents"));
+    // Un dessin a besoin d'un dossier : il est demandé, puis le geste reprend.
+    ide.faire(&mut m, Cmd::NouveauDessin);
+    assert!(matches!(ide.dialogue, Some(Dialogue::Dossier { .. })));
+    ide.dialogue = None;
+    ide.cliquer(&mut m, Msg::Rouvrir(b.dossier.clone()));
+    montrer(&mut ide, &mut m);
+    assert!(ide.ouvert && montre(&m, "a.fe"));
+    ide.faire(&mut m, Cmd::FermerDossier);
+    montrer(&mut ide, &mut m);
+    assert!(!ide.ouvert && !montre(&m, "a.fe"));
+    assert_eq!(ide.recents, vec![b.dossier.clone()]);
+}
+
+#[test]
+fn le_dossier_de_la_personne_n_est_pas_un_projet() {
+    let maison = std::env::temp_dir().join("maison");
+    for (d, attendu) in [
+        (maison.clone(), true),
+        (maison.join("Documents"), true),
+        (maison.join("Documents").join("caisse"), false),
+        (maison.join("caisse"), false),
+    ] {
+        assert_eq!(est_personnel(&d, Some(&maison)), attendu, "{d:?}");
+    }
+    let t = [
+        ("", Some(Taille::Auto)),
+        ("120", Some(Taille::Points(120.0))),
+        ("50 %", Some(Taille::Part(0.5))),
+        ("12.", None),
+        ("abc", None),
+    ];
+    for (ecrit, attendu) in t {
+        assert_eq!(taille_ecrite(ecrit), attendu, "{ecrit}");
+    }
+}
+
 #[test]
 fn ajouter_une_interface_a_un_programme() {
     let mut b = Banc::nouveau(&[("a.fe", "afficher(1)\n")]);
@@ -801,6 +992,7 @@ fn chaque_icone_demandee_existe() {
     b.ide.bas = Some(Bas::Sortie);
     for c in [
         Cote::Fichiers,
+        Cote::Elements,
         Cote::Recherche,
         Cote::Plan,
         Cote::Debogueur,
@@ -1157,6 +1349,13 @@ fn images() {
         .unwrap();
     };
     garder(&mut b, "1-accueil");
+    let (dossier, recents) = (b.dossier.clone(), b.ide.recents.clone());
+    b.ide.recents.push(dossier.join("caisse"));
+    b.faire(Cmd::FermerDossier);
+    garder(&mut b, "1-sans-dossier");
+    b.ide.cliquer(&mut b.m, Msg::Rouvrir(dossier));
+    b.ide.recents = recents;
+    b.montrer();
     b.faire(Cmd::Terminal);
     b.attendre("l'invite", |b| b.ide.terminaux[0].texte.contains("PS "));
     b.ecrire("feron facture.fe\n");
@@ -1254,6 +1453,13 @@ fn images() {
     b.ide.changer_mode(Mode::Dessin);
     b.ide.onglets[1].choisi = vec![1, 1, 0];
     garder(&mut b, "6-dessin");
+    b.ide.onglets[1].choisi = vec![1, 1, 1];
+    b.montrer();
+    let (x, y) = b.etirer(38.0, 0.0);
+    garder(&mut b, "6-tailler");
+    b.touche(Touche::Echap);
+    b.donner(Entree::Haut(x, y));
+    b.ide.onglets[1].choisi = vec![1, 1, 0];
     b.ide.changer_mode(Mode::Deux);
     garder(&mut b, "7-les-deux");
     b.ouvrir("facture.fe");

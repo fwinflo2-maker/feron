@@ -167,6 +167,9 @@ pub struct Noeud {
     /// Se déplace à la souris ; le texte est remis à qui le reçoit.
     pub deplacable: Option<String>,
     pub depot: Depot,
+    /// Largeur et hauteur se règlent à la souris, par des poignées. Un seul
+    /// élément à la fois : celui qui est choisi.
+    pub redimensionnable: (bool, bool),
     /// Son contenu se voit, mais ne réagit ni à la souris ni au clavier.
     pub fige: bool,
     /// Un de ses parents est figé.

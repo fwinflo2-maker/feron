@@ -52,7 +52,8 @@ Options communes :
 - **taille** : `largeur`, `hauteur` (en points ou `"50%"`), `largeur_min`,
   `largeur_max`, `hauteur_min`, `hauteur_max`, `grandir` ;
 - **place** : `espace`, `intérieur`, `aligner`, `répartir`, `retour` (à la ligne),
-  `défiler`, `colonnes`, `largeur_case`, et `haut`, `droite`, `bas`, `gauche` pour
+  `défiler`, `colonnes`, `largeur_case` (un élément de `Grille` remplit sa case,
+  sauf s'il a sa propre `largeur` ou `hauteur`), et `haut`, `droite`, `bas`, `gauche` pour
   poser un élément par-dessus ;
 - **aspect** : `fond`, `couleur`, `bordure`, `rayon`, `ombre`, `opacité`, `taille`,
   `gras`, `abréger` ;

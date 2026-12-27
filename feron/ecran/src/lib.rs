@@ -21,6 +21,7 @@ pub mod console;
 pub mod depot;
 mod disposition;
 pub mod editeur;
+pub mod etirer;
 pub mod icones;
 pub mod moteur;
 mod peinture;

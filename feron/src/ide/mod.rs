@@ -31,7 +31,7 @@ use dessin::{Chemin, Dessin, Piece, Refus};
 use ecran::editeur::{Document, Encre, Place};
 use ecran::moteur::Action;
 use ecran::theme::THEMES;
-use ecran::{windows, Genre, Moteur, Sortie, Valeur};
+use ecran::{windows, Genre, Moteur, Sortie, Taille, Valeur};
 use extensions::{Extension, Promesse, Remplacement};
 use feron::monde::est_un_programme;
 use fichiers::{Entree, Trouve};
@@ -50,6 +50,9 @@ const SOMBRE: usize = 1;
 const LARGEUR: (f32, f32) = (180.0, 640.0);
 const HAUTEUR_MIN: f32 = 110.0;
 const LARGEUR_CAUSERIE: (f32, f32) = (300.0, 900.0);
+const LARGEUR_REGLAGES: (f32, f32) = (250.0, 520.0);
+/// Projets retenus pour la page d'accueil.
+const RECENTS: usize = 8;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cmd {
@@ -59,6 +62,7 @@ pub enum Cmd {
     NouveauProjet,
     OuvrirFichier,
     OuvrirDossier,
+    FermerDossier,
     Enregistrer,
     EnregistrerTout,
     FermerOnglet,
@@ -108,6 +112,7 @@ pub enum Cmd {
     Revenir,
     Repartir,
     Plan,
+    Elements,
     Extensions,
     Conversation,
     Agrandir,
@@ -118,7 +123,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 63] = [
+pub const COMMANDES: [(Cmd, &str, &str); 65] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -129,6 +134,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 63] = [
     (Cmd::NouveauProjet, "Nouveau projet", ""),
     (Cmd::OuvrirFichier, "Ouvrir un fichier du projet", "ctrl+p"),
     (Cmd::OuvrirDossier, "Ouvrir un dossier", "ctrl+o"),
+    (Cmd::FermerDossier, "Fermer le dossier", ""),
     (Cmd::Enregistrer, "Enregistrer", "ctrl+s"),
     (Cmd::EnregistrerTout, "Tout enregistrer", "ctrl+maj+s"),
     (Cmd::FermerOnglet, "Fermer l'onglet", "ctrl+w"),
@@ -198,6 +204,7 @@ pub const COMMANDES: [(Cmd, &str, &str); 63] = [
     (Cmd::Branches, "Changer de branche", ""),
     (Cmd::NouvelleBranche, "Nouvelle branche", ""),
     (Cmd::Plan, "Plan du fichier", "ctrl+maj+o"),
+    (Cmd::Elements, "Éléments du dessin", ""),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
@@ -222,7 +229,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
             &[Cmd::OuvrirFichier, Cmd::OuvrirDossier],
             &[Cmd::Enregistrer, Cmd::EnregistrerTout, Cmd::GarderVersion],
             &[Cmd::Branches, Cmd::NouvelleBranche],
-            &[Cmd::FermerOnglet, Cmd::Quitter],
+            &[Cmd::FermerOnglet, Cmd::FermerDossier, Cmd::Quitter],
         ],
     ),
     (
@@ -238,7 +245,13 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
         "Affichage",
         &[
             &[Cmd::Cote, Cmd::Bas, Cmd::ModeSuivant],
-            &[Cmd::Git, Cmd::Plan, Cmd::Extensions, Cmd::Conversation],
+            &[
+                Cmd::Elements,
+                Cmd::Git,
+                Cmd::Plan,
+                Cmd::Extensions,
+                Cmd::Conversation,
+            ],
             &[Cmd::Replier, Cmd::ToutReplier, Cmd::ToutDeplier],
             &[Cmd::Agrandir, Cmd::Reduire, Cmd::Theme],
         ],
@@ -267,6 +280,8 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Cote {
     Fichiers,
+    /// Ce qui se pose sur un dessin, et sa structure.
+    Elements,
     Recherche,
     Git,
     Plan,
@@ -373,11 +388,18 @@ pub enum Msg {
     Copier(String),
     Inserer(String),
     Ouvrir(PathBuf),
+    /// Un projet récent, à rouvrir.
+    Rouvrir(PathBuf),
     // Dessin.
+    LargeurReglages,
     Piece(Chemin),
     Palette(&'static str),
     Reglage(&'static str),
     Regler(&'static str, String),
+    /// Largeur (vrai) ou hauteur de l'élément choisi : une taille, ou celle
+    /// qu'il a en ce moment.
+    Tailler(bool, Taille),
+    Fixer(bool),
     MonterPiece(bool),
     RetirerPiece,
     /// Montrer les actions que l'élément choisi peut recevoir.
@@ -514,7 +536,7 @@ fn dans_le_dessin(m: &Moteur) -> bool {
     let Some(vise) = m.focus else { return true };
     let mut ici = m.elements.iter().position(|e| e.id == vise);
     while let Some(e) = ici.map(|i| &m.elements[i]) {
-        if e.noeud.cle.as_deref() == Some("dessin") {
+        if matches!(e.noeud.cle.as_deref(), Some("dessin" | "elements")) {
             return true;
         }
         ici = e.parent;
@@ -579,7 +601,13 @@ pub struct Ide {
     feron: PathBuf,
     /// Où retenir le dossier et les onglets d'une fois à l'autre.
     memoire: Option<PathBuf>,
+    /// Le dossier ouvert ; sans dossier, celui où travaillent les commandes.
     pub dossier: PathBuf,
+    pub ouvert: bool,
+    /// Derniers projets ouverts, le plus récent d'abord.
+    pub recents: Vec<PathBuf>,
+    /// Ce qui attendait qu'un dossier soit choisi.
+    pub apres_dossier: Option<Cmd>,
     pub entrees: Vec<Entree>,
     pub deplies: BTreeSet<PathBuf>,
     pub visee: Option<PathBuf>,
@@ -593,6 +621,7 @@ pub struct Ide {
     /// Tailles choisies à la souris.
     pub largeur: f32,
     pub hauteur: Option<f32>,
+    pub largeur_reglages: f32,
     /// Branche Git du dossier.
     pub branche: Option<String>,
     pub depot: git::Depot,
@@ -657,12 +686,23 @@ pub struct Ide {
 }
 
 impl Ide {
+    /// Un IDE sur un dossier, ou sans dossier : `ici` est alors l'endroit où
+    /// travaillent les commandes.
     pub fn nouveau(feron: PathBuf, dossier: PathBuf, memoire: Option<PathBuf>) -> Self {
+        let mut ide = Self::sans_dossier(feron, PathBuf::new(), memoire);
+        ide.changer_dossier(dossier);
+        ide
+    }
+
+    pub fn sans_dossier(feron: PathBuf, ici: PathBuf, memoire: Option<PathBuf>) -> Self {
         let greffes = memoire.as_ref().map(|m| m.with_file_name("extensions"));
         let mut ide = Self {
             feron,
             memoire,
-            dossier: PathBuf::new(),
+            dossier: ici,
+            ouvert: false,
+            recents: Vec::new(),
+            apres_dossier: None,
             entrees: Vec::new(),
             deplies: BTreeSet::new(),
             visee: None,
@@ -674,6 +714,7 @@ impl Ide {
             cote_avant: None,
             largeur: 260.0,
             hauteur: None,
+            largeur_reglages: 300.0,
             branche: None,
             depot: git::Depot::Inconnu,
             difference: None,
@@ -724,13 +765,33 @@ impl Ide {
             controle: Instant::now(),
             fini: false,
         };
-        ide.changer_dossier(dossier);
         ide.relire_les_extensions();
         ide
     }
 
     fn changer_dossier(&mut self, dossier: PathBuf) {
-        self.dossier = std::path::absolute(&dossier).unwrap_or(dossier);
+        let dossier = std::path::absolute(&dossier).unwrap_or(dossier);
+        self.recents.retain(|r| !meme(r, &dossier));
+        self.recents.insert(0, dossier.clone());
+        self.recents.truncate(RECENTS);
+        self.poser_le_dossier(dossier, true);
+    }
+
+    /// Revient à la page d'accueil, sans rien d'ouvert.
+    fn fermer_le_dossier(&mut self, m: &mut Moteur) {
+        if self.onglets.iter().any(Onglet::modifie) {
+            return self.dire("Enregistrez d'abord les fichiers modifiés");
+        }
+        while !self.onglets.is_empty() {
+            self.fermer(m, 0);
+        }
+        self.poser_le_dossier(lieu_par_defaut(), false);
+        self.cote = Some(Cote::Fichiers);
+        self.retenir();
+    }
+
+    fn poser_le_dossier(&mut self, dossier: PathBuf, ouvert: bool) {
+        (self.dossier, self.ouvert) = (dossier, ouvert);
         self.deplies.clear();
         self.visee = None;
         self.depot = git::Depot::Inconnu;
@@ -750,8 +811,13 @@ impl Ide {
     }
 
     fn relire_le_dossier(&mut self) -> bool {
-        let neuves = fichiers::arbre(&self.dossier, &self.deplies);
-        let branche = fichiers::branche(&self.dossier);
+        let (neuves, branche) = match self.ouvert {
+            true => (
+                fichiers::arbre(&self.dossier, &self.deplies),
+                fichiers::branche(&self.dossier),
+            ),
+            false => (Vec::new(), None),
+        };
         let change = neuves != self.entrees || branche != self.branche;
         self.entrees = neuves;
         self.branche = branche;
@@ -783,7 +849,8 @@ impl Ide {
                 if o.modifie() { "● " } else { "" },
                 o.nom()
             ),
-            None => format!("{} – Feron IDE", nom_de(&self.dossier)),
+            None if self.ouvert => format!("{} – Feron IDE", nom_de(&self.dossier)),
+            None => "Feron IDE".into(),
         }
     }
 
@@ -853,6 +920,7 @@ impl Ide {
         self.plan.clear();
         self.difference = None;
         self.regarder_git();
+        self.accorder_le_cote();
         if let Some(o) = self.onglets.get(self.actif) {
             self.visee = Some(o.chemin.clone());
             if o.mode != Mode::Dessin {
@@ -860,6 +928,17 @@ impl Ide {
             }
         }
         self.demander_le_plan();
+    }
+
+    /// À côté d'un dessin, le panneau de gauche montre ce qui s'y pose ; à côté
+    /// du code, les fichiers. Un autre panneau choisi exprès reste.
+    fn accorder_le_cote(&mut self) {
+        let dessine = self.onglet().is_some_and(|o| o.mode != Mode::Code);
+        self.cote = match (self.cote, dessine) {
+            (Some(Cote::Fichiers), true) => Some(Cote::Elements),
+            (Some(Cote::Elements), false) => Some(Cote::Fichiers),
+            (c, _) => c,
+        };
     }
 
     /// Montre une place dans un fichier.
@@ -1187,6 +1266,7 @@ impl Ide {
                 self.projet.trouves.clear();
                 self.projet.flux = match self.projet.mot.chars().count() {
                     0 | 1 => None,
+                    _ if !self.ouvert => None,
                     _ => Some(fichiers::chercher(
                         self.dossier.clone(),
                         self.projet.mot.clone(),
@@ -1201,6 +1281,11 @@ impl Ide {
             (Msg::LargeurCauserie, Action::Changement) => {
                 if let Valeur::Nombre(v) = valeur {
                     self.largeur_causerie = v;
+                }
+            }
+            (Msg::LargeurReglages, Action::Changement) => {
+                if let Valeur::Nombre(v) = valeur {
+                    self.largeur_reglages = v;
                 }
             }
             (Msg::Demande, Action::Changement) => {
@@ -1231,6 +1316,10 @@ impl Ide {
             (Msg::Reglage(option), Action::Changement) => self.regler_en_tapant(m, option, ecrit),
             (Msg::Effet(n), Action::Changement) => self.regler_l_effet(m, n, &ecrit),
             (Msg::Piece(chemin), Action::Depot(place)) => self.deposer(m, &chemin, &ecrit, place),
+            (Msg::Piece(chemin), Action::Taille(l, h)) => {
+                self.oublier_la_frappe();
+                self.tailler(m, &chemin, l, h);
+            }
             (Msg::Renoncer, _) => self.dialogue = None,
             (message, Action::Clic) => self.cliquer(m, message),
             _ => {}
@@ -1383,6 +1472,25 @@ impl Ide {
             }
             Msg::Palette(genre) => self.ajouter_piece(m, genre),
             Msg::Regler(option, valeur) => self.regler(m, option, valeur),
+            Msg::Tailler(en_largeur, t) => self.tailler_le_choisi(m, en_largeur, t),
+            Msg::Fixer(en_largeur) => {
+                let regle = |e: &&ecran::moteur::Element| e.noeud.redimensionnable.0;
+                if let Some(r) = m.elements.iter().find(regle).map(|e| e.rect) {
+                    let n = if en_largeur { r.l } else { r.h };
+                    self.tailler_le_choisi(m, en_largeur, Taille::Points(n.round()));
+                }
+            }
+            Msg::Rouvrir(dossier) => match dossier.is_dir() {
+                true => {
+                    self.changer_dossier(dossier);
+                    self.cote = Some(Cote::Fichiers);
+                    self.retenir();
+                }
+                false => {
+                    self.recents.retain(|r| *r != dossier);
+                    self.dire(format!("« {} » n'existe plus", dossier.display()));
+                }
+            },
             Msg::MonterPiece(haut) => self.monter_piece(m, haut),
             Msg::RetirerPiece => self.retirer_piece(m),
             Msg::Proposer => self.proposer = self.onglet().map(|o| o.choisi.clone()),
@@ -1400,13 +1508,29 @@ impl Ide {
             Cote::Plan => self.demander_le_plan(),
             Cote::Git => self.regarder_git(),
             Cote::Extensions => drop(self.relire_les_extensions()),
-            Cote::Fichiers | Cote::Debogueur => {}
+            Cote::Fichiers | Cote::Elements | Cote::Debogueur => {}
         }
     }
 
     pub fn faire(&mut self, m: &mut Moteur, commande: Cmd) {
         self.completion = None;
         self.bulle = None;
+        let range = matches!(
+            commande,
+            Cmd::NouveauFichier
+                | Cmd::NouveauDessin
+                | Cmd::NouveauDossier
+                | Cmd::Tester
+                | Cmd::Verifier
+                | Cmd::Branches
+                | Cmd::NouvelleBranche
+        );
+        // Sans dossier, demander d'abord lequel, puis reprendre.
+        if range && !self.ouvert {
+            self.apres_dossier = Some(commande);
+            self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false));
+            return;
+        }
         match commande {
             Cmd::NouveauFichier => self.demander(Saisie::Fichier(self.dossier_vise(), false), ""),
             Cmd::NouveauDessin => self.demander(Saisie::Fichier(self.dossier_vise(), true), ""),
@@ -1414,7 +1538,10 @@ impl Ide {
             Cmd::NouveauDossier => self.demander(Saisie::Dossier(self.dossier_vise()), ""),
             Cmd::NouveauProjet => self.demander(Saisie::Projet(self.dossier.clone()), ""),
             Cmd::OuvrirFichier => {
-                let fichiers = fichiers::tous(&self.dossier, 20_000);
+                let fichiers = match self.ouvert {
+                    true => fichiers::tous(&self.dossier, 20_000),
+                    false => self.onglets.iter().map(|o| o.chemin.clone()).collect(),
+                };
                 self.dialogue = Some(Dialogue::Choix {
                     liste: Liste::Fichiers(fichiers),
                     texte: String::new(),
@@ -1428,7 +1555,9 @@ impl Ide {
                     rang: 0,
                 })
             }
+            Cmd::FermerDossier => self.fermer_le_dossier(m),
             Cmd::OuvrirDossier => {
+                self.apres_dossier = None;
                 self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), false));
             }
             Cmd::Raccourcis => self.dialogue = Some(Dialogue::Raccourcis),
@@ -1560,6 +1689,7 @@ impl Ide {
             Cmd::Branches => self.choisir_une_branche(),
             Cmd::NouvelleBranche => self.demander_une_branche(String::new(), String::new()),
             Cmd::Plan => self.voir_cote(Cote::Plan),
+            Cmd::Elements => self.voir_cote(Cote::Elements),
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
             Cmd::Conversation => self.causer(None),
@@ -1577,6 +1707,7 @@ impl Ide {
         };
         o.mode = mode;
         self.completion = None;
+        self.accorder_le_cote();
         if mode != Mode::Code {
             self.relire_le_dessin(self.actif);
         }
@@ -1869,6 +2000,9 @@ impl Ide {
                         self.changer_dossier(vise);
                         self.cote = Some(Cote::Fichiers);
                         self.retenir();
+                        if let Some(c) = self.apres_dossier.take() {
+                            self.faire(m, c);
+                        }
                     }
                     false => {
                         let erreur = "Ce dossier n'existe pas".into();
@@ -2088,6 +2222,44 @@ impl Ide {
         self.relire_le_dessin(i);
     }
 
+    /// Un réglage tapé à moitié ne vaut plus quand un autre geste le change.
+    fn oublier_la_frappe(&mut self) {
+        if let Some(o) = self.onglets.get_mut(self.actif) {
+            o.frappe = None;
+        }
+    }
+
+    /// Donne sa largeur, sa hauteur ou les deux à un élément du dessin.
+    fn tailler(&mut self, m: &mut Moteur, chemin: &Chemin, l: Option<Taille>, h: Option<Taille>) {
+        self.dessiner(m, |d, _| {
+            let parent = chemin.split_last().and_then(|(_, p)| d.racine.sous(p));
+            let parent = parent.map(|p| p.modele.genre);
+            let p = d.racine.sous_mut(chemin)?;
+            if let Some(l) = l {
+                p.tailler(true, l, parent);
+            }
+            if let Some(h) = h {
+                p.tailler(false, h, parent);
+            }
+            Some(chemin.clone())
+        });
+    }
+
+    fn tailler_le_choisi(&mut self, m: &mut Moteur, en_largeur: bool, t: Taille) {
+        self.oublier_la_frappe();
+        self.donner_une_taille(m, en_largeur, t);
+    }
+
+    fn donner_une_taille(&mut self, m: &mut Moteur, en_largeur: bool, t: Taille) {
+        let Some(choisi) = self.onglet().map(|o| o.choisi.clone()) else {
+            return;
+        };
+        match en_largeur {
+            true => self.tailler(m, &choisi, Some(t), None),
+            false => self.tailler(m, &choisi, None, Some(t)),
+        }
+    }
+
     /// Dans le cadre choisi, ou juste après l'élément choisi.
     fn ajouter_piece(&mut self, m: &mut Moteur, genre: &str) {
         self.dessiner(m, |d, choisi| {
@@ -2217,6 +2389,13 @@ impl Ide {
     }
 
     fn regler(&mut self, m: &mut Moteur, option: &'static str, ecrit: String) {
+        if matches!(option, "largeur" | "hauteur") {
+            // Pas encore une taille : le programme garde l'ancienne.
+            if let Some(t) = taille_ecrite(&ecrit) {
+                self.donner_une_taille(m, option == "largeur", t);
+            }
+            return;
+        }
         let ecrite = match vue::nature(option) {
             vue::Nature::Texte => {
                 let mut pris = false;
@@ -2561,13 +2740,19 @@ impl Ide {
 
     fn retenir(&self) {
         let Some(memoire) = &self.memoire else { return };
-        let mut lignes = vec![
-            format!("dossier={}", self.dossier.display()),
+        let mut lignes = Vec::new();
+        if self.ouvert {
+            lignes.push(format!("dossier={}", self.dossier.display()));
+        }
+        let recents = self.recents.iter();
+        lignes.extend(recents.map(|r| format!("recent={}", r.display())));
+        lignes.extend([
             format!("theme={}", THEMES[self.theme].nom),
             format!("taille={}", self.taille),
             format!("largeur={}", self.largeur),
             format!("largeur_conversation={}", self.largeur_causerie),
-        ];
+            format!("largeur_reglages={}", self.largeur_reglages),
+        ]);
         if self.causerie_visible {
             lignes.push("conversation=ouverte".into());
         }
@@ -2605,11 +2790,20 @@ impl Ide {
         if let Some(l) = mesure("largeur_conversation") {
             self.largeur_causerie = l.clamp(LARGEUR_CAUSERIE.0, LARGEUR_CAUSERIE.1);
         }
+        if let Some(l) = mesure("largeur_reglages") {
+            self.largeur_reglages = l.clamp(LARGEUR_REGLAGES.0, LARGEUR_REGLAGES.1);
+        }
+        for (_, r) in lignes.iter().filter(|(n, _)| *n == "recent") {
+            let r = PathBuf::from(r);
+            if self.recents.len() < RECENTS && !self.recents.iter().any(|v| meme(v, &r)) {
+                self.recents.push(r);
+            }
+        }
         if lire("conversation") == Some("ouverte") && self.peut_causer() {
             self.causer(None);
         }
         self.hauteur = mesure("hauteur").filter(|h| *h >= HAUTEUR_MIN);
-        if lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {
+        if !self.ouvert || lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {
             return;
         }
         for (_, chemin) in lignes.iter().filter(|(n, _)| *n == "fichier") {
@@ -2795,7 +2989,69 @@ fn souvenir() -> Option<PathBuf> {
     )
 }
 
-/// Ouvre l'IDE sur un dossier, un fichier, ou le dernier projet.
+/// Le dossier de la personne, du nom que lui donne chaque système.
+fn chez_soi() -> Option<PathBuf> {
+    let nom = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(nom).map(PathBuf::from)
+}
+
+/// Où travaillent les commandes, et où commence le choix d'un dossier, quand
+/// aucun n'est ouvert.
+fn lieu_par_defaut() -> PathBuf {
+    let maison = chez_soi().unwrap_or_else(std::env::temp_dir);
+    let documents = maison.join("Documents");
+    if documents.is_dir() {
+        documents
+    } else {
+        maison
+    }
+}
+
+/// Un dossier qui n'est pas un projet : celui de la personne, son bureau, ses
+/// téléchargements, un disque entier ou le système. L'IDE ne l'ouvre pas de
+/// lui-même.
+fn est_personnel(dossier: &Path, maison: Option<&Path>) -> bool {
+    const LIEUX: [&str; 7] = [
+        "",
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "OneDrive",
+        "OneDrive/Desktop",
+        "OneDrive/Documents",
+    ];
+    let systeme = std::env::var_os("SystemRoot").map(PathBuf::from);
+    dossier.parent().is_none()
+        || systeme.is_some_and(|s| dossier.starts_with(s))
+        || maison.is_some_and(|m| {
+            LIEUX
+                .iter()
+                .map(|l| if l.is_empty() { m.into() } else { m.join(l) })
+                .any(|l| meme(&l, dossier))
+        })
+}
+
+/// Une taille comme on l'écrit dans un réglage : rien, « 120 » ou « 50% ».
+fn taille_ecrite(t: &str) -> Option<Taille> {
+    let t = t.trim().replace(',', ".");
+    if t.is_empty() {
+        return Some(Taille::Auto);
+    }
+    if t.ends_with('.') || t.starts_with(['.', '+']) {
+        return None;
+    }
+    if let Some(p) = t.strip_suffix('%') {
+        let p = p.trim().parse::<f32>().ok()?;
+        return (1.0..=1000.0)
+            .contains(&p)
+            .then_some(Taille::Part(p / 100.0));
+    }
+    let n = t.parse::<f32>().ok()?;
+    (0.0..=4000.0).contains(&n).then_some(Taille::Points(n))
+}
+
+/// Ouvre l'IDE sur un dossier, un fichier ou le dernier projet ; sinon sur la
+/// page d'accueil, sans dossier.
 pub fn commander(vise: Option<&str>) -> Result<(), String> {
     let feron = std::env::current_exe().map_err(|e| format!("Feron est introuvable ({e})"))?;
     let memoire = souvenir();
@@ -2812,12 +3068,23 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
     if let Some(v) = vise.as_ref().filter(|v| !v.exists()) {
         return Err(format!("« {} » est introuvable", v.display()));
     }
-    let dossier = match &vise {
-        Some(v) if v.is_file() => v.parent().map(Path::to_path_buf).unwrap_or(ici),
-        Some(v) => v.clone(),
-        None => dernier.filter(|d| d.is_dir()).unwrap_or(ici),
+    let maison = chez_soi();
+    let projet = |d: &PathBuf| d.is_dir() && !est_personnel(d, maison.as_deref());
+    let mut ide = match &vise {
+        // Un fichier seul, sur le bureau par exemple, n'ouvre pas tout le bureau.
+        Some(v) if v.is_file() => {
+            let parent = v.parent().map_or(ici, Path::to_path_buf);
+            match projet(&parent) {
+                true => Ide::nouveau(feron, parent, memoire),
+                false => Ide::sans_dossier(feron, parent, memoire),
+            }
+        }
+        Some(v) => Ide::nouveau(feron, v.clone(), memoire),
+        None => match dernier.filter(projet) {
+            Some(d) => Ide::nouveau(feron, d, memoire),
+            None => Ide::sans_dossier(feron, lieu_par_defaut(), memoire),
+        },
     };
-    let mut ide = Ide::nouveau(feron, dossier, memoire);
     let h = windows::ouvrir("Feron IDE", 1280.0, 800.0, THEMES[SOMBRE].clone())?;
     windows::changer_icone(
         h,

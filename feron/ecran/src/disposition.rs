@@ -246,6 +246,26 @@ impl Disposition<'_> {
             .collect()
     }
 
+    /// Un enfant de grille remplit sa case, sauf dans le sens où il a sa
+    /// propre taille.
+    fn dans_la_case(&mut self, e: usize, s: &Style, case: Rect) -> Rect {
+        let enfant = self.elements[e].noeud.style.clone();
+        let l = match fixe(enfant.largeur, case.l) {
+            Some(l) => borner(l, enfant.largeur_min, enfant.largeur_max),
+            None => case.l,
+        };
+        let h = match fixe(enfant.hauteur, case.h) {
+            Some(h) => borner(h, enfant.hauteur_min, enfant.hauteur_max),
+            None => case.h,
+        };
+        let x = match s.aligner {
+            Some(Aligner::Centre) => (case.l - l) / 2.0,
+            Some(Aligner::Fin) => case.l - l,
+            _ => 0.0,
+        };
+        Rect::new(case.x + x, case.y, l, h)
+    }
+
     pub fn placer(&mut self, i: usize, r: Rect, coupe: Rect, fenetre: Rect) {
         // Des bords sur des points entiers restent nets.
         let (x, y) = (r.x.round(), r.y.round());
@@ -306,7 +326,9 @@ impl Disposition<'_> {
                 for (rang, h) in suite.chunks(colonnes.len()).zip(hauteurs) {
                     let mut x = dedans.x;
                     for (e, l) in rang.iter().zip(&colonnes) {
-                        self.placer(*e, Rect::new(x, y, *l, h), coupe, fenetre);
+                        let case = Rect::new(x, y, *l, h);
+                        let place = self.dans_la_case(*e, &s, case);
+                        self.placer(*e, place, coupe, fenetre);
                         x += l + s.espace;
                     }
                     y += h + s.espace;
@@ -420,7 +442,7 @@ fn repartir(s: &Style, libre: f32, nombre: usize) -> (f32, f32) {
 }
 
 /// Largeur de chaque colonne d'une grille.
-fn colonnes(s: &Style, place: f32, enfants: usize) -> Vec<f32> {
+pub(crate) fn colonnes(s: &Style, place: f32, enfants: usize) -> Vec<f32> {
     let poids: Vec<f32> = if s.colonne_min > 0.0 {
         let nombre = ((place + s.espace) / (s.colonne_min + s.espace)).floor() as usize;
         vec![1.0; nombre.clamp(1, enfants.max(1))]
