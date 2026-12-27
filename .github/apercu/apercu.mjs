@@ -134,6 +134,16 @@ await Promise.all(
     await page.getByRole("button", { name: "Loyer plus cher" }).click();
     await texte(".emploi-reponse pre", "moins de 10 %");
   });
+  await essai("bibliothèques : chaque domaine montre son résultat", async () => {
+    const bloc = page.locator("#bibliotheques");
+    await bloc.scrollIntoViewIfNeeded();
+    for (const [nom, attendu] of [["Intelligence artificielle", "99.6 %"], ["Données", "3990"], ["Sites web", "Bonjour Awa"], ["Calcul", "12.85"]]) {
+      await bloc.getByRole("button", { name: nom }).click();
+      await texte("#bibliotheques .produit", attendu);
+      await page.waitForTimeout(300);
+      await bloc.screenshot({ path: `${DOSSIER}vif-bibliotheques-${nom.split(" ")[0]}.png` });
+    }
+  });
   await essai("moteur : chaque étape se montre", async () => {
     await page.locator(".moteur").scrollIntoViewIfNeeded();
     for (const i of [0, 1, 2, 3, 4, 5]) {

@@ -66,44 +66,30 @@ afficher(stock)`,
 // Tout ce qui est dit d'un autre langage a sa source dans /docs/comparaison.
 const BESOINS = [
   [
-    "Expliquer un montant",
-    "`pourquoi` rédige l'explication, étape par étape",
-    "Excel montre les cellules d'une formule. Python se suit pas à pas dans un débogueur",
+    "Savoir d'où vient un montant",
+    "`pourquoi net` : l'explication s'écrit toute seule, en français",
+    "Suivre le calcul soi-même dans un débogueur, ou rédiger l'explication",
   ],
   [
-    "Garder une valeur à jour",
-    "`toujours`, devant une variable ordinaire",
-    "`property` en Python et `get` en JavaScript, dans une classe ou un objet",
+    "Un total toujours à jour",
+    "`toujours total = …` devant une variable ordinaire",
+    "Écrire une propriété dans une classe, ou penser à recalculer",
   ],
   [
-    "Annuler une opération qui échoue",
-    "`tout ou rien` remet la mémoire comme avant",
-    "Une base de données annule ce qu'elle contient, depuis Python ou Java. Feron aussi en a besoin pour ce qui doit durer",
+    "Une commande refusée qui ne laisse pas de trace",
+    "`tout ou rien` : stock, listes et objets reviennent comme avant",
+    "Tout vérifier avant de toucher à quoi que ce soit, à chaque opération",
   ],
   [
-    "Compter l'argent au centime",
-    "`exact` n'arrondit jamais sans qu'on le demande",
-    "Python, Java, C# et COBOL ont leur type décimal. JavaScript, Go et Rust n'en fournissent pas",
+    "Un montant juste au centime",
+    '`exact("19.90")`, compris dans le langage. Aucun arrondi sans votre accord',
+    "Un module à importer en Python, des centimes à compter en JavaScript",
   ],
   [
-    "Lire le code et ses erreurs",
-    "En français, des mots du langage aux messages",
-    "En anglais pour les mots du langage. Les fonctions d'Excel ont des noms français",
+    "Un programme que tout le service peut relire",
+    "Les mots, les erreurs et la documentation sont en français",
+    "Des mots en anglais, et le plus souvent des erreurs aussi",
   ],
-  [
-    "Trouver de l'aide et du travail",
-    "Très peu de gens écrivent en Feron, encore en version 0",
-    "Un langage répandu est le bon choix",
-  ],
-];
-
-const AILLEURS = [
-  ["Python", "Analyser des données, faire de l'apprentissage automatique"],
-  ["JavaScript", "Une page web qui réagit, et son serveur"],
-  ["Kotlin ou Java", "Une application Android"],
-  ["C#", "Une application pour téléphone et ordinateur à la fois"],
-  ["Go", "Un service réseau, avec beaucoup de tâches en même temps"],
-  ["Rust", "La vitesse, la mémoire, un appareil embarqué"],
 ];
 
 const INSTRUCTIONS = ["total = 3 * (4 + 1)", "admis = 14 >= 10 et non faux", 'phrase = "Fer" + "on" * 3'];
@@ -216,26 +202,30 @@ export default async function Accueil() {
       <section className="section comparer" id="comparaison">
         <div className="large">
           <div className="philo-tete">
-            <h2>Feron, face aux autres langages.</h2>
+            <h2>Ailleurs, on l'écrit. En Feron, on le demande.</h2>
             <p>
-              D'autres savent déjà faire une partie de ce que fait Feron, et mieux que lui sur bien des terrains. Voici où il se
-              distingue, et quand prendre un autre outil.
+              Expliquer un montant, tenir une règle, annuler une opération : beaucoup de programmes de gestion en ont besoin.
+              Feron en a fait des mots du langage.
             </p>
           </div>
-          <Tableau titres={["Le besoin", "En Feron", "Ailleurs"]} lignes={BESOINS} />
-          <h3 className="ailleurs-titre">Quand choisir un autre langage</h3>
-          <dl className="ailleurs">
-            {AILLEURS.map(([langage, terrain]) => (
-              <div key={langage}>
-                <dt>{langage}</dt>
-                <dd>{terrain}</dd>
-              </div>
-            ))}
-          </dl>
+          <Tableau titres={["Ce que vous voulez", "Avec Feron", "Avec un autre langage"]} lignes={BESOINS} />
+          <div className="comparer-suite">
+            <p>
+              Et vos bibliothèques vous suivent : NumPy, pandas et les autres paquets de Python s'importent dans un programme
+              Feron.
+            </p>
+            <div className="actions">
+              <Link className="bouton" href="/console">
+                Essayer maintenant
+              </Link>
+              <Link className="bouton contour sur-blanc" href={TELECHARGEMENT}>
+                Télécharger Feron
+              </Link>
+            </div>
+          </div>
           <p className="suite-liens">
-            <Link href="/docs/comparaison">La comparaison complète, avec ses sources</Link>
+            <Link href="/docs/comparaison">Le même programme en trois langages</Link>
             <Link href="/docs/depuis-python">Venir de Python</Link>
-            <Link href="/docs/mesures">La vitesse, mesurée</Link>
           </p>
         </div>
       </section>
@@ -326,15 +316,15 @@ export default async function Accueil() {
       <section className="section marine" id="bibliotheques">
         <div className="large">
           <div className="eco-tete">
-            <h2>Pour l'IA, les données et le web, des bibliothèques.</h2>
+            <h2>Un graphique, une IA, un site web. En français.</h2>
             <p>
-              Elles existent déjà et appartiennent à leurs auteurs. Un programme Feron les importe avec des mots français.
-              Elles demandent Python, compris dans les fichiers à télécharger ; sans elles, il ne démarre pas.
+              Les grandes bibliothèques de Python s'emploient depuis Feron. Voici le programme, et ce qu'il produit vraiment.
+              Python est compris dans le téléchargement.
             </p>
           </div>
           <Bibliotheques />
           <p className="suite-liens">
-            <Link href="/docs/bibliotheques-approuvees">Choisir une bibliothèque, par usage</Link>
+            <Link href="/docs/bibliotheques-approuvees">Trouver la bibliothèque qu'il vous faut</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
           </p>
         </div>
@@ -369,7 +359,7 @@ export default async function Accueil() {
           <div className="avenir-tete">
             <h2>Ce n'est que le commencement.</h2>
             <p>
-              Cinq générations de travail avancent en même temps. Aucune n'est terminée. Chaque point est une réalisation
+              Cinq générations de travail avancent en même temps. Chaque point est une réalisation
               publiée, chaque carré un critère à remplir. Choisissez une trajectoire.
             </p>
           </div>
@@ -377,7 +367,7 @@ export default async function Accueil() {
           <p className="suite-liens">
             <Link href="/docs/feuille-de-route">La feuille de route complète</Link>
             <Link href="/docs/vision">La vision</Link>
-            <Link href="/docs/mesures">Les mesures, bonnes et mauvaises</Link>
+            <Link href="/docs/mesures">Les mesures de vitesse</Link>
           </p>
         </div>
       </section>
@@ -424,7 +414,7 @@ export default async function Accueil() {
             <span>Le code change de langage.</span> <span>La vision change d'échelle.</span>
           </h2>
           <p>
-            Feron est jeune, libre et ouvert à tous, francophones ou non. Il avancera avec celles et ceux qui l'essaient,
+            Feron est libre et ouvert à tous, francophones ou non. Il avancera avec celles et ceux qui l'essaient,
             l'enseignent et l'écrivent.
           </p>
           <div className="actions">

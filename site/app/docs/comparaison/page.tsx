@@ -7,7 +7,7 @@ import { Tableau } from "../_tableau";
 export const metadata: Metadata = {
   title: "Feron et les autres langages",
   description:
-    "Feron comparé à Python, JavaScript, Java, C#, Go, Rust, COBOL et Excel : expliquer un résultat, tenir une règle, annuler, calculer juste, et quand choisir autre chose.",
+    "Feron comparé à Python, JavaScript, Java, C#, Go, Rust, COBOL et Excel : expliquer un résultat, tenir une règle, annuler, calculer juste au centime, en français.",
 };
 
 // Chaque affirmation sur un autre langage a été lue dans sa documentation
@@ -26,26 +26,13 @@ const ARGENT = [
   ["Excel", "15 chiffres, en binaire. La fonction `ARRONDI` corrige les écarts", source("Calculs dans Excel", "https://learn.microsoft.com/fr-fr/troubleshoot/microsoft-365-apps/excel/floating-point-arithmetic-inaccurate-result")],
 ];
 
-const AILLEURS = [
-  ["L'analyse de données, l'apprentissage automatique, un grand choix de bibliothèques", "Python", source("Domaines", "https://www.python.org/about/apps/")],
-  ["Une page web qui réagit, ou le même langage sur le serveur", "JavaScript", source("Présentation", "https://developer.mozilla.org/fr/docs/Web/JavaScript")],
-  ["Une application Android", "Kotlin ou Java", source("Android", "https://developer.android.com/guide/components/fundamentals")],
-  ["Une application pour Android, iOS, macOS et Windows à la fois", "C#", source(".NET MAUI", "https://learn.microsoft.com/fr-fr/dotnet/maui/what-is-maui")],
-  ["Un service réseau, beaucoup de tâches en même temps", "Go", source("go.dev", "https://go.dev/")],
-  ["La vitesse et le contrôle de la mémoire, un appareil embarqué", "Rust", source("rust-lang.org", "https://www.rust-lang.org/fr")],
-  ["Un tableau que des collègues remplissent à la main", "Excel", ""],
-];
-
 export default function Comparaison() {
   return (
     <>
       <h1>Feron et les autres langages</h1>
       <p className="chapo">
-        Feron est fait pour des programmes de gestion qui rendent des comptes. Voici ce qu'il apporte sur ce terrain, ce que
-        d'autres font déjà, et quand les choisir.
-      </p>
-      <p>
-        Vous cherchez surtout les limites ? Allez à <a href="#quand-choisir-un-autre-langage">Quand choisir un autre langage</a>.
+        Feron est fait pour les programmes qui rendent des comptes : une paie, une facture, un stock. Voici le même
+        programme en trois langages, puis ce que Feron vous évite d'écrire.
       </p>
 
       <h2>Le même programme, trois fois</h2>
@@ -130,9 +117,9 @@ try {
 
 console.log(stock, (total() / 100).toFixed(2));`}</Code>
       <p>
-        Les trois refusent la seconde vente, gardent 30 cahiers et 3 règles, et trouvent 19.90. Les versions Python et
-        JavaScript sont tout aussi justes : elles vérifient tout avant de modifier quoi que ce soit. C'est une bonne méthode,
-        que l'on doit suivre soi-même à chaque opération. Elles ne disent pas d'où vient le total ; il faudrait l'écrire.
+        Les trois refusent la seconde vente, gardent 30 cahiers et 3 règles, et trouvent 19.90. En Python et en JavaScript,
+        c'est la personne qui programme qui protège le stock : elle parcourt la commande deux fois, et doit y penser à chaque
+        opération. En Feron, le langage s'en charge. Et seule la version Feron dit d'où vient le total.
       </p>
       <p className="note">
         Exécutés le 25 décembre 2026 : Feron 0.7.0, Python 3.13.17 et Node.js 26.15.0. Java, C#, Go, Rust, COBOL et Excel n'ont
@@ -150,15 +137,16 @@ console.log(stock, (total() / 100).toFixed(2));`}</Code>
           <a href="https://support.microsoft.com/fr-fr/office/afficher-les-relations-entre-les-formules-et-les-cellules-a59bef2b-3701-46bf-8ff1-d3518771d507">
             Repérer les antécédents
           </a>
-          . Pour un petit tableau, c'est souvent plus direct.
+. Feron, lui, rédige la chaîne des calculs, avec les valeurs du moment.
         </li>
         <li>
           Python a un <a href="https://docs.python.org/fr/3/library/pdb.html">débogueur pas à pas</a>, et Feron aussi. On y suit
-          l'exécution soi-même ; il ne rédige pas d'explication.
+          l'exécution soi-même. <code>pourquoi</code> donne la réponse en une ligne, à montrer telle quelle.
         </li>
       </ul>
       <p>
-        La limite : <code>pourquoi</code> ralentit le programme, et ne voit pas l'intérieur d'une bibliothèque externe.
+        À savoir : garder l'histoire des calculs prend un peu de temps, et <code>pourquoi</code> s'arrête à l'entrée d'une
+        bibliothèque externe.
       </p>
 
       <h2>Tenir une règle</h2>
@@ -194,8 +182,8 @@ console.log(stock, (total() / 100).toFixed(2));`}</Code>
       </p>
       <Tableau titres={["Langage", "Pour un montant exact", "Source"]} lignes={ARGENT} />
       <p>
-        Python, Java, C# et COBOL savent donc compter l'argent au centime. Feron a fait le même choix que Java : il n'arrondit pas
-        sans qu'on le demande.
+        Feron a fait le choix le plus prudent, celui de Java aussi : il n'arrondit jamais sans qu'on le demande. Et{" "}
+        <code>exact</code> fait partie du langage, sans rien importer.
       </p>
 
       <h2>Des messages en français</h2>
@@ -206,33 +194,42 @@ console.log(stock, (total() / 100).toFixed(2));`}</Code>
         français, la documentation de Python est en partie traduite, et les fonctions d'Excel ont des noms français.
       </p>
       <p>
-        Le revers : un collègue qui ne lit pas le français aura du mal avec un programme Feron, et peu de forums en parlent.
+        La personne qui connaît la règle de paie ou de remise peut donc relire le programme elle-même, et comprendre une erreur
+        sans la traduire.
       </p>
 
-      <h2 id="quand-choisir-un-autre-langage">Quand choisir un autre langage</h2>
-      <Tableau titres={["Vous voulez surtout", "Regardez plutôt", "Pour en savoir plus"]} lignes={AILLEURS} />
-      <p>Et, quel que soit le projet :</p>
+      <h2>Feron travaille avec ce que vous avez</h2>
+      <p>Choisir Feron n'oblige pas à abandonner le reste.</p>
       <ul>
         <li>
-          <strong>La maturité.</strong> Feron est en version 0. Sa syntaxe peut encore changer : n'en faites pas dépendre une
-          activité critique.
+          <strong>Les bibliothèques de Python.</strong> NumPy, pandas ou Matplotlib{" "}
+          <Link href="/docs/bibliotheques-approuvees">s'importent dans un programme Feron</Link>. Python est compris dans les
+          fichiers à télécharger.
         </li>
         <li>
-          <strong>L'entraide et l'emploi.</strong> Très peu de gens écrivent en Feron. Pour trouver un travail, un collègue ou
-          une réponse, un langage répandu est le bon choix.
+          <strong>Vos fichiers .py.</strong> Placés dans le dossier du projet, ils s'importent aussi.
         </li>
         <li>
-          <strong>La vitesse.</strong> Feron est interprété. Nos <Link href="/docs/mesures">mesures</Link>, faites sur neuf
-          petits programmes avec Python et JavaScript, montrent aussi où il perd.
+          <strong>Les fichiers COBOL.</strong> Un module <Link href="/docs/cobol">les lit et les écrit</Link> à partir de leur
+          description. Il est expérimental.
         </li>
         <li>
-          <strong>Le mobile.</strong> Feron ne crée pas d'application pour téléphone, et ses fenêtres sont pour Windows.
-        </li>
-        <li>
-          <strong>Les bibliothèques.</strong> Feron importe celles de Python, qui doit alors être présent. Si votre projet repose
-          surtout sur elles, écrivez-le en Python.
+          <strong>Ce que vous savez.</strong> Conditions, boucles, fonctions et classes sont là.{" "}
+          <Link href="/docs/depuis-python">La table de traduction</Link> depuis Python tient sur une page.
         </li>
       </ul>
+
+      <h2>Où en est Feron</h2>
+      <p>
+        Feron est en version 0 et avance vite : des mots peuvent encore changer avant la version 1. Pour une activité critique,
+        gardez une copie de la version que vous employez et lisez les <Link href="/docs/nouveautes">nouveautés</Link> avant d'en
+        changer. Les programmes tournent sous Windows, Linux et macOS ; les fenêtres de Feron UI et Feron IDE sont pour Windows.
+        Il ne crée pas d'application pour téléphone.
+      </p>
+      <p>
+        Côté vitesse, il démarre plus vite que Python et passe devant sur une longue boucle ; Python garde l'avantage sur les
+        appels de fonction et les textes. Les <Link href="/docs/mesures">mesures</Link> donnent tous les chiffres.
+      </p>
 
       <h2>Ce que nous n'avons pas comparé</h2>
       <p>

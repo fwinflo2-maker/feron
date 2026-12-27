@@ -11,7 +11,7 @@ export default function Questions() {
   return (
     <>
       <h1>Questions fréquentes</h1>
-      <p className="chapo">Les questions que l'on se pose avant de choisir un langage, objections comprises.</p>
+      <p className="chapo">Les questions que l'on se pose avant de choisir un langage.</p>
 
       <h2>Pourquoi Feron</h2>
       <p>
@@ -20,16 +20,16 @@ export default function Questions() {
       </p>
       <h3>Pourquoi ne pas simplement utiliser Python ?</h3>
       <p>
-        Si vous connaissez Python et travaillez avec des gens qui l'emploient, gardez-le. Feron vise un terrain précis : des
-        programmes de gestion en français, qui savent <Link href="/docs/pourquoi">justifier une valeur et annuler une
-        opération</Link>. Le prix à payer est une communauté beaucoup plus petite et un langage encore jeune. La page{" "}
-        <Link href="/docs/comparaison">Feron et les autres langages</Link> détaille ce choix.
+        Parce que Feron fait en un mot ce qu'il faudrait écrire en Python : <Link href="/docs/pourquoi">justifier une valeur,
+        tenir une formule à jour, annuler une opération</Link>. Il parle français jusque dans ses erreurs, et il importe les
+        bibliothèques de Python quand vous en avez besoin. La page{" "}
+        <Link href="/docs/comparaison">Feron et les autres langages</Link> montre le même programme dans les deux.
       </p>
       <h3>Les mots-clés anglais sont peu nombreux. Pourquoi les traduire ?</h3>
       <p>
         Leur nombre n'est pas toute la question. Un débutant rencontre en même temps la logique, la syntaxe, les messages
-        d'erreur et la documentation. Dans Feron, les quatre sont en français. Un adulte à l'aise en anglais y gagnera
-        moins qu'un élève.
+        d'erreur et la documentation. Dans Feron, tout est en français. Un élève y gagne le plus, mais aussi toute personne qui
+        doit relire une règle sans être du métier.
       </p>
       <h3>Apprendre Feron, n'est-ce pas du temps perdu ?</h3>
       <p>
@@ -39,9 +39,9 @@ export default function Questions() {
       </p>
       <h3>Un programme en français ne coupe-t-il pas du reste du monde ?</h3>
       <p>
-        En partie, oui. Un développeur qui ne lit pas le français aura du mal avec votre code. Pour un projet
-        international, choisissez un langage à mots anglais. Pour une classe, une association ou un outil personnel, la
-        question se pose autrement.
+        Non : les idées et la structure sont celles des autres langages, et les bibliothèques de Python sont les mêmes. Pour une
+        classe, une association ou une entreprise francophone, le programme devient lisible par tous. Dans une équipe où
+        personne ne lit le français, l'anglais reste plus simple.
       </p>
       <h3>Que peut-on faire avec ?</h3>
       <p>
@@ -55,16 +55,16 @@ export default function Questions() {
       <h2>Limites</h2>
       <h3>Feron est-il prêt pour un vrai projet ?</h3>
       <p>
-        Il convient pour apprendre, enseigner et écrire des outils personnels. Avant la version 1, le langage peut encore
-        changer : n'en faites pas dépendre une activité critique. La{" "}
+        Oui pour apprendre, enseigner et écrire ses propres outils : modules, classes, tests, débogueur et paquets sont là.
+        Avant la version 1, le langage peut encore changer : n'en faites pas dépendre une activité critique. La{" "}
         <Link href="/docs/feuille-de-route">feuille de route</Link> dit ce qui reste à faire, et ce que la version 1{" "}
         <Link href="/docs/feuille-de-route#compatibilite">garantira</Link>.
       </p>
       <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
         Cela dépend du programme. Dans nos <Link href="/docs/mesures">mesures</Link>, Feron démarre plus vite et passe
-        devant sur une longue boucle ; Python l'emporte sur les appels de fonction, les textes et le traitement d'un fichier
-        de ventes. Neuf petits programmes ne suffisent pas pour conclure : ne le choisissez pas pour cette raison.
+        devant sur une longue boucle ; Python reste devant sur les appels de fonction, les textes et le traitement d'un fichier
+        de ventes. Les neuf programmes et leur code sont publiés.
       </p>
       <h3>Et pour de gros calculs ?</h3>
       <p>
@@ -85,8 +85,9 @@ export default function Questions() {
       </p>
       <h3>Une intelligence artificielle ou un forum pourra-t-il m'aider ?</h3>
       <p>
-        Moins bien que pour Python : peu de textes parlent de Feron. Donnez à votre assistant la page{" "}
-        <Link href="/docs/mots-cles">Mots-clés</Link> et vérifiez ce qu'il propose dans la console.
+        Oui, si vous lui montrez le langage : donnez à votre assistant la page{" "}
+        <Link href="/docs/mots-cles">Mots-clés</Link>, puis essayez dans la console ce qu'il propose. Feron est récent, et un
+        assistant le confond parfois avec Python.
       </p>
 
       <h2>Le langage</h2>

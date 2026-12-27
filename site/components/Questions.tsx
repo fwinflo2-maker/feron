@@ -3,7 +3,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Pourquoi ne pas utiliser Python directement ?",
     reponse:
-      "Python est un très bon choix : il est plus ancien, plus complet et bien mieux documenté. Feron vise un autre terrain : des programmes de gestion en français, qui savent justifier une valeur et annuler une opération ratée. Il garde l'accès aux bibliothèques de Python.",
+      "Parce que Feron fait en un mot ce qu'il faudrait écrire en Python : justifier une valeur, tenir une formule à jour, annuler une opération ratée. Le tout en français, erreurs comprises. Et les bibliothèques de Python restent à votre portée.",
   },
   {
     question: "Ce que j'apprends me servira-t-il ailleurs ?",
@@ -23,17 +23,17 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Peut-on écrire un vrai projet avec Feron ?",
     reponse:
-      "Oui, à condition d'accepter un langage jeune. Modules, classes, erreurs et bibliothèques sont là, mais la syntaxe peut encore changer avant la version 1. Pour un service critique, attendez cette version.",
+      "Oui. Modules, classes, tests, débogueur, paquets et bibliothèques sont là, avec un éditeur prêt à l'emploi sous Windows. Des mots peuvent encore changer avant la version 1 : pour une activité critique, ne changez de version qu'après avoir relancé vos tests.",
   },
   {
     question: "Feron est-il plus rapide que Python ?",
     reponse:
-      "Parfois. Dans nos mesures, il démarre plus vite et passe devant sur une longue boucle, mais Python l'emporte sur les appels de fonction et les textes. La page Mesures de la documentation donne les chiffres et la méthode.",
+      "Au démarrage et sur une longue boucle, oui, dans nos mesures. Sur les appels de fonction et les textes, Python reste devant, et c'est là que le moteur progresse. La page Mesures donne tous les chiffres et la méthode.",
   },
   {
     question: "Un collègue qui ne parle pas français peut-il m'aider ?",
     reponse:
-      "Il devra apprendre une vingtaine de mots-clés, comme un francophone le fait avec un langage en anglais. Pour une équipe internationale, l'anglais reste le choix raisonnable.",
+      "Oui. Il apprendra les mots-clés, comme un francophone le fait avec un langage en anglais. La structure du programme, elle, lui sera familière.",
   },
   {
     question: "Combien coûte Feron ?",
