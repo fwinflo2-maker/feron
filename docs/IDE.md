@@ -173,7 +173,6 @@ menu Démarrer et « Modifier avec Feron IDE », dans l'explorateur, l'emploient
   dans le terminal.
 - L'assistant vient d'[une extension](EXTENSIONS_IDE.md). Sans elle, l'IDE n'envoie rien.
 - Les extensions de VS Code ne fonctionnent pas ici.
-- Les blocs repliés ne sont pas retenus d'une séance à l'autre.
 - Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue
   appelle.
 - Les actions du dessin changent des valeurs. Montrer ou cacher un élément, ouvrir une autre

@@ -501,6 +501,8 @@ pub struct Onglet {
     pub touchees: Vec<usize>,
     /// Réglage en cours de frappe, peut-être pas encore valable.
     pub frappe: Option<(String, String)>,
+    /// Premières lignes des blocs repliés, pour la séance suivante.
+    replies: Vec<usize>,
 }
 
 impl Onglet {
@@ -906,6 +908,7 @@ impl Ide {
             frappe: None,
             base: None,
             touchees: Vec::new(),
+            replies: Vec::new(),
             chemin,
         });
         self.montrer_onglet(self.onglets.len() - 1);
@@ -2627,6 +2630,11 @@ impl Ide {
         let f = m.fenetre();
         let mut change = self.fenetre != (f.l, f.h);
         self.fenetre = (f.l, f.h);
+        for o in &mut self.onglets {
+            if let Some(d) = m.documents.get(&o.cle) {
+                o.replies = d.lignes_repliees();
+            }
+        }
         change |= self.vivre_avec_le_langage(m);
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
@@ -2757,11 +2765,13 @@ impl Ide {
             lignes.push("conversation=ouverte".into());
         }
         lignes.extend(self.hauteur.map(|h| format!("hauteur={h}")));
-        lignes.extend(
-            self.onglets
-                .iter()
-                .map(|o| format!("fichier={}", o.chemin.display())),
-        );
+        for o in &self.onglets {
+            lignes.push(format!("fichier={}", o.chemin.display()));
+            if !o.replies.is_empty() {
+                let replies: Vec<String> = o.replies.iter().map(usize::to_string).collect();
+                lignes.push(format!("plis={}", replies.join(",")));
+            }
+        }
         if let Some(o) = self.onglet() {
             lignes.push(format!("actif={}", o.chemin.display()));
         }
@@ -2806,9 +2816,23 @@ impl Ide {
         if !self.ouvert || lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {
             return;
         }
-        for (_, chemin) in lignes.iter().filter(|(n, _)| *n == "fichier") {
-            if Path::new(chemin).is_file() {
-                self.ouvrir(m, Path::new(chemin));
+        let mut dernier = None;
+        for (nom, valeur) in &lignes {
+            match *nom {
+                "fichier" => {
+                    let chemin = Path::new(valeur);
+                    let ouvert = chemin.is_file() && self.ouvrir(m, chemin);
+                    dernier = ouvert.then_some(chemin);
+                }
+                // Les blocs repliés suivent le fichier auquel ils appartiennent.
+                "plis" => {
+                    let onglet = dernier.and_then(|c| self.position(c));
+                    let cle = onglet.map(|i| &self.onglets[i].cle);
+                    if let Some(d) = cle.and_then(|c| m.documents.get_mut(c)) {
+                        d.replier_les_lignes(valeur.split(',').filter_map(|l| l.parse().ok()));
+                    }
+                }
+                _ => {}
             }
         }
         if let Some(i) = lire("actif").and_then(|c| self.position(Path::new(c))) {

@@ -130,9 +130,10 @@ fonction page(html, code=200):
     retourner Envoi(html, code, "text/html; charset=utf-8")
 
 
-# Répond aux demandes une par une, avec ce que renvoie `répondeur(demande)` : un
-# texte, une valeur écrite en JSON, une `page(...)` ou un `Envoi`. S'arrête avec
-# Ctrl+C, ou après `demandes` réponses. `prêt` reçoit le numéro du port.
+# Les demandes sont reçues ensemble : un client lent ne fait pas attendre les
+# autres. Le programme y répond une par une, avec ce que renvoie
+# `répondeur(demande)` : un texte, une valeur écrite en JSON, une `page(...)` ou
+# un `Envoi`. S'arrête avec Ctrl+C, ou après `demandes` réponses. `prêt` reçoit le numéro du port.
 fonction servir(répondeur, port=8000, hôte="127.0.0.1", demandes=rien, délai=10, maximum=1000000, prêt=rien):
     essayer:
         numéro = ouvrir_port(hôte, port)

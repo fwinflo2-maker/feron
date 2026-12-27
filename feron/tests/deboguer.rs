@@ -66,7 +66,9 @@ impl Editeur {
         let message = String::from_utf8(octets).unwrap();
         if message.contains(r#""event":"output""#) {
             let (_, ecrit) = message.split_once(r#""output":""#).unwrap();
-            self.affiche += &ecrit[..ecrit.len() - 3].replace("\\n", "\n");
+            self.affiche += &ecrit[..ecrit.len() - 3]
+                .replace("\\n", "\n")
+                .replace("\\\"", "\"");
         }
         message
     }
@@ -526,4 +528,73 @@ fn pause_et_arret() {
     e.demander("disconnect", "{}");
     e.adaptateur.wait().unwrap();
     assert!(debut.elapsed() < Duration::from_secs(5));
+}
+
+/// Une application du dépôt, en plusieurs fichiers, et ce qu'elle doit afficher.
+fn application(nom: &str, module: &str) -> (Editeur, String) {
+    let dossier = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../applications")
+        .join(nom);
+    let lire = |fichier: String| {
+        let texte = std::fs::read_to_string(dossier.join(fichier)).unwrap();
+        texte.replace("\r\n", "\n")
+    };
+    let (programme, outils) = (lire(format!("{nom}.fe")), lire(format!("{module}.fe")));
+    let module = format!("{module}.fe");
+    let fichiers = [("essai.fe", &*programme), (&*module, &*outils)];
+    let editeur = Editeur::ouvrir(nom, &fichiers);
+    (editeur, lire(format!("{nom}.attendu")))
+}
+
+fn lignes(e: &mut Editeur) -> Vec<usize> {
+    e.pile().into_iter().map(|(_, ligne)| ligne).collect()
+}
+
+/// Des arrêts dans les modules ne changent rien à ce que le programme affiche.
+#[test]
+fn applications_du_depot() {
+    let (mut e, attendu) = application("bibliotheque", "modeles");
+    e.points("modeles.fe", r#"{"line":129,"condition":"code == \"R1\""}"#);
+    e.lancer("", r#""non_rattrapees""#, "");
+    e.attendre("stopped");
+    assert_eq!(lignes(&mut e), [129, 14]);
+    assert_eq!(e.calculer("nom", 0), r#"\"Koffi\""#);
+    assert_eq!(e.calculer("document.titre", 0), r#"\"Sciences du mois\""#);
+    assert_eq!(e.calculer("longueur(b.catalogue())", 1), "4");
+    // Le pas entre dans la méthode d'un autre objet.
+    assert_eq!(e.pas("stepIn"), 80);
+    assert_eq!(e.calculer("soi.nombre", 0), "0");
+    assert_eq!(e.pas("stepOut"), 129);
+    assert_eq!(e.pas("next"), 130);
+    assert!(e.finir().contains(r#""exitCode":0"#));
+    assert_eq!(e.affiche, attendu);
+
+    let (mut e, attendu) = application("entreprise", "modeles");
+    e.points("modeles.fe", r#"{"line":78}"#);
+    e.lancer("", "", "");
+    e.attendre("stopped");
+    // Une propriété calculée dans un texte, dans une boucle.
+    assert_eq!(lignes(&mut e), [78, 31, 21]);
+    assert_eq!(e.calculer("soi.nom", 0), r#"\"Awa\""#);
+    assert_eq!(e.calculer("employé.rôle()", 2), r#"\"directeur\""#);
+    assert!(e.portee(0).contains(r#""name":"soi""#));
+    e.points("modeles.fe", "");
+    assert!(e.finir().contains(r#""exitCode":0"#));
+    assert_eq!(e.affiche, attendu);
+
+    // Un arrêt au milieu d'un « tout ou rien », puis après son annulation.
+    let (mut e, attendu) = application("paiement", "paiements");
+    e.points(
+        "paiements.fe",
+        r#"{"line":120,"condition":"montant.centimes == 9000"}"#,
+    );
+    e.lancer(r#"{"line":24}"#, r#""non_rattrapees""#, "");
+    e.attendre("stopped");
+    assert_eq!(lignes(&mut e), [120, 12, 22]);
+    assert_eq!(e.calculer("soi.total.centimes", 0), "22500");
+    assert_eq!(e.pas("continue"), 24);
+    assert_eq!(e.calculer("caisse.total.centimes", 0), "13500");
+    e.points("essai.fe", "");
+    assert!(e.finir().contains(r#""exitCode":0"#));
+    assert_eq!(e.affiche, attendu);
 }

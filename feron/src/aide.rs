@@ -43,6 +43,7 @@ Paquets écrits en Feron :
   feron paquet ajouter ../geo
                              ou celui d'un dossier ou d'une adresse Git,
                              suivie de #dossier s'il n'est pas à la racine
+  feron paquet actualiser    prend la version suivante de chacun, ou d'un seul
   feron paquet retirer geo   le retire du projet
 
 À placer avant le nom du programme (expérimental, sans Python) :
@@ -269,7 +270,7 @@ importées. La variable FERON_PYTHON permet d'en choisir un autre.",
     (
         &["paquet"],
         "\
-feron paquet [chercher | ajouter | retirer | nouveau]
+feron paquet [chercher | ajouter | actualiser | retirer | nouveau]
 
 Gère les paquets écrits en Feron. Pour une bibliothèque Python, voyez plutôt
 feron aide installer.
@@ -281,12 +282,16 @@ feron aide installer.
   feron paquet ajouter ../geo           ajoute celui d'un dossier
   feron paquet ajouter https://...      ajoute celui d'un dépôt Git
   feron paquet ajouter https://... v2   en choisissant sa version
+  feron paquet actualiser geo           prend sa version suivante
+  feron paquet actualiser               prend celle de tous
   feron paquet retirer geo              le retire du projet
 
 Si le paquet n'est pas à la racine du dépôt, ajoutez #dossier à l'adresse.
 
 Le catalogue donne une version relue, reconnue par son empreinte : si l'auteur
-change son dépôt, c'est toujours elle qui s'installe. Il est lu avec Git.",
+change son dépôt, c'est toujours elle qui s'installe. Il est lu avec Git.
+Actualiser prend la dernière version relue ; pour un paquet hors du catalogue,
+la dernière de son dépôt.",
     ),
     (
         &["ide"],

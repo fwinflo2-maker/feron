@@ -119,6 +119,23 @@ const essais = {
     assert.ok((await noms(apres(d, "total)"))).includes("total"));
     assert.ok((await noms(apres(d, "remise(100"))).includes("remise"));
   },
+  async "la complétion connaît la classe d'un objet"() {
+    const d = await ouvrir("objets.fe");
+    const { items } = await demander("CompletionItemProvider", d, d.positionAt(d.getText().length));
+    const noms = items.map((i) => i.label.label ?? i.label);
+    for (const nom of ["titre", "décrire"]) assert.ok(noms.includes(nom), `${nom} absent de ${noms.slice(0, 20)}`);
+    assert.ok(!noms.includes("minuscules"), "les méthodes d'un texte n'ont rien à faire ici");
+  },
+  async "un nom accentué se trouve sans accent, au clavier"() {
+    const d = await ouvrir("vide.fe");
+    await commands.executeCommand("type", { text: "enumer" });
+    await commands.executeCommand("editor.action.triggerSuggest");
+    await attendre(() => `« énumérer » attendu, « ${d.getText()} » écrit`, async () => {
+      await commands.executeCommand("acceptSelectedSuggestion");
+      return d.getText().startsWith("énumérer");
+    });
+    await commands.executeCommand("workbench.action.files.revert");
+  },
   async "la bulle, la définition et les emplois traversent les fichiers"() {
     const d = await ouvrir("principal.fe");
     const p = apres(d, "remise(n");

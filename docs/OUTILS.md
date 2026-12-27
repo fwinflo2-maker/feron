@@ -13,7 +13,7 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Diagnostic | `feron diagnostic` | opérationnelle, depuis la 0.5.0 |
 | Serveur de langage | `feron serveur` | opérationnelle, depuis la 0.5.0 |
 | VS Code | [`editeurs/vscode`](../editeurs/vscode/LISEZMOI.md) | [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron), en préversion |
-| Paquets écrits en Feron | `feron paquet` | opérationnelle, sans registre central |
+| Paquets écrits en Feron | `feron paquet` | opérationnelle, avec un catalogue ; pas de signature d'auteur |
 | Débogueur | `feron deboguer`, F5 dans VS Code | expérimental |
 | Profileur | `feron profiler` | expérimental |
 | [Feron IDE](IDE.md) | `feron ide` | expérimental, depuis la 0.6.0, Windows |

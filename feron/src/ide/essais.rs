@@ -937,6 +937,33 @@ fn les_onglets_reviennent() {
 }
 
 #[test]
+fn les_blocs_replies_reviennent() {
+    let texte = "si vrai:\n    x = 1\n    y = 2\nz = 3\nsi vrai:\n    t = 4\n";
+    let mut b = Banc::nouveau(&[("a.fe", texte), ("b.fe", "si vrai:\n    x = 1\n")]);
+    b.ouvrir("a.fe");
+    b.placer(5, 0);
+    b.faire(Cmd::Replier);
+    b.ouvrir("b.fe");
+    b.ide.vivre(&mut b.m);
+    let memoire = b.dossier.join("souvenir.txt");
+    b.ide.memoire = Some(memoire.clone());
+    b.ide.retenir();
+    let souvenir = std::fs::read_to_string(&memoire).unwrap();
+
+    let rouvrir = |dossier: &Path| {
+        let mut m = Moteur::nouveau(900, 600, 1.0, THEMES[0].clone()).unwrap();
+        let mut ide = Ide::nouveau(feron(), dossier.to_path_buf(), None);
+        ide.retrouver(&mut m, &souvenir);
+        let plis = |o: &Onglet| m.documents[&o.cle].lignes_repliees();
+        ide.onglets.iter().map(plis).collect::<Vec<_>>()
+    };
+    assert_eq!(rouvrir(&b.dossier), [vec![4], vec![]]);
+    // Le fichier a changé entre-temps : ce qui n'est plus un bloc reste ouvert.
+    std::fs::write(b.dossier.join("a.fe"), "x = 1\n").unwrap();
+    assert_eq!(rouvrir(&b.dossier), [vec![], vec![]] as [Vec<usize>; 2]);
+}
+
+#[test]
 fn la_palette_trouve_sans_accent() {
     let mut b = Banc::nouveau(&[("a.fe", "")]);
     b.faire(Cmd::Palette);

@@ -80,6 +80,7 @@ export default function Commandes() {
           ["`feron paquet`", "Montre ceux du projet"],
           ["`feron paquet nouveau geo`", "Crée un paquet à partager"],
           ["`feron paquet ajouter ../geo`", "Ajoute un paquet : un dossier ou une adresse Git, suivie de `#dossier` s'il n'est pas à la racine"],
+          ["`feron paquet actualiser`", "Prend la version suivante des paquets, ou d'un seul avec son nom (0.11.0)"],
           ["`feron paquet retirer geo`", "Le retire du projet"],
         ]}
       />

@@ -684,6 +684,60 @@ fn un_paquet_vient_du_catalogue() {
     fs::remove_dir_all(projet.join("paquets")).unwrap();
     assert_eq!(installer_sans_catalogue(&projet), 0);
     assert_eq!(feron(&["essai.fe"]).1, "1\n");
+
+    // Un paquet hors du catalogue, avec un besoin.
+    let ecrire = |nom: &str, version: &str, suite: &str| {
+        fs::create_dir_all(ici.join(nom)).unwrap();
+        let texte = format!("nom = {nom}\nversion = {version}\n{suite}");
+        fs::write(ici.join(nom).join("paquet.txt"), texte).unwrap();
+        fs::write(ici.join(nom).join("__init__.fe"), "VALEUR = 1\n").unwrap();
+    };
+    let besoin = format!("dépend = socle {}\n", adresse("socle"));
+    ecrire("socle", "1", "");
+    ecrire("relief", "1", &besoin);
+    deposer("socle");
+    deposer("relief");
+    let (code, _, erreur) = feron(&["paquet", "ajouter", &adresse("relief")]);
+    assert_eq!(code, 0, "{erreur}");
+
+    // Le catalogue relit la version 2 ; la 3 ne l'est pas encore.
+    let changer = |nom: &str, version: &str, suite: &str| {
+        ecrire(nom, version, suite);
+        git(nom, &["commit", "--quiet", "-am", "suite"]);
+        git(nom, &["rev-parse", "HEAD"])
+    };
+    let relue = changer("geo", "2", "");
+    changer("geo", "3", "");
+    let liste = ici.join("liste/catalogue/geo.txt");
+    let entree = fs::read_to_string(&liste).unwrap();
+    fs::write(&liste, entree.replace(&empreinte, &relue)).unwrap();
+    git("liste", &["commit", "--quiet", "-am", "relue"]);
+    changer("socle", "2", "");
+    changer("relief", "2", &besoin);
+
+    let (code, sortie, erreur) = feron(&["paquet", "actualiser", "geo"]);
+    assert_eq!(code, 0, "{erreur}");
+    assert!(sortie.contains("geo : 1 ("), "{sortie}");
+    assert!(sortie.contains("→ 2 ("), "{sortie}");
+    assert!(!sortie.contains("relief :"), "{sortie}");
+    assert!(!sortie.contains("socle :"), "{sortie}");
+
+    let sortie = feron(&["paquet", "actualiser"]).1;
+    assert!(sortie.contains("relief : 1 ("), "{sortie}");
+    assert!(sortie.contains("socle : 1 ("), "{sortie}");
+    assert!(!sortie.contains("geo :"), "{sortie}");
+    let sortie = feron(&["paquet", "actualiser"]).1;
+    assert!(sortie.contains("Les paquets sont à jour."), "{sortie}");
+
+    // Un besoin disparu ne reste pas.
+    changer("relief", "3", "");
+    feron(&["paquet", "actualiser", "relief"]);
+    assert!(projet.join("paquets/relief").exists());
+    assert!(!projet.join("paquets/socle").exists());
+
+    let (code, _, erreur) = feron(&["paquet", "actualiser", "socle"]);
+    assert_ne!(code, 0);
+    assert!(erreur.contains("pas dans la liste du projet"), "{erreur}");
 }
 
 fn installer_sans_catalogue(projet: &Path) -> i32 {

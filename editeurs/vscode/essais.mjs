@@ -127,6 +127,38 @@ test("tous les programmes du dépôt se colorent, textes refermés", () => {
   assert.ok(vus > 20);
 });
 
+/** Ce que chaque couleur du site doit trouver dans la grammaire. */
+const FAMILLES = {
+  "c-com": /^comment/,
+  "c-txt": /^string/,
+  "c-num": /constant\.numeric/,
+  "c-mot": /keyword|storage|constant\.language/,
+  "c-fon": /support\.function|name\.function\.call|variable\.language/,
+};
+
+test("les exemples du site ont les mêmes familles de couleurs que sur le site", async () => {
+  const { morceaux } = await import("../../site/lib/couleurs.ts");
+  const exemples = JSON.parse(readFileSync(join(ici, "../../site/contenu/exemples-attendus.json"), "utf8"));
+  const ecarts = [];
+  for (const [nom, { code }] of Object.entries(exemples)) {
+    // Les noms de la grammaire, caractère par caractère.
+    const suite = colorer(code).flatMap(([t, n]) => new Array(t.length).fill(n));
+    const noms = code.split("").map((c) => (c === "\n" ? null : suite.shift()));
+    const site = new Array(code.length).fill("");
+    for (const { ou, texte, classe } of morceaux(code, "feron")) site.fill(classe, ou, ou + texte.length);
+    for (let i = 0; i < code.length; i++) {
+      if (noms[i] === null || /\s/.test(code[i])) continue;
+      const juste = site[i] ? FAMILLES[site[i]].test(noms[i]) : !/^(comment|string)|numeric/.test(noms[i]);
+      if (juste) continue;
+      const ligne = code.slice(0, i).split("\n").length;
+      ecarts.push(`${nom}, ligne ${ligne} : ${code.split("\n")[ligne - 1].trim()}\n    « ${code[i]} » ${site[i] || "sans couleur"} / ${noms[i] || "sans couleur"}`);
+      while (i + 1 < code.length && code[i + 1] !== "\n") i++;
+    }
+  }
+  assert.ok(Object.keys(exemples).length > 200);
+  assert.deepEqual(ecarts, []);
+});
+
 test("le paquet est une archive lisible et reproductible", () => {
   const { name, version } = json("package.json");
   const fichier = join(ici, `${name}-${version}.vsix`);

@@ -16,6 +16,7 @@ use crate::internes::{Interne, Methode};
 use crate::monde::{racine_des_tests, trouver};
 use crate::renommage::{self, meme_fichier, Demande};
 use crate::symboles::{contient, Import, Membre, Occurrence, Sorte, Symboles};
+use crate::unicode::sans_accents;
 use crate::valeurs::Valeur;
 use crate::verification::{verifier_avec, ModulesPython, Reglages};
 use crate::vocabulaire;
@@ -418,7 +419,8 @@ impl Serveur<'_> {
         let est_lettre = |c: char| c.is_alphanumeric() || c == '_';
         let debut = avant.trim_end_matches(est_lettre);
         let s = &document.symboles;
-        if let Some(objet) = debut.strip_suffix('.') {
+        if let Some(avant_point) = debut.strip_suffix('.') {
+            let objet = avant_point;
             let objet = &objet[objet.trim_end_matches(est_lettre).len()..];
             let import = s
                 .imports
@@ -426,7 +428,9 @@ impl Serveur<'_> {
                 .find(|i| i.nom == objet && i.membre.is_none());
             return Some(J::Liste(match import {
                 Some(import) => self.membres_du_module(document, import),
-                None => membres_d_un_objet(s, objet),
+                None => self
+                    .membres_de_sa_classe(document, ligne, avant_point)
+                    .unwrap_or_else(|| membres_d_un_objet(s, objet)),
             }));
         }
         let mut choix: Vec<J> = s
@@ -457,6 +461,36 @@ impl Serveur<'_> {
             );
         }
         Some(J::Liste(choix))
+    }
+
+    /// Les membres de l'objet écrit avant le point, si l'on trouve sa classe.
+    fn membres_de_sa_classe(
+        &self,
+        document: &Document,
+        ligne: usize,
+        avant_point: &str,
+    ) -> Option<Vec<J>> {
+        let objet = objet_ecrit(avant_point)?;
+        let mut ouverts = self.ouverts();
+        // Une parenthèse pas encore refermée : le reste du fichier suffit.
+        if Symboles::lire(&document.texte).is_err() {
+            let texte = sans_la_ligne(&document.texte, ligne);
+            ouverts.insert(document.chemin.clone(), texte);
+        }
+        let demande = Demande {
+            chemin: &document.chemin,
+            ligne,
+            colonne: 0,
+            nouveau: "",
+            racine: self.racine.as_deref(),
+            ouverts: &ouverts,
+        };
+        let vus = renommage::membres_de(&demande, &objet)?;
+        let vus = vus.into_iter().map(|m| {
+            let sorte = if m.methode { 2 } else { 5 };
+            proposition(&m.nom, sorte, m.ecrit, "")
+        });
+        Some(vus.collect())
     }
 
     fn membres_du_module(&self, document: &Document, import: &Import) -> Vec<J> {
@@ -737,7 +771,47 @@ fn proposition(nom: &str, sorte: usize, detail: String, aide: &str) -> J {
     if !aide.is_empty() {
         champs.push(("documentation", texte(aide)));
     }
+    // « enumerer » trouve « énumérer » : l'éditeur cherche dans les deux.
+    let simple = sans_accents(nom);
+    if simple != nom {
+        champs.push(("filterText", texte(format!("{nom} {simple}"))));
+    }
     J::Objet(champs)
+}
+
+/// L'objet écrit juste avant un point : `a.b`, `Livre()` pour un appel,
+/// `livres[]` pour un élément. Rien pour une autre expression.
+fn objet_ecrit(avant: &str) -> Option<String> {
+    let mut nom = avant;
+    let mut suite = "";
+    for (ouvrante, fermante, marque) in [('(', ')', "()"), ('[', ']', "[]")] {
+        if avant.ends_with(fermante) {
+            let mut profondeur = 0;
+            let debut = avant.char_indices().rev().find(|(_, c)| {
+                profondeur += i32::from(*c == fermante) - i32::from(*c == ouvrante);
+                profondeur == 0
+            });
+            (nom, suite) = (&avant[..debut?.0], marque);
+        }
+    }
+    let reste = nom.trim_end_matches(|c: char| c.is_alphanumeric() || c == '_' || c == '.');
+    let nom = &nom[reste.len()..];
+    let commence = |p: &str| p.starts_with(|c: char| c.is_alphabetic() || c == '_');
+    nom.split('.')
+        .all(commence)
+        .then(|| format!("{nom}{suite}"))
+}
+
+/// Le même texte, avec une instruction vide à la place d'une ligne.
+fn sans_la_ligne(source: &str, ligne: usize) -> String {
+    let lignes = source.split('\n').enumerate().map(|(i, l)| {
+        if i + 1 != ligne {
+            return l.to_string();
+        }
+        let retrait = l.len() - l.trim_start().len();
+        format!("{}rien", &l[..retrait])
+    });
+    lignes.collect::<Vec<_>>().join("\n")
 }
 
 /// Méthodes de Feron, et membres déjà employés avec cet objet.
@@ -967,6 +1041,25 @@ mod tests {
         assert!(!uri.contains(' '), "{uri}");
         assert_eq!(vers_chemin(&uri), Some(chemin.into()));
         assert_eq!(vers_chemin("untitled:Sans-titre"), None);
+    }
+
+    #[test]
+    fn l_objet_avant_un_point() {
+        for (avant, objet) in [
+            ("    livre", Some("livre")),
+            ("afficher(soi.livre", Some("soi.livre")),
+            ("x = Livre(\"a\", f(1))", Some("Livre()")),
+            ("si livres[i + 1]", Some("livres[]")),
+            ("\"texte\"", None),
+            ("12", None),
+            ("f(1)(2)", None),
+            ("a[0].b", None),
+            (")", None),
+            ("", None),
+        ] {
+            assert_eq!(objet_ecrit(avant).as_deref(), objet, "{avant}");
+        }
+        assert_eq!(sans_la_ligne("a\n  b(\nc", 2), "a\n  rien\nc");
     }
 
     #[test]

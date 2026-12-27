@@ -1,0 +1,50 @@
+[
+  {
+    "nom": "base",
+    "version": "0.1.0",
+    "description": "Range des données dans une base SQLite : requêtes avec valeurs à part, transactions, migrations.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/base"
+  },
+  {
+    "nom": "canaux",
+    "version": "0.1.0",
+    "description": "Messages en direct par WebSocket, côté client et côté serveur.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/canaux"
+  },
+  {
+    "nom": "client_http",
+    "version": "0.1.0",
+    "description": "Interroge un service web : délais, taille et redirections bornés, certificats vérifiés.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/client_http"
+  },
+  {
+    "nom": "commandes",
+    "version": "0.1.0",
+    "description": "Construit un programme en ligne de commande : sous-commandes, options, aide, codes de sortie.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/commandes"
+  },
+  {
+    "nom": "fenetres",
+    "version": "0.1.0",
+    "description": "Petites fenêtres de bureau : champs, choix, listes, boutons.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/fenetres"
+  },
+  {
+    "nom": "journal",
+    "version": "0.1.0",
+    "description": "Note ce que fait un programme, par niveaux, sans laisser passer les secrets.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/journal"
+  },
+  {
+    "nom": "validation",
+    "version": "0.1.0",
+    "description": "Vérifie des données venues de l'extérieur et dit précisément ce qui ne va pas.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/validation"
+  },
+  {
+    "nom": "web",
+    "version": "0.1.0",
+    "description": "Construit un service web : routes, données vérifiées, erreurs, journal, essais sans réseau.",
+    "adresse": "https://github.com/fwinflo2-maker/feron#bibliotheques/web"
+  }
+]
