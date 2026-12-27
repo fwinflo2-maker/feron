@@ -5,7 +5,10 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Rien pour l'instant.
+- Une `fiche`, ou un objet dont la classe définit `__égal__`, ne sert plus de clé de dictionnaire :
+  deux objets égaux y donnaient deux clés. C'est aussi le cas des `Date`, `Moment`, `Durée`,
+  `Montant` et `Ensemble` fournis. Prenez pour clé un champ, ou un tuple de champs.
+- `renvoyer`, `rattraper` et `enfin` sont stables, comme `exige` et `garantit`.
 
 ## 0.9.0, décembre 2026
 

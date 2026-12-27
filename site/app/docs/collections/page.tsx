@@ -98,6 +98,10 @@ afficher(élèves)`}</Essai>
         Un dictionnaire associe des clés à des valeurs, et garde l'ordre d'ajout. Une clé est un texte, un nombre, un
         booléen, <code>rien</code>, un objet ou un tuple de ces valeurs. Une liste ne peut pas servir de clé.
       </p>
+      <p>
+        En développement, pour la prochaine version : une <code>fiche</code>, ou un objet dont la classe définit{" "}
+        <code>__égal__</code>, ne pourra plus servir de clé, car deux objets égaux y donnent aujourd'hui deux clés.
+      </p>
       <Essai>{`capitales = {"Cameroun": "Yaoundé", "France": "Paris"}
 capitales["Sénégal"] = "Dakar"
 afficher(capitales["Cameroun"], longueur(capitales))

@@ -9,7 +9,7 @@ Cinq degrés, du plus fort au plus faible.
 | Une valeur contredit un type écrit | vérifié par `feron verifier --types`, pour les seuls cas certains |
 | Pas de conversion silencieuse, pas d'entier qui déborde, division par zéro refusée | contrôlé à l'exécution |
 | Imbrication, texte (16 Mio) et collection (10 millions d'éléments) bornés | contrôlé à l'exécution |
-| `exige` et `garantit` | contrôlé à l'exécution ; expérimental, désactivable |
+| `exige` et `garantit` | contrôlé à l'exécution ; désactivable |
 | `tout ou rien` rétablit la mémoire du programme | contrôlé à l'exécution ; les fichiers et Python n'en font pas partie |
 | `fichiers.remplacer` laisse l'ancien contenu ou le nouveau | protégé par la bibliothèque, si le système de fichiers renomme d'un coup |
 | Droits d'accès aux fichiers, réseau, mémoire totale | dépend du système |

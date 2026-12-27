@@ -79,6 +79,9 @@ impl Cle {
                     .collect::<Option<_>>()?,
             ),
             Valeur::Interne(i) => Self::Interne(*i),
+            // Une classe qui dit quand deux objets sont égaux : les ranger
+            // chacun à son adresse donnerait deux clés à deux objets égaux.
+            Valeur::Objet(o) if !rangee && o.classe.membre("__eq__").is_some() => return None,
             _ if v.est_ailleurs() && !rangee => return None,
             _ => Self::Adresse(identite(v)?),
         })

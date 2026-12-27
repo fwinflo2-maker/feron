@@ -32,9 +32,9 @@ L'analyse, l'aide au survol, la complétion et `feron vocabulaire` s'en servent.
 
 | Écriture | Remplace | Statut |
 | --- | --- | --- |
-| `renvoyer x` | `retourner x`, déprécié | expérimental |
-| `rattraper E comme e:` | `sauf E comme e:`, déprécié | expérimental |
-| `enfin:` | `finalement:`, déprécié | expérimental |
+| `renvoyer x` | `retourner x`, déprécié | stable |
+| `rattraper E comme e:` | `sauf E comme e:`, déprécié | stable |
+| `enfin:` | `finalement:`, déprécié | stable |
 | `pour chaque x dans l:` | `pour x dans l:`, toujours conseillé pour un compteur | expérimental |
 | `x pas dans l` | `non x dans l` | expérimental |
 | `a est b`, `a n'est pas b` | rien d'équivalent | expérimental |

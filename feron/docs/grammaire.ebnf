@@ -8,11 +8,10 @@
      asynchrone                devant « fonction », en début d'instruction ;
      attendre                  devant un nom ;
      finalement                devant « : », après un bloc essayer ou sauf ;
-     exige, garantit           devant une condition, en début d'instruction
-                               (expérimental) ;
-     renvoyer, constante,
-     modifie                   en début d'instruction (expérimental) ;
-     rattraper, enfin          comme « sauf » et « finalement » (expérimental) ;
+     exige, garantit           devant une condition, en début d'instruction ;
+     renvoyer                  en début d'instruction ;
+     constante, modifie        en début d'instruction (expérimental) ;
+     rattraper, enfin          comme « sauf » et « finalement » ;
      chaque                    après « pour » (expérimental) ;
      pas, est                  après une valeur (expérimental) ;
      interface, hérite, respecte, attribut, constructeur, propriété et les

@@ -865,12 +865,18 @@ pub(crate) fn hors_limites(n: impl std::fmt::Display, longueur: usize, e: Etendu
 
 pub(crate) fn cle(v: &Valeur, e: Etendue) -> Resultat<Cle> {
     Cle::depuis(v).ok_or_else(|| {
+        let aide = match v {
+            Valeur::Objet(o) if o.classe.membre("__eq__").is_some() => {
+                "sa classe définit son égalité : prenez comme clé un de ses champs, ou un tuple de champs"
+            }
+            _ => "une clé est un texte, un nombre, un booléen ou un tuple de ces valeurs",
+        };
         Erreur::nouvelle(
             Genre::Type,
             format!("{} ne peut pas servir de clé", v.article()),
             e,
         )
-        .avec_aide("une clé est un texte, un nombre, un booléen ou un tuple de ces valeurs")
+        .avec_aide(aide)
         .into()
     })
 }

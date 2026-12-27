@@ -782,12 +782,12 @@ classe A:
         retourner [1]
 1 dans A()
 !! A
-§ toujours permis comme clés
+§ permis comme clés, sauf si leur classe définit `__égal__`
 classe A:
     fonction __égal__(soi, x):
         retourner vrai
 afficher(longueur({A(): 1}))
--- 1
+!! ne peut pas servir de clé
 § | `x not in l` | `x pas dans l` |
 afficher(3 pas dans [1])
 -- vrai

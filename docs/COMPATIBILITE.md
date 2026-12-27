@@ -8,14 +8,17 @@ décider avant.
 **La règle qui trie tout** : une erreur peut devenir un résultat, un résultat ne peut pas
 changer. Les grands entiers, refusés jusqu'à la 0.6, sont ainsi arrivés dans la 0.7.
 
-## À décider avant le gel
+## Tranché le 27 décembre 2026
 
-| Sujet | Aujourd'hui | Proposition |
-| --- | --- | --- |
-| `d[objet]` | deux objets égaux ne sont pas la même clé | à garder ou à changer |
-| `fiche` | expérimental ; ce que son corps admet n'est pas fixé | à faire lire à des personnes qui débutent, puis garder ou retirer |
-| `modifie` | expérimental, depuis la 0.8.0 | à comparer à un objet sur de vrais programmes |
-| Vocabulaire et objets de la 0.5 | expérimental | rendre stable ce qui n'a pas changé pendant deux versions, dont `renvoyer`, `rattraper`, `enfin`, `exige` et `garantit` |
+| Sujet | Choix |
+| --- | --- |
+| `d[objet]` | un objet dont la classe définit `__égal__`, fiches comprises, n'est plus une clé : erreur. Les autres objets le restent, chacun pour soi |
+| `renvoyer`, `rattraper`, `enfin`, `exige`, `garantit` | stables |
+| `fiche`, `modifie`, les mots des objets | restent expérimentaux, hors du gel |
+
+Une erreur pourra redevenir un résultat : une clé par valeur reste possible dans une version 1.x.
+Conséquence dans les modules fournis : une `Date`, un `Moment`, une `Durée`, un `Montant` ou un
+`Ensemble` ne sert plus de clé ni d'élément d'ensemble.
 
 ## Décidé, à faire à la 1.0
 

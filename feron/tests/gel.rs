@@ -101,3 +101,28 @@ afficher(f())
 ";
     assert_eq!(sortie(source), "fin\nrattrapé\n");
 }
+
+#[test]
+fn une_classe_qui_definit_son_egalite_n_est_pas_une_cle() {
+    let classe = "classe P:\n    attribut x = 1\n    fonction __égal__(soi, autre):\n        renvoyer soi.x == autre.x\n";
+    let fiche = "fiche P:\n    x: entier = 1\n";
+    let heritee = "classe A:\n    fonction __égal__(soi, autre):\n        renvoyer vrai\nclasse P hérite de A:\n    attribut x = 1\n";
+    for debut in [classe, fiche, heritee] {
+        for suite in [
+            "d = {P(): 1}",
+            "d = {}\nd[P()] = 1",
+            "P() dans {}",
+            "d = {(P(), 1): 2}",
+        ] {
+            let source = format!("{debut}{suite}\n");
+            let erreur = feron::executer(&source, &mut Vec::new()).expect_err(&source);
+            let message = erreur.afficher(&source, "essai");
+            assert!(message.contains("ne peut pas servir de clé"), "{message}");
+        }
+    }
+    // Sans égalité propre, un objet reste une clé : la sienne seule.
+    assert_eq!(
+        sortie("classe Q:\n    attribut x = 1\nq = Q()\nd = {q: 1, Q(): 2}\nafficher(d[q], longueur(d))\n"),
+        "1 2\n"
+    );
+}

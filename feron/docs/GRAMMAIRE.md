@@ -25,7 +25,8 @@ Cette page décrit ce que Feron 0.5 accepte. La grammaire formelle est dans
 un sens particulier qu'à leur place : `avec = 1` reste permis. Pour cette raison,
 `supprimer` et `attendre` doivent être suivis d'un nom. `avec f():` et `avec (f()):` sont acceptés.
 
-Mots arrivés avec la 0.5, expérimentaux : `renvoyer`, `rattraper`, `enfin`, `chaque`, `pas dans`,
+Mots arrivés avec la 0.5. `renvoyer`, `rattraper` et `enfin` sont stables, comme `exige` et
+`garantit`. Restent expérimentaux : `chaque`, `pas dans`,
 `est`, `n'est pas`, `est un`, `est une`, `constante`, `modifie`, `interface`, `hérite de`, `respecte`,
 `attribut`, `constructeur`, `propriété`, et les qualités comme `privé` ou `abstraite`. Eux aussi restent
 des noms ailleurs qu'à leur place. Liste et choix : [Vocabulaire](../../docs/VOCABULAIRE.md).
@@ -103,7 +104,7 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 
 Un `essayer` a au moins un `sauf` ou un `finalement`. Le `sauf` sans classe vient en dernier.
 
-### `exige` et `garantit` (expérimental)
+### `exige` et `garantit`
 
 `exige condition, "message"` arrête la fonction si la condition est fausse.
 `garantit condition` s'écrit directement dans le corps d'une fonction et se vérifie
@@ -393,7 +394,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 | `(x pour x dans l)` | une liste | un générateur |
 | `énumérer`, `associer` | des listes | des itérateurs |
 | `__parcourir__` | renvoie une collection ; ne suffit pas pour `x dans objet` | renvoie un itérateur |
-| Objets dans un dictionnaire | toujours permis comme clés | interdits si `__eq__` est défini sans `__hash__` |
+| Objets dans un dictionnaire | permis comme clés, sauf si leur classe définit `__égal__` | interdits si `__eq__` est défini sans `__hash__` |
 
 ### Ce qui s'écrit autrement
 
