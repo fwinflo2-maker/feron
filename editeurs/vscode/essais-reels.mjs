@@ -59,6 +59,21 @@ ecrire(
 );
 ecrire("Projet d'été/faute.fe", "prix=3\nafficher(prx)\n");
 ecrire("Projet d'été/simple.fe", 'afficher("bonjour")\n');
+ecrire("Projet d'été/vide.fe", "");
+ecrire(
+  "Projet d'été/objets.fe",
+  [
+    "classe Livre:",
+    "    constructeur(soi, titre):",
+    "        soi.titre = titre",
+    "",
+    "    fonction décrire(soi):",
+    "        renvoyer soi.titre",
+    "",
+    'livre = Livre("Une si longue lettre")',
+    "livre.",
+  ].join("\n"),
+);
 ecrire("Projet d'été/erreur.fe", 'nombres = [1, 2]\nafficher("avant")\nafficher(nombres[7])\n');
 ecrire("Projet d'été/question.fe", 'nom = demander("Nom ? ")\nafficher("Bonjour", nom)\n');
 
@@ -133,7 +148,8 @@ try {
   // Le programme de VS Code sert aussi de Node pour sa propre commande.
   const options = { encoding: "utf8", timeout: Number(process.env.DELAI ?? 120) * 1000, maxBuffer: 1 << 26 };
   const extensions = ["--install-extension", join(ici, `${name}-${version}.vsix`), "--force"];
-  const voisine = join(code, "../bin", process.platform === "win32" ? "code.cmd" : "code");
+  const commandes = { win32: "../bin/code.cmd", darwin: "../../Resources/app/bin/code" };
+  const voisine = join(code, commandes[process.platform] ?? "../bin/code");
   const commande = existsSync(voisine) ? voisine : code;
   const guillemets = (l) => l.map((a) => `"${a}"`).join(" ");
   const installe = spawnSync(guillemets([commande, ...profil, ...extensions]), { ...options, shell: true });

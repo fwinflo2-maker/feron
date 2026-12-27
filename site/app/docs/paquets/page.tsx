@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
+import CATALOGUE from "@/contenu/catalogue.json";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -30,10 +31,25 @@ export default function Paquets() {
       </p>
       <Code langue="texte">{`feron paquet chercher
 feron paquet ajouter validation`}</Code>
+      <Tableau
+        titres={["Paquet", "Version", "Ce qu'il fait"]}
+        lignes={CATALOGUE.map((p) => [`\`${p.nom}\``, p.version, p.description])}
+      />
       <p>
-        Sans mot, <code>chercher</code> montre tout. Le catalogue contient pour l'instant huit paquets, tous écrits pour Feron
-        par son auteur : ce sont les bibliothèques expérimentales du projet. Feron contrôle que le paquet reçu est bien celui
-        qui a été inscrit.
+        Sans mot, <code>chercher</code> montre tout. Ces paquets sont tous écrits par l'auteur de Feron : ce sont les
+        bibliothèques expérimentales du projet. Feron contrôle que le paquet reçu est bien celui qui a été inscrit.
+      </p>
+
+      <h2>Passer à la version suivante</h2>
+      <p>
+        Une version installée ne change pas toute seule. Depuis la 0.11.0, une commande prend la suivante, pour un paquet ou
+        pour tous :
+      </p>
+      <Code langue="texte">{`feron paquet actualiser validation
+feron paquet actualiser`}</Code>
+      <p>
+        Un paquet du catalogue passe à la dernière version relue. Un paquet pris à son adresse passe à la dernière version de
+        son dépôt. Feron affiche l'ancienne et la nouvelle : essayez votre programme avant d'enregistrer le changement.
       </p>
 
       <h2>Créer un paquet</h2>
@@ -81,7 +97,7 @@ afficher(conversions.saluer("Awa"))`}</Code>
       <ul>
         <li>
           Corriger le paquet, puis s'étonner que rien ne change : le projet emploie sa copie, dans <code>paquets/</code>.
-          Ajoutez-le de nouveau.
+          <code>feron paquet actualiser</code> la remplace.
         </li>
         <li>
           Confondre avec une bibliothèque externe. <code>feron paquet ajouter</code> prend du code écrit en Feron ;{" "}
@@ -98,6 +114,7 @@ afficher(conversions.saluer("Awa"))`}</Code>
           ["`feron paquet chercher mot`", "Cherche dans le catalogue (0.8.0)"],
           ["`feron paquet ajouter nom`", "Ajoute un paquet du catalogue (0.8.0)"],
           ["`feron paquet ajouter adresse version`", "Ajoute un paquet ; la version est facultative"],
+          ["`feron paquet actualiser nom`", "Prend la version suivante ; sans nom, celle de tous les paquets (0.11.0)"],
           ["`feron paquet retirer nom`", "Le retire du projet"],
           ["`feron installer`", "Installe tout ce que `paquets.txt` et `dependances.txt` énumèrent"],
         ]}

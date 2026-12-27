@@ -206,6 +206,7 @@ async function activate(contexte) {
             const element = new vscode.CompletionItem(x.label, x.kind - 1);
             element.detail = x.detail;
             element.documentation = x.documentation;
+            element.filterText = x.filterText;
             return element;
           });
         },

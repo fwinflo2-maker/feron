@@ -183,10 +183,12 @@ pub fn commander(arguments: &[&str]) -> i32 {
             ajouter(&racine, lieu, Some(version))
         }
         ["chercher", mots @ ..] => chercher(&racine, mots),
+        ["actualiser"] => actualiser(&racine, None),
+        ["actualiser", nom] if !nom.starts_with('-') => actualiser(&racine, Some(nom)),
         ["retirer", nom] => retirer(&racine, nom),
         _ => {
             signaler(
-                "Utilisation :\n  feron paquet\n  feron paquet nouveau nom\n  feron paquet chercher [mots]\n  feron paquet ajouter nom\n  feron paquet ajouter dossier-ou-adresse [version]\n  feron paquet retirer nom",
+                "Utilisation :\n  feron paquet\n  feron paquet nouveau nom\n  feron paquet chercher [mots]\n  feron paquet ajouter nom\n  feron paquet ajouter dossier-ou-adresse [version]\n  feron paquet actualiser [nom]\n  feron paquet retirer nom",
             );
             return USAGE;
         }
@@ -384,39 +386,103 @@ pub fn installer_la_liste(racine: &Path) -> Result<bool, String> {
 fn retirer(racine: &Path, nom: &str) -> Result<(), String> {
     let mut demandes = demandes(racine)?;
     if demandes.remove(nom).is_none() {
-        return Err(format!(
-            "Erreur de paquet : « {nom} » n'est pas dans la liste du projet\n   = aide : feron paquet montre cette liste"
-        ));
-    }
-    let dossier = racine.join(PAQUETS);
-    // Ce que les autres demandent, directement ou non, reste en place.
-    let mut utiles = HashSet::new();
-    let mut a_voir: Vec<String> = demandes.keys().cloned().collect();
-    while let Some(nom) = a_voir.pop() {
-        if let Ok(d) = Description::lire(&dossier.join(&nom)) {
-            a_voir.extend(
-                d.besoins
-                    .into_iter()
-                    .map(|(n, _)| n)
-                    .filter(|n| !utiles.contains(n)),
-            );
-        }
-        utiles.insert(nom);
+        return Err(absent(nom));
     }
     noter(racine, &demandes)?;
-    for entree in fs::read_dir(&dossier).into_iter().flatten().flatten() {
-        let installe = entree.path();
-        let inutile = !utiles.contains(&*entree.file_name().to_string_lossy());
-        if inutile && installe.join(DESCRIPTION).is_file() {
-            fs::remove_dir_all(&installe).map_err(|e| erreur("d'effacer", &installe, &e))?;
-        }
-    }
+    // Ce que les autres demandent, directement ou non, reste en place.
+    let utiles = nettoyer(racine, &demandes)?;
     if utiles.contains(nom) {
         dire!("« {nom} » reste installé : un autre paquet en a besoin.");
     } else {
         dire!("Paquet « {nom} » retiré.");
     }
     Ok(())
+}
+
+/// Ces paquets installés, et ceux dont ils ont besoin, directement ou non.
+fn atteints<'a>(paquets: &Path, noms: impl Iterator<Item = &'a String>) -> HashSet<String> {
+    let mut vus = HashSet::new();
+    let mut a_voir: Vec<String> = noms.cloned().collect();
+    while let Some(nom) = a_voir.pop() {
+        if vus.contains(&nom) {
+            continue;
+        }
+        if let Ok(d) = Description::lire(&paquets.join(&nom)) {
+            a_voir.extend(d.besoins.into_iter().map(|(n, _)| n));
+        }
+        vus.insert(nom);
+    }
+    vus
+}
+
+/// Efface les paquets installés dont le projet n'a plus besoin, et rend les
+/// autres.
+fn nettoyer(racine: &Path, demandes: &BTreeMap<String, Source>) -> Result<HashSet<String>, String> {
+    let paquets = racine.join(PAQUETS);
+    let utiles = atteints(&paquets, demandes.keys());
+    for entree in fs::read_dir(&paquets).into_iter().flatten().flatten() {
+        let installe = entree.path();
+        let inutile = !utiles.contains(&*entree.file_name().to_string_lossy());
+        if inutile && installe.join(DESCRIPTION).is_file() {
+            fs::remove_dir_all(&installe).map_err(|e| erreur("d'effacer", &installe, &e))?;
+        }
+    }
+    Ok(utiles)
+}
+
+/// Prend la version suivante d'un paquet, ou de tous : celle du catalogue pour
+/// un paquet du catalogue, la dernière de son dépôt pour les autres.
+fn actualiser(racine: &Path, nom: Option<&str>) -> Result<(), String> {
+    let mut demandes = demandes(racine)?;
+    if let Some(nom) = nom.filter(|n| !demandes.contains_key(*n)) {
+        return Err(absent(nom));
+    }
+    if demandes.is_empty() {
+        dire!("Ce projet n'a pas de paquet Feron.");
+        return Ok(());
+    }
+    let choisi = |autre: &String| nom.is_none_or(|n| n == autre);
+    let mut chantier = Chantier::ouvrir(racine)?;
+    let avant = chantier.verrou.clone();
+    // Les besoins d'un paquet choisi avancent avec lui, sauf ceux que le projet
+    // a demandés lui-même.
+    for besoin in atteints(&chantier.paquets, demandes.keys().filter(|n| choisi(n))) {
+        if choisi(&besoin) || !demandes.contains_key(&besoin) {
+            chantier.verrou.remove(&besoin);
+        }
+    }
+    let du_depot = |(nom, source): (&String, &Source)| choisi(nom) && source.est_git();
+    let entrees = match demandes.iter().any(du_depot) {
+        true => catalogue::charger(&chantier.travail)?,
+        false => Vec::new(),
+    };
+    for (nom, source) in &mut demandes {
+        if choisi(nom) && source.est_git() {
+            source.version = entrees.iter().find_map(|e| {
+                let connue = Source::lire(&e.adresse);
+                (e.nom == *nom && connue.lieu == source.lieu && connue.dossier == source.dossier)
+                    .then(|| e.empreinte.clone())
+            });
+        }
+        *source = chantier.preparer(Some(nom), source.clone(), racine)?.1;
+    }
+    let changements = chantier.changements(&avant);
+    chantier.terminer()?;
+    noter(racine, &demandes)?;
+    nettoyer(racine, &demandes)?;
+    if changements.is_empty() {
+        dire!("Les paquets sont à jour.");
+    }
+    for changement in changements {
+        dire!("{changement}");
+    }
+    Ok(())
+}
+
+fn absent(nom: &str) -> String {
+    format!(
+        "Erreur de paquet : « {nom} » n'est pas dans la liste du projet\n   = aide : feron paquet montre cette liste"
+    )
 }
 
 /// Installation en cours : tout est préparé à part, puis mis en place d'un
@@ -649,6 +715,30 @@ impl Chantier {
         Ok((clone, exacte))
     }
 
+    /// Une phrase par paquet qui va changer de version.
+    fn changements(&self, avant: &BTreeMap<String, Source>) -> Vec<String> {
+        let decrire = |dossier: PathBuf, source: Option<&Source>| {
+            let version = Description::lire(&dossier).map_or(String::new(), |d| d.version);
+            let empreinte = source.and_then(|s| s.version.as_deref()).unwrap_or("");
+            let courte: String = empreinte.chars().take(7).collect();
+            format!("{version} ({courte})").trim_start().to_string()
+        };
+        let mut phrases = Vec::new();
+        for (nom, source) in &self.prets {
+            let ancienne = avant.get(nom);
+            if !source.est_git() || ancienne == Some(source) {
+                continue;
+            }
+            let nouvelle = decrire(self.travail.join("prets").join(nom), Some(source));
+            let installe = self.paquets.join(nom);
+            phrases.push(match installe.join(DESCRIPTION).is_file() {
+                true => format!("{nom} : {} → {nouvelle}", decrire(installe, ancienne)),
+                false => format!("{nom} : {nouvelle}, nouveau"),
+            });
+        }
+        phrases
+    }
+
     /// Remplace les anciens paquets par les nouveaux.
     fn terminer(self) -> Result<(), String> {
         for nom in self.prets.keys() {
@@ -690,7 +780,7 @@ impl Chantier {
             return Ok(());
         }
         let texte = format!(
-            "# Écrit par Feron : versions exactes des paquets. À garder avec le projet.\n# Effacez ce fichier pour prendre les dernières versions.\n{}",
+            "# Écrit par Feron : versions exactes des paquets. À garder avec le projet.\n# Pour prendre les dernières versions : feron paquet actualiser\n{}",
             versions.concat()
         );
         fs::write(&verrou, texte).map_err(|e| erreur("d'écrire", &verrou, &e))

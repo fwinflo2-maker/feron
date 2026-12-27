@@ -32,10 +32,10 @@ export default function Ide() {
       <h3>Changer une taille</h3>
       <p>
         Choisissez un bouton, un champ, une grille ou un autre élément, puis tirez une des poignées qui l'entourent. Sa taille
-        s'affiche et s'aligne sur celle de ses voisins. Échap abandonne ; deux clics sur un bord rendent la taille automatique.
+        s'affiche et s'aligne sur celle de ses voisins. Échap abandonne ; deux clics sur un bord rendent la taille automatique.
       </p>
       <p>
-        Les réglages, à droite, offrent aussi trois choix : <strong>Auto</strong> suit le contenu, <strong>Remplir</strong> prend
+        Les réglages, à droite, offrent aussi trois choix : <strong>Auto</strong> suit le contenu, <strong>Remplir</strong> prend
         toute la place, <strong>Fixe</strong> demande un nombre de points.
       </p>
       <h3>Dire ce que fait un bouton</h3>
@@ -62,7 +62,8 @@ export default function Ide() {
         Le terminal, les versions du projet, les menus, plusieurs curseurs et le renommage dans tout le projet arrivent avec la{" "}
         <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
         <Link href="/docs/version-0-9">0.9.0</Link>. Les tailles à la souris et les projets récents, avec la{" "}
-        <Link href="/docs/version-0-10">0.10.0</Link>.
+        <Link href="/docs/version-0-10">0.10.0</Link>. Les blocs repliés gardés d'une séance à l'autre, avec la{" "}
+        <Link href="/docs/version-0-11">0.11.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />
@@ -169,7 +170,7 @@ feron ide essai.fe`}</Code>
         <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
         <li>Les actions du dessin changent des valeurs. Cacher un élément ou ouvrir une autre fenêtre s'écrit dans le code.</li>
-        <li>Un membre ne se renomme pas si la classe d'un objet reste incertaine : l'IDE donne la ligne.</li>
+        <li>Un membre ne se renomme pas si la classe d'un objet reste incertaine : l'IDE donne la ligne.</li>
         <li>Un fichier de plus de 2 Mo, ou qui n'est pas en UTF-8, n'est pas ouvert.</li>
       </ul>
     </>

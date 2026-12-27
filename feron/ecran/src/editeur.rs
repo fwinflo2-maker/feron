@@ -446,6 +446,19 @@ impl Document {
         self.accorder_les_plis();
     }
 
+    /// Premières lignes des blocs repliés.
+    pub fn lignes_repliees(&self) -> Vec<usize> {
+        self.plis.iter().copied().collect()
+    }
+
+    /// Replie les blocs qu'ouvrent ces lignes ; une ligne sans bloc est ignorée.
+    pub fn replier_les_lignes(&mut self, lignes: impl IntoIterator<Item = usize>) {
+        self.plis = lignes.into_iter().collect();
+        self.ecrit = false;
+        self.accorder_les_plis();
+        self.sortir_des_plis();
+    }
+
     /// Combien de blocs sont repliés.
     pub fn plis(&self) -> usize {
         self.plis.len()

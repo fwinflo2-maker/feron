@@ -1,0 +1,21 @@
+# Calculs sur des listes de notes.
+
+MENTIONS = [(16, "très bien"), (14, "bien"), (12, "assez bien"), (10, "passable")]
+
+fonction moyenne(notes):
+    si non notes:
+        échouer(ErreurValeur("aucune note"))
+    retourner somme(notes) / longueur(notes)
+
+fonction médiane(notes):
+    rangées = trier(notes)
+    milieu = longueur(rangées) // 2
+    si longueur(rangées) % 2 == 1:
+        retourner rangées[milieu]
+    retourner moyenne(rangées[milieu - 1:milieu + 1])
+
+fonction mention(note):
+    pour seuil, texte_mention dans MENTIONS:
+        si note >= seuil:
+            retourner texte_mention
+    retourner "insuffisant"

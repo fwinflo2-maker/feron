@@ -13,6 +13,9 @@ use crate::valeurs::{Dico, Valeur, TEXTE_MAX};
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, TcpListener, TcpStream, ToSocketAddrs};
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// Taille de toutes les lignes avant le corps.
@@ -21,6 +24,8 @@ const ENTETES_MAX: usize = 200;
 /// Une connexion inemployée plus longtemps a sans doute été fermée en face.
 const REPOS_MAX: Duration = Duration::from_secs(10);
 const CONNEXIONS_MAX: usize = 8;
+/// Connexions lues en même temps par un service.
+const LECTURES_MAX: usize = 64;
 /// Temps donné à un client pour finir d'envoyer ce que personne ne lira.
 const VIDAGE_MAX: Duration = Duration::from_secs(1);
 /// Ces entêtes ne suivent pas une redirection vers un autre serveur.
@@ -889,11 +894,36 @@ fn echec(adresse: &Adresse, delai: Duration, cause: &io::Error) -> Panne {
     Panne::Reseau(phrase)
 }
 
+/// Celui qui a envoyé une demande, et attend sa réponse.
+struct Correspondant {
+    liaison: BufReader<TcpStream>,
+    /// Il ne veut que les entêtes.
+    sans_corps: bool,
+    delai: Duration,
+}
+
 /// Port ouvert par un programme, et la demande à laquelle il répond.
+///
+/// Le programme répond à une demande à la fois, mais chaque connexion est lue
+/// et écrite par son propre fil : un client lent ne fait pas attendre les
+/// autres.
 pub(crate) struct Ecoute {
     port: TcpListener,
-    /// Sa connexion, si elle ne veut que les entêtes, et le délai d'envoi.
-    client: Option<(BufReader<TcpStream>, bool, Duration)>,
+    client: Option<Correspondant>,
+    depot: Sender<(Recue, Correspondant)>,
+    lues: Receiver<(Recue, Correspondant)>,
+    /// Chaque fil qui lit en garde une copie : leur nombre est donc connu.
+    lecteurs: Arc<()>,
+    envois: Vec<JoinHandle<()>>,
+}
+
+impl Drop for Ecoute {
+    /// Le programme peut finir juste après : les réponses partent d'abord.
+    fn drop(&mut self) {
+        for envoi in self.envois.drain(..) {
+            let _ = envoi.join();
+        }
+    }
 }
 
 pub(crate) struct Recue {
@@ -923,79 +953,124 @@ impl Ecoute {
         let ouvert = TcpListener::bind((hote, port))?;
         ouvert.set_nonblocking(true)?;
         let numero = ouvert.local_addr()?.port();
-        Ok((
-            Self {
-                port: ouvert,
-                client: None,
-            },
-            numero,
-        ))
+        let (depot, lues) = channel();
+        let ecoute = Self {
+            port: ouvert,
+            client: None,
+            depot,
+            lues,
+            lecteurs: Arc::new(()),
+            envois: Vec::new(),
+        };
+        Ok((ecoute, numero))
     }
 
-    /// La demande suivante, si elle est déjà là. Une demande abîmée reçoit sa
-    /// réponse ici.
+    /// La demande suivante, si elle est déjà lue. Une demande abîmée reçoit sa
+    /// réponse sans arriver ici.
     pub fn recevoir(&mut self, delai: Duration, maximum: u64) -> io::Result<Option<Recue>> {
-        let (flux, origine) = match self.port.accept() {
-            Ok(arrivee) => arrivee,
-            // Un client parti avant d'être servi n'arrête pas le serveur.
-            Err(cause) => {
-                return match cause.kind() {
-                    io::ErrorKind::WouldBlock
-                    | io::ErrorKind::ConnectionReset
-                    | io::ErrorKind::ConnectionAborted
-                    | io::ErrorKind::Interrupted => Ok(None),
-                    _ => Err(cause),
+        // Au-delà, les clients attendent que le système les laisse entrer.
+        while Arc::strong_count(&self.lecteurs) <= LECTURES_MAX {
+            match self.port.accept() {
+                Ok((flux, origine)) => {
+                    self.lire_a_part(flux, origine.ip().to_string(), delai, maximum);
                 }
+                // Un client parti avant d'être servi n'arrête pas le serveur.
+                Err(cause) => match cause.kind() {
+                    io::ErrorKind::WouldBlock => break,
+                    io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::ConnectionAborted
+                    | io::ErrorKind::Interrupted => {}
+                    _ => return Err(cause),
+                },
             }
-        };
+        }
+        Ok(self.lues.try_recv().ok().map(|(recue, client)| {
+            self.client = Some(client);
+            recue
+        }))
+    }
+
+    fn lire_a_part(&self, flux: TcpStream, origine: String, delai: Duration, maximum: u64) {
         let regle = flux
             .set_nonblocking(false)
             .and_then(|()| flux.patienter(delai));
         if regle.is_err() {
-            return Ok(None);
+            return;
         }
-        let mut liaison = BufReader::new(flux);
-        match lire_demande(&mut liaison, delai, maximum) {
-            Ok(mut recue) => {
-                recue.origine = origine.ip().to_string();
-                self.client = Some((liaison, recue.methode == "HEAD", delai));
-                Ok(Some(recue))
+        let (depot, lecteur) = (self.depot.clone(), self.lecteurs.clone());
+        let lire = move || {
+            let _lecteur = lecteur;
+            let mut liaison = BufReader::new(flux);
+            match lire_demande(&mut liaison, delai, maximum) {
+                Ok(mut recue) => {
+                    recue.origine = origine;
+                    let client = Correspondant {
+                        liaison,
+                        sans_corps: recue.methode == "HEAD",
+                        delai,
+                    };
+                    // Le port a pu se fermer entre-temps.
+                    let _ = depot.send((recue, client));
+                }
+                Err(Refusee(code)) => {
+                    let corps = format!("{}\n", raison(code));
+                    let genre = vec![(
+                        "content-type".to_string(),
+                        "text/plain; charset=utf-8".to_string(),
+                    )];
+                    let client = Correspondant {
+                        liaison,
+                        sans_corps: false,
+                        delai,
+                    };
+                    client.recevoir(&rediger(code, genre, &corps, false));
+                }
             }
-            Err(Refusee(code)) => {
-                self.client = Some((liaison, false, delai));
-                let corps = format!("{}\n", raison(code));
-                let genre = vec![(
-                    "content-type".to_string(),
-                    "text/plain; charset=utf-8".to_string(),
-                )];
-                // Personne n'attend forcément cette réponse.
-                let _ = self.repondre(code, genre, &corps);
-                Ok(None)
-            }
-        }
+        };
+        // Sans fil disponible, la connexion se ferme ; le service continue.
+        let _ = std::thread::Builder::new().spawn(lire);
     }
 
     /// Répond à la demande en cours, puis ferme sa connexion.
     pub fn repondre(&mut self, code: u16, entetes: Entetes, corps: &str) -> Issue<()> {
         let entetes = verifier(entetes)?;
-        let Some((mut liaison, sans_corps, delai)) = self.client.take() else {
+        let Some(client) = self.client.take() else {
             return valeur("aucune demande n'attend de réponse");
         };
-        let mut message = format!("HTTP/1.1 {code} {}\r\n", raison(code));
-        for (nom, contenu) in entetes {
-            let _ = write!(message, "{nom}: {contenu}\r\n");
+        let message = rediger(code, entetes, corps, client.sans_corps);
+        self.envois.retain(|envoi| !envoi.is_finished());
+        if self.envois.len() >= LECTURES_MAX {
+            let _ = self.envois.remove(0).join();
         }
-        let vide = matches!(code, 204 | 304);
-        if !vide {
-            let _ = write!(message, "content-length: {}\r\n", corps.len());
-        }
-        message += "connection: close\r\n\r\n";
-        if !vide && !sans_corps {
-            message += corps;
-        }
-        let flux = liaison.get_mut();
+        let envoi = std::thread::Builder::new().spawn(move || client.recevoir(&message));
+        self.envois.extend(envoi.ok());
+        Ok(())
+    }
+}
+
+/// Le texte complet d'une réponse.
+fn rediger(code: u16, entetes: Entetes, corps: &str, sans_corps: bool) -> String {
+    let mut message = format!("HTTP/1.1 {code} {}\r\n", raison(code));
+    for (nom, contenu) in entetes {
+        let _ = write!(message, "{nom}: {contenu}\r\n");
+    }
+    let vide = matches!(code, 204 | 304);
+    if !vide {
+        let _ = write!(message, "content-length: {}\r\n", corps.len());
+    }
+    message += "connection: close\r\n\r\n";
+    if !vide && !sans_corps {
+        message += corps;
+    }
+    message
+}
+
+impl Correspondant {
+    /// Lui envoie sa réponse, puis ferme la connexion.
+    fn recevoir(mut self, message: &str) {
+        let flux = self.liaison.get_mut();
         // La lecture a pu ne laisser qu'un instant pour écrire.
-        let _ = flux.patienter(delai);
+        let _ = flux.patienter(self.delai);
         // Le client a pu partir : ce n'est pas une erreur du programme.
         if flux.write_all(message.as_bytes()).is_ok() {
             let _ = flux.shutdown(Shutdown::Write);
@@ -1003,9 +1078,9 @@ impl Ecoute {
             let _ = flux.set_read_timeout(Some(Duration::from_millis(200)));
             let fin = Instant::now() + VIDAGE_MAX;
             let mut perdus = [0; 4096];
-            while Instant::now() < fin && matches!(liaison.read(&mut perdus), Ok(n) if n > 0) {}
+            while Instant::now() < fin && matches!(self.liaison.read(&mut perdus), Ok(n) if n > 0) {
+            }
         }
-        Ok(())
     }
 }
 

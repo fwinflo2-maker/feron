@@ -14,7 +14,7 @@ const FONCTIONS = [
   ["`télécharger(adresse, chemin)`", "Écrit la réponse dans un fichier, une fois tout reçu"],
   ["`réponse.code`, `réponse.texte()`, `réponse.json()`", "Lit la réponse"],
   ["`réponse.vérifier()`", "Signale une erreur si la demande a été refusée"],
-  ["`servir(répondeur, port=8000)`", "Répond aux demandes, une par une"],
+  ["`servir(répondeur, port=8000)`", "Reçoit plusieurs clients à la fois, et répond à une demande à la fois"],
 ];
 
 export default function Reseau() {
@@ -40,6 +40,10 @@ réseau.servir(répondre, port=8765, demandes=2)`}</Code>
         Ce programme s'arrête après deux réponses. Sans <code>demandes</code>, il répond jusqu'à Ctrl+C. Il n'écoute que
         sur votre ordinateur, sauf si vous donnez un autre <code>hôte</code>.
       </p>
+      <p>
+        Depuis la <Link href="/docs/version-0-11">0.11.0</Link>, plusieurs clients sont reçus à la fois : celui qui envoie
+        lentement sa demande ne fait pas attendre les autres. Votre fonction, elle, traite une demande après l'autre.
+      </p>
 
       <h2>Demander</h2>
       <p>Lancez le serveur, puis ce programme dans un second terminal.</p>
@@ -61,7 +65,7 @@ http://127.0.0.1:8765/absente a répondu 404`}</Code>
       <Tableau titres={["Écriture", "Effet"]} lignes={FONCTIONS} />
       <p>
         Une panne (nom inconnu, délai dépassé, certificat refusé) est une <code>ErreurRéseau</code>. Une adresse en{" "}
-        <code>https</code> emploie le chiffrement ; un certificat refusé arrête l'échange, et aucune option ne passe
+        <code>https</code> emploie le chiffrement ; un certificat refusé arrête l'échange, et aucune option ne passe
         outre.
       </p>
       <p>

@@ -5,7 +5,7 @@
 //! dit souvent (`soi`, `x = Livre()`, `x: Livre`). Sinon, `x.nom` ne change que
 //! si aucun autre objet du programme ne peut avoir ce nom.
 
-use super::{meme_fichier, module_fourni, nom_court, voies, Changement, Lu, Projet};
+use super::{meme_fichier, module_fourni, nom_court, voies, Changement, Lu, MembreVu, Projet};
 use crate::erreurs::Etendue;
 use crate::fournis;
 use crate::internes::Methode;
@@ -30,6 +30,8 @@ const TYPES: [&str; 8] = [
 ];
 /// Attributs des erreurs.
 const DES_ERREURS: [&str; 2] = ["message", "args"];
+/// Un membre que sa seule classe emploie.
+const PRIVES: [&str; 2] = ["privé", "privée"];
 /// Ces fonctions prennent le nom d'un membre dans un texte.
 const PAR_UN_TEXTE: [&str; 4] = ["getattr", "hasattr", "setattr", "delattr"];
 /// Un nom n'est pas importé à travers plus de modules que cela.
@@ -788,6 +790,66 @@ impl Projet<'_> {
         }
     }
 
+    /// Ce que l'on peut écrire après `objet.` à cette ligne ; rien si le
+    /// texte ne dit pas de quelle classe est l'objet.
+    pub(super) fn membres_visibles(&mut self, ligne: usize, objet: &str) -> Option<Vec<MembreVu>> {
+        // Une classe illisible ailleurs n'empêche pas de répondre ici.
+        let c = self.classes("classe").ok()?;
+        let depart = self.depart;
+        let mut fichiers = c.fichiers.iter();
+        let fichier = fichiers.position(|(f, _)| meme_fichier(f, depart))?;
+        let s = &c.fichiers[fichier].1.symboles;
+        let portee = s.portee_a(ligne);
+        let nom = objet.trim_end_matches(['(', ')', '[', ']']);
+        let autour = s.classe_autour(portee);
+        let autour = autour.and_then(|p| c.rang(&c.fichiers[fichier].0, p));
+        let nature = match &objet[nom.len()..] {
+            "" => self.nature_des_noms(&c, fichier, portee, nom),
+            "()" if nom == "parent" => Nature::De(autour?),
+            "()" => self.nature_du_type(&c, fichier, portee, &Type::Classe(nom.into()))?,
+            _ => self.suivre(&c, fichier, portee, nom, true)?,
+        };
+        let Nature::De(rang) = nature else {
+            return None;
+        };
+        // La classe, puis celles dont elle hérite : la plus proche l'emporte.
+        let mut rangs = vec![rang];
+        let mut suivant = 0;
+        let mut vus: Vec<MembreVu> = Vec::new();
+        while let Some(r) = rangs.get(suivant).copied() {
+            suivant += 1;
+            for base in &c.liste[r].bases {
+                match base {
+                    Trouve::Classe(cle) => {
+                        let base = c.rangs.get(cle).copied();
+                        rangs.extend(base.filter(|b| !rangs.contains(b)));
+                    }
+                    // `Erreur` et les siennes.
+                    Trouve::Autre => vus.push(MembreVu {
+                        nom: DES_ERREURS[0].into(),
+                        methode: false,
+                        ecrit: String::new(),
+                    }),
+                    _ => {}
+                }
+            }
+            if objet == "parent()" && r == rang {
+                continue;
+            }
+            vus.extend(c.siens(r, autour == Some(r)));
+        }
+        if c.liste[rang].fiche {
+            vus.push(MembreVu {
+                nom: "avec".into(),
+                methode: true,
+                ecrit: String::new(),
+            });
+        }
+        let mut noms = HashSet::new();
+        vus.retain(|m| noms.insert(m.nom.clone()));
+        Some(vus)
+    }
+
     /// La famille de la classe qui a cette portée.
     pub(super) fn famille_de_la_classe(
         &mut self,
@@ -986,6 +1048,41 @@ impl Projet<'_> {
 }
 
 impl Classes {
+    /// Membres que cette classe définit elle-même. Ceux qui sont privés ne se
+    /// montrent que `dedans`.
+    fn siens(&self, rang: usize, dedans: bool) -> Vec<MembreVu> {
+        let (chemin, portee) = &self.liste[rang].cle;
+        let mut fichiers = self.fichiers.iter();
+        let Some(f) = fichiers.position(|(autre, _)| autre == chemin) else {
+            return Vec::new();
+        };
+        let lu = &self.fichiers[f].1;
+        let s = &lu.symboles;
+        let dans_la_classe = s.occurrences.iter();
+        let dans_la_classe = dans_la_classe
+            .filter(|o| o.portee == *portee && o.ecrite.is_some())
+            .map(|o| (&o.nom, o.etendue, o.ecrite == Some(Sorte::Fonction)));
+        let par_soi = s.membres.iter();
+        let par_soi = par_soi
+            .filter(|m| m.ecrit.is_some() && m.recepteur == Recepteur::Noms && m.objet == "soi")
+            .filter(|m| self.de_soi(f, m.portee) == Some(rang))
+            .map(|m| (&m.nom, m.place, false));
+        dans_la_classe
+            .chain(par_soi)
+            .filter(|(nom, ..)| !est_special(nom))
+            .filter_map(|(nom, place, methode)| {
+                let ligne = lu.texte.lines().nth(place.ligne - 1).unwrap_or_default();
+                let avant: String = ligne.chars().take(place.colonne - 1).collect();
+                let prive = avant.split_whitespace().any(|m| PRIVES.contains(&m));
+                (dedans || !prive).then(|| MembreVu {
+                    nom: nom.clone(),
+                    methode,
+                    ecrit: ligne.trim().trim_end_matches(':').into(),
+                })
+            })
+            .collect()
+    }
+
     /// Ce que le projet range dans cet attribut.
     fn ecrits_de(&self, nom: &str, famille: Option<usize>) -> Vec<&Ecrit> {
         let ecrits = self.ecrits.get(nom).into_iter().flatten();

@@ -145,7 +145,7 @@ export default async function Accueil() {
             <h2>Un calcul que l'on peut relire, puis défendre.</h2>
             <p>
               Un montant finit toujours par être discuté. La personne qui connaît la règle n'est pas toujours celle qui
-              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
+              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
               suivies s'éclairent ensemble.
             </p>
           </div>
@@ -162,7 +162,7 @@ export default async function Accueil() {
           <header className="instructions-tete">
             <h2>Trois instructions qui changent ce qu'un programme sait faire.</h2>
             <p>
-              Elles font partie du langage, sans bibliothèque à ajouter. Bougez les curseurs : le vrai moteur refait le
+              Elles font partie du langage, sans bibliothèque à ajouter. Bougez les curseurs : le vrai moteur refait le
               calcul ici.
             </p>
           </header>
@@ -298,7 +298,7 @@ export default async function Accueil() {
               <div className="monde-dedans">
                 <p className="noyau">
                   <strong>Le même noyau Rust</strong>
-                  Compilé en WebAssembly : {poids} Ko.
+                  Compilé en WebAssembly : {poids} Ko.
                 </p>
               </div>
               <p>Sans installation, sans serveur, sans Python. Votre code reste chez vous.</p>
@@ -378,8 +378,8 @@ export default async function Accueil() {
             <h2>Emportez la forge chez vous.</h2>
             <p>
               Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient. La{" "}
-              <Link href="/docs/version-0-10">{VERSION}</Link> refait le dessin de <Link href="/docs/ide">Feron IDE</Link> : boutons,
-              champs et grilles changent de taille à la souris.
+              <Link href="/docs/version-0-11">{VERSION}</Link> propose les membres d'un objet pendant la frappe et met à jour vos{" "}
+              <Link href="/docs/paquets">paquets</Link>.
             </p>
             <Telecharger />
             <p className="suite-liens">

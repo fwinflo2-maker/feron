@@ -13,6 +13,25 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.11.0, décembre 2026</h2>
+      <p>Des outils plus complets. Le langage n'a pas changé.</p>
+      <ul>
+        <li>Dans l'éditeur, un point après un objet propose les champs et les méthodes de sa classe.</li>
+        <li>
+          <code>feron paquet actualiser</code> prend la version suivante des <Link href="/docs/paquets">paquets</Link> du
+          projet.
+        </li>
+        <li>
+          Le service du module <Link href="/docs/reseau">réseau</Link> reçoit plusieurs clients à la fois.
+        </li>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> garde les blocs repliés d'une séance à l'autre.
+        </li>
+      </ul>
+      <p>
+        Le détail est dans la page <Link href="/docs/version-0-11">version 0.11</Link>.
+      </p>
+
       <h2>Feron 0.10.0, décembre 2026</h2>
       <p>Le dessin de Feron IDE est refait, et l'IDE s'ouvre sur vos projets.</p>
       <ul>
@@ -20,7 +39,7 @@ export default function Nouveautes() {
           <Link href="/docs/ide">Feron IDE</Link> : un bouton, un champ ou une grille change de taille à la souris. Les éléments à
           poser sont à gauche, la page au milieu, les réglages à droite.
         </li>
-        <li>Feron IDE : sans projet à rouvrir, l'accueil propose d'ouvrir un dossier ou de reprendre un projet récent.</li>
+        <li>Feron IDE : sans projet à rouvrir, l'accueil propose d'ouvrir un dossier ou de reprendre un projet récent.</li>
         <li>
           Une <code>fiche</code>, ou un objet dont la classe définit <code>__égal__</code>, ne sert plus de clé de dictionnaire.
           Une <code>Date</code> et un <code>Montant</code> non plus.

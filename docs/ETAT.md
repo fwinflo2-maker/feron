@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 27 décembre 2026, pour la version 0.11.0, publiée le même jour. La
+Relevé du 27 décembre 2026, pour la version 0.12.0, publiée le même jour. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -26,7 +26,7 @@ chose d'extérieur), **non implémenté**.
 | Moments, chemins, ensembles, accents | opérationnel | 0.5.0 | |
 | Fuseaux horaires, module `dates` | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; navigateur à faire |
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
-| Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; plusieurs clients à la fois à faire |
+| Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; service en HTTPS à faire |
 | Tâches sur plusieurs cœurs, module `parallèle` | expérimental | 0.6.0 | tâches longues qui dialoguent, bibliothèques Python |
 | Forme intermédiaire | opérationnel | 0.6.0 | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
 | Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
@@ -38,13 +38,13 @@ chose d'extérieur), **non implémenté**.
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
-| Extension VS Code | expérimental | 0.8.0 | publiée en préversion (0.4.0) ; essayée dans VS Code 1.151 sous Windows et Linux (15 essais) |
-| Paquets | partiel | oui | pas de registre ni de signature |
+| Extension VS Code | opérationnel | 0.8.0 | essayée dans VS Code 1.151 sous Windows et Linux (19 essais) ; macOS à confirmer ; pas encore employée par d'autres personnes |
+| Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |
 | Concepteur visuel | prototype | 0.5.0 | listes, conditions, composants du programme |
-| Débogueur | expérimental | 0.5.0 | essayé dans VS Code 1.151, pas encore sur de vrais projets |
-| [Feron IDE](IDE.md) | expérimental | 0.6.0 | Windows seulement ; employé par ses seuls essais |
+| Débogueur | opérationnel | 0.5.0 | essayé dans VS Code 1.151 et sur trois applications du dépôt ; un seul fil, et rien des appels qui traversent Python |
+| [Feron IDE](IDE.md) | opérationnel sous Windows | 0.6.0 | macOS et Linux ; retours d'autres personnes |
 
 ## Domaines d'application
 

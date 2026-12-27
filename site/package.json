@@ -13,6 +13,7 @@
     "start": "next start",
     "types": "tsc --noEmit",
     "exemples": "node scripts/verifier-exemples.mjs",
+    "catalogue": "node scripts/catalogue.mjs",
     "synchroniser": "node scripts/synchroniser.mjs",
     "typographie": "node scripts/typographie.mjs"
   },

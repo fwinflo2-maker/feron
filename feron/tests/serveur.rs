@@ -301,6 +301,65 @@ fn un_nom_se_renomme_dans_les_autres_fichiers() {
 }
 
 #[test]
+fn la_completion_connait_la_classe_d_un_objet() {
+    let ici = dossier("membres");
+    let livres = "\
+classe Document:
+    constructeur(soi, titre):
+        soi.titre = titre
+
+    fonction décrire(soi):
+        renvoyer soi.titre
+
+classe Livre hérite de Document:
+    attribut privé secret = 1
+    attribut pages = 0
+
+    fonction lire(soi, n):
+        soi.pages = n
+";
+    std::fs::write(ici.join("livres.fe"), livres).unwrap();
+    let chemin = uri(&ici.join("a.fe"));
+    let mut e = Editeur::ouvrir();
+    let debut = "depuis livres importer Livre\nlivre = Livre(\"a\")\nrayon = [Livre(\"b\")]\n";
+    // Le dernier essai a une parenthèse encore ouverte.
+    for ligne in ["livre.", "Livre(\"c\").", "rayon[0].", "afficher(livre."] {
+        e.ecrire(&chemin, &format!("{debut}{ligne}\n"));
+        let choix = e.a("completion", &chemin, 3, ligne.len(), "");
+        for nom in ["titre", "décrire", "pages", "lire"] {
+            assert!(
+                choix.contains(&format!("\"label\":\"{nom}\"")),
+                "{ligne} {nom} : {choix}"
+            );
+        }
+        assert!(
+            choix.contains("fonction lire(soi, n)")
+                && choix.contains("\"filterText\":\"décrire decrire\""),
+            "{choix}"
+        );
+        for absent in ["secret", "majuscules", "constructeur"] {
+            assert!(
+                !choix.contains(&format!("\"label\":\"{absent}\"")),
+                "{ligne} {absent} : {choix}"
+            );
+        }
+    }
+    // Un objet inconnu garde les méthodes de Feron.
+    e.ecrire(&chemin, "fonction f(x):\n    x.\n");
+    let choix = e.a("completion", &chemin, 1, 6, "");
+    assert!(choix.contains("\"label\":\"majuscules\""), "{choix}");
+    // Dans sa classe, un membre privé se propose.
+    let livres_uri = uri(&ici.join("livres.fe"));
+    let dedans = livres.replace("soi.pages = n", "soi.");
+    e.ecrire(&livres_uri, &dedans);
+    let choix = e.a("completion", &livres_uri, 12, 12, "");
+    assert!(
+        choix.contains("\"label\":\"secret\"") && choix.contains("\"label\":\"titre\""),
+        "{choix}"
+    );
+}
+
+#[test]
 fn messages_abimes_et_texte_en_cours_d_ecriture() {
     let ici = dossier("abimes");
     let chemin = uri(&ici.join("a.fe"));

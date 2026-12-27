@@ -1,12 +1,13 @@
 # Feron pour VS Code
 
 Page pour les développeurs. Celle de la place de marché est [README.md](README.md) ; la marche à
-suivre pour publier est dans [Publier l'extension](../../docs/PUBLIER_EXTENSION.md). Pas encore publiée.
+suivre pour publier est dans [Publier l'extension](../../docs/PUBLIER_EXTENSION.md). Publiée sur la place de marché.
 
 - couleurs du langage, repli et indentation ;
 - erreurs pendant la saisie : les mêmes que celles de `feron verifier --types` ;
 - complétion des mots-clés, des fonctions fournies, des noms visibles à cet
-  endroit et des membres d'un module ;
+  endroit, des membres d'un module et de ceux d'un objet dont la classe se
+  déduit ; les accents sont facultatifs ;
 - aide au survol, aller à la définition (aussi dans un autre fichier),
   recherche des emplois, plan du fichier ;
 - renommage dans tous les fichiers du dossier, refusé si le sens du programme changerait ;
@@ -28,7 +29,7 @@ commandes.
 Il faut une version de Feron qui connaît `feron serveur` (0.5 pour les mots récents).
 
     node construire.mjs
-    code --install-extension feron-0.4.0.vsix
+    code --install-extension feron-0.5.0.vsix
 
 Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 « Feron : Commande ».
@@ -36,8 +37,7 @@ Si `feron` n'est pas dans le PATH, donnez son chemin complet dans le réglage
 ## Limites
 
 - Pendant un arrêt, une variable se change depuis la liste des variables, pas en écrivant `n = 3` dans la console.
-- Le renommage refuse les membres de classe, les noms de modules et tout emploi
-  qu'il ne peut pas suivre. Il ne lit pas les fichiers Python.
+- Le renommage refuse les noms de modules et tout emploi qu'il ne peut pas suivre. Il ne lit pas les fichiers Python.
 - Les fichiers jamais enregistrés ont les couleurs, mais pas les erreurs.
 - Dans un dossier non approuvé, la commande `feron` n'est pas lancée.
 

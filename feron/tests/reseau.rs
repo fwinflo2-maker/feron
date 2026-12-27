@@ -574,6 +574,24 @@ fn client_sans_fin() {
     assert!(fini.finir().status.success());
 }
 
+/// Les autres sont servis pendant qu'un client n'a pas fini sa demande.
+#[test]
+fn un_client_lent_ne_fait_pas_attendre() {
+    let (adresse, fini) = service(4);
+    let mut lent = TcpStream::connect(&adresse).unwrap();
+    lent.write_all(b"GET /lent HTTP/1.1\r\n").unwrap();
+    for n in 0..3 {
+        let recu = echanger(&adresse, &format!("GET /{n} HTTP/1.1\r\nHost: x\r\n\r\n"));
+        assert!(recu.contains(&format!("GET /{n}")), "{recu}");
+    }
+    // Servi l'un après l'autre, il aurait déjà reçu un refus : délai dépassé.
+    lent.write_all(b"Host: x\r\n\r\n").unwrap();
+    let mut recu = String::new();
+    lent.read_to_string(&mut recu).unwrap();
+    assert!(recu.contains("GET /lent"), "{recu}");
+    assert!(fini.finir().status.success());
+}
+
 #[test]
 fn client_et_serveur_en_parallele() {
     let affiche = sortie(

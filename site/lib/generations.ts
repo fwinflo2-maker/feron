@@ -182,18 +182,19 @@ export const GENERATIONS: Generation[] = [
       { texte: "Dans l'éditeur, renommer une méthode, un attribut ou un champ dans tout le projet, héritage compris", version: "0.9.0", lien: "/docs/version-0-9" },
       { texte: "Feron IDE : replier un bloc, voir les fichiers changés, changer de branche Git", version: "0.9.0", lien: "/docs/ide" },
       { texte: "Feron IDE : redimensionner un élément du dessin à la souris, et retrouver ses projets récents", version: "0.10.0", lien: "/docs/version-0-10" },
+      { texte: "Une extension VS Code qui se sert de ces outils, sur la place de marché depuis le 25 décembre 2026", version: "0.8.0" },
+      { texte: "Dans l'éditeur, les membres d'un objet proposés d'après sa classe", version: "0.11.0", lien: "/docs/version-0-11" },
+      { texte: "Mettre à jour les paquets d'un projet avec une commande", version: "0.11.0", lien: "/docs/paquets" },
     ],
-    developpement: [
-      { texte: "Une extension VS Code qui se sert de ces outils, publiée en préversion le 25 décembre 2026" },
-    ],
+    developpement: [],
     avenir: [
       { texte: "L'emploi quotidien de l'extension VS Code et de son débogueur" },
     ],
     difficultes: "Un paquet a les mêmes droits que le programme qui l'emploie, et rien ne signe son auteur. Des extensions branchées dans le moteur demanderaient des règles de sécurité : elles restent à l'étude.",
     criteres: [
       { texte: "Mise en forme, tests et serveur de langage sont publiés", etat: "rempli", constat: "Depuis la 0.5.0." },
-      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows et Linux : 15 essais. Publiée en préversion ; pas encore employée chaque jour." },
-      { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "rempli", constat: "Il s'arrête aussi dans les modules. Essayé dans VS Code, sous Windows et Linux." },
+      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows, Linux et macOS : 19 essais. Pas encore employée chaque jour par d'autres." },
+      { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "rempli", constat: "Il s'arrête aussi dans les modules. Essayé sur trois applications du dépôt et dans VS Code." },
       { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Une seule application les emploie, dans le dépôt de Feron." },
       { texte: "Les règles pour contribuer et proposer une évolution sont publiques", etat: "rempli", constat: "Elles sont dans le dépôt." },
       { texte: "Des projets utiles sont maintenus par d'autres que l'auteur du langage", etat: "manque", constat: "Aucun connu à ce jour." },
@@ -268,6 +269,16 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.11.0",
+    generations: "Écosystème",
+    apport: "Membres d'un objet proposés pendant la frappe, mise à jour des paquets, plusieurs clients pour un service réseau",
+    tests: [
+      { titre: "la complétion", href: preuve("0.11.0", "feron/tests/serveur.rs") },
+      { titre: "les paquets", href: preuve("0.11.0", "feron/tests/outils.rs") },
+      { titre: "le débogueur", href: preuve("0.11.0", "feron/tests/deboguer.rs") },
+    ],
+  },
   {
     version: "0.10.0",
     generations: "Écosystème",

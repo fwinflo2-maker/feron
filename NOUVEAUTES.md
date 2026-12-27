@@ -7,14 +7,32 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 Rien pour l'instant.
 
-## 0.11.0, décembre 2026
+## 0.12.0, décembre 2026
 
-Le langage n'a pas changé : les programmes de la 0.10.0 marchent tels quels.
+Le langage n'a pas changé : les programmes de la 0.11.0 marchent tels quels.
 
 - Feron IDE : l'assistant complète le code pendant la frappe. À chaque pause, la suite proposée
   paraît en gris ; Tab l'accepte, Échap la refuse. Il demande l'extension Claude Code, un compte
   Anthropic et votre accord : [ce qui est envoyé](docs/EXTENSIONS_IDE.md#compléter-pendant-la-frappe).
 - Feron IDE : une extension livrée avec l'IDE se met à jour d'un clic.
+
+## 0.11.0, décembre 2026
+
+Le langage n'a pas changé : les programmes de la 0.10.0 marchent tels quels.
+
+- Complétion : après `livre.`, le serveur de langage propose les champs et les méthodes de la
+  classe de `livre`, parents compris, quand cette classe se déduit du programme. Les membres privés
+  n'apparaissent que dans leur classe. Un nom accentué se trouve sans accent dans VS Code :
+  `enumer` propose `énumérer`.
+- Réseau : `servir` reçoit plusieurs clients à la fois. Un client lent ne fait plus attendre les
+  autres. Votre fonction répond toujours à une demande à la fois.
+- `feron paquet actualiser` prend la version suivante d'un paquet, ou de tous, et montre
+  l'ancienne et la nouvelle. Un paquet du catalogue passe à la dernière version relue.
+- Feron IDE : les blocs repliés le restent d'une séance à l'autre.
+- Débogueur : essayé sur trois applications en plusieurs fichiers, dont l'affichage doit rester
+  identique.
+- Extension VS Code 0.5.0 : elle n'est plus une préversion. Ses
+  couleurs sont comparées à celles du site sur tous ses exemples.
 
 ## 0.10.0, décembre 2026
 

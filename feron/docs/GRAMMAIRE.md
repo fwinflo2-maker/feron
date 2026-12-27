@@ -344,10 +344,12 @@ minuscules), `texte()`, `json()` et `vérifier()`, qui signale une erreur si le 
   ne suit pas une redirection vers un autre serveur.
 - Une demande `POST` n'est jamais envoyée deux fois.
 
-`servir(fonction, port=8000)` répond aux demandes de cet ordinateur, l'une après l'autre. La fonction reçoit
+`servir(fonction, port=8000)` répond aux demandes de cet ordinateur. Plusieurs clients sont reçus à la fois :
+un client lent ne fait pas attendre les autres. La fonction, elle, s'exécute pour une demande à la fois ; un
+long calcul retarde donc les suivantes. Elle reçoit
 une demande (`méthode`, `chemin`, `paramètres`, `entêtes`, `contenu`, `json()`) et renvoie un texte, une
 valeur écrite en JSON, une `page(html)` ou un `Envoi(contenu, code, genre, entêtes)`. Il convient à un outil
-ou à un essai, pas à un site public : ni HTTPS, ni plusieurs clients à la fois.
+ou à un essai, pas à un site public : il ne sert pas en HTTPS.
 
 `--isolé` refuse le réseau. `--enregistrer` ne garde pas les réponses : un programme rejoué redemande.
 

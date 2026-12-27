@@ -28,7 +28,7 @@ jobs:
         env:
           PYO3_BUILD_EXTENSION_MODULE: 1
       # Le moteur graphique lit les polices du système : essayé sous Windows seulement.
-      - run: cargo test --workspace --exclude feron-python --exclude feron-ecran
+      - run: cargo test --no-fail-fast --workspace --exclude feron-python --exclude feron-ecran
       - name: HTTPS, contre de vrais sites
         run: cargo test -p feron --features https --test https --test reseau -- --include-ignored
       - name: Feron UI
@@ -162,8 +162,19 @@ jobs:
           [ -z "$echecs" ] || { echo "Échec avec Python$echecs"; exit 1; }
 
   editeur:
-    name: Extension VS Code
-    runs-on: ubuntu-latest
+    name: Extension VS Code (${{ matrix.systeme }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { systeme: ubuntu-latest, code: linux-x64 }
+          - { systeme: windows-latest, code: win32-x64-archive }
+          - { systeme: macos-latest, code: darwin-arm64 }
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -172,17 +183,29 @@ jobs:
       - run: rustup toolchain install stable --profile minimal && rustup default stable
       - run: cargo build
         working-directory: feron
+      - name: Préparer Feron et VS Code
+        run: |
+          suffixe=""; [ "$RUNNER_OS" = Windows ] && suffixe=".exe"
+          mkdir recu vscode
+          curl -fsSL -o recu/vscode "https://update.code.visualstudio.com/1.151.0/${{ matrix.code }}/stable"
+          case "$RUNNER_OS" in
+            Linux) tar -xzf recu/vscode -C vscode --strip-components=1; code="$PWD/vscode/code" ;;
+            Windows) 7z x -y -ovscode recu/vscode > /dev/null; code="$(cygpath -m "$PWD/vscode/Code.exe")" ;;
+            macOS)
+              # « unzip » abîmerait les liens de l'application.
+              ditto -xk recu/vscode vscode
+              code=$(find "$PWD/vscode" -path "*.app/Contents/MacOS/*" -type f -perm +111 | head -1)
+              # Un chemin trop long empêche VS Code d'ouvrir sa liaison.
+              echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV" ;;
+          esac
+          echo "CODE=$code" >> "$GITHUB_ENV"
+          racine="$PWD"; [ "$RUNNER_OS" = Windows ] && racine="$(cygpath -m "$PWD")"
+          echo "FERON=$racine/feron/target/debug/feron$suffixe" >> "$GITHUB_ENV"
       - run: node --test essais.mjs
         working-directory: editeurs/vscode
-        env:
-          FERON: ${{ github.workspace }}/feron/target/debug/feron
       - name: Dans un vrai VS Code
-        run: |
-          curl -fsSL https://update.code.visualstudio.com/1.151.0/linux-x64/stable | tar -xz -C "$RUNNER_TEMP"
-          xvfb-run -a node essais-reels.mjs "$RUNNER_TEMP/VSCode-linux-x64/code"
+        run: $([ "$RUNNER_OS" = Linux ] && echo xvfb-run -a) node essais-reels.mjs
         working-directory: editeurs/vscode
-        env:
-          FERON: ${{ github.workspace }}/feron/target/debug/feron
 
   navigateur:
     name: Même résultat dans le navigateur
@@ -228,4 +251,5 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run exemples
+      - run: node scripts/catalogue.mjs --verifier
       - run: npm run build

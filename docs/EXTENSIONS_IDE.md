@@ -51,7 +51,7 @@ permis dans vos propres réglages de Claude Code l'est aussi ici.
 
 ### Compléter pendant la frappe
 
-Depuis la 0.11.0. Arrêté au départ : le bouton « Compléter pendant la frappe » du panneau
+Depuis la 0.12.0. Arrêté au départ : le bouton « Compléter pendant la frappe » du panneau
 Extensions, ou Ctrl+Maj+Espace, le met en route après avoir dit ce qui est envoyé.
 
 Écrivez dans un programme Feron, puis marquez une pause en fin de ligne. La suite proposée

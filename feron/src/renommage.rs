@@ -75,6 +75,21 @@ pub fn emplois(d: &Demande) -> Result<Vec<Changement>, String> {
     projet.changer(&cible)
 }
 
+/// Un membre d'un objet, tel qu'un éditeur le propose.
+pub struct MembreVu {
+    pub nom: String,
+    pub methode: bool,
+    /// La ligne qui le définit ; vide s'il vient de Feron.
+    pub ecrit: String,
+}
+
+/// Les membres de l'objet écrit avant un point : `livre`, `soi.livre`,
+/// `Livre()` ou `livres[]`. Rien si sa classe n'est pas connue. `colonne` et
+/// `nouveau` ne sont pas lus.
+pub fn membres_de(d: &Demande, objet: &str) -> Option<Vec<MembreVu>> {
+    Projet::nouveau(d).membres_visibles(d.ligne, objet)
+}
+
 /// Vrai si les deux chemins mènent au même fichier.
 pub fn meme_fichier(a: &Path, b: &Path) -> bool {
     let reel = |p: &Path| std::fs::canonicalize(p).ok();
