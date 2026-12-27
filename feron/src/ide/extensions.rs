@@ -331,7 +331,12 @@ pub fn catalogue() -> Vec<Extension> {
 pub fn installees(racine: &Path) -> (Vec<Extension>, Vec<String>) {
     let (mut bonnes, mut refus) = (Vec::new(), Vec::new());
     let entrees = std::fs::read_dir(racine).into_iter().flatten().flatten();
-    for d in entrees.map(|e| e.path()).filter(|d| d.is_dir()) {
+    for entree in entrees {
+        // file_type() ne suit pas les liens symboliques, contrairement à is_dir().
+        if !entree.file_type().is_ok_and(|sorte| sorte.is_dir()) {
+            continue;
+        }
+        let d = entree.path();
         match Extension::lire(&d) {
             // Le nom du dossier, tel quel : c'est lui qu'il faudra retirer.
             Ok(e) => bonnes.push(Extension {
@@ -1020,6 +1025,36 @@ mod tests {
             .expect_err("un script qui est un lien symbolique doit être refusé");
 
         assert!(erreur.contains("fichier ordinaire"), "{erreur}");
+        std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn installees_ne_suit_pas_les_liens_symboliques_de_dossiers() {
+        use std::os::unix::fs::symlink;
+
+        let parent = dossier_essai();
+        let racine = parent.join("extensions");
+        let extension = parent.join("extension-exterieure");
+        std::fs::create_dir(&racine).expect("le dossier des extensions doit être créé");
+        std::fs::create_dir(&extension).expect("le dossier extérieur doit être créé");
+        std::fs::write(extension.join("lancer.fe"), "")
+            .expect("le programme de l'extension doit être créé");
+        std::fs::write(
+            extension.join(DESCRIPTION),
+            r#"{"nom":"Extension extérieure","commandes":[{"nom":"Lancer","programme":"lancer.fe"}]}"#,
+        )
+        .expect("la description de l'extension doit être créée");
+        symlink(&extension, racine.join("extension-liee"))
+            .expect("le lien vers le dossier extérieur doit être créé");
+
+        let (bonnes, refusees) = installees(&racine);
+
+        assert!(
+            bonnes.is_empty(),
+            "un dossier symbolique ne doit pas être reconnu comme extension installée"
+        );
+        assert!(refusees.is_empty());
         std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
     }
 
