@@ -13,7 +13,7 @@ use crate::valeurs::{Dico, Valeur, TEXTE_MAX};
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, TcpListener, TcpStream, ToSocketAddrs};
-use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -24,7 +24,8 @@ const ENTETES_MAX: usize = 200;
 /// Une connexion inemployée plus longtemps a sans doute été fermée en face.
 const REPOS_MAX: Duration = Duration::from_secs(10);
 const CONNEXIONS_MAX: usize = 8;
-/// Connexions lues en même temps par un service.
+/// Connexions lues en même temps par un service, et demandes lues qu'il peut
+/// garder en attente. Au-delà, le client reçoit un refus.
 const LECTURES_MAX: usize = 64;
 /// Temps donné à un client pour finir d'envoyer ce que personne ne lira.
 const VIDAGE_MAX: Duration = Duration::from_secs(1);
@@ -910,7 +911,7 @@ struct Correspondant {
 pub(crate) struct Ecoute {
     port: TcpListener,
     client: Option<Correspondant>,
-    depot: Sender<(Recue, Correspondant)>,
+    depot: SyncSender<(Recue, Correspondant)>,
     lues: Receiver<(Recue, Correspondant)>,
     /// Chaque fil qui lit en garde une copie : leur nombre est donc connu.
     lecteurs: Arc<()>,
@@ -953,7 +954,7 @@ impl Ecoute {
         let ouvert = TcpListener::bind((hote, port))?;
         ouvert.set_nonblocking(true)?;
         let numero = ouvert.local_addr()?.port();
-        let (depot, lues) = channel();
+        let (depot, lues) = sync_channel(LECTURES_MAX);
         let ecoute = Self {
             port: ouvert,
             client: None,
@@ -1009,21 +1010,19 @@ impl Ecoute {
                         sans_corps: recue.methode == "HEAD",
                         delai,
                     };
-                    // Le port a pu se fermer entre-temps.
-                    let _ = depot.send((recue, client));
+                    // Sans attendre : le programme a peut-être trop de retard.
+                    // Si le port s'est fermé entre-temps, rien à répondre.
+                    if let Err(TrySendError::Full((_, client))) = depot.try_send((recue, client)) {
+                        client.refuser(503);
+                    }
                 }
                 Err(Refusee(code)) => {
-                    let corps = format!("{}\n", raison(code));
-                    let genre = vec![(
-                        "content-type".to_string(),
-                        "text/plain; charset=utf-8".to_string(),
-                    )];
                     let client = Correspondant {
                         liaison,
                         sans_corps: false,
                         delai,
                     };
-                    client.recevoir(&rediger(code, genre, &corps, false));
+                    client.refuser(code);
                 }
             }
         };
@@ -1066,6 +1065,17 @@ fn rediger(code: u16, entetes: Entetes, corps: &str, sans_corps: bool) -> String
 }
 
 impl Correspondant {
+    /// Répond à la place du programme, qui ne verra pas la demande.
+    fn refuser(self, code: u16) {
+        let corps = format!("{}\n", raison(code));
+        let genre = vec![(
+            "content-type".to_string(),
+            "text/plain; charset=utf-8".to_string(),
+        )];
+        let message = rediger(code, genre, &corps, self.sans_corps);
+        self.recevoir(&message);
+    }
+
     /// Lui envoie sa réponse, puis ferme la connexion.
     fn recevoir(mut self, message: &str) {
         let flux = self.liaison.get_mut();
@@ -1549,6 +1559,54 @@ mod tests {
         for (nom, contenu) in [("a", "1\r\nb: 2"), ("a b", "1"), ("", "1"), ("Host", "x")] {
             assert!(un(nom, contenu).is_err(), "{nom}");
         }
+    }
+
+    /// Le programme ne prend aucune demande : la file se remplit, puis les
+    /// suivantes sont refusées sans qu'aucun fil reste bloqué.
+    #[test]
+    fn file_pleine() {
+        const EN_TROP: usize = 8;
+        let (ecoute, port) = Ecoute::ouvrir("127.0.0.1", 0).unwrap();
+        let clients: Vec<TcpStream> = (0..LECTURES_MAX + EN_TROP)
+            .map(|_| {
+                let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
+                client
+                    .write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+                    .unwrap();
+                let flux = loop {
+                    match ecoute.port.accept() {
+                        Ok((flux, _)) => break flux,
+                        Err(cause) if cause.kind() == io::ErrorKind::WouldBlock => {
+                            std::thread::sleep(Duration::from_millis(1));
+                        }
+                        Err(cause) => panic!("{cause}"),
+                    }
+                };
+                ecoute.lire_a_part(flux, String::new(), Duration::from_secs(20), 1000);
+                client
+            })
+            .collect();
+        let limite = Instant::now() + Duration::from_secs(20);
+        while Arc::strong_count(&ecoute.lecteurs) > 1 {
+            assert!(
+                Instant::now() < limite,
+                "un fil de lecture est resté bloqué"
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // Lâcher les demandes en attente ferme leurs connexions sans réponse.
+        assert_eq!(ecoute.lues.try_iter().count(), LECTURES_MAX);
+        drop(ecoute);
+        let refus = clients
+            .into_iter()
+            .filter(|client| {
+                let mut recu = String::new();
+                let _ = (&*client).read_to_string(&mut recu);
+                recu.starts_with("HTTP/1.1 503 Service Unavailable\r\n")
+                    && recu.contains("connection: close\r\n")
+            })
+            .count();
+        assert_eq!(refus, EN_TROP);
     }
 
     #[test]
