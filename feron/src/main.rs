@@ -133,9 +133,9 @@ fn commander(arguments: &[&str]) -> i32 {
         ["paquet", suite @ ..] => paquets::commander(suite),
         ["python"] => projet::diagnostic(),
         ["diagnostic"] => projet::installation(),
-        ["serveur"] => {
-            feron::serveur::commander(&|modules| python::trouver(Path::new("."))?.connus(modules))
-        }
+        ["serveur"] => feron::serveur::commander(&|modules| {
+            python::sans_le_projet(Path::new("."))?.connus(modules)
+        }),
         ["deboguer" | "déboguer"] => feron::adaptateur::commander(),
         ["moderniser", suite @ ..] => feron::vocabulaire::commander_moderniser(suite),
         ["vocabulaire", suite @ ..] => feron::vocabulaire::commander(suite),
@@ -375,7 +375,7 @@ fn verifier(chemin: &str, types: bool) -> i32 {
         _ => ici,
     };
     verification::commander(chemin, types, &|modules| {
-        python::trouver(dossier)?.connus(modules)
+        python::sans_le_projet(dossier)?.connus(modules)
     })
 }
 
