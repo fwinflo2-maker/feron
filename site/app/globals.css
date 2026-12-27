@@ -98,9 +98,17 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .domaines button { padding: 6px 0 10px; border: 0; border-bottom: 4px solid transparent; background: none; font: 700 clamp(1.35rem, 2.3vw, 1.9rem)/1.2 var(--titres); letter-spacing: -.02em; color: #8ea3c4; transition: color .2s, border-color .2s; }
 .domaines button:hover { color: #fff; }
 .domaines button[aria-pressed="true"] { border-color: var(--braise-vive); color: #fff; }
-.domaine { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: clamp(28px, 4vw, 56px); align-items: center; }
-.domaine .code pre { min-height: 296px; padding: 26px 28px; font-size: 15px; line-height: 1.8; }
-.domaine p { margin-block: 10px 20px; }
+.domaine { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px clamp(24px, 3vw, 40px); align-items: stretch; }
+.domaine h3 { grid-column: 1 / -1; font-size: clamp(1.3rem, 2.2vw, 1.75rem); letter-spacing: -.02em; }
+.domaine .code { display: flex; flex-direction: column; margin: 0; }
+.domaine .code pre { flex: 1; min-height: 296px; padding: 24px 28px; font-size: 14.5px; line-height: 1.8; }
+.domaine > p { margin: 0; max-width: 34em; }
+.produit { display: grid; align-items: center; min-width: 0; overflow: hidden; border-radius: 16px; background: #fff; color: var(--marine); }
+.produit img { display: block; width: 100%; height: auto; }
+.produit pre { margin: 0; padding: 28px 32px; overflow-x: auto; font: 600 clamp(1rem, 1.6vw, 1.3rem)/1.9 var(--mono); }
+.produit-page { align-self: stretch; display: flex; flex-direction: column; }
+.marine .produit-page p { margin: 0; padding: 32px; font: 650 clamp(1.2rem, 1.9vw, 1.6rem)/1.4 var(--titres); color: var(--marine); }
+.marine .produit-page .produit-adresse { padding: 12px 20px; border-bottom: 1px solid var(--ligne); background: var(--voile); font: 500 14px/1.6 var(--mono); }
 
 /* Commandes et installation */
 .commande { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 18px; border-radius: 12px; background: var(--nuit); color: #fff; color-scheme: dark; }

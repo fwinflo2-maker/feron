@@ -531,6 +531,10 @@ impl Ide {
     }
 
     fn proposer(&mut self, m: &Moteur, debut: Place, v: &Valeur) -> bool {
+        // La suite soufflée est sous les yeux : la liste prendrait sa place.
+        if self.suite_soufflee().is_some() {
+            return false;
+        }
         let Some(d) = self
             .onglets
             .get(self.actif)

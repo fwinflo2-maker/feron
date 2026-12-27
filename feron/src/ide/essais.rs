@@ -1469,6 +1469,17 @@ fn images() {
         garder(&mut b, &format!("8-{}", t.nom));
     }
     b.ide.bas = None;
+    b.ide.theme = SOMBRE;
+    b.placer(7, 0);
+    b.ide.poser_une_suite(
+        &b.m,
+        "toujours à_payer = total(12.5, 3)\nsi à_payer > 30:\n    pourquoi à_payer",
+    );
+    garder(&mut b, "4-suite");
+    b.placer(2, 0);
+    b.ide
+        .poser_une_suite(&b.m, "    exige prix >= 0\n    exige nombre >= 0");
+    b.ide.basculer_le_souffleur();
     b.ide.greffes = Some(b.dossier.join(".extensions"));
     b.ide.theme = SOMBRE;
     b.faire(Cmd::Extensions);
@@ -2011,15 +2022,112 @@ impl Banc {
     }
 }
 
+impl Banc {
+    /// Un assistant d'essai qui complète avec ce programme Feron.
+    fn avec_un_souffleur(programme: &str) -> Self {
+        let mut b = Self::avec_extensions(&[("a.fe", "")]);
+        let d = b.poser_une_extension(
+            "souffle",
+            r#"{"nom": "Souffle", "complétion": {"programme": "p.fe", "arguments": ["-c"]}}"#,
+            programme,
+        );
+        extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
+        b.ide.relire_les_extensions();
+        b.ouvrir("a.fe");
+        b
+    }
+
+    fn activer_le_souffleur(&mut self) {
+        self.faire(Cmd::Souffler);
+        // Rien ne part sans un accord qui dit ce qui est envoyé.
+        assert!(!self.ide.souffleur.actif);
+        let Some(Dialogue::Promettre { detail, .. }) = &self.ide.dialogue else {
+            panic!("une question était attendue");
+        };
+        assert!(detail.contains("envoie à « Souffle »"), "{detail}");
+        self.accorder();
+        assert!(self.ide.souffleur.actif);
+        self.placer(0, 0);
+    }
+}
+
+#[test]
+fn l_assistant_complete_pendant_la_frappe() {
+    let mut b = Banc::avec_un_souffleur(
+        "afficher(\"```feron\")\nafficher(\"    renvoyer a + b\")\nafficher(\"```\")\n",
+    );
+    b.ecrire("#");
+    assert!(!b.ide.souffleur.travaille());
+    b.touche(Touche::Retour);
+    b.activer_le_souffleur();
+    let debut = "fonction ajouter(a, b):\n";
+    b.ecrire(debut);
+    b.attendre("la suite", |b| b.ide.suite_soufflee().is_some());
+    let suite = |b: &Banc| b.ide.suite_soufflee();
+    assert_eq!(suite(&b), Some(((1, 4), "renvoyer a + b".into())));
+    // Elle ne fait pas partie du texte, et suit la frappe qui lui obéit.
+    assert_eq!(b.texte(), format!("{debut}    "));
+    b.montrer();
+    b.ecrire("r");
+    assert_eq!(suite(&b), Some(((1, 5), "envoyer a + b".into())));
+    b.touche(Touche::Tab);
+    assert_eq!(b.texte(), format!("{debut}    renvoyer a + b"));
+    assert_eq!(suite(&b), None);
+    // Elle s'annule d'un geste.
+    b.faire(Cmd::Annuler);
+    assert_eq!(b.texte(), format!("{debut}    r"));
+    // Échap la refuse sans rien écrire.
+    b.touche(Touche::Retour);
+    b.attendre("une autre suite", |b| b.ide.suite_soufflee().is_some());
+    b.montrer();
+    b.touche(Touche::Echap);
+    assert_eq!(suite(&b), None);
+    assert_eq!(b.texte(), format!("{debut}    "));
+    b.faire(Cmd::Souffler);
+    b.ecrire("x");
+    assert!(!b.ide.souffleur.actif && !b.ide.souffleur.travaille());
+}
+
+#[test]
+fn un_souffleur_qui_echoue_le_dit() {
+    let mut b = Banc::avec_un_souffleur("échouer(\"compte à relier\")\n");
+    b.activer_le_souffleur();
+    b.ecrire("a = 1 ");
+    b.attendre("le refus", |b| b.ide.message.contains("n'a pas pu"));
+    assert!(b.ide.suite_soufflee().is_none() && b.ide.souffleur.actif);
+}
+
+#[test]
+fn une_suite_se_nettoie() {
+    use souffleur::{nettoyer as net, question, APRES, AVANT};
+    assert_eq!(net("x = 3\n", "x =", ""), Some(" 3".into()));
+    assert_eq!(net("    a\n    b\n", "    ", ""), Some("a\n    b".into()));
+    assert_eq!(net("Voici :\n```\nz\n```\nfin", "", ""), Some("z".into()));
+    assert_eq!(net("  \n", "", ""), None);
+    // Ce que la ligne suivante dit déjà n'est pas proposé.
+    assert_eq!(net("fin()", "", "fin()"), None);
+    // Un long fichier n'est pas envoyé en entier.
+    let long = format!("{}\nici\n{}", "é".repeat(9000), "z".repeat(9000));
+    let q = question(&long, (1, 1));
+    assert!(q.contains("i<CURSEUR>ci\nz"));
+    assert_eq!(q.matches('z').count(), APRES - 3);
+    assert_eq!(q.matches("éé").count(), (AVANT - 2) / 2);
+}
+
 /// Sans fenêtre, Claude Code ne demande pas si le dossier est de confiance : les
 /// réglages d'un projet téléchargé lanceraient des programmes.
 #[test]
 fn claude_code_ignore_les_reglages_du_projet() {
     let catalogue = extensions::catalogue();
     let e = catalogue.iter().find(|e| e.nom == "Claude Code").unwrap();
-    let mots = &e.conversation.as_ref().unwrap().arguments;
-    assert!(mots.windows(2).any(|m| m == ["--setting-sources", "user"]));
-    assert!(mots.iter().any(|m| m == "--strict-mcp-config"));
+    let conversation = &e.conversation.as_ref().unwrap().arguments;
+    let completion = &e.completion.as_ref().unwrap().arguments;
+    for mots in [conversation, completion] {
+        assert!(mots.windows(2).any(|m| m == ["--setting-sources", "user"]));
+        assert!(mots.iter().any(|m| m == "--strict-mcp-config"));
+    }
+    // Pour compléter, il n'a aucun outil : ni fichiers, ni commandes.
+    assert!(completion.windows(2).any(|m| m == ["--tools", ""]));
 }
 
 #[test]

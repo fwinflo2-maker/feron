@@ -905,7 +905,11 @@ impl Ide {
             bouton(&mot, dessin, Msg::VoirBas(Bas::Problemes))
                 .si(fautes > 0, |v| v.s(|s| s.couleur = Some("danger".into()))),
         );
-        let mut message = court(&self.message)
+        let dit = match self.suite_soufflee() {
+            Some(_) => "Tab accepte la suite proposée, Échap la refuse",
+            None => self.message.as_str(),
+        };
+        let mut message = court(dit)
             .s(|s| (s.taille, s.grandir, s.largeur) = (Some(12.0), 1.0, Taille::Points(0.0)));
         message.n.annoncer = true;
         b.push(message);
@@ -928,6 +932,16 @@ impl Ide {
                 true => "Feron",
                 false => sorte_de_fichier(&o.nom()).1,
             }));
+        }
+        if self.souffleur.actif {
+            let mot = match self.souffleur.cherche() {
+                true => "Cherche la suite…",
+                false => "Complétion",
+            };
+            b.push(
+                bouton(mot, "souffler", Msg::Faire(Cmd::Souffler))
+                    .nom("Arrêter la complétion pendant la frappe"),
+            );
         }
         let theme = THEMES[self.theme].nom;
         b.push(
@@ -1054,6 +1068,28 @@ impl Ide {
                     ));
                 }
                 None => {}
+            }
+            if e.a_mettre_a_jour() {
+                let nom = format!("Mettre à jour l'extension {}", e.nom);
+                let actualiser = Msg::ActualiserExtension(e.id.clone());
+                suite.insert(0, bouton("Mettre à jour", actualiser).nom(nom));
+            }
+            if logiciel.is_none() && e.completion.is_some() {
+                let mot = match self.souffleur.actif {
+                    true => "Ne plus compléter pendant la frappe",
+                    false => "Compléter pendant la frappe",
+                };
+                suite.push(rang(
+                    vec![
+                        icone("souffler", 13.0, "accent"),
+                        court(mot).s(|s| {
+                            (s.grandir, s.largeur) = (1.0, Taille::Points(0.0));
+                        }),
+                    ],
+                    Msg::Faire(Cmd::Souffler),
+                    mot,
+                    false,
+                ));
             }
             if logiciel.is_none() {
                 suite.extend(e.ordres.iter().enumerate().map(|(n, o)| {
@@ -1801,6 +1837,7 @@ impl Ide {
             arret: self.arret_dans(&o.chemin),
             lecture: false,
             liste: self.completion.is_some(),
+            fantome: self.suite_soufflee(),
             miniature: true,
             marques: o.touchees.clone(),
             ..Editeur::default()

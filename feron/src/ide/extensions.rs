@@ -95,6 +95,14 @@ pub struct Echange {
     pub modes: Vec<Permis>,
 }
 
+/// Un assistant qui propose la suite d'un programme : il lit la question sur son
+/// entrée et n'écrit que le texte à insérer.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Assistant {
+    pub programme: String,
+    pub arguments: Vec<String>,
+}
+
 /// Ce que l'assistant a le droit de faire, au choix.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Permis {
@@ -125,6 +133,7 @@ pub struct Extension {
     pub description: String,
     pub logiciel: Option<Logiciel>,
     pub conversation: Option<Echange>,
+    pub completion: Option<Assistant>,
     pub ordres: Vec<Ordre>,
 }
 
@@ -147,7 +156,11 @@ impl Extension {
             Some(c) => Some(lire_un_echange(&c)?),
             None => None,
         };
-        if ordres.is_empty() && conversation.is_none() {
+        let completion = match champ(&v, "complétion") {
+            Some(c) => Some(lire_un_assistant(&c)?),
+            None => None,
+        };
+        if ordres.is_empty() && conversation.is_none() && completion.is_none() {
             return Err(format!("« commandes » manque dans {DESCRIPTION}"));
         }
         let installer = champ(&v, "logiciel").map(|l| textes(&l, "installer"));
@@ -175,6 +188,7 @@ impl Extension {
             description: ecrit("description"),
             logiciel,
             conversation,
+            completion,
             ordres,
         })
     }
@@ -194,7 +208,16 @@ impl Extension {
 
     fn lances(&self) -> impl Iterator<Item = &str> {
         let ordres = self.ordres.iter().map(|o| o.programme.as_str());
-        ordres.chain(self.conversation.iter().map(|c| c.programme.as_str()))
+        ordres
+            .chain(self.conversation.iter().map(|c| c.programme.as_str()))
+            .chain(self.completion.iter().map(|c| c.programme.as_str()))
+    }
+
+    /// Vrai si l'IDE livre une autre version de cette extension.
+    pub fn a_mettre_a_jour(&self) -> bool {
+        let livrees = catalogue();
+        let livree = livrees.iter().find(|e| e.id == self.id);
+        livree.is_some_and(|e| e.auteur == self.auteur && e.version != self.version)
     }
 
     /// Les programmes qu'elle lance, pour le dire avant de l'installer.
@@ -251,6 +274,15 @@ fn lire_un_echange(v: &Valeur) -> Result<Echange, String> {
         arguments: textes(v, "arguments"),
         reprise: textes(v, "reprise"),
         modes: modes.collect(),
+    })
+}
+
+fn lire_un_assistant(v: &Valeur) -> Result<Assistant, String> {
+    let programme = champ_texte(v, "programme").ok_or("la complétion n'a pas de « programme »")?;
+    nom_simple(&programme)?;
+    Ok(Assistant {
+        programme,
+        arguments: textes(v, "arguments"),
     })
 }
 
@@ -314,6 +346,18 @@ pub fn installer(id: &str, racine: &Path) -> Result<(), String> {
             .iter()
             .try_for_each(|(nom, contenu)| std::fs::write(vers.join(nom), contenu))
     })
+}
+
+/// Récrit une extension du catalogue déjà installée.
+fn actualiser(id: &str, racine: &Path) -> Result<(), String> {
+    let (_, fichiers) = CATALOGUE
+        .iter()
+        .find(|c| c.0 == id)
+        .ok_or("extension inconnue")?;
+    fichiers
+        .iter()
+        .try_for_each(|(nom, contenu)| std::fs::write(racine.join(id).join(nom), contenu))
+        .map_err(|e| format!("impossible de mettre à jour « {id} » ({e})"))
 }
 
 /// Copie une extension depuis un dossier de l'ordinateur.
@@ -465,7 +509,7 @@ pub(super) fn sans_danger_pour_un_script(
 pub(super) const SANS_DOSSIER: (&str, &str) = ("NoDefaultCurrentDirectoryInExePath", "1");
 
 /// Un dossier qui n'est pas celui du projet.
-fn dossier_neutre() -> PathBuf {
+pub(super) fn dossier_neutre() -> PathBuf {
     let maison = std::env::var_os("USERPROFILE").map(PathBuf::from);
     maison
         .filter(|d| d.is_dir())
@@ -500,6 +544,8 @@ pub enum Promesse {
     /// Lancer l'installateur du logiciel d'une extension.
     Logiciel(String),
     Retirer(String),
+    /// Envoyer ce qui entoure le curseur à chaque pause.
+    Souffler,
 }
 
 /// Un texte attendu d'une extension, et la place où il ira.
@@ -531,6 +577,18 @@ impl Ide {
 
     fn extension(&self, id: &str) -> Option<&Extension> {
         self.extensions.iter().find(|e| e.id == id)
+    }
+
+    pub(super) fn actualiser_l_extension(&mut self, id: &str) {
+        let Some(racine) = self.greffes.clone() else {
+            return;
+        };
+        let fait = actualiser(id, &racine);
+        self.relire_les_extensions();
+        self.dire(match fait {
+            Ok(()) => "L'extension est à jour".into(),
+            Err(raison) => raison,
+        });
     }
 
     pub(super) fn installer_l_extension(&mut self, id: &str) {
@@ -612,6 +670,9 @@ impl Ide {
     }
 
     pub(super) fn tenir(&mut self, quoi: Promesse) {
+        if quoi == Promesse::Souffler {
+            return self.activer_le_souffleur();
+        }
         let Some(racine) = self.greffes.clone() else {
             return;
         };
@@ -633,6 +694,7 @@ impl Ide {
                     None => return,
                 }
             }
+            Promesse::Souffler => return,
         };
         self.relire_les_extensions();
         match fait {

@@ -55,6 +55,9 @@ pub struct Editeur {
     pub teintes: Vec<(usize, bool)>,
     /// Lignes marquées d'un trait dans la marge : elles ont changé.
     pub marques: Vec<usize>,
+    /// Texte proposé à cette place, pas encore écrit. Tab et Échap reviennent
+    /// alors au programme, comme des raccourcis.
+    pub fantome: Option<(Place, String)>,
 }
 
 type Resume<'a> = (
@@ -67,7 +70,11 @@ type Resume<'a> = (
     bool,
     &'a Option<Rc<Couleurs>>,
     Option<Place>,
-    (&'a Vec<(usize, bool)>, &'a Vec<usize>),
+    (
+        &'a Vec<(usize, bool)>,
+        &'a Vec<usize>,
+        &'a Option<(Place, String)>,
+    ),
 );
 
 impl Editeur {
@@ -82,7 +89,7 @@ impl Editeur {
             self.terminal,
             &self.couleurs,
             self.curseur,
-            (&self.teintes, &self.marques),
+            (&self.teintes, &self.marques, &self.fantome),
         )
     }
 }
@@ -1601,18 +1608,17 @@ impl Moteur {
         let page = ((m.zone.h / m.ligne) as usize).saturating_sub(2).max(1);
         let sortir = d.sortir;
         let lecture = Self::lecture(&self.elements[i]);
-        if self.elements[i]
-            .noeud
-            .editeur
-            .as_ref()
-            .is_some_and(|e| e.liste)
-            && !ctrl
-            && !maj
-        {
+        let plus = self.elements[i].noeud.editeur.as_ref();
+        let liste = plus.is_some_and(|e| e.liste);
+        let propose = plus.is_some_and(|e| {
+            let place = e.fantome.as_ref().map(|f| f.0);
+            place == Some(d.curseur)
+        });
+        if (liste || propose) && !ctrl && !maj {
             let nom = match t {
-                Touche::Haut => "haut",
-                Touche::Bas => "bas",
-                Touche::Entree => "entrée",
+                Touche::Haut if liste => "haut",
+                Touche::Bas if liste => "bas",
+                Touche::Entree if liste => "entrée",
                 Touche::Tab => "tab",
                 Touche::Echap => "échap",
                 _ => "",
@@ -2025,6 +2031,29 @@ impl Moteur {
                         self.toile.rectangle(ici, 0.0, t.texte.opacite(o * 0.8));
                     }
                 }
+            }
+        }
+        let propose = plus.fantome.as_ref();
+        if let Some((p, suite)) = propose.filter(|(p, _)| place == Some(*p) && visible_ici(&p.0)) {
+            let encre = t.discret.opacite(o);
+            let mut lignes = suite.split('\n');
+            let premier = lignes.next().unwrap_or_default();
+            let debut = (x(*p), y(p.0) + retrait);
+            let toile = &mut self.toile;
+            self.polices
+                .ecrire_code(toile, premier.chars(), debut.0, debut.1, m.taille, encre);
+            let lignes: Vec<&str> = lignes.collect();
+            // Les lignes suivantes se posent sur le code, sans le déplacer.
+            let haut = y(p.0) + m.ligne;
+            let h = lignes.len() as f32 * m.ligne;
+            let fond = Rect::new(m.zone.x, haut, m.zone.l, h);
+            toile.rectangle(fond, 0.0, t.relief.opacite(o));
+            toile.rectangle(Rect::new(m.zone.x, haut, 2.0, h), 0.0, t.accent.opacite(o));
+            for (k, l) in lignes.iter().enumerate() {
+                let ici = haut + k as f32 * m.ligne + retrait;
+                let gauche = x((p.0, 0));
+                self.polices
+                    .ecrire_code(toile, l.chars(), gauche, ici, m.taille, encre);
             }
         }
         self.toile.couper(visible.commun(&r));

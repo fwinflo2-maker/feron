@@ -23,6 +23,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - name: Exécuter les programmes des bibliothèques
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern '*linux-x64.tar.gz' --dir feron-publie
+          tar -xzf feron-publie/*.tar.gz -C feron-publie
+          programme=$(find "$PWD/feron-publie" -type f -name feron | head -1)
+          "$programme" installer matplotlib scikit-learn pandas flask numpy
+          node .github/apercu/domaines.mjs "$programme"
       - run: npm ci
         working-directory: site
       - run: npm run types

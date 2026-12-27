@@ -22,6 +22,7 @@ mod langage;
 mod relecture;
 mod seance;
 mod service;
+mod souffleur;
 mod terminal;
 mod vue;
 
@@ -38,6 +39,7 @@ use fichiers::{Entree, Trouve};
 use langage::Langage;
 use seance::Seance;
 use service::Commande;
+use souffleur::Souffleur;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -115,6 +117,7 @@ pub enum Cmd {
     Elements,
     Extensions,
     Conversation,
+    Souffler,
     Agrandir,
     Reduire,
     Theme,
@@ -123,7 +126,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 65] = [
+pub const COMMANDES: [(Cmd, &str, &str); 66] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,
@@ -207,6 +210,11 @@ pub const COMMANDES: [(Cmd, &str, &str); 65] = [
     (Cmd::Elements, "Éléments du dessin", ""),
     (Cmd::Extensions, "Extensions", "ctrl+maj+x"),
     (Cmd::Conversation, "Parler avec l'assistant", "ctrl+maj+l"),
+    (
+        Cmd::Souffler,
+        "Compléter pendant la frappe, ou arrêter",
+        "ctrl+maj+espace",
+    ),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
     (Cmd::Reduire, "Réduire le texte", "ctrl+maj+r"),
     (Cmd::Theme, "Changer de thème", "ctrl+maj+t"),
@@ -239,6 +247,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
             &[Cmd::Chercher, Cmd::ChercherProjet],
             &[Cmd::MotSuivant, Cmd::MotsPareils],
             &[Cmd::Dupliquer, Cmd::Commenter, Cmd::Formater, Cmd::Renommer],
+            &[Cmd::Completer, Cmd::Souffler],
         ],
     ),
     (
@@ -365,6 +374,7 @@ pub enum Msg {
     FermerAide,
     // Extensions, par le nom de leur dossier.
     InstallerExtension(String),
+    ActualiserExtension(String),
     InstallerLogiciel(String),
     RetirerExtension(String),
     ChercherExtension,
@@ -674,6 +684,8 @@ pub struct Ide {
     /// Élément du dessin dont la liste d'actions est ouverte.
     pub proposer: Option<Chemin>,
     pub causerie: Option<Conversation>,
+    /// La suite du programme, proposée pendant la frappe.
+    pub souffleur: Souffleur,
     pub causerie_visible: bool,
     pub largeur_causerie: f32,
     /// Première et dernière lignes choisies dans le code, à partir de 1.
@@ -756,6 +768,7 @@ impl Ide {
             deposes: Vec::new(),
             proposer: None,
             causerie: None,
+            souffleur: Souffleur::default(),
             causerie_visible: false,
             largeur_causerie: 380.0,
             choisies: None,
@@ -837,6 +850,7 @@ impl Ide {
         self.seance.is_some()
             || self.commande.is_some()
             || self.causerie.as_ref().is_some_and(Conversation::attend)
+            || self.souffleur.travaille()
             || self.projet.flux.is_some()
             || !self.questions.is_empty()
             || self.langage.attend()
@@ -1177,7 +1191,16 @@ impl Ide {
                 return;
             }
         }
+        if nom == "tab" {
+            if self.accepter_la_suite(m) {
+                self.revenir_au_code();
+            }
+            return;
+        }
         if nom == "échap" {
+            if self.suite_soufflee().is_some() {
+                return self.souffleur.oublier();
+            }
             if self.difference.take().is_some()
                 || (self.bulle.take().is_none() && self.cherche.take().is_some())
             {
@@ -1231,6 +1254,7 @@ impl Ide {
                 self.texte_change(i, texte);
                 if i == self.actif {
                     self.apres_la_frappe(m);
+                    self.souffler_apres_la_frappe(m);
                 }
             }
             (Msg::Editeur(_), Action::Curseur) => {
@@ -1427,6 +1451,7 @@ impl Ide {
                 self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), true))
             }
             Msg::InstallerExtension(id) => self.installer_l_extension(&id),
+            Msg::ActualiserExtension(id) => self.actualiser_l_extension(&id),
             Msg::InstallerLogiciel(id) => self.proposer_le_logiciel(&id),
             Msg::RetirerExtension(id) => self.proposer_de_retirer(&id),
             Msg::Ordre(id, n) => self.choisir_l_ordre(m, &id, n),
@@ -1619,6 +1644,9 @@ impl Ide {
                 }
             }
             Cmd::Formater | Cmd::Completer | Cmd::Aide | Cmd::Definition | Cmd::References => {
+                if commande == Cmd::Completer {
+                    self.souffleur.oublier();
+                }
                 self.interroger(commande);
             }
             Cmd::Renommer => {
@@ -1693,6 +1721,7 @@ impl Ide {
             Cmd::Extensions => self.voir_cote(Cote::Extensions),
             Cmd::Conversation if self.causerie_visible => self.causerie_visible = false,
             Cmd::Conversation => self.causer(None),
+            Cmd::Souffler => self.basculer_le_souffleur(),
             Cmd::Agrandir => self.taille = (self.taille + 1.0).min(28.0),
             Cmd::Reduire => self.taille = (self.taille - 1.0).max(10.0),
             Cmd::Theme => self.theme = (self.theme + 1) % THEMES.len(),
@@ -2630,6 +2659,7 @@ impl Ide {
         change |= self.vivre_avec_le_langage(m);
         change |= self.vivre_avec_le_programme(m);
         change |= self.vivre_avec_l_assistant(m);
+        change |= self.vivre_avec_le_souffleur(m);
         change |= self.vivre_avec_les_terminaux(m);
         change |= self.vivre_avec_git(m);
         if self.commande.is_none() {
@@ -2756,6 +2786,9 @@ impl Ide {
         if self.causerie_visible {
             lignes.push("conversation=ouverte".into());
         }
+        if self.souffleur.actif {
+            lignes.push("complétion=oui".into());
+        }
         lignes.extend(self.hauteur.map(|h| format!("hauteur={h}")));
         lignes.extend(
             self.onglets
@@ -2801,6 +2834,9 @@ impl Ide {
         }
         if lire("conversation") == Some("ouverte") && self.peut_causer() {
             self.causer(None);
+        }
+        if lire("complétion") == Some("oui") {
+            self.reprendre_le_souffleur();
         }
         self.hauteur = mesure("hauteur").filter(|h| *h >= HAUTEUR_MIN);
         if !self.ouvert || lire("dossier").map(Path::new) != Some(self.dossier.as_path()) {

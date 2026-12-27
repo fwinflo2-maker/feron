@@ -1,8 +1,8 @@
 {
   "nom": "Claude Code",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "auteur": "Feron",
-  "description": "Parler de votre projet avec l'assistant d'Anthropic, et lui confier des changements.",
+  "description": "Parler de votre projet avec l'assistant d'Anthropic, lui confier des changements, ou le laisser compléter pendant la frappe.",
   "logiciel": {
     "nom": "Claude Code",
     "programme": "claude",
@@ -27,6 +27,13 @@
         "arguments": ["--permission-mode", "acceptEdits"]
       }
     ]
+  },
+  "complétion": {
+    "programme": "claude",
+    "arguments": ["-p", "--output-format", "text", "--model", "haiku", "--effort", "low", "--tools", "",
+      "--max-turns", "1", "--no-session-persistence", "--disable-slash-commands",
+      "--setting-sources", "user", "--strict-mcp-config",
+      "--system-prompt", "Tu complètes du code. Ta réponse est insérée telle quelle au curseur : seulement du code, ou rien."]
   },
   "commandes": [
     {
