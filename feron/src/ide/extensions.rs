@@ -199,8 +199,18 @@ impl Extension {
         let id = nom_de(dossier).to_lowercase().replace(' ', "-");
         let e = Self::comprendre(&id, dossier, texte.trim_start_matches('\u{feff}'))?;
         for p in e.lances() {
-            if est_un_programme(Path::new(p)) && !dossier.join(p).is_file() {
-                return Err(format!("« {p} » manque dans ce dossier"));
+            if !est_un_programme(Path::new(p)) {
+                continue;
+            }
+            let chemin = dossier.join(p);
+            match std::fs::symlink_metadata(&chemin) {
+                Ok(m) if m.file_type().is_file() => {}
+                Ok(_) => {
+                    return Err(format!(
+                        "« {p} » doit être un fichier ordinaire, pas un lien symbolique"
+                    ));
+                }
+                Err(_) => return Err(format!("« {p} » manque dans ce dossier")),
             }
         }
         Ok(e)
@@ -985,6 +995,32 @@ mod tests {
             "contenu original"
         );
         std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn une_extension_refuse_un_script_symbolique_exterieur() {
+        use std::os::unix::fs::symlink;
+
+        let parent = dossier_essai();
+        let extension = parent.join("extension");
+        std::fs::create_dir(&extension).expect("le dossier d'extension doit être créé");
+        let cible = parent.join("exterieur.fe");
+        let script = extension.join("lancer.fe");
+        std::fs::write(&cible, "afficher(\"hors extension\")")
+            .expect("le script extérieur doit être écrit");
+        symlink(&cible, &script).expect("le lien vers le script extérieur doit être créé");
+        std::fs::write(
+            extension.join(DESCRIPTION),
+            r#"{"nom":"Extension de test","commandes":[{"nom":"Lancer","programme":"lancer.fe"}]}"#,
+        )
+        .expect("la description de l'extension doit être écrite");
+
+        let erreur = Extension::lire(&extension)
+            .expect_err("un script qui est un lien symbolique doit être refusé");
+
+        assert!(erreur.contains("fichier ordinaire"), "{erreur}");
+        std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
     }
 
     #[cfg(unix)]
