@@ -1,0 +1,28 @@
+name: HTTPS réel
+
+# Contre de vrais sites : un certificat ou un site peut changer sans que Feron
+# change. Essayé chaque lundi, ou à la demande.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  https:
+    name: HTTPS (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test -p feron --features https --test https -- --ignored

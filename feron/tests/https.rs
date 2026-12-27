@@ -1,5 +1,6 @@
-//! HTTPS contre de vrais sites : ces essais demandent Internet, donc on les
-//! lance exprès, avec `cargo test --features https --test https -- --ignored`.
+//! HTTPS. Les essais contre de vrais sites demandent Internet : ignorés par
+//! défaut, ils se lancent avec `cargo test --features https --test https --
+//! --ignored`, et chaque semaine par `.github/workflows/https.yml`.
 #![cfg(feature = "https")]
 
 use std::io::{Read, Write};

@@ -29,8 +29,10 @@ jobs:
           PYO3_BUILD_EXTENSION_MODULE: 1
       # Le moteur graphique lit les polices du système : essayé sous Windows seulement.
       - run: cargo test --no-fail-fast --workspace --exclude feron-python --exclude feron-ecran
-      - name: HTTPS, contre de vrais sites
-        run: cargo test -p feron --features https --test https --test reseau -- --include-ignored
+      # Les essais contre de vrais sites sont dans https.yml : un site en panne
+      # ne doit pas arrêter un changement.
+      - name: HTTPS, sur cette machine
+        run: cargo test -p feron --features https --test https --test reseau
       - name: Feron UI
         if: runner.os == 'Windows'
         run: |
