@@ -151,3 +151,4 @@ suit ses propres règles.
 - Pas de catalogue en ligne. Seules les extensions livrées avec l'IDE se mettent à jour d'un clic ;
   pour une autre, retirez l'ancienne et installez la nouvelle.
 - Une seule commande à la fois, sauf dans une fenêtre à part.
+- La complétion est essayée avec un assistant de remplacement, pas encore avec Claude Code lui-même.

@@ -2317,7 +2317,7 @@ fn une_extension_livree_se_met_a_jour() {
     let mut b = Banc::avec_extensions(&[("a.fe", "")]);
     let racine = b.ide.greffes.clone().unwrap();
     let ancienne = r#"{"nom": "Compter", "auteur": "Feron", "version": "0.1.0",
-        "commandes": [{"nom": "Compter", "programme": "compter.fe"}]}"#;
+        "commandes": [{"nom": "Compter", "programme": "p.fe"}]}"#;
     let d = b.poser_une_extension("compter-les-mots", ancienne, "");
     extensions::copier(&d, &racine).unwrap();
     b.ide.relire_les_extensions();

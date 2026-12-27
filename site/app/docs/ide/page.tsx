@@ -63,7 +63,8 @@ export default function Ide() {
         <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
         <Link href="/docs/version-0-9">0.9.0</Link>. Les tailles à la souris et les projets récents, avec la{" "}
         <Link href="/docs/version-0-10">0.10.0</Link>. Les blocs repliés gardés d'une séance à l'autre, avec la{" "}
-        <Link href="/docs/version-0-11">0.11.0</Link>.
+        <Link href="/docs/version-0-11">0.11.0</Link>. La suite proposée pendant la frappe, avec la{" "}
+        <Link href="/docs/version-0-12">0.12.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />
@@ -139,8 +140,15 @@ feron ide essai.fe`}</Code>
         <strong>Ce qui est envoyé.</strong> Vos questions et les fichiers que Claude Code lit partent chez Anthropic. Un changement
         demandé s'écrit directement dans vos fichiers. L'IDE montre ensuite chaque fichier changé : vous gardez ou vous annulez.
       </p>
+      <h3>Compléter pendant la frappe</h3>
       <p>
-        Vous pouvez aussi écrire la vôtre : un dossier, une description et un programme Feron. Le{" "}
+        Marquez une pause en fin de ligne : l'assistant propose la suite, en gris. Tab l'accepte, Échap la refuse. Il est arrêté au
+        départ : cliquez sur <strong>Compléter pendant la frappe</strong> dans le panneau Extensions, ou faites Ctrl+Maj+Espace.
+        L'IDE dit alors ce qui est envoyé : à chaque pause, le texte autour du curseur, dans un programme Feron seulement. La{" "}
+        <Link href="/docs/version-0-12">version 0.12 en détail</Link> l'explique.
+      </p>
+      <p>
+        Vous pouvez aussi écrire la vôtre : un dossier, une description et un programme Feron. Le{" "}
         <a href="https://github.com/fwinflo2-maker/feron/blob/main/docs/EXTENSIONS_IDE.md">guide</a> donne le format.
       </p>
 
@@ -159,6 +167,8 @@ feron ide essai.fe`}</Code>
           ["Ctrl+Maj+P", "Montrer toutes les commandes"],
           ["Ctrl+Maj+X", "Montrer les extensions"],
           ["Ctrl+Maj+L", "Parler avec l'assistant"],
+          ["Ctrl+Maj+Espace", "Compléter pendant la frappe, ou arrêter"],
+          ["Tab, Échap", "Accepter ou refuser la suite proposée"],
         ]}
       />
 
@@ -166,7 +176,7 @@ feron ide essai.fe`}</Code>
       <ul>
         <li>Windows seulement.</li>
         <li>Réunir deux branches Git, ou en supprimer une, se fait dans le terminal.</li>
-        <li>Aucun assistant ne complète le code pendant la frappe.</li>
+        <li>La suite proposée pendant la frappe demande un compte Anthropic et peut prendre quelques secondes.</li>
         <li>Les extensions de VS Code ne fonctionnent pas ici. Sans l'extension Claude Code, l'IDE n'envoie rien.</li>
         <li>Le dessin ne lit pas les boucles, les conditions ni les fonctions qu'une vue appelle. Il le dit, et garde le code.</li>
         <li>Les actions du dessin changent des valeurs. Cacher un élément ou ouvrir une autre fenêtre s'écrit dans le code.</li>

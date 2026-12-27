@@ -185,6 +185,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Une extension VS Code qui se sert de ces outils, sur la place de marché depuis le 25 décembre 2026", version: "0.8.0" },
       { texte: "Dans l'éditeur, les membres d'un objet proposés d'après sa classe", version: "0.11.0", lien: "/docs/version-0-11" },
       { texte: "Mettre à jour les paquets d'un projet avec une commande", version: "0.11.0", lien: "/docs/paquets" },
+      { texte: "Feron IDE : un assistant propose la suite du programme pendant la frappe", version: "0.12.0", lien: "/docs/version-0-12" },
     ],
     developpement: [],
     avenir: [
@@ -269,6 +270,12 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.12.0",
+    generations: "Écosystème",
+    apport: "Dans Feron IDE, un assistant complète le code pendant la frappe",
+    tests: [{ titre: "la complétion dans l'IDE", href: preuve("0.12.0", "feron/src/ide/essais.rs") }],
+  },
   {
     version: "0.11.0",
     generations: "Écosystème",
