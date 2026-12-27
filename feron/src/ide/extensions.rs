@@ -363,15 +363,66 @@ pub fn installer(id: &str, racine: &Path) -> Result<(), String> {
     })
 }
 
+/// Remplace un fichier sans écrire à travers un lien symbolique ou un lien physique.
+fn remplacer_fichier(dossier: &Path, nom: &str, contenu: &str) -> io::Result<()> {
+    static NUMERO: AtomicUsize = AtomicUsize::new(0);
+    const ESSAIS_MAX: usize = 128;
+
+    for _ in 0..ESSAIS_MAX {
+        let n = NUMERO.fetch_add(1, Ordering::Relaxed);
+        let temporaire = dossier.join(format!(
+            ".feron-mise-a-jour-{}-{n}.tmp",
+            std::process::id()
+        ));
+        let mut fichier = match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporaire)
+        {
+            Ok(fichier) => fichier,
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(e),
+        };
+
+        if let Err(e) = fichier.write_all(contenu.as_bytes()) {
+            drop(fichier);
+            let _ = std::fs::remove_file(&temporaire);
+            return Err(e);
+        }
+        drop(fichier);
+
+        let destination = dossier.join(nom);
+        if let Err(e) = std::fs::rename(&temporaire, &destination) {
+            let _ = std::fs::remove_file(&temporaire);
+            return Err(e);
+        }
+        return Ok(());
+    }
+
+    Err(io::Error::new(
+        io::ErrorKind::AlreadyExists,
+        "trop de fichiers temporaires portent déjà ce nom",
+    ))
+}
+
 /// Récrit une extension du catalogue déjà installée.
 fn actualiser(id: &str, racine: &Path) -> Result<(), String> {
     let (_, fichiers) = CATALOGUE
         .iter()
         .find(|c| c.0 == id)
         .ok_or("extension inconnue")?;
+    let dossier = racine.join(id);
+    let metadata = std::fs::symlink_metadata(&dossier)
+        .map_err(|e| format!("impossible de mettre à jour « {id} » ({e})"))?;
+    if !metadata.file_type().is_dir() {
+        return Err(format!(
+            "impossible de mettre à jour « {id} » : le dossier d'extension n'est pas ordinaire"
+        ));
+    }
+
     fichiers
         .iter()
-        .try_for_each(|(nom, contenu)| std::fs::write(racine.join(id).join(nom), contenu))
+        .try_for_each(|(nom, contenu)| remplacer_fichier(&dossier, nom, contenu))
         .map_err(|e| format!("impossible de mettre à jour « {id} » ({e})"))
 }
 
@@ -1000,6 +1051,82 @@ mod tests {
             "contenu original"
         );
         std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn actualiser_remplace_un_lien_symbolique_sans_ecrire_dans_sa_cible() {
+        use std::os::unix::fs::symlink;
+
+        let parent = dossier_essai();
+        let racine = parent.join("extensions");
+        let dossier = racine.join("compter-les-mots");
+        let cible = parent.join("cible.json");
+        std::fs::create_dir_all(&dossier).expect("le dossier de l'extension doit être créé");
+        std::fs::write(&cible, "contenu extérieur")
+            .expect("le fichier extérieur doit être écrit");
+        symlink(&cible, dossier.join(DESCRIPTION))
+            .expect("le lien symbolique doit être créé");
+        std::fs::write(dossier.join("compter.fe"), "ancien programme")
+            .expect("l'ancien programme doit être écrit");
+
+        actualiser("compter-les-mots", &racine)
+            .expect("la mise à jour doit remplacer le lien, pas suivre sa cible");
+
+        assert_eq!(
+            std::fs::read_to_string(&cible).expect("la cible extérieure doit rester lisible"),
+            "contenu extérieur"
+        );
+        let description = dossier.join(DESCRIPTION);
+        assert!(
+            std::fs::symlink_metadata(&description)
+                .expect("la nouvelle description doit exister")
+                .file_type()
+                .is_file(),
+            "le lien doit avoir été remplacé par un fichier ordinaire"
+        );
+        let contenu_attendu = CATALOGUE
+            .iter()
+            .find(|(id, _)| *id == "compter-les-mots")
+            .expect("l'extension doit être dans le catalogue")
+            .1
+            .iter()
+            .find(|(nom, _)| *nom == DESCRIPTION)
+            .expect("la description doit être dans le catalogue")
+            .1;
+        assert_eq!(
+            std::fs::read_to_string(description)
+                .expect("la description mise à jour doit être lisible"),
+            *contenu_attendu
+        );
+        std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn actualiser_refuse_un_dossier_d_extension_symbolique() {
+        use std::os::unix::fs::symlink;
+
+        let parent = dossier_essai();
+        let racine = parent.join("extensions");
+        let cible = parent.join("extension-exterieure");
+        std::fs::create_dir(&racine).expect("le dossier des extensions doit être créé");
+        std::fs::create_dir(&cible).expect("le dossier extérieur doit être créé");
+        std::fs::write(cible.join(DESCRIPTION), "contenu extérieur")
+            .expect("la description extérieure doit être écrite");
+        symlink(&cible, racine.join("compter-les-mots"))
+            .expect("le lien vers le dossier extérieur doit être créé");
+
+        let erreur = actualiser("compter-les-mots", &racine)
+            .expect_err("un dossier d'extension symbolique doit être refusé");
+
+        assert!(erreur.contains("n'est pas ordinaire"), "{erreur}");
+        assert_eq!(
+            std::fs::read_to_string(cible.join(DESCRIPTION))
+                .expect("la description extérieure doit rester lisible"),
+            "contenu extérieur"
+        );
+        std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
     }
 
     #[cfg(unix)]
