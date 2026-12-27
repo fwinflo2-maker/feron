@@ -1366,8 +1366,8 @@ impl Ide {
             ];
         };
         let outil = |genre: &&'static str| {
-            let mut v = discret(genre, Msg::Palette(*genre))
-                .icone(*genre)
+            let mut v = discret(genre, Msg::Palette(genre))
+                .icone(genre)
                 .cle(*genre)
                 .s(|s| (s.taille, s.hauteur) = (Some(12.0), Taille::Points(28.0)));
             v.n.deplacable = Some(format!("nouveau {genre}"));
