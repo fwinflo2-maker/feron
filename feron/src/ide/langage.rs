@@ -38,6 +38,12 @@ impl Langage {
         !self.demandes.is_empty()
     }
 
+    /// La liste de mots attendue n'a plus lieu d'être.
+    pub(super) fn ne_plus_completer(&mut self) {
+        self.demandes
+            .retain(|_, (d, ..)| !matches!(d, Demande::Completer(_)));
+    }
+
     fn dire(&mut self, methode: &str, params: Vec<(&'static str, J)>) {
         if let Some(s) = &mut self.service {
             s.envoyer(&J::Objet(vec![
@@ -314,9 +320,7 @@ impl Ide {
             .demander(&format!("textDocument/{methode}"), params);
         if matches!(demande, Demande::Completer(_)) {
             // Une seule liste à la fois.
-            self.langage
-                .demandes
-                .retain(|_, (d, ..)| !matches!(d, Demande::Completer(_)));
+            self.langage.ne_plus_completer();
         }
         self.langage.demandes.insert(id, (demande, cle, version));
     }

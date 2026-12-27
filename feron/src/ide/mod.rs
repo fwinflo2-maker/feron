@@ -3190,6 +3190,8 @@ impl Ide {
         // Avec plusieurs curseurs, une suite choisie ne s'écrirait qu'à un seul.
         if ecrit || d.plusieurs() || !(commence || point && debut == c) {
             self.completion = None;
+            // Une liste demandée pour un mot effacé depuis n'a plus d'objet.
+            self.langage.ne_plus_completer();
             return;
         }
         let mot: String = avant[debut..].iter().collect();

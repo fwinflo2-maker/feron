@@ -2396,6 +2396,22 @@ fn l_assistant_complete_pendant_la_frappe() {
     assert!(!b.ide.souffleur.actif && !b.ide.souffleur.travaille());
 }
 
+/// La liste demandée pour une lettre effacée aussitôt s'ouvrait après coup.
+#[test]
+fn une_lettre_effacee_n_ouvre_pas_de_liste() {
+    let mut b = Banc::nouveau(&[("a.fe", "")]);
+    b.ouvrir("a.fe");
+    b.ecrire("a");
+    b.touche(Touche::Retour);
+    assert_eq!(b.texte(), "");
+    let debut = Instant::now();
+    while debut.elapsed() < Duration::from_millis(1500) {
+        b.ide.vivre(&mut b.m);
+        assert!(b.ide.completion.is_none());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
 #[test]
 fn un_souffleur_qui_echoue_le_dit() {
     let mut b = Banc::avec_un_souffleur("échouer(\"compte à relier\")\n");
