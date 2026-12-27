@@ -268,10 +268,10 @@ pour v dans ["12", " -7 ", "9223372036854775808", "1.5", "x", 3, 2.75, -2.75, 1e
     r#"
 l = [5, 3, 9, 3, -1, 7]
 t = ["été", "a", "Zoé", "", "a"]
-afficher(trier(l), trier(l, inversé=vrai), trier(t), trier(t, inversé=vrai))
+afficher(trier(l), trier(l, inverse=vrai), trier(t), trier(t, inverse=vrai))
 afficher(trier([2.5, -0.0, 0.0, 1e9]), trier([1, 2.5, 0]), trier([vrai, 0, 2]))
 p = [("b", 1), ("a", 2), ("b", 0), ("a", 1)]
-afficher(trier(p), trier(p, clé=fonction(x): x[0]), trier(p, clé=fonction(x): x[0], inversé=vrai))
+afficher(trier(p), trier(p, clé=fonction(x): x[0]), trier(p, clé=fonction(x): x[0], inverse=vrai))
 l.trier()
 afficher(l)
 afficher(trier([1, "a"]))
