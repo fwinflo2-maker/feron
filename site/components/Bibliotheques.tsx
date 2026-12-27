@@ -33,10 +33,10 @@ function Produit({ d }: { d: Domaine }) {
 // Les cinq domaines autour du noyau ; celui qu'on regarde s'allume.
 function Constellation({ choix }: { choix: number }) {
   return (
-    <svg className="constellation" viewBox="0 0 1000 200" aria-hidden="true">
+    <svg className="constellation" viewBox="0 0 1000 218" aria-hidden="true">
       {DOMAINES.map((x, i) => {
         const cx = 90 + i * 205;
-        const cy = i % 2 ? 46 : 156;
+        const cy = i % 2 ? 46 : 176;
         return (
           <g key={x.nom} data-vif={i === choix || undefined}>
             <path d={`M500 100 C ${(500 + cx) / 2} 100, ${(500 + cx) / 2} ${cy}, ${cx} ${cy}`} pathLength={1} />

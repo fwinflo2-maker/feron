@@ -256,6 +256,8 @@
   .barres i { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .recit *, .accueil::before { animation: none; transition: none; }
+  /* Sans animation, la barre de lecture resterait pleine : elle disparaît. */
+  .recit * { animation: none; transition: none; }
+  .accueil::before { display: none; }
 }
 @media print { .recit { display: none; } }

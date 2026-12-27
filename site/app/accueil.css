@@ -519,6 +519,8 @@
   .etape[data-genre] { display: flex; flex-wrap: wrap; place-content: center; }
   .trajet-tete .long { font-size: 0; }
   .trajet-tete span { font-size: 12px; }
+  /* Onze versions dans la largeur d'un téléphone : une sur deux est nommée. */
+  .trajet-tete span:nth-child(2n + 3):not(.long) { visibility: hidden; }
   .etape i, .criteres i { width: 9px; height: 9px; }
   .etape i { box-shadow: 0 0 0 2px var(--nuit); }
   .etape button { gap: 3px; padding: 0 2px; }

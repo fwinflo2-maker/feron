@@ -184,6 +184,7 @@ await Promise.all(
     await page.waitForSelector("#essayer .jetons li");
     await bloc.getByRole("button", { name: "Arbre" }).click();
     await page.waitForSelector("#essayer .arbres li li");
+    await page.waitForTimeout(900);
     await page.screenshot({ path: `${DOSSIER}vif-console-arbre.png` });
     await bloc.locator("textarea").fill("a = 1\nafficher(a / 0)");
     await bloc.getByRole("button", { name: /Exécuter/ }).click();

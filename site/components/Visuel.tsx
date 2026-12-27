@@ -22,8 +22,12 @@ function Courbe({ code, sortie }: Props) {
   const trace = Array.from({ length: 49 }, (_, i) => sommet - large + (i * large) / 24)
     .map((x, i) => `${i ? "L" : "M"}${px(x).toFixed(1)} ${py(f(x)).toFixed(1)}`)
     .join("");
+  // Le cadre serre la courbe, qu'elle soit tournée vers le haut ou vers le bas.
+  const bords = [py(f(sommet)), py(f(sommet - large))];
+  const cime = Math.min(90, ...bords) - 10;
+  const fond = Math.max(90 + 28, ...bords) + 6;
   return (
-    <svg viewBox="0 0 400 180" role="img" aria-label={`Courbe de l'équation, solutions ${zeros.join(" et ") || "aucune"}`}>
+    <svg viewBox={`0 ${cime} 400 ${fond - cime}`} role="img" aria-label={`Courbe de l'équation, solutions ${zeros.join(" et ") || "aucune"}`}>
       <path className="axe" d={`M0 ${py(0)}H400`} />
       <path className="courbe" key={trace} d={trace} pathLength={1} />
       {zeros.map((z) => (

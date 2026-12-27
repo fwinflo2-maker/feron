@@ -34,7 +34,7 @@ export function Portes() {
             </span>
             <p>{g.texte}</p>
             <span className="porte-criteres">
-              {g.criteres.filter((c) => c.etat === "rempli").length} critères remplis sur {g.criteres.length}
+              {((n) => `${n} critère${n > 1 ? "s remplis" : " rempli"}`)(g.criteres.filter((c) => c.etat === "rempli").length)} sur {g.criteres.length}
             </span>
           </a>
         </li>
