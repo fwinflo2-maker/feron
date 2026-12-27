@@ -188,7 +188,7 @@ impl Ide {
         self.souffleur.actif = self.peut_souffler();
     }
 
-    fn endroit(&self, m: &Moteur) -> Option<Endroit> {
+    fn ou_souffler(&self, m: &Moteur) -> Option<Endroit> {
         let o = self.onglet().filter(|o| o.feron)?;
         let d = m.documents.get(&o.cle)?;
         let (a, b) = d.choix();
@@ -210,7 +210,9 @@ impl Ide {
         }
         let proposee = self.souffleur.suite.take();
         self.souffleur.oublier();
-        let Some(ou) = self.endroit(m) else { return };
+        let Some(ou) = self.ou_souffler(m) else {
+            return;
+        };
         let (avant, apres) = self.autour(m, &ou);
         // Au milieu d'une ligne, la suite recouvrirait ce qui est écrit.
         if !apres.trim().is_empty() {
@@ -242,7 +244,7 @@ impl Ide {
     /// Écrit la suite proposée. Elle s'annule d'un seul geste.
     pub(super) fn accepter_la_suite(&mut self, m: &mut Moteur) -> bool {
         let vaut = self.suite_soufflee().filter(|(p, _)| {
-            let ici = self.endroit(m);
+            let ici = self.ou_souffler(m);
             ici.is_some_and(|e| e.2 == *p)
         });
         self.souffleur.oublier();
@@ -263,7 +265,7 @@ impl Ide {
         if !self.souffleur.actif {
             return false;
         }
-        let ici = self.endroit(m);
+        let ici = self.ou_souffler(m);
         let vaut = |ou: &Endroit| ici.as_ref() == Some(ou);
         let s = &mut self.souffleur;
         let mut change = false;
@@ -356,7 +358,7 @@ impl Ide {
     #[cfg(test)]
     pub(super) fn poser_une_suite(&mut self, m: &Moteur, suite: &str) {
         self.souffleur.actif = true;
-        self.souffleur.suite = self.endroit(m).map(|ou| (ou, suite.into()));
+        self.souffleur.suite = self.ou_souffler(m).map(|ou| (ou, suite.into()));
     }
 
     fn rater_la_suite(&mut self, raison: &str) {
