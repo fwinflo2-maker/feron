@@ -598,3 +598,63 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .capture { margin: 28px 0; }
 .capture img { border: 1px solid rgb(127 127 127 / .3); border-radius: 10px; }
 .capture figcaption { margin-top: 8px; font-size: .9rem; opacity: .8; }
+
+/* ---------- 4. Essayer : un poste de travail ---------- */
+.marge { position: absolute; left: 0; top: 0; width: 42px; margin: 0; padding: 18px 0; list-style: none; text-align: right; font: 500 13px/1.7 var(--mono); color: #6f87ad; user-select: none; pointer-events: none; }
+.marge li { height: 27.2px; line-height: 27.2px; padding-right: 8px; }
+.marge li[data-faute] { background: rgb(200 64 26 / .42); color: #fff; box-shadow: inset 3px 0 var(--braise-vive); }
+.editeur { overflow: hidden; }
+.editeur > pre, .editeur > textarea { padding-left: 56px; line-height: 27.2px; }
+.console-etat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 6px 16px; border-top: 1px solid #223a63; font: 500 12.5px/1.6 var(--mono); color: #a9bdd8; }
+.console .console-etat { color: #a9bdd8; }
+.console-etat code { color: #7fd0ec; }
+@media (min-width: 961px) {
+  .atelier-vif .console { grid-template-rows: auto 1fr auto auto; }
+  .atelier-vif .console-sortie { grid-area: 2 / 2 / 5 / 3; }
+  .atelier-vif .console-etat { grid-column: 1; }
+  .atelier-vif .editeur textarea { min-height: 330px; }
+}
+.arbres, .arbres ul { padding: 0; list-style: none; }
+.arbres > li + li { margin-top: 14px; }
+.arbres ul { margin-left: 14px; padding-left: 18px; }
+.arbres ul li { position: relative; padding-top: 6px; }
+.arbres ul li::before { content: ""; position: absolute; left: -18px; top: 0; bottom: 0; border-left: 1.5px solid #3f66a0; }
+.arbres ul li::after { content: ""; position: absolute; left: -18px; top: 20px; width: 16px; border-top: 1.5px solid #3f66a0; }
+.arbres ul li:last-child::before { bottom: auto; height: 20px; }
+.arbres span { display: inline-block; padding: 1px 10px; border: 1px solid #3f66a0; border-radius: 7px; background: #10254a; font: 500 13.5px/1.8 var(--mono); }
+.arbres > li > span { border-color: var(--braise-vive); }
+@media (prefers-reduced-motion: no-preference) {
+  .arbres li, .jetons li { animation: monte-bloc .35s backwards; }
+  .jetons li:nth-child(n + 4) { animation-delay: .06s; }
+  .jetons li:nth-child(n + 10) { animation-delay: .12s; }
+  .jetons li:nth-child(n + 18) { animation-delay: .18s; }
+}
+
+/* ---------- 10. Distribution ---------- */
+.paquet-choix { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+.telecharger .paquet-choix p { flex: 1 1 220px; margin: 0; }
+.systemes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.systeme { display: flex; flex-direction: column; min-width: 0; padding: 18px 16px 12px; border-radius: 16px; background: var(--nuit); color: #fff; border-top: 4px solid var(--bleu); }
+.systeme[data-vous] { border-top-color: var(--braise-vive); box-shadow: 0 24px 40px -22px rgb(7 17 38 / .7); }
+.systeme header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.systeme h3 { font-weight: 800; font-size: 1.35rem; }
+.systeme header span { font: 600 12px var(--titres); color: var(--braise-vive); }
+.systeme header code { margin-left: auto; font-size: 12px; color: #a9bdd8; }
+.telecharger .systeme ul { margin-top: 12px; border-top: 1px solid #223a63; }
+.telecharger .systeme li { display: block; padding-block: 10px; border-bottom: 1px solid #223a63; font-size: 14.5px; }
+.telecharger .systeme li a { display: block; padding: 0; color: #fff; text-decoration: none; }
+.telecharger .systeme li a:hover strong { text-decoration: underline; }
+.telecharger .systeme li a strong { display: block; font: 650 14.5px/1.4 var(--titres); color: #9fd8ec; }
+.telecharger .systeme li span { display: block; padding: 0; color: #c3d6ec; font-size: 13.5px; }
+.systeme button { min-height: 32px; padding: 0; border: 0; background: none; font: 500 12.5px var(--corps); color: #a9bdd8; text-align: left; text-decoration: underline; }
+.systeme button:hover { color: #fff; }
+.systeme { --focus: var(--ciel); }
+
+@keyframes monte-bloc { from { opacity: 0; transform: translateY(22px); } }
+@media (max-width: 760px) {
+  .systemes { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .editeur > pre, .editeur > textarea { padding-left: 42px; padding-right: 12px; }
+  .marge { width: 32px; }
+}

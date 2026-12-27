@@ -92,6 +92,8 @@ export function Console({
   const [panne, setPanne] = useState(false);
   const [tours, setTours] = useState(0);
   const [encours, setEncours] = useState(false);
+  const [lu, setLu] = useState<string>();
+  const marge = useRef<HTMLOListElement>(null);
   const dernier = useRef(0);
   const fond = useRef<HTMLPreElement>(null);
   const bouton = useRef<HTMLButtonElement>(null);
@@ -105,6 +107,7 @@ export function Console({
       const r = await executer(source);
       if (numero !== dernier.current) return;
       setResultat(r);
+      setLu(source);
       setPanne(false);
       setTours((t) => t + 1);
     } catch {
@@ -167,6 +170,13 @@ export function Console({
       </div>
 
       <div className="editeur">
+        <ol className="marge" ref={marge} aria-hidden="true">
+          {code.split("\n").map((_, i) => (
+            <li key={i} data-faute={(lu === code && resultat?.erreur?.ligne === i + 1) || undefined}>
+              {i + 1}
+            </li>
+          ))}
+        </ol>
         <pre ref={fond} aria-hidden="true">
           {colorer(code, "feron")}
           {"\n"}
@@ -187,6 +197,7 @@ export function Console({
             setLien("");
           }}
           onScroll={(e) => {
+            if (marge.current) marge.current.style.translate = `0 ${-e.currentTarget.scrollTop}px`;
             if (!fond.current) return;
             fond.current.scrollTop = e.currentTarget.scrollTop;
             fond.current.scrollLeft = e.currentTarget.scrollLeft;
@@ -225,6 +236,19 @@ export function Console({
           </button>
         </div>
       </div>
+
+      <p className="console-etat">
+        <code>essai.fe</code>
+        <span>
+          {lu !== code
+            ? "Modifié depuis la dernière exécution"
+            : resultat?.erreur
+              ? `Erreur, ligne ${resultat.erreur.ligne}`
+              : resultat
+                ? `${resultat.jetons?.filter((j) => j.f !== "structure").length ?? 0} jetons, ${resultat.arbres?.length ?? 0} instructions`
+                : "Prêt"}
+        </span>
+      </p>
 
       <div className="console-sortie" role="region" aria-label={vue} aria-live="polite" tabIndex={0}>
         {panne ? (
@@ -285,18 +309,28 @@ function VueJetons({ r }: { r: Resultat }) {
 function VueArbre({ r }: { r: Resultat }) {
   if (!r.arbres) return <pre className="erreur">{r.erreur?.rendu}</pre>;
   if (r.arbres.length === 0) return <p className="console-note">Le programme est vide.</p>;
-  return <pre>{couper(r.arbres.slice(0, 50).map(dessiner).join("\n\n"))}</pre>;
+  return (
+    <ul className="arbres">
+      {r.arbres.slice(0, 50).map((a, i) => (
+        <Branche key={i} arbre={a} />
+      ))}
+    </ul>
+  );
 }
 
-function dessiner(arbre: Arbre): string {
-  const suite = (enfants: Arbre[], marge: string): string =>
-    enfants
-      .map((e, i) => {
-        const dernier = i === enfants.length - 1;
-        return `\n${marge}${dernier ? "└─ " : "├─ "}${e.l}${suite(e.e, marge + (dernier ? "   " : "│  "))}`;
-      })
-      .join("");
-  return arbre.l + suite(arbre.e, "");
+function Branche({ arbre }: { arbre: Arbre }) {
+  return (
+    <li>
+      <span>{couper(arbre.l)}</span>
+      {arbre.e.length > 0 && (
+        <ul>
+          {arbre.e.map((e, i) => (
+            <Branche key={i} arbre={e} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
 }
 
 /** Exemple de la documentation : le résultat est calculé par le vrai Feron. */

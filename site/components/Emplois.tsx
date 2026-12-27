@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { executer } from "@/lib/feron";
 import { colorer } from "./Code";
+import { Visuel } from "./Visuel";
 
 // Cinq personnes, cinq problèmes. Les essais changent vraiment le programme,
 // puis l'interpréteur le relance.
@@ -44,7 +45,7 @@ export function Emplois({ emplois }: { emplois: Emploi[] }) {
           </button>
         ))}
       </div>
-      <div className="emploi" key={e.id}>
+      <div className="emploi" key={e.id} data-id={e.id}>
         <p className="emploi-probleme">{e.probleme}</p>
         <div className="emploi-etabli" data-etat={etat}>
           <div className="emploi-programme">
@@ -69,6 +70,9 @@ export function Emplois({ emplois }: { emplois: Emploi[] }) {
               ))}
             </pre>
           </div>
+        </div>
+        <div className="emploi-scene">
+          <Visuel id={e.id} code={code} sortie={relance ?? sortie} />
         </div>
         <div className="emploi-fin">
           <p>{e.interet}</p>

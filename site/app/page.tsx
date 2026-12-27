@@ -9,6 +9,11 @@ import { Console } from "@/components/Console";
 import { Emplois } from "@/components/Emplois";
 import { Etabli } from "@/components/Etabli";
 import { Lecture } from "@/components/Lecture";
+import { Machine } from "@/components/Machine";
+import { Portes } from "@/components/Portes";
+import { Recit } from "@/components/Recit";
+import { Mots, Nom } from "@/components/Titre";
+import { Traits } from "@/components/Traits";
 import { Signe } from "@/components/Logo";
 import { Moteur } from "@/components/Moteur";
 import { Remontee } from "@/components/Remontee";
@@ -26,6 +31,7 @@ import { DEPOT, TELECHARGEMENT, VERSION } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
 import { Tableau } from "./docs/_tableau";
 import "./accueil.css";
+import "./immersif.css";
 
 // Chaque réponse affichée sur cette page est produite par Feron pendant la
 // construction du site ; une réponse inattendue arrête la construction.
@@ -92,6 +98,18 @@ const BESOINS = [
   ],
 ];
 
+const CHAPITRES = [
+  { id: "decouvrir", nom: "Découvrir" },
+  { id: "philosophie", nom: "Identité" },
+  { id: "architecture", nom: "Fonctionnement" },
+  { id: "essayer", nom: "Essayer" },
+  { id: "instructions", nom: "Capacités" },
+  { id: "technologie", nom: "Technologie" },
+  { id: "capacites", nom: "Applications" },
+  { id: "avenir", nom: "Avenir" },
+  { id: "commencer", nom: "Commencer" },
+];
+
 const INSTRUCTIONS = ["total = 3 * (4 + 1)", "admis = 14 >= 10 et non faux", 'phrase = "Fer" + "on" * 3'];
 
 async function repondre(code: string): Promise<string> {
@@ -101,7 +119,17 @@ async function repondre(code: string): Promise<string> {
 }
 
 export default async function Accueil() {
-  const ouvrages = await Promise.all(OUVRAGES.map(async (o) => ({ ...o, sortie: await repondre(o.code) })));
+  const ouvrages = await Promise.all(
+    OUVRAGES.map(async (o) => {
+      const r = await executerIci(o.code);
+      return {
+        ...o,
+        sortie: await repondre(o.code),
+        jetons: r.jetons?.filter((j) => j.f !== "structure").length ?? 0,
+        arbres: r.arbres?.length ?? 0,
+      };
+    }),
+  );
   const premier = await repondre(source(DESSINS[0], DESSINS[0].reglages.map((r) => r.valeur)));
   const emplois = await Promise.all(
     EMPLOIS.map(async (e) => ({
@@ -114,26 +142,42 @@ export default async function Accueil() {
 
   return (
     <div className="accueil">
-      <section className="hero">
+      <Recit chapitres={CHAPITRES} />
+      <section className="hero" id="decouvrir">
+        <div className="hero-ciel" aria-hidden="true">
+          <i className="hero-sol" />
+          <i className="hero-halo" />
+        </div>
         <AileVivante />
+        <p className="hero-noyau" aria-hidden="true">
+          <b>noyau Rust</b>
+          <span>le cœur d'exécution</span>
+        </p>
         <div className="large hero-in">
           <div className="hero-texte">
-            <h1>Le langage en français qui justifie ses résultats.</h1>
+            <Nom />
+            <h1>
+              <Mots texte="Le langage en français qui justifie ses résultats." />
+            </h1>
             <p>
               Un programme Feron explique ses montants, tient ses règles et ne laisse rien à moitié fait. Son moteur est écrit
               en Rust, et il tourne déjà dans cette page.
             </p>
             <div className="actions">
-              <Link className="bouton" href="/console">
+              <Link className="bouton" data-aimant="" href="/console">
                 Ouvrir la console
               </Link>
-              <Link className="bouton contour" href={TELECHARGEMENT}>
+              <Link className="bouton contour" data-aimant="" href={TELECHARGEMENT}>
                 Télécharger
               </Link>
               <Link className="hero-lien" href="/docs">
                 Lire la documentation
               </Link>
             </div>
+            <p className="hero-batir">
+              À construire avec lui : <Link href="/construire">des programmes</Link>, <Link href="/docs/feron-ui">des applications</Link>,{" "}
+              <Link href="/docs/metier">de la gestion</Link>, <Link href="#bibliotheques">des sites et des graphiques</Link>.
+            </p>
           </div>
         </div>
         <Etabli ouvrages={ouvrages} />
@@ -142,13 +186,14 @@ export default async function Accueil() {
       <section className="section philosophie" id="philosophie">
         <div className="large">
           <div className="philo-tete">
-            <h2>Un calcul que l'on peut relire, puis défendre.</h2>
+            <h2 data-revele="titre">Un calcul que l'on peut relire, puis défendre.</h2>
             <p>
               Un montant finit toujours par être discuté. La personne qui connaît la règle n'est pas toujours celle qui
               programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
               suivies s'éclairent ensemble.
             </p>
           </div>
+          <Traits />
           <Lecture depart={await repondre(remise("école", 240))} />
           <p className="suite-liens">
             <Link href="/pourquoi">Pourquoi un langage de plus</Link>
@@ -157,10 +202,49 @@ export default async function Accueil() {
         </div>
       </section>
 
+      <section className="section architecture" id="architecture">
+        <div className="large">
+          <div className="archi-tete">
+            <h2 data-revele="titre">Suivez une instruction dans le moteur.</h2>
+            <p>
+              Feron a son propre interpréteur, écrit en Rust. Il lit, vérifie et exécute chaque ligne. Voici le trajet réel de
+              l'une d'elles.
+            </p>
+          </div>
+          <Moteur trajets={trajets} />
+
+        </div>
+      </section>
+
+      <section className="atelier-vif" id="essayer">
+        <div className="large">
+          <div className="atelier-tete">
+            <h2>
+              <span>Écrivez.</span> <span>Exécutez.</span> <span>Créez.</span>
+            </h2>
+            <p>
+              Voici la vraie console de Feron. L'interpréteur tourne dans votre navigateur et votre code ne quitte pas
+              votre appareil. Pour commencer, remplacez 10 par 14, puis exécutez : Chantal change de camp.
+            </p>
+          </div>
+          <Console lignes={11} />
+          <p className="atelier-note">
+            Les fichiers et les bibliothèques externes demandent la version à installer.{" "}
+            <Link href="/console">Ouvrir la console en pleine page</Link>
+          </p>
+        </div>
+        <div className="ouverture-in" id="dessiner">
+          <h3>
+            <span>Changez un nombre.</span> <span>Le dessin suit.</span>
+          </h3>
+          <Braises depart={premier} />
+        </div>
+      </section>
+
       <section className="instructions" id="instructions">
         <div className="large">
           <header className="instructions-tete">
-            <h2>Trois instructions qui changent ce qu'un programme sait faire.</h2>
+            <h2 data-revele="titre">Trois instructions qui changent ce qu'un programme sait faire.</h2>
             <p>
               Elles font partie du langage, sans bibliothèque à ajouter. Bougez les curseurs : le vrai moteur refait le
               calcul ici.
@@ -202,7 +286,7 @@ export default async function Accueil() {
       <section className="section comparer" id="comparaison">
         <div className="large">
           <div className="philo-tete">
-            <h2>Ailleurs, on l'écrit. En Feron, on le demande.</h2>
+            <h2 data-revele="titre">Ailleurs, on l'écrit. En Feron, on le demande.</h2>
             <p>
               Expliquer un montant, tenir une règle, annuler une opération : beaucoup de programmes de gestion en ont besoin.
               Feron en a fait des mots du langage.
@@ -230,52 +314,16 @@ export default async function Accueil() {
         </div>
       </section>
 
-      <section className="section capacites" id="capacites">
-        <div className="large">
-          <h2>Ils avaient une question. Le programme répond.</h2>
-          <Emplois emplois={emplois} />
-          <p className="suite-liens">
-            <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
-            <Link href="/construire">Créer, vérifier et partager un projet</Link>
-          </p>
-        </div>
-      </section>
-
-      <section className="atelier-vif" id="essayer">
-        <div className="large">
-          <div className="atelier-tete">
-            <h2>
-              <span>Écrivez.</span> <span>Exécutez.</span> <span>Créez.</span>
-            </h2>
-            <p>
-              Voici la vraie console de Feron. L'interpréteur tourne dans votre navigateur et votre code ne quitte pas
-              votre appareil. Pour commencer, remplacez 10 par 14, puis exécutez : Chantal change de camp.
-            </p>
-          </div>
-          <Console lignes={11} />
-          <p className="atelier-note">
-            Les fichiers et les bibliothèques externes demandent la version à installer.{" "}
-            <Link href="/console">Ouvrir la console en pleine page</Link>
-          </p>
-        </div>
-        <div className="ouverture-in" id="dessiner">
-          <h3>
-            <span>Changez un nombre.</span> <span>Le dessin suit.</span>
-          </h3>
-          <Braises depart={premier} />
-        </div>
-      </section>
-
-      <section className="section architecture" id="architecture">
+      <section className="section technologie" id="technologie">
         <div className="large">
           <div className="archi-tete">
-            <h2>Suivez une instruction dans le moteur.</h2>
+            <h2 data-revele="titre">Cinq étages, un seul moteur.</h2>
             <p>
-              Feron a son propre interpréteur, écrit en Rust. Il lit, vérifie et exécute chaque ligne. Voici le trajet réel de
-              l'une d'elles.
+              Chaque nom ci-dessous est un fichier de l'interpréteur, écrit en Rust. Rien n'est schématisé pour la
+              présentation : le code est public.
             </p>
           </div>
-          <Moteur trajets={trajets} />
+          <Machine />
 
           <div className="mondes">
             <h3>Un seul moteur, deux endroits.</h3>
@@ -313,10 +361,21 @@ export default async function Accueil() {
         </div>
       </section>
 
+      <section className="section capacites" id="capacites">
+        <div className="large">
+          <h2 data-revele="titre">Ils avaient une question. Le programme répond.</h2>
+          <Emplois emplois={emplois} />
+          <p className="suite-liens">
+            <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
+            <Link href="/construire">Créer, vérifier et partager un projet</Link>
+          </p>
+        </div>
+      </section>
+
       <section className="section marine" id="bibliotheques">
         <div className="large">
           <div className="eco-tete">
-            <h2>Un graphique, une IA, un site web. En français.</h2>
+            <h2 data-revele="titre">Un graphique, une IA, un site web. En français.</h2>
             <p>
               Les grandes bibliothèques de Python s'emploient depuis Feron. Voici le programme, et ce qu'il produit vraiment.
               Python est compris dans le téléchargement.
@@ -357,12 +416,13 @@ export default async function Accueil() {
       <section className="avenir" id="avenir">
         <div className="large">
           <div className="avenir-tete">
-            <h2>Ce n'est que le commencement.</h2>
+            <h2 data-revele="titre">Ce n'est que le commencement.</h2>
             <p>
               Cinq générations de travail avancent en même temps. Chaque point est une réalisation
               publiée, chaque carré un critère à remplir. Choisissez une trajectoire.
             </p>
           </div>
+          <Portes />
           <Trajectoires />
           <p className="suite-liens">
             <Link href="/docs/feuille-de-route">La feuille de route complète</Link>
@@ -372,7 +432,7 @@ export default async function Accueil() {
         </div>
       </section>
 
-      <section className="section commencer">
+      <section className="section commencer" id="commencer">
         <div className="large commencer-in">
           <div id="installer">
             <h2>Emportez la forge chez vous.</h2>
@@ -409,6 +469,9 @@ export default async function Accueil() {
 
       <section className="rejoindre" id="rejoindre">
         <Signe clair />
+        <p className="rejoindre-nom" aria-hidden="true">
+          FERON
+        </p>
         <div className="large">
           <h2>
             <span>Le code change de langage.</span> <span>La vision change d'échelle.</span>
@@ -418,7 +481,7 @@ export default async function Accueil() {
             l'enseignent et l'écrivent.
           </p>
           <div className="actions">
-            <Link className="bouton" href="/console">
+            <Link className="bouton" data-aimant="" href="/console">
               Essayer Feron
             </Link>
             <Link className="bouton contour" href={TELECHARGEMENT}>

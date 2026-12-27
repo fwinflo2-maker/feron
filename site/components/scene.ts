@@ -9,7 +9,7 @@ export const calme = () => window.matchMedia("(prefers-reduced-motion: reduce)")
  * Une scène avance pas à pas. Elle est livrée finie, donc lisible sans script ;
  * elle se rejoue une fois quand on la voit, sauf si les animations sont réduites.
  */
-export function useScene<T extends HTMLElement>(dernier: number, duree: number | ((pas: number) => number)) {
+export function useScene<T extends HTMLElement>(dernier: number, duree: number | ((pas: number) => number), seul = true) {
   const bloc = useRef<T>(null);
   const [pas, setPas] = useState(dernier);
   const [joue, setJoue] = useState(false);
@@ -22,7 +22,7 @@ export function useScene<T extends HTMLElement>(dernier: number, duree: number |
   }, [joue, pas, dernier, duree]);
 
   useEffect(() => {
-    if (calme()) return;
+    if (calme() || !seul) return;
     const regard = new IntersectionObserver(
       ([e]) => {
         if (!e.isIntersecting) return;
@@ -34,7 +34,7 @@ export function useScene<T extends HTMLElement>(dernier: number, duree: number |
     );
     regard.observe(bloc.current!);
     return () => regard.disconnect();
-  }, []);
+  }, [seul]);
 
   return {
     bloc,

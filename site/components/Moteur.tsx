@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Trajet } from "@/lib/moteur";
 import { useScene } from "./scene";
 
@@ -22,7 +22,38 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   const [choix, setChoix] = useState(0);
   const t = trajets[choix];
   const dernier = 4 + t.calculs.length;
-  const { bloc, pas, joue, aller, rejouer, pause } = useScene<HTMLDivElement>(dernier, duree);
+  // Sur un grand écran, la page s'arrête ici et le défilement fait avancer
+  // l'instruction ; ailleurs, la scène se joue seule. Les boutons marchent partout.
+  const [epingle, setEpingle] = useState(false);
+  const piste = useRef<HTMLDivElement>(null);
+  const { bloc, pas, joue, aller, rejouer, pause } = useScene<HTMLDivElement>(dernier, duree, !epingle);
+
+  useEffect(() => {
+    const grand = window.matchMedia("(min-width: 1001px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)");
+    const regler = () => setEpingle(grand.matches);
+    regler();
+    grand.addEventListener("change", regler);
+    return () => grand.removeEventListener("change", regler);
+  }, []);
+
+  const suivre = useRef(aller);
+  suivre.current = aller;
+  useEffect(() => {
+    if (!epingle) return;
+    let dernierPas = -1;
+    function defiler() {
+      const r = piste.current!.getBoundingClientRect();
+      const course = r.height - window.innerHeight;
+      const n = Math.round(Math.max(0, Math.min(1, -r.top / Math.max(1, course))) * dernier);
+      // Une étape choisie au bouton reste tant que la page ne change pas d'étape.
+      if (n === dernierPas) return;
+      dernierPas = n;
+      suivre.current(n);
+    }
+    defiler();
+    window.addEventListener("scroll", defiler, { passive: true });
+    return () => window.removeEventListener("scroll", defiler);
+  }, [epingle, dernier, choix]);
   const etape = pas < 4 ? pas : pas < dernier ? 4 : 5;
   const calcul = etape < 4 ? -1 : pas - 4;
   const fini = etape === 5;
@@ -56,6 +87,7 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
   });
 
   return (
+    <div className="moteur-piste" ref={piste} data-epingle={epingle || undefined} style={{ "--pas": dernier } as CSSProperties}>
     <div className="moteur" ref={bloc} data-etape={etape}>
       <div className="moteur-choix" role="group" aria-label="Instruction à suivre">
         <span>Suivre</span>
@@ -142,6 +174,7 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
         <Link href="/docs/architecture">Lire l'architecture</Link>
         <Link href="/technologie">Voir où en est le moteur</Link>
       </p>
+    </div>
     </div>
   );
 }

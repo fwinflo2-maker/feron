@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { GENERATIONS, PASSAGES, STATUTS, type Avancee, type Generation } from "@/lib/generations";
 import { cellule } from "@/app/docs/_tableau";
 
@@ -27,6 +27,16 @@ export function Trajectoires() {
   const g = GENERATIONS[choix];
   const passage = PASSAGES[choix];
   const faits = g.disponible.filter((p) => !version || p.version === version);
+
+  // Une porte de génération, plus haut, ouvre sa trajectoire ici.
+  useEffect(() => {
+    const ouvrir = (e: Event) => {
+      setChoix((e as CustomEvent<number>).detail);
+      setVersion(null);
+    };
+    window.addEventListener("feron:generation", ouvrir);
+    return () => window.removeEventListener("feron:generation", ouvrir);
+  }, []);
 
   function choisir(i: number, v: string | null = null) {
     setChoix(i);

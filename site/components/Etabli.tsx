@@ -9,7 +9,17 @@ import { colorer } from "./Code";
 // l'exécute dans le navigateur. Le résultat de départ vient du même
 // interpréteur, appelé pendant la construction du site.
 
-export type Ouvrage = { nom: string; code: string; sortie: string };
+export type Ouvrage = { nom: string; code: string; sortie: string; jetons: number; arbres: number };
+
+// Les étapes réelles de l'interpréteur ; les deux comptes viennent de lui.
+const CHAINE = (jetons: number, arbres: number) => [
+  { nom: "Code", detail: "essai.fe" },
+  { nom: "Jetons", detail: `${jetons} trouvés`, fichier: "lexer.rs" },
+  { nom: "Arbre", detail: `${arbres} instruction${arbres > 1 ? "s" : ""}`, fichier: "parser.rs" },
+  { nom: "Portée", detail: "noms rangés", fichier: "portee.rs" },
+  { nom: "Exécution", detail: "noyau Rust", fichier: "eval.rs" },
+  { nom: "Réponse", detail: "ci-dessous" },
+];
 
 const PAR_CARACTERE = 26;
 // L'aile du F a fini de s'assembler à ce moment, compté depuis l'arrivée sur la page.
@@ -21,6 +31,7 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
   const [lu, setLu] = useState(ouvrages[0].code.length);
   const [etat, setEtat] = useState<"attente" | "ecriture" | "execution" | "fini">("attente");
   const [sortie, setSortie] = useState(ouvrages[0].sortie);
+  const [compte, setCompte] = useState({ jetons: ouvrages[0].jetons, arbres: ouvrages[0].arbres });
   const [annonce, setAnnonce] = useState("");
   const bloc = useRef<HTMLDivElement>(null);
   const reponse = useRef<HTMLDivElement>(null);
@@ -53,14 +64,22 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
     const r = reponse.current?.getBoundingClientRect();
     if (r) window.dispatchEvent(new CustomEvent("feron:execution", { detail: { x: r.x + r.width / 2, y: r.y } }));
     let texte = ouvrages[i].sortie;
+    let mesure = { jetons: ouvrages[i].jetons, arbres: ouvrages[i].arbres };
     try {
       const [resultat] = await Promise.all([executer(ouvrages[i].code), pause(480)]);
-      if (!resultat.erreur) texte = resultat.sortie.trimEnd();
+      if (!resultat.erreur) {
+        texte = resultat.sortie.trimEnd();
+        mesure = {
+          jetons: resultat.jetons?.filter((j) => j.f !== "structure").length ?? mesure.jetons,
+          arbres: resultat.arbres?.length ?? mesure.arbres,
+        };
+      }
     } catch {
       // Module indisponible : reste la réponse obtenue à la construction.
     }
     if (n !== numero.current) return;
     setSortie(texte);
+    setCompte(mesure);
     setEtat("fini");
     if (demande) setAnnonce(`Feron répond : ${texte}`);
   }
@@ -107,6 +126,15 @@ export function Etabli({ ouvrages }: { ouvrages: Ouvrage[] }) {
 
   return (
     <div className="etabli" data-etat={etat} ref={bloc} role="region" aria-label="Un programme Feron qui s'exécute">
+      <ol className="chaine" aria-label="Le trajet du programme dans Feron">
+        {CHAINE(compte.jetons, compte.arbres).map((e, i) => (
+          <li key={e.nom} style={{ "--i": i } as React.CSSProperties} data-rust={e.fichier ? "" : undefined}>
+            <strong>{e.nom}</strong>
+            <small>{e.detail}</small>
+            {e.fichier && <code>{e.fichier}</code>}
+          </li>
+        ))}
+      </ol>
       <div className="large etabli-in">
         <div className="etabli-programme">
           <div className="exemples" role="group" aria-label="Choisir un programme">

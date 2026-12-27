@@ -40,6 +40,13 @@ jobs:
         working-directory: site
       - run: npm run exemples
         working-directory: site
+      - name: ESLint
+        working-directory: site
+        run: |
+          npm install --no-save eslint@9 eslint-config-next@16 > /dev/null
+          set -o pipefail
+          npx eslint . 2>&1 | tee ../eslint.txt
+        continue-on-error: true
       - run: npm run build
         working-directory: site
       - name: Installer le navigateur
@@ -52,6 +59,7 @@ jobs:
         run: |
           (cd site && npx next start -p 3100 > ../serveur.txt 2>&1 &)
           timeout 60 bash -c 'until curl -sf http://localhost:3100 > /dev/null; do sleep 1; done'
+          node .github/apercu/mesures.mjs
           node .github/apercu/apercu.mjs
       - uses: actions/upload-artifact@v7
         if: always()
@@ -60,3 +68,4 @@ jobs:
           path: |
             .github/apercu/captures
             serveur.txt
+            eslint.txt

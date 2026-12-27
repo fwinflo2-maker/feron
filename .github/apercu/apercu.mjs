@@ -45,6 +45,7 @@ const SECTIONS = {
   lecture: "#philosophie",
   pourquoi: "#instruction-pourquoi",
   toujours: "#instruction-toujours",
+  technologie: "#technologie",
   "tout-ou-rien": "#instruction-tout-ou-rien",
   comparaison: "#comparaison",
   emplois: "#capacites",
@@ -163,6 +164,49 @@ await Promise.all(
     await page.locator(".trajet[data-choisi] .etape button").first().click();
     await texte(".trajectoire h4", "Publié dans la");
   });
+  await essai("ouverture : la chaîne du moteur compte les jetons", () => page.waitForFunction(() => /[1-9][0-9]* trouvés/.test(document.querySelector(".chaine")?.textContent ?? ""), null, { timeout: 20000 }));
+  await essai("chapitres : « Essayer » mène à la console", async () => {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.getByRole("navigation", { name: "Chapitres de la page" }).locator('a[href="#essayer"]').click();
+    await page.waitForSelector('.recit a[href="#essayer"][aria-current]', { timeout: 8000 });
+  });
+  await essai("console : résultat, jetons, arbre et ligne fautive", async () => {
+    const bloc = page.locator("#essayer .console");
+    await bloc.scrollIntoViewIfNeeded();
+    await bloc.locator("textarea").fill("a = 2\nb = a * (3 + 4)\nafficher(b)");
+    await bloc.getByRole("button", { name: /Exécuter/ }).click();
+    await texte("#essayer .console-sortie", "14");
+    await texte("#essayer .console-etat", "instructions");
+    await bloc.getByRole("button", { name: "Jetons" }).click();
+    await page.waitForSelector("#essayer .jetons li");
+    await bloc.getByRole("button", { name: "Arbre" }).click();
+    await page.waitForSelector("#essayer .arbres li li");
+    await page.screenshot({ path: `${DOSSIER}vif-console-arbre.png` });
+    await bloc.locator("textarea").fill("a = 1\nafficher(a / 0)");
+    await bloc.getByRole("button", { name: /Exécuter/ }).click();
+    await page.waitForSelector("#essayer .marge li:nth-child(2)[data-faute]");
+  });
+  await essai("applications : chaque métier a sa mise en scène", async () => {
+    const bloc = page.locator("#capacites");
+    await bloc.scrollIntoViewIfNeeded();
+    for (const [nom, choix] of [["Élève", ".courbe"], ["Enseignant", ".passages i"], ["Débutant adulte", ".barres li"], ["Développeur", ".barres li"], ["Entreprise", ".regle-cas li"]]) {
+      await bloc.getByRole("button", { name: nom, exact: true }).click();
+      await bloc.locator(`.emploi-scene ${choix}`).first().waitFor({ timeout: 15000 });
+      await page.waitForTimeout(1400);
+      await bloc.locator(".emploi").screenshot({ path: `${DOSSIER}vif-metier-${nom.split(" ")[0]}.png` });
+    }
+  });
+  await essai("avenir : une porte ouvre sa trajectoire", async () => {
+    await page.locator('.portes [data-id="innovation"] a').click();
+    await page.waitForSelector('.trajet[data-choisi] .trajet-nom:has-text("Innovation")');
+  });
+  await essai("téléchargement : sept fichiers proposés", async () => {
+    if ((await page.locator(".systeme li a[download]").count()) !== 7) throw new Error("il n'y a pas sept fichiers");
+  });
+  await essai("ancres : chaque lien interne a sa cible", async () => {
+    const perdues = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute("href").slice(1)).filter((id) => id && !document.getElementById(id)));
+    if (perdues.length) throw new Error(perdues.join(", "));
+  });
   await essai("clavier : le nœud ciblé se voit", async () => {
     await page.locator(".noeud").nth(1).focus();
     await texte(".remontee-phrase", "ligne");
@@ -177,7 +221,7 @@ await Promise.all(
   verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
   await page.context().close();
 }
-for (const chemin of ["/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-12", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-12", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
   const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
   verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
   await debordement(page, chemin);
