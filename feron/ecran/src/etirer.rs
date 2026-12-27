@@ -34,8 +34,18 @@ pub(crate) struct Etirement {
     taille: (f32, f32),
     avant: Rc<Style>,
     voulue: (Option<f32>, Option<f32>),
+    /// Pour un élément posé librement : celui qui porte la place, celle qu'il
+    /// avait et celle qu'il prend, depuis la gauche et le haut.
+    pose: Option<Pose>,
     pub bouge: bool,
     guides: Vec<Marque>,
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Pose {
+    id: u64,
+    avant: (f32, f32),
+    voulue: (f32, f32),
 }
 
 impl Moteur {
@@ -49,7 +59,8 @@ impl Moteur {
         while let Some(j) = ici {
             let e = &self.elements[j];
             let pose = e.noeud.style.absolu.is_some() || e.noeud.genre == Genre::Dialogue;
-            if pose && !self.dans(i, j) {
+            // Un autre élément de la page n'empêche pas de régler celui-ci.
+            if pose && !self.dans(i, j) && e.noeud.deplacable.is_none() {
                 return true;
             }
             ici = e.parent;
@@ -115,6 +126,15 @@ impl Moteur {
             return false;
         };
         let e = &self.elements[i];
+        let porteur = &self.elements[self.enveloppe(i)];
+        let pose = match porteur.noeud.style.absolu {
+            Some([Some(haut), _, _, Some(gauche)]) => Some(Pose {
+                id: porteur.id,
+                avant: (gauche, haut),
+                voulue: (gauche, haut),
+            }),
+            _ => None,
+        };
         self.etirement = Some(Etirement {
             id: e.id,
             bord,
@@ -122,6 +142,7 @@ impl Moteur {
             taille: (e.rect.l, e.rect.h),
             avant: e.noeud.style.clone(),
             voulue: (None, None),
+            pose,
             bouge: false,
             guides: Vec::new(),
         });
@@ -147,14 +168,38 @@ impl Moteur {
             if e.bord.0 != 0 {
                 let l = e.taille.0 + sens * dx;
                 let bord = (e.bord.0 > 0 && !centre).then_some(self.elements[i].rect.x);
-                let l = self.accrocher(i, l, true, bord, &mut e.guides);
-                let max = self.place_offerte(i).max(e.taille.0).max(MIN);
-                e.voulue.0 = Some(l.clamp(MIN, max).round());
+                // Le bord gauche d'un élément libre va où va la souris, et
+                // son bord droit ne bouge pas.
+                let l = match e.pose.as_mut().filter(|_| e.bord.0 < 0) {
+                    Some(p) => {
+                        let max = (e.taille.0 + p.avant.0).max(MIN);
+                        let l = l.clamp(MIN, max).round();
+                        p.voulue.0 = p.avant.0 + e.taille.0 - l;
+                        l
+                    }
+                    None => {
+                        let l = self.accrocher(i, l, true, bord, &mut e.guides);
+                        let max = self.place_offerte(i).max(e.taille.0).max(MIN);
+                        l.clamp(MIN, max).round()
+                    }
+                };
+                e.voulue.0 = Some(l);
             }
             if e.bord.1 != 0 {
                 let h = e.taille.1 + haut * dy;
-                let h = self.accrocher(i, h, false, None, &mut e.guides);
-                e.voulue.1 = Some(h.clamp(MIN, HAUT_MAX).round());
+                let h = match e.pose.as_mut().filter(|_| e.bord.1 < 0) {
+                    Some(p) => {
+                        let max = (e.taille.1 + p.avant.1).max(MIN);
+                        let h = h.clamp(MIN, max).round();
+                        p.voulue.1 = p.avant.1 + e.taille.1 - h;
+                        h
+                    }
+                    None => {
+                        let h = self.accrocher(i, h, false, None, &mut e.guides);
+                        h.clamp(MIN, HAUT_MAX).round()
+                    }
+                };
+                e.voulue.1 = Some(h);
             }
         }
         self.etirement = Some(e);
@@ -170,8 +215,11 @@ impl Moteur {
         let Some(e) = self.etirement.as_ref().filter(|e| e.bouge) else {
             return;
         };
-        let ((l, h), id) = (e.voulue, e.id);
+        let ((l, h), id, pose) = (e.voulue, e.id, e.pose);
         let Some(i) = self.rang(id) else { return };
+        if let Some(p) = pose {
+            self.replacer(p.id, p.voulue);
+        }
         let parent = self.elements[i].parent;
         let parent = parent.map(|p| self.elements[p].noeud.genre);
         let s = Rc::make_mut(&mut self.elements[i].noeud.style);
@@ -185,6 +233,15 @@ impl Moteur {
             s.hauteur = Taille::Points(h);
             if parent == Some(Genre::Colonne) {
                 s.grandir = 0.0;
+            }
+        }
+    }
+
+    fn replacer(&mut self, id: u64, (gauche, haut): (f32, f32)) {
+        if let Some(i) = self.rang(id) {
+            let s = Rc::make_mut(&mut self.elements[i].noeud.style);
+            if let Some(cotes) = &mut s.absolu {
+                (cotes[0], cotes[3]) = (Some(haut), Some(gauche));
             }
         }
     }
@@ -207,11 +264,15 @@ impl Moteur {
                 None
             }
         };
+        let deplace = e.pose.filter(|p| e.bouge && p.voulue != p.avant);
         if let (Some((l, h)), Some(i)) = (choix, self.rang(e.id)) {
             sorties.push(Sortie {
                 noeud: Some(i),
                 action: Action::Taille(l, h),
-                valeur: Valeur::Rien,
+                valeur: match deplace {
+                    Some(p) => Valeur::Texte(format!("{} {}", p.voulue.0, p.voulue.1)),
+                    None => Valeur::Rien,
+                },
             });
         }
         self.anime = true;
@@ -225,6 +286,9 @@ impl Moteur {
         };
         if let Some(i) = self.rang(e.id) {
             self.elements[i].noeud.style = e.avant;
+            if let Some(p) = e.pose {
+                self.replacer(p.id, p.avant);
+            }
             self.disposer();
         }
         self.anime = true;
@@ -254,10 +318,12 @@ impl Moteur {
     }
 
     fn centre_en_largeur(&self, i: usize) -> bool {
-        self.elements[i].parent.is_some_and(|p| {
-            let n = &self.elements[p].noeud;
-            n.genre == Genre::Colonne && n.style.aligner == Some(Aligner::Centre)
-        })
+        let libre = self.elements[i].noeud.style.absolu.is_some();
+        !libre
+            && self.elements[i].parent.is_some_and(|p| {
+                let n = &self.elements[p].noeud;
+                n.genre == Genre::Colonne && n.style.aligner == Some(Aligner::Centre)
+            })
     }
 
     /// Largeur que son parent peut lui donner. Un cadre qui suit la taille de
@@ -267,6 +333,10 @@ impl Moteur {
         let Some(mut p) = self.elements[moi].parent else {
             return f32::MAX;
         };
+        if self.elements[moi].noeud.style.absolu.is_some() {
+            let r = self.elements[p].rect;
+            return r.x + r.l - self.elements[moi].rect.x;
+        }
         if self.elements[p].noeud.genre == Genre::Grille {
             let e = &self.elements[p];
             let s = &e.noeud.style;
@@ -292,7 +362,7 @@ impl Moteur {
     }
 
     /// Le plus grand cadre qui reçoit des éléments autour de celui-ci : la page.
-    fn page_de(&self, i: usize) -> usize {
+    pub(crate) fn page_de(&self, i: usize) -> usize {
         let (mut page, mut ici) = (i, Some(i));
         while let Some(j) = ici {
             if self.elements[j].noeud.actions & DEPOT != 0 {
@@ -417,16 +487,7 @@ impl Moteur {
             }
         }
         if tenu.is_some() {
-            let mesure = format!("{} × {}", r.l.round(), r.h.round());
-            let l = self.polices.largeur(&mesure, 13.0, true).ceil() + 20.0;
-            let f = self.fenetre();
-            let dessous = r.y + r.h + 10.0;
-            let y = match dessous + 28.0 > f.h {
-                true => (r.y - 38.0).max(0.0),
-                false => dessous,
-            };
-            let x = (r.x + (r.l - l) / 2.0).clamp(4.0, (f.l - l - 4.0).max(4.0));
-            marques.push(Marque::Nom(Rect::new(x, y, l, 28.0), mesure));
+            marques.push(self.legende(&r, format!("{} × {}", r.l.round(), r.h.round())));
         }
         marques
     }

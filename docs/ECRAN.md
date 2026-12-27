@@ -54,7 +54,7 @@ Options communes :
 - **place** : `espace`, `intérieur`, `aligner`, `répartir`, `retour` (à la ligne),
   `défiler`, `colonnes`, `largeur_case` (un élément de `Grille` remplit sa case,
   sauf s'il a sa propre `largeur` ou `hauteur`), et `haut`, `droite`, `bas`, `gauche` pour
-  poser un élément par-dessus ;
+  poser un élément à cette distance des bords de son cadre, hors de la file ;
 - **aspect** : `fond`, `couleur`, `bordure`, `rayon`, `ombre`, `opacité`, `taille`,
   `gras`, `abréger` ;
 - **mouvement** : `animer`, la durée en millisecondes d'un changement de place, de

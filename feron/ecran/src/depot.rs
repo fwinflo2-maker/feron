@@ -7,6 +7,10 @@ use crate::toile::Rect;
 
 /// En deçà, un clic qui tremble reste un clic.
 const SEUIL: f32 = 5.0;
+/// Un bord posé librement rejoint celui d'un voisin à cette distance.
+const AIMANT: f32 = 4.0;
+/// Du curseur au coin de ce qu'on apporte de la boîte à outils.
+const COIN: (f32, f32) = (12.0, 10.0);
 /// Attentes avant de montrer le nom d'un bouton, ou une poignée, en ms.
 const DELAI_BULLE: f64 = 450.0;
 const DELAI_POIGNEE: f64 = 140.0;
@@ -40,6 +44,17 @@ pub struct Prise {
     depart: (f32, f32),
     /// La souris a assez bougé : ce n'est plus un clic.
     pub tire: bool,
+}
+
+/// Un élément qui suit la souris dans une page où l'on pose librement.
+#[derive(Debug, Clone)]
+pub(crate) struct Vol {
+    pub pris: usize,
+    pub page: usize,
+    /// Où il est montré, et de combien il s'est écarté de sa place.
+    r: Rect,
+    pub ecart: (f32, f32),
+    guides: Vec<Marque>,
 }
 
 /// Ce qui se dessine par-dessus l'interface pendant le geste.
@@ -96,31 +111,50 @@ impl Moteur {
         let Some(p) = &mut self.prise else {
             return false;
         };
+        let avant = p.tire;
         if (x - p.depart.0).hypot(y - p.depart.1) > SEUIL {
             p.tire = true;
         }
-        if p.tire {
+        let (tire, debut) = (p.tire, p.tire && !avant);
+        if tire {
             self.presse = None;
         }
-        p.tire
+        if debut {
+            self.disposer();
+        }
+        tire
     }
 
     /// Lâche l'élément tenu. Vrai s'il avait bougé.
     pub(crate) fn lacher(&mut self, x: f32, y: f32, sorties: &mut Vec<Sortie>) -> bool {
+        self.souris = (x, y);
         let Some(p) = self.prise.filter(|p| p.tire) else {
             self.prise = None;
             return false;
         };
         let cible = self.cible(x, y);
+        let vol = self.vol();
         self.prise = None;
         let pris = self.rang(p.id);
         if let (Some((i, place)), Some(pris)) = (cible, pris) {
             let quoi = self.elements[pris].noeud.deplacable.clone();
+            let r = self.elements[i].montre;
+            let action = match (self.elements[i].noeud.depot, vol) {
+                (Depot::Libre, Some(v)) => Action::Pose(v.r.x - r.x, v.r.y - r.y),
+                (Depot::Libre, None) => Action::Pose(
+                    (x + COIN.0 - r.x).clamp(0.0, (r.l - 20.0).max(0.0)).round(),
+                    (y + COIN.1 - r.y).clamp(0.0, (r.h - 20.0).max(0.0)).round(),
+                ),
+                _ => Action::Depot(place),
+            };
             sorties.push(Sortie {
                 noeud: Some(i),
-                action: Action::Depot(place),
+                action,
                 valeur: Valeur::Texte(quoi.unwrap_or_default()),
             });
+        } else {
+            // Lâché nulle part : il revient à sa place.
+            self.disposer();
         }
         true
     }
@@ -128,12 +162,136 @@ impl Moteur {
     /// Où irait l'élément tenu s'il était lâché ici.
     pub fn cible(&self, x: f32, y: f32) -> Option<(usize, Place)> {
         let pris = self.rang(self.prise?.id)?;
-        let i = self.sous(x, y, |e| e.noeud.actions & DEPOT != 0)?;
-        // Rien ne se range dans soi-même.
+        let d = self.dialogue();
+        let ordre = self.ordre();
+        let mut dessous = ordre.into_iter().rev().filter(|j| {
+            let e = &self.elements[*j];
+            e.noeud.actions & DEPOT != 0
+                && e.montre.contient(x, y)
+                && e.coupe_montree.contient(x, y)
+                && d.is_none_or(|d| self.dans(*j, d))
+        });
+        let mut i = dessous.next()?;
+        // Rien ne se range dans soi-même : ce qui est dessous le reçoit.
         if self.dans(i, pris) {
-            return None;
+            i = dessous.find(|j| !self.dans(*j, pris))?;
+            let libre = self.elements[i].noeud.depot == Depot::Libre;
+            if self.elements[pris].parent == Some(i) && !libre {
+                return None;
+            }
         }
         Some((i, self.place(i, x, y)))
+    }
+
+    /// La page où cet élément se déplace librement.
+    pub(crate) fn page_libre(&self, i: usize) -> Option<usize> {
+        let mut ici = self.elements[i].parent;
+        while let Some(j) = ici {
+            let n = &self.elements[j].noeud;
+            if n.depot == Depot::Libre && n.actions & DEPOT != 0 {
+                return Some(self.page_de(i));
+            }
+            ici = self.elements[j].parent;
+        }
+        None
+    }
+
+    /// L'élément qui suit la souris, et sa page.
+    pub(crate) fn vol_de(&self) -> Option<(usize, usize)> {
+        let pris = self.rang(self.prise.filter(|p| p.tire)?.id)?;
+        Some((pris, self.page_libre(pris)?))
+    }
+
+    pub(crate) fn vol(&self) -> Option<Vol> {
+        let (pris, page) = self.vol_de()?;
+        let ((x, y), depart) = (self.souris, self.prise?.depart);
+        let avant = self.elements[pris].rect;
+        let mut r = avant.deplace(x - depart.0, y - depart.1);
+        let mut guides = Vec::new();
+        let arreter = |r: &mut Rect, p: &Rect| {
+            r.x = r.x.min(p.x + p.l - r.l).max(p.x).round();
+            r.y = r.y.min(p.y + p.h - r.h).max(p.y).round();
+        };
+        if let Some((cadre, _)) = self.cible(x, y) {
+            let e = &self.elements[cadre];
+            if e.noeud.depot == Depot::Libre {
+                arreter(&mut r, &e.montre);
+                guides = self.aimanter(pris, cadre, &mut r);
+            }
+        }
+        // Les bords de la page arrêtent l'élément.
+        arreter(&mut r, &self.elements[page].rect);
+        Some(Vol {
+            pris,
+            page,
+            r,
+            ecart: (r.x - avant.x, r.y - avant.y),
+            guides,
+        })
+    }
+
+    /// Rapproche un élément des bords et du milieu de ses voisins, s'il en est
+    /// tout près. Ailleurs, il reste au point près sous la souris.
+    fn aimanter(&self, pris: usize, cadre: usize, r: &mut Rect) -> Vec<Marque> {
+        let e = &self.elements[cadre];
+        let c = e.montre;
+        let [haut, droite, bas, gauche] = e.noeud.style.interieur;
+        let mut reperes = vec![
+            c,
+            Rect::new(
+                c.x + gauche,
+                c.y + haut,
+                c.l - gauche - droite,
+                c.h - haut - bas,
+            ),
+        ];
+        let voisins = e.enfants.iter().map(|j| (*j, &self.elements[*j]));
+        reperes.extend(
+            voisins
+                .filter(|(j, v)| *j != pris && v.noeud.deplacable.is_some())
+                .map(|(_, v)| v.montre),
+        );
+        let bouts = |debut: f32, long: f32| [debut, debut + long / 2.0, debut + long];
+        // L'écart à combler, la ligne rejointe et le voisin qui la donne.
+        let proche = |ici: [f32; 3], en_largeur: bool| -> Option<(f32, f32, Rect)> {
+            let mut trouve: Option<(f32, f32, Rect)> = None;
+            for v in &reperes {
+                let eux = match en_largeur {
+                    true => bouts(v.x, v.l),
+                    false => bouts(v.y, v.h),
+                };
+                for (k, mien) in ici.iter().enumerate() {
+                    for (j, sien) in eux.iter().enumerate() {
+                        let ecart = sien - mien;
+                        // Un milieu ne rejoint qu'un milieu.
+                        if (k == 1) == (j == 1)
+                            && ecart.abs() <= AIMANT
+                            && trouve.is_none_or(|t| ecart.abs() < t.0.abs())
+                        {
+                            trouve = Some((ecart, *sien, *v));
+                        }
+                    }
+                }
+            }
+            trouve
+        };
+        let (en_x, en_y) = (
+            proche(bouts(r.x, r.l), true),
+            proche(bouts(r.y, r.h), false),
+        );
+        r.x = (r.x + en_x.map_or(0.0, |t| t.0)).round();
+        r.y = (r.y + en_y.map_or(0.0, |t| t.0)).round();
+        let mut guides = Vec::new();
+        if let Some((_, x, v)) = en_x {
+            let (haut, bas) = (r.y.min(v.y), (r.y + r.h).max(v.y + v.h));
+            guides.push(Marque::Guide(Rect::new(x - 0.5, haut, 1.0, bas - haut)));
+        }
+        if let Some((_, y, v)) = en_y {
+            let (gauche, droite) = (r.x.min(v.x), (r.x + r.l).max(v.x + v.l));
+            let trait_ = Rect::new(gauche, y - 0.5, droite - gauche, 1.0);
+            guides.push(Marque::Guide(trait_));
+        }
+        guides
     }
 
     /// Une ligne range ses enfants de gauche à droite, les autres cadres de
@@ -152,7 +310,7 @@ impl Moteur {
         };
         let part = depuis / long.max(1.0);
         match e.noeud.depot {
-            Depot::Dans => Place::Dans,
+            Depot::Dans | Depot::Libre => Place::Dans,
             Depot::Autour if part < 0.5 => Place::Avant,
             Depot::Autour => Place::Apres,
             Depot::Partout if part < 0.25 => Place::Avant,
@@ -182,7 +340,11 @@ impl Moteur {
             return Vec::new();
         };
         let mut marques = Vec::new();
-        if let Some((i, place)) = self.cible(x, y) {
+        let vol = self.vol();
+        let cible = self.cible(x, y);
+        // Le cadre où il est déjà n'a pas besoin d'être montré.
+        let chez_lui = |i: usize| vol.is_some() && self.elements[pris].parent == Some(i);
+        if let Some((i, place)) = cible.filter(|c| !chez_lui(c.0)) {
             let e = &self.elements[i];
             let r = e.montre;
             marques.push(match (place, self.en_ligne(e)) {
@@ -193,11 +355,35 @@ impl Moteur {
                 (Place::Apres, true) => Marque::Trait(Rect::new(r.x + r.l - 1.0, r.y, 3.0, r.h)),
             });
         }
+        if let Some(v) = vol {
+            marques.extend(v.guides);
+            let visible = v.r.commun(&self.elements[v.page].coupe_montree);
+            marques.push(Marque::Choisi(visible));
+            let libre = |c: &(usize, Place)| self.elements[c.0].noeud.depot == Depot::Libre;
+            if let Some((i, _)) = cible.filter(libre) {
+                let c = self.elements[i].montre;
+                marques.push(self.legende(&v.r, format!("{}, {}", v.r.x - c.x, v.r.y - c.y)));
+            }
+            return marques;
+        }
         let nom = self.nom(pris);
         let nom = self.polices.abreger(&nom, 13.0, true, 220.0);
         let l = self.polices.largeur(&nom, 13.0, true) + 20.0;
-        marques.push(Marque::Nom(Rect::new(x + 12.0, y + 10.0, l, 28.0), nom));
+        marques.push(Marque::Nom(Rect::new(x + COIN.0, y + COIN.1, l, 28.0), nom));
         marques
+    }
+
+    /// Une mesure, écrite sous ce qu'elle décrit, ou au-dessus faute de place.
+    pub(crate) fn legende(&self, r: &Rect, ecrit: String) -> Marque {
+        let l = self.polices.largeur(&ecrit, 13.0, true).ceil() + 20.0;
+        let f = self.fenetre();
+        let dessous = r.y + r.h + 10.0;
+        let y = match dessous + 28.0 > f.h {
+            true => (r.y - 38.0).max(0.0),
+            false => dessous,
+        };
+        let x = (r.x + (r.l - l) / 2.0).clamp(4.0, (f.l - l - 4.0).max(4.0));
+        Marque::Nom(Rect::new(x, y, l, 28.0), ecrit)
     }
 
     // ------------------------------------------------- Séparateurs et bulles

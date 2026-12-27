@@ -30,7 +30,7 @@ mod vue;
 use actions::Effet;
 use cadre::Cadre;
 use conversation::Conversation;
-use dessin::{Chemin, Dessin, Piece, Refus};
+use dessin::{Chemin, Dessin, Piece, Places, Refus};
 use ecran::editeur::{Document, Encre, Place};
 use ecran::moteur::Action;
 use ecran::theme::THEMES;
@@ -415,6 +415,10 @@ pub enum Msg {
     Fixer(bool),
     MonterPiece(bool),
     RetirerPiece,
+    /// Poser les éléments où l'on veut (vrai), ou à la suite.
+    Placement(bool),
+    /// Remettre à la suite les éléments du cadre choisi.
+    Ranger,
     /// Montrer les actions que l'élément choisi peut recevoir.
     Proposer,
     Agir(usize),
@@ -423,6 +427,8 @@ pub enum Msg {
     AjouterVue,
     // La fenêtre autour de la page.
     TitreDeFenetre,
+    /// Sa largeur (vrai) ou sa hauteur.
+    TailleDeFenetre(bool),
     ChoisirLogo,
     Logo(PathBuf),
     RetirerLogo,
@@ -563,6 +569,23 @@ fn meme(a: &Path, b: &Path) -> bool {
 
 /// Vrai si le clavier va au dessin, ou à rien : ailleurs, « Suppr » n'a pas à
 /// retirer l'élément choisi.
+/// Le chemin d'une pièce tenue par la souris : « pièce 0/2 ».
+fn chemin_lu(quoi: &str) -> Option<Chemin> {
+    let suite = quoi.strip_prefix("pièce ")?.split('/');
+    suite.map(|n| n.parse().ok()).collect()
+}
+
+fn dans_la_structure(m: &Moteur, e: &ecran::moteur::Element) -> bool {
+    let mut ici = e.parent;
+    while let Some(p) = ici.map(|i| &m.elements[i]) {
+        if p.noeud.cle.as_deref() == Some("structure") {
+            return true;
+        }
+        ici = p.parent;
+    }
+    false
+}
+
 fn dans_le_dessin(m: &Moteur) -> bool {
     let Some(vise) = m.focus else { return true };
     let mut ici = m.elements.iter().position(|e| e.id == vise);
@@ -616,6 +639,8 @@ pub struct ChercheProjet {
 #[derive(PartialEq, Debug)]
 enum Apres {
     Aller(String, Place, usize),
+    /// Le même passage, sans prendre le clavier.
+    Montrer(String, Place, usize),
     Viser(String),
     Champ(&'static str),
     Fin,
@@ -653,6 +678,8 @@ pub struct Ide {
     pub largeur: f32,
     pub hauteur: Option<f32>,
     pub largeur_reglages: f32,
+    /// Dans le dessin, un élément reste où la souris le lâche.
+    pub placement_libre: bool,
     /// Branche Git du dossier.
     pub branche: Option<String>,
     pub depot: git::Depot,
@@ -748,6 +775,7 @@ impl Ide {
             largeur: 260.0,
             hauteur: None,
             largeur_reglages: 300.0,
+            placement_libre: true,
             branche: None,
             depot: git::Depot::Inconnu,
             difference: None,
@@ -1244,6 +1272,9 @@ impl Ide {
             }
             return;
         }
+        if let Some(sens) = nom.strip_prefix("pousser ") {
+            return self.pousser_piece(m, sens);
+        }
         if nom == "suppr" {
             if self.onglet().is_some_and(|o| o.mode != Mode::Code) && dans_le_dessin(m) {
                 self.retirer_piece(m);
@@ -1379,9 +1410,18 @@ impl Ide {
             }
             (Msg::Effet(n), Action::Changement) => self.regler_l_effet(m, n, &ecrit),
             (Msg::Piece(chemin), Action::Depot(place)) => self.deposer(m, &chemin, &ecrit, place),
+            (Msg::Piece(chemin), Action::Pose(x, y)) => {
+                self.poser_librement(m, &chemin, &ecrit, (x, y));
+            }
             (Msg::Piece(chemin), Action::Taille(l, h)) => {
                 self.oublier_la_frappe();
-                self.tailler(m, &chemin, l, h);
+                // Tiré par la gauche ou par le haut, l'élément change de place.
+                let place = ecrit.split_once(' ');
+                let place = place.and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)));
+                self.tailler(m, &chemin, (l, h), place);
+            }
+            (Msg::TailleDeFenetre(en_largeur), Action::Changement) => {
+                self.tailler_la_fenetre(m, en_largeur, ecrit);
             }
             (Msg::Renoncer, _) => self.dialogue = None,
             (message, Action::Clic) => self.cliquer(m, message),
@@ -1530,7 +1570,13 @@ impl Ide {
                     o.choisi = chemin;
                     o.frappe = None;
                 }
+                self.montrer_le_code_du_choisi();
             }
+            Msg::Placement(libre) => {
+                self.placement_libre = libre;
+                self.retenir();
+            }
+            Msg::Ranger => self.ranger_a_la_suite(m),
             Msg::Palette(genre) => self.ajouter_piece(m, genre),
             Msg::Regler(option, valeur) => self.regler(m, option, valeur),
             Msg::Tailler(en_largeur, t) => self.tailler_le_choisi(m, en_largeur, t),
@@ -1785,6 +1831,22 @@ impl Ide {
         if mode != Mode::Dessin {
             self.revenir_au_code();
         }
+        self.montrer_le_code_du_choisi();
+    }
+
+    /// À côté du dessin, le code montre l'élément choisi.
+    fn montrer_le_code_du_choisi(&mut self) {
+        let Some(o) = self.onglet().filter(|o| o.mode == Mode::Deux) else {
+            return;
+        };
+        let Some(p) = o.piece() else { return };
+        let avant = &o.texte[..p.debut];
+        let ligne = avant.matches('\n').count();
+        let colonne = avant.rsplit('\n').next().unwrap_or_default();
+        let place = (ligne, colonne.chars().count());
+        let longueur = p.modele.genre.chars().count();
+        let geste = Apres::Montrer(o.cle.clone(), place, longueur);
+        self.apres.push(geste);
     }
 
     // ------------------------------------------------------------- Recherche
@@ -2298,6 +2360,7 @@ impl Ide {
         o.choisi = choisi;
         o.frappe = frappe;
         self.relire_le_dessin(i);
+        self.montrer_le_code_du_choisi();
     }
 
     /// Change le titre ou le logo de la fenêtre que le programme ouvre.
@@ -2310,6 +2373,22 @@ impl Ide {
         let texte = c.regler(&o.texte, option, valeur);
         self.ecrire(m, i, |doc| doc.recevoir(&texte));
         self.relire_le_dessin(i);
+    }
+
+    /// Change la largeur ou la hauteur de la fenêtre, pendant la frappe.
+    fn tailler_la_fenetre(&mut self, m: &mut Moteur, en_largeur: bool, ecrit: String) {
+        let option = if en_largeur { "largeur" } else { "hauteur" };
+        let i = self.actif;
+        let Some(o) = self.onglets.get(i) else { return };
+        let lue = ecrit.trim().parse::<u32>().ok();
+        let lue = lue.filter(|v| cadre::taille_permise(*v as f32));
+        // Pas encore une taille possible : le programme garde l'ancienne.
+        if let (Some(v), Some(c)) = (lue, Cadre::lire(&o.texte)) {
+            let texte = c.ecrire(&o.texte, option, Some(v.to_string()));
+            self.ecrire(m, i, |doc| doc.recevoir(&texte));
+            self.relire_le_dessin(i);
+        }
+        self.onglets[i].frappe = Some((format!("fenêtre {option}"), ecrit));
     }
 
     fn choisir_un_logo(&mut self) {
@@ -2355,11 +2434,23 @@ impl Ide {
     }
 
     /// Donne sa largeur, sa hauteur ou les deux à un élément du dessin.
-    fn tailler(&mut self, m: &mut Moteur, chemin: &Chemin, l: Option<Taille>, h: Option<Taille>) {
+    /// `place` est celle qu'il prend, s'il est posé librement et en change.
+    fn tailler(
+        &mut self,
+        m: &mut Moteur,
+        chemin: &Chemin,
+        (l, h): (Option<Taille>, Option<Taille>),
+        place: Option<(f32, f32)>,
+    ) {
         self.dessiner(m, |d, _| {
             let parent = chemin.split_last().and_then(|(_, p)| d.racine.sous(p));
             let parent = parent.map(|p| p.modele.genre);
             let p = d.racine.sous_mut(chemin)?;
+            // Posé librement, il n'a plus de file à remplir.
+            let parent = parent.filter(|_| !p.libre());
+            if let Some((x, y)) = place.filter(|_| p.libre()) {
+                p.situer(x, y);
+            }
             if let Some(l) = l {
                 p.tailler(true, l, parent);
             }
@@ -2380,15 +2471,24 @@ impl Ide {
             return;
         };
         match en_largeur {
-            true => self.tailler(m, &choisi, Some(t), None),
-            false => self.tailler(m, &choisi, None, Some(t)),
+            true => self.tailler(m, &choisi, (Some(t), None), None),
+            false => self.tailler(m, &choisi, (None, Some(t)), None),
         }
     }
 
     /// Dans le cadre choisi, ou juste après l'élément choisi.
     fn ajouter_piece(&mut self, m: &mut Moteur, genre: &str) {
+        let places = self.places(m);
         self.dessiner(m, |d, choisi| {
             let cadre = d.racine.sous(choisi)?.modele.cadre;
+            let chez = match cadre {
+                true => choisi.clone(),
+                false => choisi.split_last()?.1.to_vec(),
+            };
+            // Là où tout est posé librement, il prend une place vide.
+            if let Some(place) = d.place_libre(&chez, &places).filter(|_| genre != "Ressort") {
+                return d.poser_ici(&chez, genre, place, &places);
+            }
             let place = if cadre {
                 ecran::depot::Place::Dans
             } else {
@@ -2402,17 +2502,108 @@ impl Ide {
     /// Ce qui est lâché vient de la palette (« nouveau Titre ») ou de la page
     /// (« pièce 0/2 »).
     fn deposer(&mut self, m: &mut Moteur, cible: &Chemin, quoi: &str, place: ecran::depot::Place) {
+        let places = self.places(m);
+        let libre = self.placement_libre;
         self.dessiner(m, |d, _| {
             let vers = d.racine.arrivee(cible, place)?;
+            let chez = &vers[..vers.len() - 1];
+            let place = d.place_libre(chez, &places).filter(|_| libre);
             if let Some(genre) = quoi.strip_prefix("nouveau ") {
-                return d.poser_un_neuf(&vers, Piece::creer(genre)?, false);
+                return match place.filter(|_| genre != "Ressort") {
+                    Some(place) => d.poser_ici(chez, genre, place, &places),
+                    None => d.poser_un_neuf(&vers, Piece::creer(genre)?, false),
+                };
             }
-            let de: Option<Chemin> = quoi
-                .strip_prefix("pièce ")?
-                .split('/')
-                .map(|n| n.parse().ok())
-                .collect();
-            d.racine.deplacer(&de?, &vers)
+            let de = chemin_lu(quoi)?;
+            // Dans le même cadre, seul l'ordre change ; ailleurs, sa place
+            // d'avant ne veut plus rien dire.
+            let reste = libre && de[..de.len() - 1] == *chez;
+            if libre && !reste {
+                d.figer(&de[..de.len() - 1], &places, Some(&de), 0.0);
+            }
+            let mut p = d.racine.clone();
+            let arrive = p.deplacer(&de, &vers);
+            let pris = p.sous_mut(arrive.as_ref().unwrap_or(&de))?;
+            match place {
+                _ if reste => {}
+                Some((x, y)) => pris.situer(x, y),
+                None => pris.ranger(),
+            }
+            // Au même rang, il a pu seulement rentrer dans la file.
+            if arrive.is_none() && p == d.racine {
+                return None;
+            }
+            d.racine = p;
+            Some(arrive.unwrap_or(de))
+        });
+    }
+
+    /// Où sont les éléments de la page en ce moment.
+    fn places(&self, m: &Moteur) -> Places {
+        let mut places = Places::new();
+        for (e, message) in m.elements.iter().zip(&self.messages) {
+            let recoit = e.noeud.actions & ecran::arbre::DEPOT != 0;
+            // La structure nomme les mêmes éléments, mais n'est pas la page.
+            let page = recoit || e.noeud.deplacable.is_some();
+            if let (Some(Msg::Piece(c)), true) = (message, page && !dans_la_structure(m, e)) {
+                places.entry(c.clone()).or_insert(e.rect);
+            }
+        }
+        places
+    }
+
+    /// Pose à cet endroit précis d'un cadre ce que la souris vient de lâcher.
+    fn poser_librement(&mut self, m: &mut Moteur, cadre: &Chemin, quoi: &str, ici: (f32, f32)) {
+        // Un ressort écarte ses voisins : il n'a de sens que parmi eux.
+        let ressort = |d: &Dessin, c: &Chemin| {
+            d.racine
+                .sous(c)
+                .is_some_and(|p| p.modele.genre == "Ressort")
+        };
+        let dessin = self.onglet().and_then(|o| o.dessin.as_ref().ok());
+        let tenu = chemin_lu(quoi);
+        if quoi == "nouveau Ressort"
+            || dessin
+                .zip(tenu.as_ref())
+                .is_some_and(|(d, c)| ressort(d, c))
+        {
+            return self.deposer(m, cadre, quoi, ecran::depot::Place::Dans);
+        }
+        let places = self.places(m);
+        self.oublier_la_frappe();
+        self.dessiner(m, |d, _| match quoi.strip_prefix("nouveau ") {
+            Some(genre) => d.poser_ici(cadre, genre, ici, &places),
+            None => d.deplacer_ici(&tenu?, cadre, ici, &places),
+        });
+    }
+
+    /// Les flèches poussent d'un point l'élément qui a le clavier, et de dix
+    /// avec Maj.
+    fn pousser_piece(&mut self, m: &mut Moteur, sens: &str) {
+        let pas = if sens.starts_with("maj+") { 10.0 } else { 1.0 };
+        let (dx, dy) = match sens.trim_start_matches("maj+") {
+            "gauche" => (-pas, 0.0),
+            "droite" => (pas, 0.0),
+            "haut" => (0.0, -pas),
+            _ => (0.0, pas),
+        };
+        let rang = m.elements.iter().position(|e| Some(e.id) == m.focus);
+        let message = rang.and_then(|i| self.messages.get(i).cloned().flatten());
+        let Some(Msg::Piece(chemin)) = message else {
+            return;
+        };
+        self.oublier_la_frappe();
+        self.dessiner(m, |d, _| {
+            let p = d.racine.sous_mut(&chemin)?;
+            p.pousser(dx, dy).then(|| chemin.clone())
+        });
+    }
+
+    fn ranger_a_la_suite(&mut self, m: &mut Moteur) {
+        let places = self.places(m);
+        self.dessiner(m, |d, choisi| {
+            d.ranger(choisi, &places)?;
+            Some(choisi.clone())
         });
     }
 
@@ -2425,7 +2616,9 @@ impl Ide {
 
     fn dupliquer_piece(&mut self, m: &mut Moteur) {
         self.dessiner(m, |d, choisi| {
-            let copie = d.racine.sous(choisi)?.clone();
+            let mut copie = d.racine.sous(choisi)?.clone();
+            // Posée au même endroit, elle cacherait l'autre.
+            copie.pousser(16.0, 16.0);
             let vers = d.racine.arrivee(choisi, ecran::depot::Place::Apres)?;
             d.poser_un_neuf(&vers, copie, true)
         });
@@ -2850,6 +3043,7 @@ impl Ide {
         for geste in std::mem::take(&mut self.apres) {
             match geste {
                 Apres::Aller(cle, place, longueur) => m.aller_a(&cle, place, longueur),
+                Apres::Montrer(cle, place, l) => m.montrer_le_passage(&cle, place, l),
                 Apres::Viser(cle) => m.viser_editeur(&cle),
                 Apres::Fin => m.montrer_la_fin("sortie"),
                 Apres::FinDe(cle) => m.montrer_la_fin(&cle),
@@ -2884,6 +3078,9 @@ impl Ide {
             format!("largeur_conversation={}", self.largeur_causerie),
             format!("largeur_reglages={}", self.largeur_reglages),
         ]);
+        if !self.placement_libre {
+            lignes.push("placement=suite".into());
+        }
         if self.causerie_visible {
             lignes.push("conversation=ouverte".into());
         }
@@ -2929,6 +3126,7 @@ impl Ide {
         if let Some(l) = mesure("largeur_reglages") {
             self.largeur_reglages = l.clamp(LARGEUR_REGLAGES.0, LARGEUR_REGLAGES.1);
         }
+        self.placement_libre = lire("placement") != Some("suite");
         for (_, r) in lignes.iter().filter(|(n, _)| *n == "recent") {
             let r = PathBuf::from(r);
             if self.recents.len() < RECENTS && !self.recents.iter().any(|v| meme(v, &r)) {

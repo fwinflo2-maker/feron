@@ -65,6 +65,8 @@ pub enum Entree {
     Haut(f32, f32),
     /// Position, puis nombre de crans vers le bas.
     Molette(f32, f32, f32),
+    /// La même, de gauche à droite.
+    MoletteLarge(f32, f32, f32),
     Parti,
     Touche {
         touche: Touche,
@@ -95,8 +97,12 @@ pub enum Action {
     Marge,
     /// Un élément déplacé à la souris arrive ici.
     Depot(crate::depot::Place),
+    /// Un élément posé librement ici, à cette distance du bord gauche et du
+    /// haut.
+    Pose(f32, f32),
     /// Largeur et hauteur données à la souris ; sans valeur, elle n'a pas
-    /// changé.
+    /// changé. Si un élément posé librement a changé de place, la valeur du
+    /// geste est « gauche haut ».
     Taille(Option<arbre::Taille>, Option<arbre::Taille>),
     /// Une touche que rien n'a retenue, comme « ctrl+s ».
     Raccourci(String),
@@ -121,6 +127,8 @@ pub struct Element {
     pub coupe: Rect,
     /// Hauteur du contenu d'une zone qui défile.
     pub contenu: f32,
+    /// Sa largeur, si la zone défile aussi de gauche à droite.
+    pub contenu_large: f32,
     /// Place montrée pendant une animation, et opacité avec celle des parents.
     pub montre: Rect,
     pub coupe_montree: Rect,
@@ -133,6 +141,8 @@ pub struct Element {
 #[derive(Default, Clone)]
 pub struct Etat {
     pub defilement: f32,
+    /// Le même, de gauche à droite.
+    pub decalage: f32,
     pub texte: String,
     pub curseur: usize,
     pub ancre: usize,
@@ -330,6 +340,7 @@ impl Moteur {
             rect: Rect::default(),
             coupe: Rect::default(),
             contenu: 0.0,
+            contenu_large: 0.0,
             montre: Rect::default(),
             coupe_montree: Rect::default(),
             opacite: 1.0,
@@ -350,6 +361,7 @@ impl Moteur {
         let depart = std::time::Instant::now();
         let f = self.fenetre();
         let nombre = self.elements.len();
+        let leve = self.vol_de().zip(self.prise);
         let mut d = Disposition {
             elements: &mut self.elements,
             polices: &self.polices,
@@ -357,6 +369,9 @@ impl Moteur {
             memoire: vec![Vec::new(); nombre],
         };
         d.placer(0, f, f, f);
+        if let Some(((pris, _), prise)) = leve {
+            d.alleger(pris, prise.depart.0, f);
+        }
         // Un élément animé qui change de place part de celle qu'il montrait.
         for e in &self.elements {
             let etat = self.etats.entry(e.id).or_default();
@@ -389,7 +404,16 @@ impl Moteur {
         let ecoule = ((heure - self.heure).max(0.0) / DUREE_SURVOL) as f32;
         self.heure = heure;
         self.anime = false;
+        let vol = self.vol().map(|v| (v.pris, v.page, v.ecart));
         for i in 0..self.elements.len() {
+            // L'élément tenu suit la souris, avec ce qu'il contient, et sans
+            // sortir de la page.
+            let emporte = vol
+                .filter(|v| self.dans(i, v.0))
+                .map(|(pris, page, ecart)| {
+                    let page = self.elements[page].coupe_montree;
+                    (if i == pris { ecart } else { (0.0, 0.0) }, i == pris, page)
+                });
             let (dx, dy, opacite) = match self.elements[i].parent {
                 Some(p) => {
                     let p = &self.elements[p];
@@ -427,6 +451,13 @@ impl Moteur {
             let (dx, dy) = if racine { (0.0, 0.0) } else { (dx, dy) };
             e.montre = e.rect.deplace(dx + propre.0, dy + propre.1);
             e.coupe_montree = e.coupe.deplace(dx, dy);
+            if let Some((ecart, pris, page)) = emporte {
+                e.montre = e.montre.deplace(ecart.0, ecart.1);
+                e.coupe_montree = match pris {
+                    true => page,
+                    false => e.coupe_montree.commun(&page),
+                };
+            }
             e.opacite = opacite * o;
             let but = f32::from(self.survole == Some(e.id));
             if etat.survol != but {
@@ -499,18 +530,26 @@ impl Moteur {
     /// Ordre de peinture : les parents, puis les enfants, puis ce qui a sa
     /// propre place, puis les dialogues.
     pub fn ordre(&self) -> Vec<usize> {
-        fn suivre(m: &Moteur, i: usize, sortie: &mut Vec<usize>, dialogues: &mut Vec<usize>) {
+        // Un élément qui suit la souris passe devant les autres.
+        let tenu = self.vol_de().map(|(pris, _)| pris);
+        fn suivre(
+            m: &Moteur,
+            i: usize,
+            tenu: Option<usize>,
+            sortie: &mut Vec<usize>,
+            dialogues: &mut Vec<usize>,
+        ) {
             sortie.push(i);
             let e = &m.elements[i];
             for absolu in [false, true] {
                 for k in &e.enfants {
                     let n = &m.elements[*k].noeud;
-                    if n.style.absolu.is_some() != absolu {
+                    if n.style.absolu.is_some() != absolu || tenu == Some(*k) {
                         continue;
                     }
                     match n.genre {
                         Genre::Dialogue => dialogues.push(*k),
-                        _ => suivre(m, *k, sortie, dialogues),
+                        _ => suivre(m, *k, tenu, sortie, dialogues),
                     }
                 }
             }
@@ -518,12 +557,15 @@ impl Moteur {
         let mut sortie = Vec::with_capacity(self.elements.len());
         let mut dialogues = Vec::new();
         if !self.elements.is_empty() {
-            suivre(self, 0, &mut sortie, &mut dialogues);
+            suivre(self, 0, tenu, &mut sortie, &mut dialogues);
+        }
+        if let Some(i) = tenu {
+            suivre(self, i, None, &mut sortie, &mut dialogues);
         }
         let mut k = 0;
         while k < dialogues.len() {
             let d = dialogues[k];
-            suivre(self, d, &mut sortie, &mut dialogues);
+            suivre(self, d, tenu, &mut sortie, &mut dialogues);
             k += 1;
         }
         sortie
@@ -575,6 +617,7 @@ impl Moteur {
                 }
                 if self.tirer(x, y) {
                     self.survole = None;
+                    self.avancer(self.heure);
                     self.anime = true;
                     return sorties;
                 }
@@ -644,6 +687,16 @@ impl Moteur {
                 });
                 if let Some(i) = cible {
                     self.etat(i).defilement += crans * 60.0;
+                    self.disposer();
+                    self.survoler();
+                }
+            }
+            Entree::MoletteLarge(x, y, crans) => {
+                let cible = self.sous(x, y, |e| {
+                    e.noeud.style.defiler_large && e.contenu_large > e.rect.l + 0.5
+                });
+                if let Some(i) = cible {
+                    self.etat(i).decalage += crans * 60.0;
                     self.disposer();
                     self.survoler();
                 }
@@ -922,6 +975,7 @@ impl Moteur {
             return;
         }
         if t == Touche::Echap && self.prise.take().is_some_and(|p| p.tire) {
+            self.disposer();
             self.anime = true;
             return;
         }
@@ -969,6 +1023,23 @@ impl Moteur {
             }
         } else if let Some(i) = self.focus.and_then(|f| self.rang(f)) {
             let n = &self.elements[i].noeud;
+            // Un élément posé librement se pousse point par point.
+            let libre = n.deplacable.is_some() && n.style.absolu.is_some();
+            let cote = match t {
+                Touche::Gauche => "gauche",
+                Touche::Droite => "droite",
+                Touche::Haut => "haut",
+                Touche::Bas => "bas",
+                _ => "",
+            };
+            if libre && !ctrl && !cote.is_empty() && self.page_libre(i).is_some() {
+                let maj = if maj { "maj+" } else { "" };
+                return sorties.push(Sortie {
+                    noeud: None,
+                    action: Action::Raccourci(format!("pousser {maj}{cote}")),
+                    valeur: Valeur::Rien,
+                });
+            }
             match (n.genre, t) {
                 (Genre::Curseur, Touche::Gauche | Touche::Droite | Touche::Haut | Touche::Bas) => {
                     let sens = if matches!(t, Touche::Droite | Touche::Haut) {

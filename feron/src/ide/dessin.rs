@@ -6,9 +6,32 @@
 //! quelle ; un élément qu'il ne comprend pas fait refuser le dessin.
 
 use super::actions::{obtenir, Actions, Proposition};
+use ecran::toile::Rect;
+use std::collections::BTreeMap;
 
 /// Chemin d'une pièce : le rang à suivre dans chaque cadre.
 pub type Chemin = Vec<usize>;
+
+/// Où se trouve chaque pièce de la page, à l'écran.
+pub type Places = BTreeMap<Chemin, Rect>;
+
+/// Les options qui posent un élément à un endroit précis de son cadre.
+const COTES: [&str; 4] = ["haut", "droite", "bas", "gauche"];
+
+/// Marge ajoutée dans la page au-dessus d'un séparateur, trop fin pour la
+/// souris. Le programme ne l'a pas.
+pub const MARGE_DU_TRAIT: f32 = 6.0;
+
+/// Vrai si l'on pose ses éléments où l'on veut. Une grille et une zone qui
+/// défile rangent les leurs : c'est leur raison d'être.
+pub fn se_pose_librement(genre: &str) -> bool {
+    matches!(genre, "Colonne" | "Ligne" | "Carte")
+}
+
+/// Une mesure en points entiers, comme on l'écrit dans le programme.
+fn mesure(v: f32) -> String {
+    (v.round() + 0.0).to_string()
+}
 
 pub struct Modele {
     pub genre: &'static str,
@@ -106,6 +129,8 @@ pub struct Piece {
     /// comme dans le programme. « écrit » est alors son nom.
     pub vivant: Option<String>,
     pub enfants: Vec<Piece>,
+    /// Où elle commence dans le programme lu, en octets.
+    pub debut: usize,
 }
 
 impl PartialEq for Piece {
@@ -153,6 +178,7 @@ impl Piece {
                 .collect(),
             vivant: None,
             enfants: Vec::new(),
+            debut: 0,
         })
     }
 
@@ -256,6 +282,86 @@ impl Piece {
                 },
             );
         }
+    }
+
+    /// Vrai si la pièce est posée à un endroit précis, hors de la file.
+    pub fn libre(&self) -> bool {
+        COTES.iter().any(|c| self.brute(c).is_some())
+    }
+
+    /// Pose la pièce à cette distance du bord gauche et du haut de son cadre,
+    /// mesurée dans la page.
+    pub fn situer(&mut self, gauche: f32, haut: f32) {
+        let marge = match self.modele.genre {
+            "Séparateur" => MARGE_DU_TRAIT,
+            _ => 0.0,
+        };
+        self.regler("droite", None);
+        self.regler("bas", None);
+        self.regler("gauche", Some(mesure(gauche)));
+        self.regler("haut", Some(mesure(haut + marge)));
+    }
+
+    /// Remet la pièce à la suite des autres.
+    pub fn ranger(&mut self) {
+        for c in COTES {
+            self.regler(c, None);
+        }
+    }
+
+    /// Décale une pièce posée librement, sans la sortir par la gauche ni par le
+    /// haut. Faux si elle est rangée à la suite.
+    pub fn pousser(&mut self, dx: f32, dy: f32) -> bool {
+        let mut bouge = false;
+        for (cote, de) in [("gauche", dx), ("droite", -dx), ("haut", dy), ("bas", -dy)] {
+            if let Some(v) = self.nombre(cote) {
+                self.regler(cote, Some(mesure((v + de).max(0.0))));
+                bouge = true;
+            }
+        }
+        bouge
+    }
+
+    /// Écrit la taille que la pièce doit à son cadre, `parent` : hors de la
+    /// file, elle la perdrait. `soulevee` : elle a déjà repris sa largeur.
+    fn detacher(&mut self, r: Rect, parent: &str, soulevee: bool) {
+        let genre = self.modele.genre;
+        let grandit = match self.nombre("grandir") {
+            Some(n) => n > 0.0,
+            None => genre == "Défilant",
+        };
+        let part = |p: &Self, o: &str| p.texte(o).is_some_and(|t| t.ends_with('%'));
+        let ecrit = matches!(genre, "Titre" | "Texte" | "Case");
+        let naturel = match genre {
+            "Titre" | "Texte" | "Case" => {
+                // Un texte sur plusieurs lignes garde ses fins de ligne.
+                let corps = if genre == "Titre" { 24.0 } else { 14.0 };
+                let corps = self.nombre("taille").unwrap_or(corps);
+                genre == "Case" || r.h < corps * 2.4
+            }
+            "Bouton" => soulevee || parent == "Ligne" && !grandit,
+            "Champ" | "Curseur" | "Progression" => soulevee,
+            _ => false,
+        };
+        let libre = self.brute("largeur").is_none();
+        if part(self, "largeur") || libre && !naturel {
+            self.regler("largeur", Some(mesure(r.l)));
+        }
+        // La hauteur d'un champ est celle de sa zone, sans l'étiquette.
+        let monte = grandit && dans_l_axe(parent, false) && parent != "Grille";
+        let remplit = parent == "Grille" && !ecrit;
+        let vide = self.modele.cadre && self.enfants.is_empty();
+        let sans = self.brute("hauteur").is_none();
+        if genre == "Champ" {
+            if part(self, "hauteur") {
+                self.regler("hauteur", None);
+            }
+        } else if genre != "Séparateur"
+            && (part(self, "hauteur") || sans && (monte || remplit || vide))
+        {
+            self.regler("hauteur", Some(mesure(r.h)));
+        }
+        self.regler("grandir", None);
     }
 
     pub fn regler_texte(&mut self, option: &str, t: &str) {
@@ -547,6 +653,180 @@ impl Dessin {
         self.racine.inserer(vers, neuf).then(|| vers.to_vec())
     }
 
+    /// Fixe à leur place les éléments d'un cadre, sauf `pris` : celui qu'on
+    /// déplace ne dérange pas les autres. `besoin` est la hauteur que le cadre
+    /// doit offrir si son contenu la donnait.
+    pub fn figer(&mut self, cadre: &[usize], places: &Places, pris: Option<&[usize]>, besoin: f32) {
+        let Some(c) = places.get(cadre).copied() else {
+            return;
+        };
+        let parent = cadre.split_last().and_then(|(_, p)| self.racine.sous(p));
+        let parent = parent.map(|p| (p.modele.genre, p.texte("aligner")));
+        let Some(p) = self.racine.sous_mut(cadre) else {
+            return;
+        };
+        let genre = p.modele.genre;
+        if !se_pose_librement(genre) {
+            return;
+        }
+        for (i, e) in p.enfants.iter_mut().enumerate() {
+            let ici = [cadre, &[i]].concat();
+            if e.libre() || e.modele.genre == "Ressort" || pris == Some(&ici[..]) {
+                continue;
+            }
+            if let Some(r) = places.get(&ici) {
+                e.detacher(*r, genre, false);
+                e.situer(r.x - c.x, r.y - c.y);
+            }
+        }
+        // Ses éléments ne lui donnent plus sa taille. La page, elle, a celle de
+        // la fenêtre.
+        let Some((parent, aligner)) = parent else {
+            return;
+        };
+        let grandit = p.nombre("grandir").is_some_and(|n| n > 0.0) && !p.libre();
+        let etire = !p.libre()
+            && match parent {
+                "Ligne" => grandit,
+                "Grille" => true,
+                _ => aligner.is_none_or(|a| a == "étirer"),
+            };
+        if p.brute("largeur").is_none() && !etire {
+            p.regler("largeur", Some(mesure(c.l)));
+        }
+        let monte = grandit && !matches!(parent, "Ligne" | "Grille");
+        if p.brute("hauteur").is_none() && !monte {
+            p.regler("hauteur", Some(mesure(c.h.max(besoin))));
+        }
+    }
+
+    /// Un ressort ne sert plus à rien dans un cadre où tout est posé. Renvoie
+    /// le chemin de `choisi` après leur départ.
+    fn oter_les_ressorts(&mut self, mut choisi: Chemin) -> Chemin {
+        let toutes = self.racine.parcourir().into_iter();
+        let cadres: Vec<Chemin> = toutes
+            .filter(|(_, p)| p.modele.cadre)
+            .map(|(c, _)| c)
+            .collect();
+        // Du dernier au premier : les chemins qui restent à suivre ne changent pas.
+        for c in cadres.into_iter().rev() {
+            let Some(p) = self.racine.sous_mut(&c) else {
+                continue;
+            };
+            let ressort = |e: &Piece| e.modele.genre == "Ressort";
+            let pose = p.enfants.iter().any(Piece::libre);
+            if !pose || !p.enfants.iter().all(|e| ressort(e) || e.libre()) {
+                continue;
+            }
+            for i in (0..p.enfants.len()).rev() {
+                if ressort(&p.enfants[i]) {
+                    p.enfants.remove(i);
+                    if choisi.len() > c.len() && choisi.starts_with(&c) && choisi[c.len()] > i {
+                        choisi[c.len()] -= 1;
+                    }
+                }
+            }
+        }
+        choisi
+    }
+
+    /// Pose un nouvel élément à cet endroit précis d'un cadre.
+    pub fn poser_ici(
+        &mut self,
+        cadre: &[usize],
+        genre: &str,
+        (gauche, haut): (f32, f32),
+        places: &Places,
+    ) -> Option<Chemin> {
+        let mut p = Piece::creer(genre)?;
+        if genre == "Séparateur" || p.modele.cadre {
+            p.regler("largeur", Some("240".into()));
+        }
+        if p.modele.cadre {
+            p.regler("hauteur", Some("160".into()));
+        }
+        p.situer(gauche, haut);
+        let besoin = haut + if p.modele.cadre { 172.0 } else { 72.0 };
+        self.figer(cadre, places, None, besoin);
+        let vers = self.racine.arrivee(cadre, ecran::depot::Place::Dans)?;
+        let neuf = self.poser_un_neuf(&vers, p, false)?;
+        Some(self.oter_les_ressorts(neuf))
+    }
+
+    /// Déplace un élément jusqu'à cet endroit précis d'un cadre. Les autres
+    /// restent où ils sont, dans le cadre qu'il quitte comme dans l'autre.
+    pub fn deplacer_ici(
+        &mut self,
+        de: &[usize],
+        cadre: &[usize],
+        (gauche, haut): (f32, f32),
+        places: &Places,
+    ) -> Option<Chemin> {
+        let (_, parent) = de.split_last()?;
+        if cadre.starts_with(de) {
+            return None;
+        }
+        let r = places.get(de).copied();
+        let besoin = haut + r.map_or(60.0, |r| r.h) + 12.0;
+        self.figer(cadre, places, Some(de), besoin);
+        if parent != cadre {
+            self.figer(parent, places, Some(de), 0.0);
+        }
+        let genre = self.racine.sous(parent)?.modele.genre;
+        let p = self.racine.sous_mut(de)?;
+        if let Some(r) = r.filter(|_| !p.libre()) {
+            p.detacher(r, genre, true);
+        }
+        p.situer(gauche, haut);
+        let arrive = match parent == cadre {
+            true => de.to_vec(),
+            false => {
+                let vers = self.racine.arrivee(cadre, ecran::depot::Place::Dans)?;
+                self.racine.deplacer(de, &vers)?
+            }
+        };
+        Some(self.oter_les_ressorts(arrive))
+    }
+
+    /// Une place sous les éléments posés librement dans un cadre ; rien s'ils
+    /// se rangent à la suite.
+    pub fn place_libre(&self, cadre: &[usize], places: &Places) -> Option<(f32, f32)> {
+        let (p, c) = (self.racine.sous(cadre)?, places.get(cadre)?);
+        if !p.enfants.iter().any(Piece::libre) {
+            return None;
+        }
+        let siennes = (0..p.enfants.len()).filter_map(|i| places.get(&[cadre, &[i]].concat()));
+        let (gauche, bas) = siennes.fold((c.l, 0.0_f32), |(g, b), r| {
+            (g.min(r.x - c.x), b.max(r.y + r.h - c.y))
+        });
+        Some((gauche, (bas + 12.0).min((c.h - 48.0).max(0.0))))
+    }
+
+    /// Remet les éléments d'un cadre à la suite, dans l'ordre où on les lit.
+    pub fn ranger(&mut self, cadre: &[usize], places: &Places) -> Option<()> {
+        let p = self.racine.sous_mut(cadre).filter(|p| p.modele.cadre)?;
+        let mut tous: Vec<(f32, f32, Piece)> = std::mem::take(&mut p.enfants)
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| {
+                let r = places.get(&[cadre, &[i]].concat()).copied();
+                let r = r.unwrap_or_default();
+                (r.y, r.x, e)
+            })
+            .collect();
+        let ligne = p.modele.genre == "Ligne";
+        tous.sort_by(|a, b| {
+            match ligne {
+                true => (a.1, a.0).partial_cmp(&(b.1, b.0)),
+                false => (a.0, a.1).partial_cmp(&(b.0, b.1)),
+            }
+            .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        p.enfants = tous.into_iter().map(|t| t.2).collect();
+        p.enfants.iter_mut().for_each(Piece::ranger);
+        Some(())
+    }
+
     /// Change le nom d'un élément. Faux si un autre le porte déjà.
     pub fn nommer(&mut self, chemin: &[usize], option: &str, nom: &str) -> bool {
         let Some(p) = self.racine.sous(chemin) else {
@@ -791,6 +1071,7 @@ impl Lecteur<'_> {
             options: Vec::new(),
             vivant: None,
             enfants: Vec::new(),
+            debut: depart,
         };
         let mut liens = Vec::new();
         self.exiger("(")?;

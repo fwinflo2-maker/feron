@@ -900,3 +900,94 @@ fn une_image_etroite_reste_au_milieu_de_son_carre() {
     assert_eq!(c.pixels[3 * 8 + 4], rouge);
     assert_eq!(image.carree(40).pixels[20 * 40 + 20], rouge);
 }
+
+/// Une page où l'on pose librement : « a », étiré par la colonne, puis « b ».
+fn page_ou_poser(place: Option<(f32, f32)>) -> Noeud {
+    use ecran::arbre::{Depot, DEPOT};
+    let element = |cle: &str| {
+        let mut n = Noeud::nouveau(Genre::Colonne).avec(vec![boite(60.0, 40.0)]);
+        (n.cle, n.deplacable) = (Some(cle.into()), Some(cle.into()));
+        (n.actions, n.fige) = (CLIC, true);
+        n
+    };
+    let mut a = element("a");
+    if let Some((x, y)) = place {
+        a = a.style(|s| s.absolu = Some([Some(y), None, None, Some(x)]));
+    }
+    let mut page = Noeud::nouveau(Genre::Colonne)
+        .avec(vec![a, element("b")])
+        .style(|s| (s.espace, s.interieur) = (20.0, [10.0; 4]));
+    (page.actions, page.depot) = (DEPOT, Depot::Libre);
+    page
+}
+
+#[test]
+fn un_element_suit_la_souris_et_se_pose_sous_elle() {
+    let mut m = moteur(400, 300);
+    m.montrer(page_ou_poser(None));
+    m.peindre();
+    let montre = |m: &Moteur, i: usize| {
+        let r = m.elements[i].montre;
+        (r.x, r.y, r.l, r.h)
+    };
+    assert_eq!(montre(&m, 1), (10.0, 10.0, 380.0, 40.0));
+    m.recevoir(Entree::Bas(20.0, 20.0));
+    m.recevoir(Entree::Souris(97.0, 127.0));
+    // Soulevé, il reprend sa largeur ; son contenu le suit, l'autre reste.
+    assert_eq!(montre(&m, 1), (87.0, 117.0, 60.0, 40.0));
+    assert_eq!(montre(&m, 2), (87.0, 117.0, 60.0, 40.0));
+    assert_eq!(montre(&m, 3), (10.0, 70.0, 380.0, 40.0));
+    assert!(!m.peindre().is_empty());
+    // Près d'un bord de son voisin, il s'y aligne.
+    m.recevoir(Entree::Souris(23.0, 127.0));
+    assert_eq!(montre(&m, 1).0, 10.0);
+    // La page l'arrête.
+    m.recevoir(Entree::Souris(395.0, 295.0));
+    assert_eq!(montre(&m, 1), (340.0, 260.0, 60.0, 40.0));
+    m.recevoir(Entree::Souris(97.0, 127.0));
+    let s = m.recevoir(Entree::Haut(97.0, 127.0));
+    assert_eq!((s.len(), s[0].noeud), (1, Some(0)));
+    assert_eq!(s[0].action, Action::Pose(87.0, 117.0));
+    assert_eq!(s[0].valeur, Valeur::Texte("a".into()));
+}
+
+#[test]
+fn echap_rend_sa_place_et_les_fleches_poussent() {
+    let mut m = moteur(400, 300);
+    m.montrer(page_ou_poser(None));
+    let touche = |t| Entree::Touche {
+        touche: t,
+        maj: false,
+        ctrl: false,
+    };
+    m.recevoir(Entree::Bas(20.0, 20.0));
+    m.recevoir(Entree::Souris(97.0, 127.0));
+    m.recevoir(touche(Touche::Echap));
+    let r = m.elements[1].montre;
+    assert_eq!((r.x, r.y, r.l), (10.0, 10.0, 380.0));
+    assert!(m.recevoir(Entree::Haut(97.0, 127.0)).is_empty());
+    // Rangé à la suite, il ne se pousse pas.
+    m.recevoir(Entree::Bas(20.0, 20.0));
+    m.recevoir(Entree::Haut(20.0, 20.0));
+    assert!(m.recevoir(touche(Touche::Droite)).is_empty());
+    m.montrer(page_ou_poser(Some((50.0, 120.0))));
+    m.recevoir(Entree::Bas(60.0, 130.0));
+    m.recevoir(Entree::Haut(60.0, 130.0));
+    let s = m.recevoir(touche(Touche::Droite));
+    assert_eq!(s[0].action, Action::Raccourci("pousser droite".into()));
+}
+
+#[test]
+fn une_zone_defile_aussi_de_gauche_a_droite() {
+    let mut m = moteur(400, 300);
+    let zone = Noeud::nouveau(Genre::Colonne)
+        .avec(vec![boite(960.0, 40.0)])
+        .style(|s| (s.defiler, s.defiler_large) = (true, true));
+    m.montrer(zone);
+    assert_eq!(m.elements[1].montre.x, 0.0);
+    m.recevoir(Entree::MoletteLarge(50.0, 50.0, 1.0));
+    assert_eq!(m.elements[1].montre.x, -60.0);
+    m.recevoir(Entree::MoletteLarge(50.0, 50.0, 100.0));
+    assert_eq!(m.elements[1].montre.x, -560.0);
+    m.peindre();
+}

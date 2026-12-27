@@ -1273,6 +1273,14 @@ impl Moteur {
         self.viser_editeur(cle);
     }
 
+    /// Montre un passage et le choisit, sans prendre le clavier à l'élément
+    /// qui l'a.
+    pub fn montrer_le_passage(&mut self, cle: &str, place: Place, longueur: usize) {
+        let (focus, visible) = (self.focus, self.focus_visible);
+        self.aller_a(cle, place, longueur);
+        (self.focus, self.focus_visible) = (focus, visible);
+    }
+
     /// Donne le clavier à un éditeur et montre son curseur.
     pub fn viser_editeur(&mut self, cle: &str) {
         let vise = self

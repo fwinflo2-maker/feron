@@ -297,7 +297,7 @@ impl Disposition<'_> {
             r.h - haut - bas,
         );
         let e = &mut self.elements[i];
-        (e.rect, e.coupe, e.contenu) = (r, coupe, 0.0);
+        (e.rect, e.coupe, e.contenu, e.contenu_large) = (r, coupe, 0.0, 0.0);
         let coupe = if s.defiler { coupe.commun(&r) } else { coupe };
         let suite = self.suite(i);
         if s.defiler {
@@ -308,6 +308,15 @@ impl Disposition<'_> {
             dedans.y -= etat.defilement;
             self.elements[i].contenu = h + haut + bas;
             dedans.h = dedans.h.max(h);
+        }
+        if s.defiler_large {
+            let largeurs = suite.iter().map(|e| self.mesurer(*e, dedans.l).0);
+            let l = largeurs.fold(0.0, f32::max);
+            let trop = (l - dedans.l).max(0.0);
+            let etat = self.etats.entry(self.elements[i].id).or_default();
+            etat.decalage = etat.decalage.clamp(0.0, trop);
+            dedans.x -= etat.decalage;
+            self.elements[i].contenu_large = l + gauche + droite;
         }
         match genre {
             Genre::Colonne | Genre::Dialogue => {
@@ -363,6 +372,33 @@ impl Disposition<'_> {
                 self.placer(e, Rect::new(r.x + x, r.y + y, l, h), coupe, fenetre);
             }
         }
+    }
+
+    /// Un élément étiré par son cadre reprend sa propre largeur dès qu'on le
+    /// soulève : aussi large que la page, il ne pourrait pas bouger. Les autres
+    /// restent où ils sont.
+    pub fn alleger(&mut self, i: usize, saisi: f32, fenetre: Rect) {
+        const MINIMUM: f32 = 240.0;
+        let e = &self.elements[i];
+        let (r, coupe, fige) = (e.rect, e.coupe, e.noeud.fige);
+        if e.noeud.style.absolu.is_some() || e.noeud.style.largeur != Taille::Auto {
+            return;
+        }
+        let propre = self.mesurer(i, r.l).0;
+        // Un cadre presque vide et un trait n'ont pas de largeur utile.
+        let l = match fige && propre >= 8.0 {
+            true => propre,
+            false => propre.max(MINIMUM),
+        };
+        if l >= r.l {
+            return;
+        }
+        // Il reste sous la souris.
+        let x = match saisi > r.x + l - 8.0 {
+            true => (saisi - l / 2.0).min(r.x + r.l - l),
+            false => r.x,
+        };
+        self.placer(i, Rect::new(x, r.y, l, r.h), coupe, fenetre);
     }
 
     fn placer_colonne(&mut self, suite: &[usize], s: &Style, r: Rect, coupe: Rect, f: Rect) {

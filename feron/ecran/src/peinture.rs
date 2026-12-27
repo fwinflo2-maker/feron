@@ -162,6 +162,7 @@ impl Moteur {
             &mut h,
             &[r.x, r.y, r.l, r.h, c.x, c.y, c.l, c.h, e.opacite, e.contenu],
         );
+        bits(&mut h, &[e.contenu_large]);
         let focus = self.focus == Some(e.id);
         (
             self.presse == Some(e.id),
@@ -172,7 +173,13 @@ impl Moteur {
         if let Some(s) = self.etats.get(&e.id) {
             bits(
                 &mut h,
-                &[s.survol, s.defilement, s.glisse, s.valeur.unwrap_or(0.0)],
+                &[
+                    s.survol,
+                    s.defilement,
+                    s.decalage,
+                    s.glisse,
+                    s.valeur.unwrap_or(0.0),
+                ],
             );
             if e.noeud.genre == Genre::Editeur {
                 self.resume_editeur(e).hash(&mut h);
@@ -204,7 +211,7 @@ impl Moteur {
             enfants: Vec::new(),
             ..e.noeud.clone()
         };
-        let (contenu, s) = (e.contenu, &n.style);
+        let (contenu, large, s) = (e.contenu, e.contenu_large, &n.style);
         let etat = self.etats.get(&id).cloned().unwrap_or_default();
         let t = self.theme.clone();
         let rayon = s.rayon.unwrap_or(t.rayon);
@@ -403,6 +410,12 @@ impl Moteur {
             let h = (r.h * part).max(24.0);
             let y = r.y + (r.h - h) * etat.defilement / (contenu - r.h);
             let b = Rect::new(r.x + r.l - 7.0, y + 2.0, 4.0, h - 4.0);
+            self.toile.rectangle(b, 2.0, t.discret.opacite(o * 0.6));
+        }
+        if s.defiler_large && large > r.l + 0.5 {
+            let l = (r.l * r.l / large).max(24.0);
+            let x = r.x + (r.l - l) * etat.decalage / (large - r.l);
+            let b = Rect::new(x + 2.0, r.y + r.h - 7.0, l - 4.0, 4.0);
             self.toile.rectangle(b, 2.0, t.discret.opacite(o * 0.6));
         }
         if self.focus == Some(id) && self.focus_visible {

@@ -396,13 +396,19 @@ fn traduire(h: H, f: &mut Fenetre, m: u32, w: usize, l: isize) -> Option<isize> 
             f.entrees.push(Entree::Haut(x, y));
             Some(0)
         }
-        0x020A => {
+        // Molette, puis molette de côté.
+        0x020A | 0x020E => {
             let mut p = [(l as i16) as i32, ((l >> 16) as i16) as i32];
             // SAFETY : `p` vit pendant l'appel.
             unsafe { ScreenToClient(h, &mut p) };
-            let crans = -((w >> 16) as i16 as f32) / 120.0;
-            f.entrees
-                .push(Entree::Molette(p[0] as f32 / e, p[1] as f32 / e, crans));
+            let crans = ((w >> 16) as i16 as f32) / 120.0;
+            let (x, y) = (p[0] as f32 / e, p[1] as f32 / e);
+            // Maj tourne la molette de gauche à droite.
+            f.entrees.push(match (m, enfoncee(0x10)) {
+                (0x020A, false) => Entree::Molette(x, y, -crans),
+                (0x020A, true) => Entree::MoletteLarge(x, y, -crans),
+                _ => Entree::MoletteLarge(x, y, crans),
+            });
             Some(0)
         }
         // F10 arrive comme une touche de menu.

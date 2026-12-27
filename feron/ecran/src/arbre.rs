@@ -116,6 +116,8 @@ pub struct Style {
     /// Haut, droite, bas, gauche, depuis le conteneur.
     pub absolu: Option<[Option<f32>; 4]>,
     pub defiler: bool,
+    /// Défile aussi de gauche à droite.
+    pub defiler_large: bool,
     /// Une ligne passe à la suivante quand la place manque.
     pub retour: bool,
     /// Largeurs relatives des colonnes d'une grille.
@@ -145,6 +147,8 @@ pub enum Depot {
     /// Avant ou après lui, parmi ses voisins.
     Autour,
     Partout,
+    /// Dans lui, à l'endroit exact où la souris le lâche.
+    Libre,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]

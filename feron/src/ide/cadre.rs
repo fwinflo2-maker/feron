@@ -5,7 +5,10 @@ use super::dessin::{en_clair, en_litteral};
 use std::path::{Path, PathBuf};
 
 /// Rang de chaque option de `lancer`, quand elle est donnée sans son nom.
-const RANGS: [(&str, usize); 2] = [("titre", 1), ("logo", 8)];
+const RANGS: [(&str, usize); 4] = [("titre", 1), ("largeur", 2), ("hauteur", 3), ("logo", 8)];
+
+/// Taille d'une fenêtre qui ne dit pas la sienne.
+const TAILLE: (f32, f32) = (960.0, 640.0);
 
 #[derive(Clone, Debug, PartialEq)]
 struct Argument {
@@ -21,6 +24,8 @@ pub struct Cadre {
     /// Texte de chaque option ; rien si elle est absente ou calculée.
     pub titre: Option<String>,
     pub logo: Option<String>,
+    /// Largeur et hauteur de la page ; celles de `lancer` si elles manquent.
+    pub taille: (f32, f32),
     /// Le programme calcule son titre : il ne se règle pas ici.
     pub titre_calcule: bool,
 }
@@ -123,12 +128,19 @@ impl Cadre {
             titre: None,
             logo: None,
             titre_calcule: false,
+            taille: TAILLE,
         };
         let ecrite = |option: &str| {
             let a = &cadre.arguments[cadre.rang(option)?];
             Some(source[a.valeur.0..a.valeur.1].to_string())
         };
         let (titre, logo) = (ecrite("titre"), ecrite("logo"));
+        let nombre = |option: &str, sans: f32| {
+            let lu = ecrite(option).and_then(|v| v.parse::<f32>().ok());
+            lu.filter(|v| taille_permise(*v)).unwrap_or(sans)
+        };
+        let taille = (nombre("largeur", TAILLE.0), nombre("hauteur", TAILLE.1));
+        cadre.taille = taille;
         cadre.titre = titre.as_deref().and_then(en_clair);
         cadre.titre_calcule = titre.is_some() && cadre.titre.is_none();
         cadre.logo = logo.as_deref().and_then(en_clair);
@@ -147,10 +159,15 @@ impl Cadre {
 
     /// Le programme avec cette option ; sans texte, elle est retirée.
     pub fn regler(&self, source: &str, option: &str, texte: Option<&str>) -> String {
-        let (debut, fin, neuf) = match (self.rang(option), texte) {
+        self.ecrire(source, option, texte.map(en_litteral))
+    }
+
+    /// Le programme avec cette valeur, écrite telle quelle.
+    pub fn ecrire(&self, source: &str, option: &str, valeur: Option<String>) -> String {
+        let (debut, fin, neuf) = match (self.rang(option), valeur) {
             (Some(k), Some(t)) => {
                 let (a, b) = self.arguments[k].valeur;
-                (a, b, en_litteral(t))
+                (a, b, t)
             }
             // Avec la virgule qui la précède.
             (Some(k), None) if k > 0 && self.arguments[k].nom.is_some() => (
@@ -167,12 +184,17 @@ impl Cadre {
                     return source.into();
                 };
                 let place = dernier.tout.1;
-                (place, place, format!(", {option}={}", en_litteral(t)))
+                (place, place, format!(", {option}={t}"))
             }
             (None, None) => return source.into(),
         };
         format!("{}{neuf}{}", &source[..debut], &source[fin..])
     }
+}
+
+/// Une fenêtre plus petite ou plus grande ne se dessinerait pas.
+pub fn taille_permise(v: f32) -> bool {
+    (200.0..=4000.0).contains(&v)
 }
 
 fn argument(source: &str, tout: (usize, usize), egal: Option<usize>) -> Argument {
@@ -258,6 +280,10 @@ mod essais {
         let source = "lancer(\n    vue,\n    \"Caisse\",  # le nom\n    largeur=a == b,\n)\n";
         let c = Cadre::lire(source).unwrap();
         assert_eq!(c.titre.as_deref(), Some("Caisse"));
+        // Une largeur calculée laisse celle d'une fenêtre ordinaire.
+        assert_eq!(c.taille, (960.0, 640.0));
+        let autre = c.ecrire(source, "hauteur", Some("720".into()));
+        assert_eq!(Cadre::lire(&autre).unwrap().taille, (960.0, 720.0));
         let avec = c.regler(source, "logo", Some("l.png"));
         assert!(
             avec.contains("largeur=a == b, logo=\"l.png\",\n)"),

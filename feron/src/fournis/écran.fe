@@ -145,7 +145,12 @@ fonction Ressort():
 
 
 # Un champ de texte, son étiquette au-dessus et son erreur au-dessous.
-fonction Champ(étiquette, valeur, au_changement=rien, erreur=rien, grandir=0, **options):
+fonction Champ(étiquette, valeur, au_changement=rien, erreur=rien, grandir=0, haut=rien, droite=rien, bas=rien, gauche=rien, **options):
+    # La place est celle de l'ensemble, étiquette comprise.
+    place = {}
+    pour côté, distance dans {"haut": haut, "droite": droite, "bas": bas, "gauche": gauche}.éléments():
+        si distance n'est pas rien:
+            place[côté] = distance
     champ = {"genre": "champ", "nom": étiquette, "valeur": texte(valeur), "au_changement": au_changement, "variante": "danger" si erreur sinon ""}
     renvoyer Colonne(
         Texte(étiquette, taille=13, couleur="discret", muet=vrai),
@@ -153,6 +158,7 @@ fonction Champ(étiquette, valeur, au_changement=rien, erreur=rien, grandir=0, *
         Texte(erreur, taille=13, couleur="danger", annoncer=vrai) si erreur sinon rien,
         espace=5,
         grandir=grandir,
+        **place,
     )
 
 

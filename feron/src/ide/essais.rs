@@ -629,7 +629,9 @@ fn dessiner_ecrit_le_programme() {
     b.touche(Touche::Entree);
     let o = b.ide.onglet().unwrap();
     assert_eq!((o.nom().as_str(), o.mode), ("fenêtre.fe", Mode::Dessin));
-    // De la palette vers la page.
+    // De la palette vers la page, les éléments rangés à la suite.
+    b.appuyer("Placement libre");
+    assert!(!b.ide.placement_libre);
     let page = |b: &Banc| {
         b.trouver(|e| e.noeud.nom == "Colonne" && e.noeud.actions & ecran::arbre::DEPOT != 0)
     };
@@ -748,6 +750,184 @@ fn option_ecrite(b: &Banc, chemin: &[usize], option: &str) -> Option<String> {
     let d = b.ide.onglet().unwrap().dessin.as_ref();
     let d = d.unwrap_or_else(|_| panic!("un dessin : {}", b.texte()));
     d.racine.sous(chemin)?.brute(option).map(Into::into)
+}
+
+impl Banc {
+    /// Tire un élément de tant de points, sans le lâcher.
+    fn emporter(&mut self, nom: &str, dx: f32, dy: f32) -> (f32, f32) {
+        let i = self.trouver(|e| e.noeud.nom == nom && e.noeud.deplacable.is_some());
+        let r = self.m.elements[i].montre;
+        let (x, y) = (r.x + 20.0, r.y + r.h / 2.0);
+        self.donner(Entree::Bas(x, y));
+        self.donner(Entree::Souris(x + dx / 2.0, y + dy / 2.0));
+        self.donner(Entree::Souris(x + dx, y + dy));
+        (x + dx, y + dy)
+    }
+
+    /// Place d'un élément de la page, depuis le coin de celle-ci.
+    fn dans_la_page(&self, nom: &str) -> (f32, f32, f32, f32) {
+        let page = self
+            .trouver(|e| e.noeud.nom == "Colonne" && e.noeud.actions & ecran::arbre::DEPOT != 0);
+        let i = self.trouver(|e| e.noeud.nom == nom && e.noeud.deplacable.is_some());
+        let (p, r) = (self.m.elements[page].montre, self.m.elements[i].montre);
+        (r.x - p.x, r.y - p.y, r.l, r.h)
+    }
+}
+
+fn nombre_ecrit(b: &Banc, chemin: &[usize], option: &str) -> f32 {
+    let ecrit = option_ecrite(b, chemin, option);
+    let ecrit = ecrit.unwrap_or_else(|| panic!("{option} manque : {}", b.texte()));
+    ecrit.parse().unwrap()
+}
+
+#[test]
+fn un_element_reste_ou_la_souris_le_lache() {
+    let mut b = Banc::dessin(&["Titre", "Bouton", "Case"]);
+    let source = b.texte().to_string();
+    let (titre, case) = (b.dans_la_page("Titre Titre"), b.dans_la_page("Case Case"));
+    let depart = b.dans_la_page("Bouton Bouton");
+    let (x, y) = b.emporter("Bouton Bouton", 210.0, 170.0);
+    // Il suit la souris, et le code attend qu'on le lâche.
+    let pendant = b.dans_la_page("Bouton Bouton");
+    assert_eq!((pendant.0, pendant.1), (depart.0 + 210.0, depart.1 + 170.0));
+    assert!(pendant.2 < depart.2, "il reprend sa propre largeur");
+    assert_eq!(b.texte(), source);
+    b.donner(Entree::Haut(x, y));
+    let apres = b.dans_la_page("Bouton Bouton");
+    assert_eq!((apres.0, apres.1), (pendant.0, pendant.1), "{}", b.texte());
+    assert_eq!(nombre_ecrit(&b, &[1], "gauche"), apres.0);
+    assert_eq!(nombre_ecrit(&b, &[1], "haut"), apres.1);
+    // Les autres n'ont pas bougé.
+    let coin = |r: (f32, f32, f32, f32)| (r.0, r.1);
+    assert_eq!(coin(b.dans_la_page("Titre Titre")), coin(titre));
+    assert_eq!(coin(b.dans_la_page("Case Case")), coin(case));
+    // Un seul Ctrl+Z défait tout le geste.
+    let pose = b.texte().to_string();
+    b.faire(Cmd::Annuler);
+    assert_eq!(b.texte(), source);
+    b.faire(Cmd::Retablir);
+    assert_eq!(b.texte(), pose);
+    // Une seconde fois, d'un point près, par-dessus un autre élément.
+    let (dx, dy) = (titre.0 - apres.0 + 7.0, titre.1 - apres.1 + 9.0);
+    let (x, y) = b.emporter("Bouton Bouton", dx, dy);
+    let vu = b.dans_la_page("Bouton Bouton");
+    b.donner(Entree::Haut(x, y));
+    assert_eq!(nombre_ecrit(&b, &[1], "gauche"), vu.0);
+    assert_eq!(nombre_ecrit(&b, &[1], "haut"), vu.1);
+    // Échap rend sa place à l'élément tenu.
+    let avant = b.texte().to_string();
+    let (x, y) = b.emporter("Case Case", 60.0, 80.0);
+    b.touche(Touche::Echap);
+    assert_eq!(coin(b.dans_la_page("Case Case")), coin(case));
+    b.donner(Entree::Haut(x, y));
+    assert_eq!(b.texte(), avant);
+    // Le programme obtenu ne contient pas d'erreur.
+    b.faire(Cmd::Verifier);
+    b.attendre("la vérification", |b| b.ide.commande.is_none());
+    assert!(b.ide.sortie.contains("terminé]"), "{}", b.ide.sortie);
+}
+
+#[test]
+fn les_fleches_et_les_reglages_deplacent_un_element_libre() {
+    let mut b = Banc::dessin(&["Bouton"]);
+    let (x, y) = b.emporter("Bouton Bouton", 100.0, 90.0);
+    b.donner(Entree::Haut(x, y));
+    b.appuyer("Bouton Bouton");
+    let (gauche, haut) = (
+        nombre_ecrit(&b, &[0], "gauche"),
+        nombre_ecrit(&b, &[0], "haut"),
+    );
+    b.touche(Touche::Droite);
+    b.touche(Touche::Droite);
+    b.donner(Entree::Touche {
+        touche: Touche::Bas,
+        maj: true,
+        ctrl: false,
+    });
+    assert_eq!(nombre_ecrit(&b, &[0], "gauche"), gauche + 2.0);
+    assert_eq!(nombre_ecrit(&b, &[0], "haut"), haut + 10.0);
+    // La copie se pose à côté, sans cacher l'original.
+    b.faire(Cmd::Dupliquer);
+    assert_eq!(nombre_ecrit(&b, &[1], "gauche"), gauche + 18.0);
+    // Remis à la suite, plus rien n'a de place à lui.
+    b.ide.cliquer(&mut b.m, Msg::Piece(Vec::new()));
+    b.montrer();
+    b.appuyer("Ranger les éléments à la suite");
+    assert!(!b.texte().contains("gauche="), "{}", b.texte());
+}
+
+#[test]
+fn un_element_se_pose_dans_une_carte_et_la_quitte() {
+    let mut b = Banc::dessin(&["Carte", "Bouton"]);
+    b.ide.cliquer(&mut b.m, Msg::Piece(vec![0]));
+    b.ide
+        .cliquer(&mut b.m, Msg::Tailler(false, Taille::Points(200.0)));
+    b.montrer();
+    // Le bouton est né dans la carte, encore choisie à ce moment-là.
+    assert!(
+        option_ecrite(&b, &[0, 0], "écrit").is_some(),
+        "{}",
+        b.texte()
+    );
+    let (x, y) = b.emporter("Bouton Bouton", 80.0, 70.0);
+    b.donner(Entree::Haut(x, y));
+    assert!(
+        option_ecrite(&b, &[0, 0], "gauche").is_some(),
+        "{}",
+        b.texte()
+    );
+    let carte = b.dans_la_page("Carte");
+    let (x, y) = b.emporter("Bouton Bouton", 20.0, 240.0);
+    b.donner(Entree::Haut(x, y));
+    assert!(option_ecrite(&b, &[1], "gauche").is_some(), "{}", b.texte());
+    assert_eq!(b.dans_la_page("Carte"), carte, "la carte garde sa place");
+}
+
+#[test]
+fn le_code_du_dessin_se_voit_d_un_clic() {
+    let mut b = Banc::dessin(&["Titre", "Bouton"]);
+    assert!(!b.ide.code_visible());
+    b.appuyer("Voir le code du dessin");
+    assert_eq!(b.ide.onglet().unwrap().mode, Mode::Deux);
+    let i = b.trouver(|e| e.noeud.genre == Genre::Editeur);
+    assert!(b.m.elements[i].montre.l > 100.0);
+    // L'élément choisi est montré dans le code, et le dessin garde le clavier.
+    b.appuyer("Titre Titre");
+    let cle = b.ide.onglet().unwrap().cle.clone();
+    let d = &b.m.documents[&cle];
+    let (de, a) = d.choix();
+    assert_eq!(d.extrait(de, a), "Titre");
+    let vise = b.m.focus.unwrap();
+    let vise = b.trouver(|e| e.id == vise);
+    assert_eq!(b.m.elements[vise].noeud.nom, "Titre Titre");
+    // Ce qu'on déplace s'écrit sous les yeux.
+    let (x, y) = b.emporter("Titre Titre", 40.0, 120.0);
+    b.donner(Entree::Haut(x, y));
+    assert!(b.m.documents[&cle].texte().contains("gauche="));
+    b.appuyer("Masquer le code du dessin");
+    assert!(!b.ide.code_visible());
+}
+
+#[test]
+fn la_page_a_la_taille_de_la_fenetre() {
+    let mut b = Banc::dessin(&[]);
+    let taille = |b: &Banc| {
+        let r =
+            b.trouver(|e| e.noeud.nom == "Colonne" && e.noeud.actions & ecran::arbre::DEPOT != 0);
+        (b.m.elements[r].montre.l, b.m.elements[r].montre.h)
+    };
+    assert_eq!(taille(&b), (960.0, 640.0));
+    let i = b.trouver(|e| e.noeud.genre == Genre::Champ && e.noeud.nom == "Largeur de la fenêtre");
+    b.cliquer(i);
+    b.donner(Entree::Touche {
+        touche: Touche::Lettre('a'),
+        maj: false,
+        ctrl: true,
+    });
+    // « 4 » et « 48 » ne sont pas encore des largeurs.
+    b.ecrire("480");
+    assert!(b.texte().contains("largeur=480"), "{}", b.texte());
+    assert_eq!(taille(&b), (480.0, 640.0));
 }
 
 #[test]
@@ -1569,6 +1749,22 @@ fn images() {
     b.ide.onglets[1].choisi = vec![1, 1, 0];
     b.ide.changer_mode(Mode::Deux);
     garder(&mut b, "7-les-deux");
+    // Un élément suit la souris, puis reste où elle le lâche.
+    b.ide.changer_mode(Mode::Dessin);
+    b.montrer();
+    let (x, y) = b.emporter("Bouton Annuler", 150.0, 190.0);
+    garder(&mut b, "7-libre-pendant");
+    b.donner(Entree::Haut(x, y));
+    let (x, y) = b.emporter("Bouton Enregistrer", 260.0, 150.0);
+    b.donner(Entree::Haut(x, y));
+    garder(&mut b, "7-libre");
+    b.ide.changer_mode(Mode::Deux);
+    b.montrer();
+    b.appuyer("Bouton Annuler");
+    garder(&mut b, "7-libre-code");
+    b.faire(Cmd::Annuler);
+    b.faire(Cmd::Annuler);
+    b.ide.onglets[1].choisi = vec![1, 1, 0];
     b.ouvrir("facture.fe");
     b.ide.bas = Some(Bas::Problemes);
     for (i, t) in THEMES.iter().enumerate() {

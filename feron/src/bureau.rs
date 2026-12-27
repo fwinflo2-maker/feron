@@ -499,9 +499,11 @@ impl Ecran {
                 Action::Fermer => ("fermer", 0, Valeur::Rien),
                 Action::Raccourci(r) => ("raccourci", 0, Valeur::texte(r)),
                 // Rien, ici, ne se règle par des poignées : c'est l'IDE qui s'en sert.
-                Action::Clic | Action::Curseur | Action::Marge | Action::Taille(..) => {
-                    ("clic", 0, Valeur::Rien)
-                }
+                Action::Clic
+                | Action::Curseur
+                | Action::Marge
+                | Action::Taille(..)
+                | Action::Pose(..) => ("clic", 0, Valeur::Rien),
                 Action::Changement => ("changement", 1, rendre(s.valeur)),
                 Action::Validation => ("validation", 2, rendre(s.valeur)),
                 Action::Fermeture => ("fermeture", 3, Valeur::Rien),

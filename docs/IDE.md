@@ -72,16 +72,42 @@ branche à créer. « Changer de branche » et « Nouvelle branche » sont aussi
 
 ## Dessiner
 
-F4 passe du code au dessin, puis aux deux côte à côte.
+F4 passe du code au dessin, puis aux deux côte à côte. Les boutons **Code**, **Dessin** et
+**Les deux**, en haut à droite, font de même.
 
 | Place | Ce qu'on y trouve |
 | --- | --- |
 | À gauche | les éléments à glisser sur la page, puis la structure du dessin |
-| Au-dessus de la page | annuler, rétablir, les cadres autour de l'élément choisi, monter, descendre, dupliquer, retirer |
+| Au-dessus de la page | annuler, rétablir, les cadres autour de l'élément choisi, le placement libre, voir le code, monter, descendre, dupliquer, retirer |
 | Au milieu | la fenêtre du programme : son logo au coin gauche, son titre, puis la page |
 | À droite | les réglages de l'élément choisi ; sous la page si la place manque |
 
-Un élément se déplace dans la page ou dans la structure.
+### Placer les éléments
+
+Tirez un élément : il suit la souris et reste exactement où vous le lâchez. Il peut en
+recouvrir un autre, entrer dans une carte ou en sortir. Les autres ne bougent pas.
+
+- Sa place s'affiche pendant le geste. Près d'un bord ou du milieu d'un voisin, il s'y
+  aligne ; un trait le montre.
+- Échap abandonne le geste. Ctrl+Z l'annule en une fois.
+- Les flèches le déplacent d'un point, et de dix avec Maj.
+- Les réglages donnent sa place en chiffres, sous « Position ».
+
+Le programme reçoit `gauche=…` et `haut=…`, mesurés depuis le coin du cadre. La page est à
+la taille de la fenêtre, qui se règle en cliquant sur son titre : une place choisie dans le
+dessin est la même une fois le programme lancé. Une page plus large que l'écran défile
+avec Maj et la molette.
+
+Ces places sont fixes : elles ne suivent pas une fenêtre qu'on agrandit. Pour une
+interface qui s'adapte, éteignez **Placement libre** : les éléments se rangent alors l'un
+après l'autre. « Ranger les éléments à la suite », dans les réglages d'un cadre, y remet
+ceux qui étaient posés librement. Une `Grille` et un `Défilant` rangent toujours les leurs.
+
+### Voir le code du dessin
+
+**Voir le code**, au-dessus de la page, ouvre à côté d'elle le programme que le dessin écrit.
+Chaque geste s'y lit aussitôt, et un clic sur un élément montre sa ligne. Le code se
+modifie aussi à la main : le dessin le suit.
 
 ### Le logo et le titre de la fenêtre
 
