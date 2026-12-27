@@ -5,6 +5,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur, Resultat};
 use crate::exact::{Arrondi, Exact, Faute};
 use crate::grand::Grand;
+use crate::modele::membres_d_enumeration;
 use crate::monde::Nommee;
 use crate::operations::faute_exacte;
 use crate::operations::{
@@ -846,6 +847,9 @@ impl Evaluateur {
                     Valeur::Tuple(t) => t.0.len(),
                     Valeur::Dictionnaire(d) => d.0.borrow().longueur(),
                     Valeur::Intervalle(i) => i.longueur(),
+                    Valeur::Classe(_) if membres_d_enumeration(premier).is_some() => {
+                        membres_d_enumeration(premier).map_or(0, |l| l.0.borrow().len())
+                    }
                     objet @ Valeur::Objet(o) if o.classe.membre("__len__").is_some() => {
                         return self.methode_de(objet, "__len__", Donnees::default(), e)
                     }

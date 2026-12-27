@@ -5,7 +5,8 @@
 //! toutes les branches la laissent en place.
 
 use crate::ast::{
-    Action, Bloc, Cible, Definition, Expression, Noeud, OpComparaison, Sorte, Variable,
+    Action, Argument, Bloc, Cible, Definition, Expression, Noeud, OpComparaison, Sauf, Sorte,
+    Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::exact::Exact;
@@ -148,12 +149,15 @@ impl<'a> Veille<'a> {
                 }
                 self.garder_le_commun(issues);
             }
+            Action::Choix(c) => self.bloc(&c.corps),
+            Action::SansCas(_) => {}
             Action::TantQue(condition, corps) => {
                 self.lire(condition);
                 let issue = self.peut_etre(corps);
                 self.garder_le_commun(vec![issue]);
             }
             Action::Pour(cible, x, corps) => {
+                self.gardees(cible, corps);
                 self.lire(x);
                 self.cible(cible, None, x.etendue);
                 let issue = self.peut_etre(corps);
@@ -167,6 +171,7 @@ impl<'a> Veille<'a> {
                 self.atomiques -= usize::from(essai.atomique);
                 self.attendue = avant;
                 for sauf in &essai.saufs {
+                    self.avalee(sauf);
                     let avant = self.connues.clone();
                     if let Some(nom) = &sauf.nom {
                         self.ecrire(nom, None, e);
@@ -219,6 +224,85 @@ impl<'a> Veille<'a> {
         }
     }
 
+    /// `sauf: rien` cache toute erreur, même celles que l'auteur ignore.
+    fn avalee(&mut self, sauf: &Sauf) {
+        let toutes = match &sauf.types {
+            None => true,
+            Some(t) => matches!(&t.noeud, Noeud::Nom(v) if &*v.nom == "Erreur"),
+        };
+        let [seule] = &sauf.corps[..] else { return };
+        let vide = matches!(&seule.action, Action::Expression(x) if matches!(x.noeud, Noeud::Rien));
+        if toutes && vide {
+            let message = "toute erreur est cachée ici, même une faute de frappe".into();
+            self.avertissements
+                .push(avertir(message, seule.etendue).avec_aide(
+                    "nommez l'erreur attendue, comme « rattraper ErreurFichier: », ou affichez-la",
+                ));
+        }
+    }
+
+    /// Une fonction rangée pendant une boucle lit la variable plus tard :
+    /// toutes verront sa dernière valeur.
+    fn gardees(&mut self, cible: &Cible, corps: &Bloc) {
+        let mut noms = Vec::new();
+        noms_de(cible, &mut noms);
+        let mut rangees = Vec::new();
+        self.rangees(corps, &mut rangees);
+        for x in rangees {
+            let Noeud::Anonyme(d) = &x.noeud else {
+                continue;
+            };
+            let mut lu = None;
+            for i in &d.corps {
+                if let Action::Retourner(Some(x)) = &i.action {
+                    expressions(x, &mut |x| {
+                        if let Noeud::Nom(v) = &x.noeud {
+                            if noms.contains(&v.nom) && d.parametres.iter().all(|p| p.nom != v.nom)
+                            {
+                                lu.get_or_insert_with(|| v.nom.clone());
+                            }
+                        }
+                    });
+                }
+            }
+            if let Some(nom) = lu {
+                let message = format!(
+                    "cette fonction lira « {nom} » plus tard : elle verra sa dernière valeur"
+                );
+                let aide = format!("pour garder celle de ce tour : fonction({nom}={nom}): ...");
+                self.avertissements
+                    .push(avertir(message, x.etendue).avec_aide(aide));
+            }
+        }
+    }
+
+    /// Fonctions anonymes que ce bloc range dans une collection ou un objet.
+    fn rangees<'b>(&self, bloc: &'b Bloc, trouvees: &mut Vec<&'b Expression>) {
+        for i in bloc {
+            match &i.action {
+                Action::Expression(Expression {
+                    noeud: Noeud::Methode(_, nom, _, a),
+                    ..
+                }) if matches!(&**nom, "ajouter" | "insérer") && !self.methodes.contains(nom) => {
+                    trouvees.extend(a.valeurs.iter().filter_map(|a| match a {
+                        Argument::Simple(x) => Some(x),
+                        _ => None,
+                    }));
+                }
+                Action::Affectation(Cible::Element(..) | Cible::Attribut(..), x) => {
+                    trouvees.push(x)
+                }
+                Action::Si(branches, sinon) => {
+                    for corps in branches.iter().map(|(_, c)| c).chain(sinon) {
+                        self.rangees(corps, trouvees);
+                    }
+                }
+                Action::Choix(c) => self.rangees(&c.corps, trouvees),
+                _ => {}
+            }
+        }
+    }
+
     /// Le corps des fonctions et des méthodes du programme.
     fn fonctions(&mut self, bloc: &Bloc) {
         for i in bloc {
@@ -236,6 +320,7 @@ impl<'a> Veille<'a> {
                 Action::Essayer(essai) => {
                     self.fonctions(&essai.corps);
                 }
+                Action::Choix(c) => self.fonctions(&c.corps),
                 _ => {}
             }
         }
@@ -437,8 +522,17 @@ impl<'a> Veille<'a> {
     }
 }
 
-fn avertir(message: String, e: Etendue) -> Erreur {
+pub(crate) fn avertir(message: String, e: Etendue) -> Erreur {
     Erreur::nouvelle(Genre::Avertissement, message, e)
+}
+
+/// Noms simples qui reçoivent une valeur.
+fn noms_de(cible: &Cible, noms: &mut Vec<Rc<str>>) {
+    match cible {
+        Cible::Nom(v) => noms.push(v.nom.clone()),
+        Cible::Plusieurs(cibles, _) => cibles.iter().for_each(|c| noms_de(c, noms)),
+        _ => {}
+    }
 }
 
 /// Vrai pour un module dont les valeurs peuvent être des objets que Feron ne

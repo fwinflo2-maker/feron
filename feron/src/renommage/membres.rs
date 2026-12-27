@@ -259,7 +259,7 @@ impl Projet<'_> {
         let mut chemins = Vec::new();
         for f in self.fichiers()? {
             // Une classe que l'on ne peut pas lire peut hériter de celle-ci.
-            let utile = [nom, "classe", "interface", "fiche"];
+            let utile = [nom, "classe", "interface", "fiche", "énumération"];
             match self.lire(&f) {
                 Ok(_) => chemins.push(f),
                 Err(e) if utile.iter().any(|mot| self.contient(&f, &[mot])) => return Err(e),

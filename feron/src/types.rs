@@ -196,6 +196,7 @@ impl Types<'_, '_> {
                 Action::TantQue(_, b) | Action::Pour(_, _, b) | Action::Avec(_, b) => {
                     self.retours(nom, annotation, b, e);
                 }
+                Action::Choix(c) => self.retours(nom, annotation, &c.corps, e),
                 Action::Garantir(g) => self.retours(nom, annotation, &g.corps, e),
                 Action::Essayer(essai) => {
                     let blocs = std::iter::once(&essai.corps)

@@ -5,8 +5,9 @@
 //! aucun message : une fausse alerte ferait perdre confiance dans les autres.
 
 use crate::ast::{
-    Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, DefinitionClasse,
-    Expression, GenreMembre, Morceau, NatureClasse, Noeud, Place, Sorte, Source, Variable,
+    Action, Adresse, Argument, Arguments, Bloc, Choix, Cible, Contrat, Definition,
+    DefinitionClasse, Expression, GenreMembre, Morceau, NatureClasse, Noeud, Place, Sorte, Source,
+    Variable,
 };
 use crate::commande::{lire, signaler, ECHEC, SUCCES};
 use crate::erreurs::{Erreur, Etendue, Genre};
@@ -20,7 +21,7 @@ use crate::monde::{
 use crate::parser::nom_affiche;
 use crate::portee::resoudre;
 use crate::types::Types;
-use crate::veille::{rend_des_objets, Veille};
+use crate::veille::{avertir, rend_des_objets, Veille};
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -629,7 +630,100 @@ impl<'a> Projet<'a> {
         });
         veille.programme(programme);
         erreurs.append(&mut veille.erreurs);
-        veille.avertissements
+        let mut avertissements = veille.avertissements;
+        parcourir(programme, &mut |vu, _| {
+            if let Vu::Choix(choix, e) = vu {
+                self.cas_a_revoir(rang, choix, e, &mut avertissements);
+            }
+        });
+        avertissements
+    }
+
+    /// L'énumération que ce nom désigne, à travers les imports.
+    fn enumeration(&self, rang: usize, v: &Variable) -> Option<&'a DefinitionClasse> {
+        match self.definition(rang, &v.nom, 0)? {
+            Origine::Classe(c)
+                if c.nature == NatureClasse::Enumeration
+                    && matches!(v.adresse, Adresse::Globale(_)) =>
+            {
+                Some(c)
+            }
+            _ => None,
+        }
+    }
+
+    /// Erreur si l'énumération n'a pas ce membre.
+    fn membre_inconnu(
+        &self,
+        rang: usize,
+        v: &Variable,
+        membre: &str,
+        e: Etendue,
+    ) -> Option<Erreur> {
+        let c = self.enumeration(rang, v)?;
+        let noms = || c.definition.locales.iter().map(|n| &**n);
+        if membre.starts_with("__") || noms().any(|n| n == membre) {
+            return None;
+        }
+        let message = format!("l'énumération {} n'a pas de membre « {membre} »", v.nom);
+        let erreur = Erreur::nouvelle(Genre::Attribut, message, e);
+        Some(avec_proche(
+            erreur,
+            membre,
+            noms().filter(|n| !n.starts_with('_')),
+        ))
+    }
+
+    /// Cas de `selon` écrits deux fois, et membres d'une énumération oubliés.
+    fn cas_a_revoir(&self, rang: usize, choix: &Choix, e: Etendue, avis: &mut Vec<Erreur>) {
+        let Some(valeurs) = choix.valeurs() else {
+            return;
+        };
+        let mut vus: Vec<String> = Vec::new();
+        let mut membres: Vec<(&Variable, &str)> = Vec::new();
+        for x in &valeurs {
+            let cle = match &x.noeud {
+                Noeud::Entier(n) => n.to_string(),
+                Noeud::Texte(t) => format!("\"{t}\""),
+                Noeud::Rien => "rien".into(),
+                Noeud::Attribut(objet, nom) => match &objet.noeud {
+                    Noeud::Nom(v) if self.enumeration(rang, v).is_some() => {
+                        membres.push((v, &**nom));
+                        format!("{}.{nom}", v.nom)
+                    }
+                    _ => continue,
+                },
+                _ => continue,
+            };
+            if vus.contains(&cle) {
+                let message = format!("le cas {cle} est déjà traité plus haut");
+                avis.push(avertir(message, x.etendue).avec_aide("celui-ci ne sert jamais"));
+            } else {
+                vus.push(cle);
+            }
+        }
+        let Some((v, _)) = membres.first() else {
+            return;
+        };
+        let seule = membres.len() == valeurs.len() && membres.iter().all(|(a, _)| a.nom == v.nom);
+        if choix.complet || !seule {
+            return;
+        }
+        let Some(c) = self.enumeration(rang, v) else {
+            return;
+        };
+        let oublies: Vec<String> = c
+            .declarations
+            .iter()
+            .filter(|d| membres.iter().all(|(_, m)| **m != *d.nom))
+            .map(|d| format!("{}.{}", v.nom, d.nom))
+            .collect();
+        if !oublies.is_empty() {
+            let message = format!("ce « selon » oublie {}", oublies.join(", "));
+            avis.push(
+                avertir(message, e).avec_aide("ajoutez un cas, ou « sinon: » pour les autres"),
+            );
+        }
     }
 
     fn noms(&self, rang: usize, erreurs: &mut Vec<Erreur>) {
@@ -650,13 +744,18 @@ impl<'a> Projet<'a> {
                     let noms = noms.chain(fichier.fournis.iter().map(|n| &**n));
                     let locaux = garde.fonction.into_iter().flat_map(|d| &d.locales);
                     let locaux = locaux.map(|n| &**n).filter(|n| !n.starts_with('·'));
-                    erreurs.push(nom_inconnu(&v.nom, noms.chain(locaux), e));
+                    // Chaque cas de `selon` relit le même nom.
+                    let erreur = nom_inconnu(&v.nom, noms.chain(locaux), e);
+                    if !erreurs.contains(&erreur) {
+                        erreurs.push(erreur);
+                    }
                 }
             }
             Vu::ImporteNom(module, nom, e) if !garde.import => {
                 erreurs.extend(self.membre_absent(fichier, module, nom, Genre::Import, e));
             }
             Vu::Membre(v, nom, e) if !garde.attribut => {
+                erreurs.extend(self.membre_inconnu(rang, v, nom, e));
                 if let Some(module) = module_de(carte, v) {
                     erreurs.extend(self.membre_absent(fichier, module, nom, Genre::Attribut, e));
                 }
@@ -744,11 +843,15 @@ impl<'a> Projet<'a> {
             };
             if let Some(finale) = lignee[1..]
                 .iter()
-                .find(|c| c.nature == NatureClasse::Finale)
+                .find(|c| matches!(c.nature, NatureClasse::Finale | NatureClasse::Enumeration))
             {
                 let e = classe.place;
+                let quoi = match finale.nature {
+                    NatureClasse::Enumeration => "énumération",
+                    _ => "classe finale",
+                };
                 let message = format!(
-                    "{} est une classe finale : {nom} ne peut pas en hériter",
+                    "{} est une {quoi} : {nom} ne peut pas en hériter",
                     finale.definition.nom
                 );
                 erreurs.push(Erreur::nouvelle(Genre::Type, message, e));
@@ -968,6 +1071,7 @@ fn creation(nom: &str, c: &DefinitionClasse, arguments: &Arguments, e: Etendue) 
     let quoi = match c.nature {
         NatureClasse::Abstraite => Some("une classe abstraite"),
         NatureClasse::Interface => Some("une interface"),
+        NatureClasse::Enumeration => Some("une énumération"),
         _ => None,
     };
     if let Some(quoi) = quoi {
@@ -1103,6 +1207,7 @@ enum Vu<'a> {
     /// Toute expression, avant ce qu'elle contient.
     Lit(&'a Expression),
     Importe(&'a str, Etendue),
+    Choix(&'a Choix, Etendue),
     ImporteNom(&'a str, &'a str, Etendue),
 }
 
@@ -1231,6 +1336,11 @@ impl<'a> Parcours<'_, 'a> {
                     self.bloc(corps);
                 }
             }
+            Action::Choix(c) => {
+                self.montrer(Vu::Choix(c, e));
+                self.bloc(&c.corps);
+            }
+            Action::SansCas(_) => {}
             Action::TantQue(condition, corps) => {
                 self.expression(condition);
                 self.bloc(corps);

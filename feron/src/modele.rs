@@ -15,7 +15,7 @@ use crate::eval::{Donnees, Evaluateur};
 use crate::internes::Interne;
 use crate::monde::Module;
 use crate::parser::nom_affiche;
-use crate::valeurs::{Classe, Resultat, Table, Valeur};
+use crate::valeurs::{Classe, Liste, Resultat, Table, Valeur};
 use std::collections::HashMap;
 use std::rc::Rc;
 
@@ -241,6 +241,14 @@ impl Modele {
                     format!("l'interface {nom} ne peut s'appuyer que sur d'autres interfaces"),
                     e,
                     "",
+                ));
+            }
+            if nature == NatureClasse::Enumeration {
+                return Err(erreur(
+                    Genre::Type,
+                    format!("{base} est une énumération : {nom} ne peut pas en hériter"),
+                    e,
+                    "sa liste de membres est fermée ; écrivez une autre énumération",
                 ));
             }
             if nature == NatureClasse::Finale {
@@ -568,7 +576,80 @@ fn differe(regle: &Regle, membre: &Valeur) -> Option<String> {
     }
 }
 
+/// Vrai pour une énumération.
+pub(crate) fn est_enumeration(classe: &Classe) -> bool {
+    let modele = classe.modele.as_ref();
+    modele.is_some_and(|m| m.nature == NatureClasse::Enumeration)
+}
+
+/// Membres d'une énumération, dans l'ordre où ils sont écrits.
+pub(crate) fn membres_d_enumeration(v: &Valeur) -> Option<Rc<Liste>> {
+    let Valeur::Classe(c) = v else { return None };
+    if !est_enumeration(c) {
+        return None;
+    }
+    let membres = c.membres.borrow();
+    let noms = noms_des_membres(c);
+    let liste = noms.iter().filter_map(|n| membres.obtenir(n).cloned());
+    match Valeur::liste(liste.collect()) {
+        Valeur::Liste(l) => Some(l),
+        _ => None,
+    }
+}
+
+fn noms_des_membres(classe: &Classe) -> Vec<Rc<str>> {
+    let regles = classe.modele.iter().flat_map(|m| &m.regles);
+    regles
+        .filter(|r| r.genre == GenreMembre::Attribut && r.partage)
+        .map(|r| r.nom.clone())
+        .collect()
+}
+
+/// Après un rechargement, les membres gardent leur identité : les variables
+/// du programme en cours les désignent encore.
+pub(crate) fn garder_les_membres(classe: &Rc<Classe>, neuve: &Classe) {
+    if !est_enumeration(classe) {
+        return;
+    }
+    for nom in noms_des_membres(classe) {
+        let ancien = neuve.membres.borrow().obtenir(&nom).cloned();
+        let nouveau = classe.membres.borrow().obtenir(&nom).cloned();
+        if let (Some(Valeur::Objet(a)), Some(Valeur::Objet(n))) = (&ancien, &nouveau) {
+            a.attributs.swap(&n.attributs);
+        }
+        if let Some(ancien) = ancien {
+            classe.membres.borrow_mut().ranger(&nom, ancien);
+        }
+    }
+}
+
 impl Evaluateur {
+    /// Remplace la valeur de chaque membre par l'objet qui la porte.
+    pub(crate) fn creer_les_membres(&mut self, classe: &Rc<Classe>, e: Etendue) -> Resultat<()> {
+        let mut vus: Vec<(Rc<str>, Valeur)> = Vec::new();
+        for nom in noms_des_membres(classe) {
+            let valeur = classe.membres.borrow().obtenir(&nom).cloned();
+            let Some(valeur) = valeur else { continue };
+            for (autre, deja) in &vus {
+                if self.egaux(deja, &valeur, e)? {
+                    return Err(erreur(
+                        Genre::Valeur,
+                        format!("« {autre} » et « {nom} » ont la même valeur"),
+                        e,
+                        "chaque membre d'une énumération a la sienne",
+                    ));
+                }
+            }
+            let mut attributs = Table::default();
+            attributs.ranger(&"nom".into(), Valeur::texte(&*nom));
+            attributs.ranger(&"valeur".into(), valeur.clone());
+            let membre = self.monde.objet(classe, attributs);
+            classe.membres.borrow_mut().ranger(&nom, membre);
+            vus.push((nom, valeur));
+        }
+        Ok(())
+    }
+
     /// Erreur si la classe ne crée pas d'objet.
     pub(crate) fn creer_permis(classe: &Classe, e: Etendue) -> Resultat<()> {
         let (quoi, aide) = match classe.modele.as_ref().map(|m| m.nature) {
@@ -579,6 +660,10 @@ impl Evaluateur {
             Some(NatureClasse::Interface) => (
                 "une interface",
                 "créez un objet d'une classe qui la respecte",
+            ),
+            Some(NatureClasse::Enumeration) => (
+                "une énumération",
+                "ses membres existent déjà ; .trouver(valeur) rend celui qui a cette valeur",
             ),
             _ => return Ok(()),
         };
@@ -667,6 +752,14 @@ impl Evaluateur {
         let Some(modele) = modele else {
             return Ok(None);
         };
+        if modele.nature == NatureClasse::Enumeration {
+            return Err(erreur(
+                Genre::Attribut,
+                format!("l'énumération {} ne change pas", modele.nom),
+                e,
+                "ses membres, leur nom et leur valeur sont fixés par sa définition",
+            ));
+        }
         modele.permettre(nom, self.modele.as_ref(), &self.module, e)?;
         let regle = modele.regle(nom);
         let refuser =

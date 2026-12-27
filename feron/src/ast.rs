@@ -43,6 +43,10 @@ pub enum Action {
     Emprunter(Vec<Variable>),
     /// Conditions testées dans l'ordre, puis le bloc `sinon`.
     Si(Vec<(Expression, Bloc)>, Option<Bloc>),
+    /// `selon valeur:`, réécrit avec un `si`.
+    Choix(Box<Choix>),
+    /// Aucun cas de `selon` ne convient à cette valeur : c'est une erreur.
+    SansCas(Expression),
     TantQue(Expression, Bloc),
     Pour(Cible, Expression, Bloc),
     Arreter,
@@ -66,6 +70,44 @@ pub enum Action {
     Garantir(Box<Garantie>),
     /// Ajoute une valeur, ou une clé et sa valeur, à la compréhension en cours.
     Recolter(Expression, Option<Expression>),
+}
+
+/// `selon valeur:` et ses cas.
+#[derive(Clone)]
+pub struct Choix {
+    /// La valeur rangée une seule fois dans une variable cachée, si ce n'est
+    /// pas déjà un nom ; puis un `si`, dont chaque branche est un cas.
+    pub corps: Bloc,
+    /// Vrai si l'auteur a écrit `sinon`.
+    pub complet: bool,
+}
+
+impl Choix {
+    /// Les valeurs que les cas comparent, dans l'ordre. `None` si l'un d'eux
+    /// demande autre chose, comme `cas un Cercle:`.
+    pub fn valeurs(&self) -> Option<Vec<&Expression>> {
+        fn relever<'a>(condition: &'a Expression, valeurs: &mut Vec<&'a Expression>) -> Option<()> {
+            match &condition.noeud {
+                Noeud::Binaire(OpBinaire::Ou, a, b) => {
+                    relever(a, valeurs)?;
+                    relever(b, valeurs)
+                }
+                Noeud::Comparaison(_, suites) => {
+                    valeurs.push(&suites.first()?.2);
+                    Some(())
+                }
+                _ => None,
+            }
+        }
+        let Action::Si(branches, _) = &self.corps.last()?.action else {
+            return None;
+        };
+        let mut valeurs = Vec::new();
+        for (condition, _) in branches {
+            relever(condition, &mut valeurs)?;
+        }
+        Some(valeurs)
+    }
 }
 
 /// Condition qu'un programme promet de respecter.
@@ -245,6 +287,8 @@ pub enum NatureClasse {
     Finale,
     /// Ne contient que les méthodes à définir.
     Interface,
+    /// Liste fermée de membres, créés avec elle.
+    Enumeration,
 }
 
 /// Code qui a le droit d'employer un membre.
@@ -413,6 +457,8 @@ pub enum OpBinaire {
     DecalerDroite,
     Et,
     Ou,
+    /// `à défaut` : la droite remplace `rien`.
+    ADefaut,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -455,6 +501,7 @@ impl fmt::Display for OpBinaire {
             Self::DecalerDroite => ">>",
             Self::Et => "et",
             Self::Ou => "ou",
+            Self::ADefaut => "à défaut",
         })
     }
 }
@@ -747,6 +794,8 @@ impl Instruction {
                 enfants.extend(sinon.as_ref().map(|corps| bloc("sinon", corps)));
                 Arbre::nouveau("si", enfants)
             }
+            Action::Choix(c) => bloc("selon", &c.corps),
+            Action::SansCas(_) => feuille("aucun cas"),
             Action::TantQue(condition, corps) => {
                 Arbre::nouveau("tant que", vec![condition.arbre(), bloc("répéter", corps)])
             }

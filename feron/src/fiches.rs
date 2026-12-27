@@ -31,7 +31,7 @@ pub fn commence(jetons: &[Jeton]) -> bool {
 }
 
 /// Écrit des jetons de Feron, tous placés au même endroit.
-fn ecrire(sortie: &mut Vec<Jeton>, texte: &str, etendue: Etendue) {
+pub(crate) fn ecrire(sortie: &mut Vec<Jeton>, texte: &str, etendue: Etendue) {
     let lus = decouper(texte).expect("texte écrit par ce module");
     sortie.extend(
         lus.into_iter()
@@ -40,7 +40,7 @@ fn ecrire(sortie: &mut Vec<Jeton>, texte: &str, etendue: Etendue) {
     );
 }
 
-fn signe(sortie: &mut Vec<Jeton>, genre: TypeJeton, etendue: Etendue) {
+pub(crate) fn signe(sortie: &mut Vec<Jeton>, genre: TypeJeton, etendue: Etendue) {
     sortie.push(Jeton { genre, etendue });
 }
 
@@ -69,7 +69,7 @@ fn emploie(jetons: &[Jeton], nom: &str) -> bool {
 }
 
 /// Fin de l'instruction qui commence au début : sa ligne, et son bloc.
-fn fin(jetons: &[Jeton]) -> usize {
+pub(crate) fn fin(jetons: &[Jeton]) -> usize {
     let mut i = 0;
     while !matches!(
         jetons.get(i).map(|j| &j.genre),
@@ -91,7 +91,7 @@ fn fin(jetons: &[Jeton]) -> usize {
     i.min(jetons.len())
 }
 
-fn refus(message: String, aide: String, place: Etendue) -> Erreur {
+pub(crate) fn refus(message: String, aide: String, place: Etendue) -> Erreur {
     Erreur::nouvelle(Genre::Syntaxe, message, place).avec_aide(aide)
 }
 

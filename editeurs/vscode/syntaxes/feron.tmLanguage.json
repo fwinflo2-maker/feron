@@ -23,7 +23,7 @@
     },
     {
       "name": "meta.class.feron",
-      "match": "^\\s*(classe|interface|fiche)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_])(?!(?:hérite|respecte)\\s))*)([\\p{L}_][\\p{L}\\p{N}_]*)(?:\\s+(hérite\\s+de)(?![\\p{L}\\p{N}_]))?",
+      "match": "^\\s*(classe|interface|fiche|énumération)\\s+((?:(?:public|publique|privé|privée|protégé|protégée|interne|constant|constante|partagé|partagée|statique|abstrait|abstraite|final|finale|modifié|modifiée)\\s+(?=[\\p{L}_])(?!(?:hérite|respecte)\\s))*)([\\p{L}_][\\p{L}\\p{N}_]*)(?:\\s+(hérite\\s+de)(?![\\p{L}\\p{N}_]))?",
       "captures": {
         "1": {
           "name": "storage.type.class.feron"
@@ -104,6 +104,22 @@
     },
     {
       "match": "^\\s*(tout\\s+ou\\s+rien)(?=\\s*:)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(selon)(?=\\s*[^\\s=.,:)].*:\\s*(?:#.*)?$)(?![\\p{L}\\p{N}_])",
+      "captures": {
+        "1": {
+          "name": "keyword.control.feron"
+        }
+      }
+    },
+    {
+      "match": "^\\s*(cas(?:\\s+une?(?=\\s+[\\p{L}_]))?)(?=\\s*[^\\s=.,:)].*:\\s*(?:#.*)?$)(?![\\p{L}\\p{N}_])",
       "captures": {
         "1": {
           "name": "keyword.control.feron"
@@ -563,6 +579,10 @@
         {
           "name": "keyword.operator.logical.feron",
           "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)pas\\s+dans(?![\\p{L}\\p{N}_])"
+        },
+        {
+          "name": "keyword.operator.logical.feron",
+          "match": "(?<![\\p{L}\\p{N}_])(?<!\\.)à\\s+défaut(?![\\p{L}\\p{N}_])"
         },
         {
           "name": "keyword.operator.logical.feron",

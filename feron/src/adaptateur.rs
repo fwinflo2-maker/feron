@@ -611,6 +611,7 @@ fn relever(bloc: &Bloc, lignes: &mut BTreeSet<usize>) {
             Action::Fonction(_, d) => relever(&d.corps, lignes),
             Action::Classe(_, d) => relever(&d.definition.corps, lignes),
             Action::Garantir(g) => relever(&g.corps, lignes),
+            Action::Choix(c) => relever(&c.corps, lignes),
             Action::Essayer(essai) => {
                 let saufs = essai.saufs.iter().map(|s| &s.corps);
                 for corps in std::iter::once(&essai.corps)

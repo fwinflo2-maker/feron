@@ -4,11 +4,12 @@
 
 use crate::annotations::{facultative, Signature, Type};
 use crate::ast::{
-    nom_de_depart, nom_de_modification, Action, Argument, Arguments, Bloc, Cible, Contrat,
+    nom_de_depart, nom_de_modification, Action, Argument, Arguments, Bloc, Choix, Cible, Contrat,
     Declaration, Definition, DefinitionClasse, Essai, Expression, Garantie, GenreMembre,
     Importation, Instruction, Morceau, NatureClasse, Noeud, OpBinaire, OpComparaison, OpUnaire,
     Parametre, Place, Sauf, Sorte, Variable, Visibilite,
 };
+use crate::enumerations;
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::fiches;
 use crate::internes::{equivalent, Methode};
@@ -30,14 +31,15 @@ const OU: u8 = 2;
 const ET: u8 = 3;
 const NON: u8 = 4;
 const COMPARAISON: u8 = 5;
-const OU_BINAIRE: u8 = 6;
-const OU_EXCLUSIF: u8 = 7;
-const ET_BINAIRE: u8 = 8;
-const DECALAGE: u8 = 9;
-const SOMME: u8 = 10;
-const PRODUIT: u8 = 11;
-const SIGNE: u8 = 12;
-const PUISSANCE: u8 = 13;
+const DEFAUT: u8 = 6;
+const OU_BINAIRE: u8 = 7;
+const OU_EXCLUSIF: u8 = 8;
+const ET_BINAIRE: u8 = 9;
+const DECALAGE: u8 = 10;
+const SOMME: u8 = 11;
+const PRODUIT: u8 = 12;
+const SIGNE: u8 = 13;
+const PUISSANCE: u8 = 14;
 
 /// Paramètre caché d'une compréhension : la collection qu'elle parcourt. Le
 /// point médian empêche un programme d'utiliser ce nom.
@@ -291,6 +293,25 @@ impl<'a> Parser<'a> {
         false
     }
 
+    /// Vrai devant un bloc `selon`. La ligne finit par deux-points, ce qu'aucun
+    /// appel d'une fonction nommée « selon » ne fait ; sans eux, deux noms à la
+    /// suite ne peuvent être qu'un bloc mal terminé.
+    fn est_selon(&self) -> bool {
+        if !matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "selon") {
+            return false;
+        }
+        match self.plus_loin(1) {
+            Some(TypeJeton::Symbole(":" | "=" | ".")) => return false,
+            Some(TypeJeton::Nom(n)) if !matches!(n.as_str(), "est" | "pas" | "à") => return true,
+            _ => {}
+        }
+        let ligne = self.jetons[self.pos..].iter().map(|j| &j.genre);
+        let dernier = ligne
+            .take_while(|g| !matches!(g, TypeJeton::NouvelleLigne | TypeJeton::Fin))
+            .last();
+        matches!(dernier, Some(TypeJeton::Symbole(":")))
+    }
+
     /// Passe le symbole s'il est là.
     fn passer(&mut self, symbole: &str) -> bool {
         let present = self.est_symbole(symbole);
@@ -318,6 +339,10 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Nom(_)) if fiches::commence(&self.jetons[self.pos..]) => {
                 self.fiche()?
             }
+            Some(TypeJeton::Nom(_)) if enumerations::commence(&self.jetons[self.pos..]) => {
+                self.enumeration()?
+            }
+            Some(TypeJeton::Nom(_)) if self.est_selon() => self.selon()?,
             Some(TypeJeton::Nom(_)) if self.est_constructeur() => self.constructeur()?,
             Some(TypeJeton::Nom(_))
                 if self.directement_dans_classe && self.est_debut("propriété") =>
@@ -1188,6 +1213,106 @@ impl<'a> Parser<'a> {
         Ok(Action::Si(branches, sinon))
     }
 
+    /// `selon statut:`, réécrit avec un `si`. La valeur est lue une seule fois ;
+    /// un nom reste tel quel, pour que `pourquoi` puisse le montrer.
+    fn selon(&mut self) -> Result<Action, Erreur> {
+        let ici = self.etendue();
+        self.pos += 1;
+        let valeur = self.condition()?;
+        let place = valeur.etendue;
+        let mut corps = Vec::new();
+        let sujet = if matches!(valeur.noeud, Noeud::Nom(_)) {
+            valeur
+        } else {
+            let nom = Variable::nouvelle(&format!("·selon·{}·{}", ici.ligne, ici.colonne));
+            let sujet = noeud(Noeud::Nom(nom.clone()), place)?;
+            let garder = Action::Affectation(Cible::Nom(nom), valeur);
+            corps.push(Instruction::nouvelle(garder, place));
+            sujet
+        };
+        self.entete_de_bloc("selon")?;
+        self.blocs += 1;
+        let directement = std::mem::replace(&mut self.directement_dans_fonction, false);
+        let mut branches = Vec::new();
+        let mut sinon = None;
+        while !matches!(
+            self.genre(),
+            Some(TypeJeton::Desindentation | TypeJeton::Fin) | None
+        ) {
+            if sinon.is_some() {
+                return Err(self
+                    .erreur("rien ne suit « sinon » dans un bloc « selon »")
+                    .avec_aide("placez « sinon: » en dernier"));
+            }
+            if self.est_mot(MotCle::Sinon) {
+                self.pos += 1;
+                sinon = Some(self.bloc("sinon")?);
+                continue;
+            }
+            if !matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "cas") {
+                return Err(self
+                    .erreur("« cas » attendu")
+                    .avec_aide("dans un bloc « selon », chaque choix s'écrit : cas valeur:"));
+            }
+            let condition = self.cas(&sujet)?;
+            branches.push((condition, self.bloc("cas")?));
+        }
+        if branches.is_empty() {
+            return Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                "« selon » contient au moins un cas",
+                ici,
+            )
+            .avec_aide("écrivez dessous, avec un décalage : cas valeur:"));
+        }
+        self.pos += 1;
+        self.blocs -= 1;
+        self.directement_dans_fonction = directement;
+        let complet = sinon.is_some();
+        let sinon =
+            sinon.unwrap_or_else(|| vec![Instruction::nouvelle(Action::SansCas(sujet), place)]);
+        corps.push(Instruction::nouvelle(
+            Action::Si(branches, Some(sinon)),
+            place,
+        ));
+        Ok(Action::Choix(Box::new(Choix { corps, complet })))
+    }
+
+    /// `cas "a", "b"` ou `cas un Cercle`, comme condition sur la valeur.
+    fn cas(&mut self, sujet: &Expression) -> Result<Expression, Erreur> {
+        self.pos += 1;
+        let mut condition: Option<Expression> = None;
+        loop {
+            let ici = self.etendue();
+            let article = matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "un" || n == "une")
+                && matches!(self.plus_loin(1), Some(TypeJeton::Nom(_)));
+            self.pos += usize::from(article);
+            let valeur = self.expression(DEFAUT)?;
+            if self.est_mot(MotCle::Ou) {
+                return Err(self
+                    .erreur("« ou » ne sépare pas les valeurs d'un cas")
+                    .avec_aide("mettez une virgule : cas A, B:"));
+            }
+            let une = if article {
+                appel_simple("est_un", vec![sujet.clone(), valeur], ici)?
+            } else {
+                let suites = vec![(OpComparaison::Egal, ici, valeur)];
+                noeud(Noeud::Comparaison(Box::new(sujet.clone()), suites), ici)?
+            };
+            condition = Some(match condition {
+                None => une,
+                Some(avant) => noeud(
+                    Noeud::Binaire(OpBinaire::Ou, Box::new(avant), Box::new(une)),
+                    ici,
+                )?,
+            });
+            if !self.passer(",") {
+                break;
+            }
+        }
+        condition.ok_or_else(|| self.expression_attendue())
+    }
+
     fn condition(&mut self) -> Result<Expression, Erreur> {
         let condition = self.expression(TOUT)?;
         if self.est_symbole("=") {
@@ -1669,7 +1794,8 @@ impl<'a> Parser<'a> {
     }
 
     /// « : », une fin de ligne, puis des instructions en retrait.
-    fn bloc(&mut self, mot: &str) -> Result<Bloc, Erreur> {
+    /// Passe « : », la fin de la ligne et le décalage qui ouvrent un bloc.
+    fn entete_de_bloc(&mut self, mot: &str) -> Result<(), Erreur> {
         if !self.est_symbole(":") {
             return Err(match self.genre() {
                 Some(TypeJeton::NouvelleLigne | TypeJeton::Fin) | None => self
@@ -1697,6 +1823,11 @@ impl<'a> Parser<'a> {
                 .avec_aide("déplacez une partie du code dans une fonction"));
         }
         self.pos += 1;
+        Ok(())
+    }
+
+    fn bloc(&mut self, mot: &str) -> Result<Bloc, Erreur> {
+        self.entete_de_bloc(mot)?;
         self.blocs += 1;
         let directement = std::mem::replace(&mut self.directement_dans_fonction, mot == "fonction");
         let mut bloc = Vec::new();
@@ -1743,7 +1874,7 @@ impl<'a> Parser<'a> {
                     return Ok(gauche);
                 }
                 let etendue = self.etendue();
-                self.pos += 1;
+                self.pos += 1 + usize::from(op == OpBinaire::ADefaut);
                 // `**` est associatif à droite et accepte un signe : 2 ** -1.
                 let droite = self.expression(if op == OpBinaire::Puissance {
                     SIGNE
@@ -1760,13 +1891,13 @@ impl<'a> Parser<'a> {
                 while let Some(op) = self.operateur_comparaison() {
                     let e = self.etendue();
                     self.pos += 1;
-                    suites.push((op, e, self.expression(OU_BINAIRE)?));
+                    suites.push((op, e, self.expression(DEFAUT)?));
                 }
                 gauche = noeud(Noeud::Comparaison(Box::new(gauche), suites), etendue)?;
             } else if COMPARAISON >= minimum && self.est_pas_dans() {
                 let etendue = self.etendue();
                 self.pos += 2;
-                let droite = self.expression(OU_BINAIRE)?;
+                let droite = self.expression(DEFAUT)?;
                 let suites = vec![(OpComparaison::Dans, etendue, droite)];
                 let dedans = noeud(Noeud::Comparaison(Box::new(gauche), suites), etendue)?;
                 gauche = noeud(Noeud::Unaire(OpUnaire::Non, Box::new(dedans)), etendue)?;
@@ -1815,20 +1946,22 @@ impl<'a> Parser<'a> {
                 Some(TypeJeton::Nom(_) | TypeJeton::Symbole("("))
             );
         self.pos += usize::from(article);
-        let droite = self.expression(OU_BINAIRE)?;
+        let droite = self.expression(DEFAUT)?;
         let nom = if article { "est_un" } else { "même_objet" };
-        let nom = noeud(Noeud::Nom(Variable::nouvelle(nom)), etendue)?;
-        let arguments = Arguments {
-            valeurs: vec![Argument::Simple(gauche), Argument::Simple(droite)],
-            simples: true,
-        };
-        noeud(Noeud::Appel(Box::new(nom), arguments), etendue)
+        appel_simple(nom, vec![gauche, droite], etendue)
     }
 
     fn operateur_binaire(&self) -> Option<(OpBinaire, u8)> {
         Some(match self.genre()? {
             TypeJeton::Mot(MotCle::Ou) => (OpBinaire::Ou, OU),
             TypeJeton::Mot(MotCle::Et) => (OpBinaire::Et, ET),
+            // `x à défaut y` ; deux noms ne se suivent jamais ailleurs.
+            TypeJeton::Nom(n)
+                if n == "à"
+                    && matches!(self.plus_loin(1), Some(TypeJeton::Nom(m)) if m == "défaut") =>
+            {
+                (OpBinaire::ADefaut, DEFAUT)
+            }
             TypeJeton::Symbole("+") => (OpBinaire::Plus, SOMME),
             TypeJeton::Symbole("-") => (OpBinaire::Moins, SOMME),
             TypeJeton::Symbole("*") => (OpBinaire::Fois, PRODUIT),
@@ -2068,9 +2201,9 @@ impl<'a> Parser<'a> {
                 }
                 Argument::Nomme(nom, self.expression(TOUT)?)
             } else if self.passer("**") {
-                Argument::Etoiles(self.expression(OU_BINAIRE)?)
+                Argument::Etoiles(self.expression(DEFAUT)?)
             } else if self.passer("*") {
-                Argument::Etoile(self.expression(OU_BINAIRE)?)
+                Argument::Etoile(self.expression(DEFAUT)?)
             } else {
                 let valeur = self.expression(TOUT)?;
                 if self.est_mot(MotCle::Pour) {
@@ -2113,6 +2246,21 @@ impl<'a> Parser<'a> {
         let mut interieur = self.a_part(&jetons);
         interieur.blocs = self.blocs;
         let action = interieur.classe(Vec::new())?;
+        self.pos += lus;
+        Ok(action)
+    }
+
+    /// `énumération Statut:`, réécrite en classe.
+    fn enumeration(&mut self) -> Result<Action, Erreur> {
+        let (jetons, lus) = enumerations::developper(&self.jetons[self.pos..])?;
+        let mut interieur = self.a_part(&jetons);
+        interieur.blocs = self.blocs;
+        let mut action = interieur.classe(Vec::new())?;
+        if let Action::Classe(_, d) = &mut action {
+            if let Some(d) = Rc::get_mut(d) {
+                d.nature = NatureClasse::Enumeration;
+            }
+        }
         self.pos += lus;
         Ok(action)
     }
@@ -2377,6 +2525,20 @@ fn noeud(noeud: Noeud, etendue: Etendue) -> Result<Expression, Erreur> {
         etendue,
         hauteur,
     })
+}
+
+/// `nom(a, b)`, que l'auteur a écrit autrement.
+fn appel_simple(
+    nom: &str,
+    valeurs: Vec<Expression>,
+    etendue: Etendue,
+) -> Result<Expression, Erreur> {
+    let nom = noeud(Noeud::Nom(Variable::nouvelle(nom)), etendue)?;
+    let arguments = Arguments {
+        valeurs: valeurs.into_iter().map(Argument::Simple).collect(),
+        simples: true,
+    };
+    noeud(Noeud::Appel(Box::new(nom), arguments), etendue)
 }
 
 /// Hauteur des expressions d'un bloc construit par une compréhension ou une

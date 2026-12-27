@@ -91,6 +91,8 @@ pub struct Portee {
     /// Classes et interfaces dont celle-ci hérite, telles qu'elles sont écrites.
     pub bases: Vec<String>,
     pub fiche: bool,
+    /// Chaque nom seul sur sa ligne est un membre.
+    pub enumeration: bool,
 }
 
 /// `depuis module importer nom` ou `importer module`.
@@ -735,8 +737,8 @@ impl Lecture<'_> {
             let nommee = matches!(suite, Some(Nom(_)));
             let interne = self.s.portees[self.portee].classe;
             match mot.as_str() {
-                "classe" | "interface" | "fiche" if nommee => {
-                    let fiche = mot == "fiche";
+                "classe" | "interface" | "fiche" | "énumération" if nommee => {
+                    let (fiche, enumeration) = (mot == "fiche", mot == "énumération");
                     self.pos += 1;
                     self.adjectifs();
                     let nom = self.noter(self.pos, Some(Sorte::Classe));
@@ -744,7 +746,9 @@ impl Lecture<'_> {
                     let bases = self.bases(self.pos, fin);
                     self.heritage(fin);
                     let classe = self.ouvrir(true, nom);
-                    (self.s.portees[classe].bases, self.s.portees[classe].fiche) = (bases, fiche);
+                    let portee = &mut self.s.portees[classe];
+                    (portee.bases, portee.fiche) = (bases, fiche);
+                    portee.enumeration = enumeration;
                     return Some(classe);
                 }
                 "attribut" if nommee && interne => {
@@ -781,6 +785,24 @@ impl Lecture<'_> {
                     self.parametres(interieur);
                     self.valeurs(fin);
                     return Some(interieur);
+                }
+                "selon" | "cas"
+                    if self.pos + 2 < fin
+                        && self.est(fin - 1, ":")
+                        && !matches!(suite, Some(Symbole("=" | "." | ":"))) =>
+                {
+                    self.pos += 1;
+                    let article = mot == "cas"
+                        && matches!(self.genre(self.pos), Some(Nom(m)) if m == "un" || m == "une")
+                        && matches!(self.genre(self.pos + 1), Some(Nom(_)));
+                    self.pos += usize::from(article);
+                    self.valeurs(fin);
+                    return None;
+                }
+                _ if self.s.portees[self.portee].enumeration && self.pos + 1 == fin => {
+                    self.noter(self.pos, Some(Sorte::Variable));
+                    self.pos = fin;
+                    return None;
                 }
                 _ => {}
             }
@@ -878,6 +900,11 @@ impl Lecture<'_> {
         match mot.as_str() {
             "pas" => apres_valeur(i) && self.genre(i + 1) == Some(&Mot(MotCle::Dans)),
             "est" => apres_valeur(i),
+            "à" => apres_valeur(i) && matches!(self.genre(i + 1), Some(Nom(m)) if m == "défaut"),
+            "défaut" => {
+                matches!(self.genre(i.wrapping_sub(1)), Some(Nom(m)) if m == "à")
+                    && apres_valeur(i - 1)
+            }
             "un" | "une" => {
                 matches!(self.genre(i.wrapping_sub(1)), Some(Nom(m)) if m == "est")
                     && apres_valeur(i - 1)

@@ -80,6 +80,12 @@ for (const [source, mot, attendu] of [
   ["classe Livre hérite de Document et respecte Empruntable:", "et respecte", "storage.modifier.feron"],
   ["interface Empruntable:", "interface", "storage.type.class.feron"],
   ["fiche Client:", "fiche", "storage.type.class.feron"],
+  ["énumération Statut:", "énumération", "storage.type.class.feron"],
+  ["énumération Statut:", "Statut", "entity.name.type.class.feron"],
+  ["selon statut:", "selon", "keyword.control.feron"],
+  ["    cas 1, 2:", "cas", "keyword.control.feron"],
+  ["    cas un Cercle:", "cas un", "keyword.control.feron"],
+  ["y = x à défaut 0", "à défaut", "keyword.operator.logical.feron"],
   ["fiche Client:", "Client", "entity.name.type.class.feron"],
   ["    attribut privé solde: décimal = 0", "privé", "storage.modifier.feron"],
   ["    attribut privé solde: décimal = 0", "solde", "variable.other.property.feron"],
@@ -93,7 +99,7 @@ for (const [source, mot, attendu] of [
   ["si x est un Livre:", "est un", "keyword.operator.logical.feron"],
 ]) assert.equal(couleur(source, mot), attendu, `${mot} dans : ${source}`);
 // Ces mots restent des noms ordinaires.
-for (const source of ["renvoyer = 1", "attribut = 2", "est = 3", "fiche = 4", "constructeur(1)"])
+for (const source of ["renvoyer = 1", "attribut = 2", "est = 3", "fiche = 4", "constructeur(1)", "selon = 5", "cas = 6", "selon(1)"])
   assert.ok(!/keyword.control|storage/.test(couleur(source, source.split(/[ (]/)[0]) ?? ""), source);
 
 test("couleurs", () => {
