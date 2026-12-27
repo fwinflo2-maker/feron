@@ -770,7 +770,7 @@ mod tests {
         };
         for oui in [
             "x = 1\npourquoi x\n",
-            "x = 1\npourquoi (x + 1)\n",
+            "x = 1\npourquoi x + 1\n",
             "si vrai:\n    pourquoi 1\n",
             "fonction f():\n    fonction g():\n        pourquoi 1\n",
             "classe C:\n    fonction f(soi):\n        pourquoi soi\n",
@@ -781,6 +781,7 @@ mod tests {
             "pourquoi = 1\n",
             "afficher(\"pourquoi x\")\n",
             "# pourquoi x\n",
+            "pourquoi(1)\n",
         ] {
             assert!(!interroge(non), "{non}");
         }
