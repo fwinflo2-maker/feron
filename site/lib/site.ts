@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.10.0";
+export const VERSION = "0.11.0";
 
 /** Page où télécharger Feron. */
 export const TELECHARGEMENT = "/telecharger";
@@ -73,7 +73,10 @@ export const DOCS = [
 ];
 
 /** Version de l'archive pour les Mac à processeur Intel : elle peut suivre avec un peu de retard. */
-export const VERSION_MAC_INTEL: string = "0.10.0";
+export const VERSION_MAC_INTEL: string = "0.11.0";
+/** La même, pour les Mac à puce Apple. */
+export const VERSION_MAC_APPLE: string = "0.10.0";
+const APPLE = VERSION_MAC_APPLE === VERSION ? "" : `, version ${VERSION_MAC_APPLE}`;
 const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTEL}`;
 
 /**
@@ -82,13 +85,13 @@ const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTE
  * fichier dont l'empreinte n'est pas celle-ci.
  */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 21111227, sha256: "8a52184ef56a6b49c88e34d5cfabe1c497c2906e3384d32898f7292ec9413c83" },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 29200812, sha256: "39777600d3ab5512777b330ef61b9c5c954a310f1ce886e92d457248b057a745" },
-  { id: "ide", systeme: "Windows", detail: "Feron IDE, avec Feron compris", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 21110756, sha256: "6516a8cbd2bfdfc70ad541efa2b35a61666da6427b329f341cfa7f59f18152d5" },
-  { id: "mac", systeme: "macOS", detail: "Puce Apple", nom: `feron-${VERSION}-macos-arm64.tar.gz`, octets: 26469649, sha256: "75e0b0ac18715cbd740e02ba0e8ea9472b8f6b889716c06c86c14116f60da597" },
-  { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 26392722, sha256: "f380c8c23406653c86bcf668566c02a4056e5d489b33a47f87b9a6fbd37bea5f", version: VERSION_MAC_INTEL },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35357972, sha256: "d93150afcd3f4f528b03a1bfcd216c8cbfde4c796088deb261330dd26d9e2eb8" },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 30894412, sha256: "7df31271f5d91b4e4befb5b3b06eb08544a735bd4b41599e71964962c1ac950e" },
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 21142786, sha256: "9d9b512537858cb45821d29a3e784c4360d9cdfb42cb27f51f7fceb1637fc3b5" },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 29254074, sha256: "10b680d1ead5cf70446fe475d8d686913d66ca19d78e5ad9abffe5ca6fe87174" },
+  { id: "ide", systeme: "Windows", detail: "Feron IDE, avec Feron compris", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 21142308, sha256: "c83bd9e6cd2fe66c901cb391ec7bc0dc05425754f1d169a24f723fc7ea322da2" },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 26469649, sha256: "75e0b0ac18715cbd740e02ba0e8ea9472b8f6b889716c06c86c14116f60da597", version: VERSION_MAC_APPLE },
+  { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 26438650, sha256: "60d58fe38eadc66b6e4ac569d284b592defa05bb3beeff13a417ba9cae1a839d", version: VERSION_MAC_INTEL },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35410729, sha256: "29bfdb7c2ecf6faeee09fcb3adc54409720bfcd7fb3f84b9602a7bde4680704d" },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 30957086, sha256: "d020f432d7057fd271bb300e383e158543094bf252ed62d90e82703a693722ad" },
 ].map((f) => ({
   ...f,
   /** Arrondi, en mégaoctets. */
