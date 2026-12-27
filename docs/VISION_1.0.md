@@ -476,8 +476,14 @@ avertit du piège.
 
 **Étape 8, grammaire** : réglés, `avec (f()):` (la documentation avait tort), `hérite de A, B` (une seule
 base est voulue ; la documentation est corrigée), `exiger` (le message propose `exige`),
-`list: liste = []` (accepté) et l'avertissement de D10. Restent à trancher : `d[objet]`, le statut de
-`renvoyer`, `rattraper`, `enfin`, `exige` et `garantit`, et le contenu d'une `fiche`.
+`list: liste = []` (accepté) et l'avertissement de D10. Tranché le 27 décembre 2026, voir
+[Compatibilité](COMPATIBILITE.md) :
+
+- `d[objet]` : un objet dont la classe définit `__égal__`, fiches comprises, n'est plus une clé, c'est une
+  erreur ; les autres objets le restent, chacun pour soi ;
+- `renvoyer`, `rattraper`, `enfin`, `exige` et `garantit` sont stables ;
+- `fiche` reste expérimentale, hors du gel, comme `modifie` et les mots des objets : ce qu'admet son
+  corps pourra donc encore changer.
 
 **Écarts avec la partie 7**, à relire :
 
