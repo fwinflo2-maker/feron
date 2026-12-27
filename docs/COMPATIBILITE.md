@@ -20,10 +20,11 @@ Une erreur pourra redevenir un résultat : une clé par valeur reste possible da
 Conséquence dans les modules fournis : une `Date`, un `Moment`, une `Durée`, un `Montant` ou un
 `Ensemble` ne sert plus de clé ni d'élément d'ensemble.
 
-## Décidé, à faire à la 1.0
+## Fait avant le gel
 
-La valeur de départ d'un paramètre, `fonction f(l=[])`, sera recalculée à chaque appel. Aujourd'hui,
-la même liste sert à tous les appels ; `feron verifier` prévient depuis la 0.7.
+Une valeur de départ qui construit quelque chose, `fonction f(l=[])`, est refaite à chaque appel. Les
+noms qu'elle lit gardent leur valeur de la définition. Jusqu'à la 0.9.0, la même liste servait à tous
+les appels, et `feron verifier` prévenait depuis la 0.7.
 
 ## Gardé tel quel
 

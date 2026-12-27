@@ -9,6 +9,9 @@ L'historique jusqu'à la 0.4.0 est sur le
   deux objets égaux y donnaient deux clés. C'est aussi le cas des `Date`, `Moment`, `Durée`,
   `Montant` et `Ensemble` fournis. Prenez pour clé un champ, ou un tuple de champs.
 - `renvoyer`, `rattraper` et `enfin` sont stables, comme `exige` et `garantit`.
+- Une valeur de départ qui construit quelque chose, comme `l=[]` ou `quand=maintenant()`, est refaite à
+  chaque appel. Jusqu'à la 0.9.0, elle était calculée une fois : un programme qui comptait sur cette
+  liste partagée doit la garder dans une variable et écrire `l=mémoire`.
 
 ## 0.9.0, décembre 2026
 

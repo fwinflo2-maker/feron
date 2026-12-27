@@ -161,7 +161,7 @@ impl Types<'_, '_> {
 
     pub fn definition(&self, d: &Definition, erreurs: &mut Vec<Erreur>) {
         for p in &d.parametres {
-            if let (Some(annotation), Some(defaut)) = (&p.annotation, &p.defaut) {
+            if let (Some(annotation), Some(defaut)) = (&p.annotation, p.ecrite()) {
                 match self.desaccord(annotation, defaut) {
                     Some((_, "rien")) | None => {}
                     Some((attendu, recu)) => erreurs.push(faute(

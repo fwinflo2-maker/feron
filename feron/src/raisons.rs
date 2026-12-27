@@ -1049,6 +1049,16 @@ impl Evaluateur {
         Some((nom.cloned(), Rc::new(raison)))
     }
 
+    pub(crate) fn mettre_de_cote_les_arguments(
+        &mut self,
+    ) -> Option<(Vec<(Option<Rc<str>>, Rc<Raison>)>, bool)> {
+        let s = self.suivi.as_mut()?;
+        Some((
+            std::mem::take(&mut s.arguments),
+            std::mem::take(&mut s.toutes),
+        ))
+    }
+
     pub(crate) fn donner_arguments(
         &mut self,
         arguments: Vec<(Option<Rc<str>>, Rc<Raison>)>,

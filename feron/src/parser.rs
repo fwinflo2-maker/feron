@@ -186,6 +186,7 @@ fn avec_garanties(corps: Bloc) -> Bloc {
 /// Nom à montrer dans un message : `__init__` s'écrit `__créer__` en Feron.
 pub fn nom_affiche(nom: &str) -> &str {
     match nom {
+        crate::ast::DEPART => "valeur de départ",
         "__init__" => "__créer__",
         "__str__" => "__texte__",
         "__repr__" => "__représentation__",
