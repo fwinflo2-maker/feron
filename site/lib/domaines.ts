@@ -35,12 +35,12 @@ export const DOMAINES: Domaine[] = [
     bibliotheque: "Matplotlib",
     paquets: "matplotlib",
     promesse: "Cinq chiffres deviennent une image à présenter.",
-    texte: "L'image de droite sort telle quelle de ce programme.",
+    texte: "Cette image sort telle quelle du programme. Le meilleur jour y est en orange.",
     code: `importer matplotlib.pyplot comme plt
 
 jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]
 ventes = [12, 7, 15, 9, 18]
-couleurs = ["#ff7f33" si v == maximum(ventes) sinon "#2f8fd0" pour v dans ventes]
+couleurs = ["#2f8fd0"] * 4 + ["#ff7f33"]
 
 plt.figure(figsize=[7, 4.4])
 plt.bar(jours, ventes, color=couleurs)

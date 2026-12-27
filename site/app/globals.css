@@ -102,6 +102,7 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .domaine h3 { grid-column: 1 / -1; font-size: clamp(1.3rem, 2.2vw, 1.75rem); letter-spacing: -.02em; }
 .domaine .code { display: flex; flex-direction: column; margin: 0; }
 .domaine .code pre { flex: 1; min-height: 296px; padding: 24px 28px; font-size: 14.5px; line-height: 1.8; }
+.domaine .code figcaption { padding: 18px 28px 0; }
 .domaine > p { margin: 0; max-width: 34em; }
 .produit { display: grid; align-items: center; min-width: 0; overflow: hidden; border-radius: 16px; background: #fff; color: var(--marine); }
 .produit img { display: block; width: 100%; height: auto; }
@@ -515,6 +516,7 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 @media (max-width: 560px) {
   .phases { grid-template-columns: 1fr; }
   .domaine .code pre { padding: 20px 18px; font-size: 13px; }
+  .domaine .code figcaption { padding: 16px 18px 0; }
   .traduction pre { padding: 20px 18px; font-size: 12px; }
   .etapes { gap: 4px; }
   .etapes a { width: 36px; }
