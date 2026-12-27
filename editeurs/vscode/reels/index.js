@@ -102,8 +102,12 @@ const essais = {
     await remettre(d, "prix=3\nafficher(prix)\n");
     // L'avertissement de l'essai précédent s'efface quand le serveur a lu ce texte.
     await attendre("texte lu", () => !languages.getDiagnostics(d.uri).length);
-    await commands.executeCommand("editor.action.formatDocument");
-    await attendre(() => d.getText(), () => d.getText().startsWith("prix = 3\n"));
+    // Sur les Mac de GitHub, une première demande peut se perdre : on la refait.
+    await attendre(() => d.getText(), async () => {
+      await commands.executeCommand("editor.action.formatDocument");
+      await pause(300);
+      return d.getText().startsWith("prix = 3\n");
+    });
     assert.equal(d.getText(), "prix = 3\nafficher(prix)\n");
     await d.save();
   },
