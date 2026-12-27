@@ -40,7 +40,7 @@ export const DOMAINES: Domaine[] = [
 
 jours = ["lundi", "mardi", "mercredi", "jeudi", "vendredi"]
 ventes = [12, 7, 15, 9, 18]
-couleurs = ["#ff7f33" si v == max(ventes) sinon "#2f8fd0" pour v dans ventes]
+couleurs = ["#ff7f33" si v == maximum(ventes) sinon "#2f8fd0" pour v dans ventes]
 
 plt.figure(figsize=[7, 4.4])
 plt.bar(jours, ventes, color=couleurs)
@@ -68,7 +68,8 @@ modèle.fit(images, noms)
 note = modèle.score(examen, réponses)
 afficher("Images à lire :", longueur(examen))
 afficher(f"Bien lues : {note * 100:.1f} %")`,
-    reponse: "?",
+    reponse: `Images à lire : 450
+Bien lues : 99.6 %`,
   },
   {
     nom: "Données",
@@ -84,7 +85,10 @@ classement = totaux.sort_values(ascending=faux)
 
 pour ville, montant dans classement.items():
     afficher(f"{ville:<10}{montant:>6} €")`,
-    reponse: "?",
+    reponse: `Lomé        3990 €
+Kara        3000 €
+Sokodé      1940 €
+Atakpamé     870 €`,
   },
   {
     nom: "Sites web",
@@ -119,6 +123,7 @@ afficher(f"Moyenne : {np.mean(mesures):.2f}")
 pour mesure, écart dans associer(mesures, écarts):
     si écart > 2:
         afficher("À vérifier :", mesure)`,
-    reponse: "?",
+    reponse: `Moyenne : 12.85
+À vérifier : 14.9`,
   },
 ];

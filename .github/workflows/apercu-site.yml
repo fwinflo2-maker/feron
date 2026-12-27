@@ -33,6 +33,7 @@ jobs:
           mkdir "$RUNNER_TEMP/essais"
           (cd "$RUNNER_TEMP/essais" && "$programme" installer matplotlib scikit-learn pandas flask numpy)
           node .github/apercu/domaines.mjs "$programme" "$RUNNER_TEMP/essais"
+          mkdir -p site/public/domaines && cp .github/apercu/captures/domaines/* site/public/domaines/
       - run: npm ci
         working-directory: site
       - run: npm run types
