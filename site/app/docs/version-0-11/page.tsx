@@ -33,7 +33,7 @@ afficher(livre.décrire())`}</Code>
         quelle classe est l'objet, il propose les méthodes qu'il connaît.
       </p>
       <p>
-        Les accents sont facultatifs : <code>enumer</code> propose <code>énumérer</code>.
+        Dans Feron IDE, les accents sont facultatifs : <code>enumer</code> propose <code>énumérer</code>.
       </p>
 
       <h2>Mettre à jour ses paquets</h2>
