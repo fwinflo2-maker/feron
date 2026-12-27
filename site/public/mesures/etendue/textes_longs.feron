@@ -1,0 +1,14 @@
+# Un texte de plusieurs mégaoctets, construit, remplacé, découpé et compté.
+morceaux = []
+pour n dans intervalle(60000):
+    morceaux.ajouter("Le marché de Lomé ouvre à " + texte(n % 24) + " heures")
+page = "\n".joindre(morceaux)
+page = page.remplacer("marché", "port").majuscules()
+lignes = page.séparer("\n")
+mots = 0
+pour ligne dans lignes:
+    mots = mots + longueur(ligne.séparer())
+journal = ""
+pour n dans intervalle(100000):
+    journal = journal + "ligne;"
+afficher(longueur(page), page.compter("LOMÉ"), mots, longueur(journal))

@@ -1,0 +1,21 @@
+# Un fichier de 300 000 lignes, lu au fur et à mesure : il ne tient jamais
+# en entier dans la mémoire.
+depuis métier importer traiter
+
+totaux = {}
+refus = [0]
+
+fonction cumuler(lignes, premier):
+    pour ligne dans lignes:
+        numéro, ville, montant = ligne.séparer(";")
+        essayer:
+            montant = entier(montant)
+        sauf ErreurValeur:
+            refus[0] = refus[0] + 1
+            continuer
+        totaux[ville] = totaux.obtenir(ville, 0) + montant
+
+lues = traiter("donnees/ventes.csv", cumuler)
+pour ville, total dans trier(totaux.éléments()):
+    afficher(f"{ville:<10}{total:>14,}")
+afficher(lues, refus[0])

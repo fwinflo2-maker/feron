@@ -103,13 +103,26 @@ def resumer(durees):
         "p95": arrondir(rang),
         "quartiles": [arrondir(q1), arrondir(q3)],
         "ecart_type": arrondir(statistics.stdev(durees)),
-        "agite": (q3 - q1) / mediane > mesurer.CALME,
+        "agite": q3 - q1 > mediane * mesurer.CALME,
         "essais": [arrondir(d) for d in durees],
     }
 
 
 def executer(moteurs, nom, moteur, fichier=None):
     return mesurer.executer([moteurs[moteur], str(fichier or source(nom, moteur))])
+
+
+def memoire_seule(moteurs, nom, moteur):
+    """Mémoire maximale, en Mio, relevée à part sous Linux.
+
+    Linux compte à un processus la mémoire de celui qui le lance, ici ce script :
+    les petites valeurs seraient cachées. GNU time, lui, n'en prend presque pas.
+    """
+    r = subprocess.run(
+        ["/usr/bin/time", "-f", "%M", moteurs[moteur], str(source(nom, moteur))],
+        cwd=ICI, env=mesurer.ENVIRONNEMENT, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True,
+    )
+    return int(r.stderr.split()[-1]) / 1024
 
 
 def a_froid(moteurs, nom, essais):
@@ -125,6 +138,10 @@ def a_froid(moteurs, nom, essais):
         ordre.append(ordre.pop(0))
     if len(reponses) != 1:
         sys.exit(f"{nom} : les réponses diffèrent {reponses}")
+    if os.path.exists("/usr/bin/time") and sys.platform == "linux":
+        for m in moteurs:
+            pics = [memoire_seule(moteurs, nom, m) for _ in range(3)]
+            releves[m] = [(d, max(pics)) for d, _ in releves[m]]
     return {
         m: resumer([d for d, _ in r]) | {"memoire": round(max(k for _, k in r), 1)}
         for m, r in releves.items()
@@ -218,7 +235,8 @@ def main():
         print(cle, ":", rapport[cle])
     for nom in o.programmes:
         rapport["froid"][nom] = a_froid(moteurs, nom, o.essais)
-        if o.chaud:
+        # L'horloge de Feron compte en millisecondes : « bonjour » dure trop peu.
+        if o.chaud and nom != "bonjour":
             rapport["chaud"][nom] = a_chaud(moteurs, nom, o.chaud)
     tableau("À froid : un processus neuf par essai", rapport["froid"], reference)
     if o.chaud:

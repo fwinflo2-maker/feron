@@ -1,0 +1,17 @@
+# Une erreur sur cinq lignes : la signaler, la rattraper, continuer.
+fonction vérifier(n):
+    si n % 5 == 0:
+        échouer(ErreurValeur("refusé"))
+    retourner n
+
+acceptés = 0
+refusés = 0
+finis = 0
+pour n dans intervalle(100000):
+    essayer:
+        acceptés = acceptés + vérifier(n)
+    sauf ErreurValeur comme e:
+        refusés = refusés + 1
+    finalement:
+        finis = finis + 1
+afficher(acceptés, refusés, finis)

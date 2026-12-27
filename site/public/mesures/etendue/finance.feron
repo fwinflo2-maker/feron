@@ -1,0 +1,10 @@
+# Un compte tenu en nombres exacts : aucune somme n'est approchée.
+taux = exact("0.18")
+total = exact("0")
+taxes = exact("0")
+pour n dans intervalle(60000):
+    montant = exact(n % 900) + exact("0.99")
+    taxe = arrondir(montant * taux, 2)
+    total = total + montant + taxe
+    taxes = taxes + taxe
+afficher(total, taxes)

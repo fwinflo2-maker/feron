@@ -1,0 +1,17 @@
+# Insertions en masse, puis recherches répétées, présentes et absentes.
+stock = {}
+pour n dans intervalle(150000):
+    stock[n * 7919 % 1000003] = n
+trouvés = 0
+pour n dans intervalle(300000):
+    si n dans stock:
+        trouvés = trouvés + stock[n] % 3
+noms = {}
+pour n dans intervalle(50000):
+    noms["client " + texte(n)] = n
+somme_ = 0
+pour n dans intervalle(50000):
+    somme_ = somme_ + noms.obtenir("client " + texte(n * 2), 1)
+pour n dans intervalle(0, 50000, 2):
+    noms.retirer("client " + texte(n))
+afficher(longueur(stock), trouvés, somme_, longueur(noms))

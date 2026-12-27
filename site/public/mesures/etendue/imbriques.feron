@@ -1,0 +1,18 @@
+# Des dictionnaires et des listes les uns dans les autres.
+commandes = []
+pour n dans intervalle(30000):
+    commandes.ajouter({
+        "client": {"nom": f"client {n % 100}", "ville": ["Lomé", "Dakar", "Douala"][n % 3]},
+        "lignes": [{"article": n % 7, "prix": n % 50}, {"article": n % 11, "prix": 5}],
+    })
+par_ville = {}
+pour commande dans commandes:
+    ville = commande["client"]["ville"]
+    si ville pas dans par_ville:
+        par_ville[ville] = {"nombre": 0, "total": 0}
+    bilan = par_ville[ville]
+    bilan["nombre"] = bilan["nombre"] + 1
+    pour ligne dans commande["lignes"]:
+        bilan["total"] = bilan["total"] + ligne["prix"]
+pour ville, bilan dans trier(par_ville.éléments()):
+    afficher(ville, bilan["nombre"], bilan["total"])

@@ -1,0 +1,10 @@
+# Beaucoup de petits textes : coller, comparer, mettre en majuscules, découper.
+prénoms = ["Awa", "Koffi", "Élodie", "Ibrahim", "Zoé"]
+trouvés = 0
+longueurs = 0
+pour n dans intervalle(100000):
+    nom = prénoms[n % 5] + "-" + texte(n % 97)
+    si nom.commence_par("É") ou nom == "Awa-7":
+        trouvés = trouvés + 1
+    longueurs = longueurs + longueur(nom.majuscules()) + longueur(nom.séparer("-"))
+afficher(trouvés, longueurs)

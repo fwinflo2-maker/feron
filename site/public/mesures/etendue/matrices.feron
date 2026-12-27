@@ -1,0 +1,18 @@
+# Le produit de deux tableaux de 70 lignes, avec trois boucles.
+fonction produit(a, b, taille):
+    c = []
+    pour i dans intervalle(taille):
+        ligne = []
+        pour j dans intervalle(taille):
+            s = 0
+            pour k dans intervalle(taille):
+                s += a[i][k] * b[k][j]
+            ligne.ajouter(s)
+        c.ajouter(ligne)
+    retourner c
+
+taille = 70
+a = [[i + j pour j dans intervalle(taille)] pour i dans intervalle(taille)]
+b = [[i - j pour j dans intervalle(taille)] pour i dans intervalle(taille)]
+c = produit(a, b, taille)
+afficher(c[3][4], c[69][69])

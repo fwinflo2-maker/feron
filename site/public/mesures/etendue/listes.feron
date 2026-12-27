@@ -1,0 +1,18 @@
+# Ajouter, lire, remplacer, trancher, retirer, parcourir.
+l = []
+pour n dans intervalle(200000):
+    l.ajouter(n * 3 % 1009)
+pour n dans intervalle(longueur(l) - 1):
+    l[n] = l[n] + l[n + 1]
+paires = l[0:200000:2]
+renversée = l[::-1]
+doubles = [x * 2 pour x dans l si x % 3 == 1]
+retirés = 0
+tant que longueur(l) > 100000:
+    retirés = retirés + l.retirer()
+total = 0
+pour rang, x dans énumérer(paires):
+    total = total + rang * x
+pour a, b dans associer(paires, renversée):
+    total = total + a - b
+afficher(longueur(paires), longueur(doubles), retirés, total, maximum(renversée), somme(l))

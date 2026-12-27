@@ -1,0 +1,14 @@
+# Un million d'appels d'une fonction, sans puis avec des valeurs.
+fonction un():
+    retourner 1
+
+fonction pondérer(a, b, c, d=2):
+    retourner a * b + c * d
+
+fonction parcourir(fois):
+    total = 0
+    pour n dans intervalle(fois):
+        total = total + un() + pondérer(n, 3, 1) + pondérer(n, 1, c=2, d=5)
+    retourner total
+
+afficher(parcourir(200000))

@@ -1,0 +1,18 @@
+# Trois récursions différentes : double, imbriquée et profonde.
+fonction ackermann(m, n):
+    si m == 0:
+        retourner n + 1
+    si n == 0:
+        retourner ackermann(m - 1, 1)
+    retourner ackermann(m - 1, ackermann(m, n - 1))
+
+fonction hanoi(n, départ, but, aide):
+    si n == 0:
+        retourner 0
+    retourner hanoi(n - 1, départ, aide, but) + 1 + hanoi(n - 1, aide, but, départ)
+
+fonction profondeur(n):
+    retourner 0 si n == 0 sinon 1 + profondeur(n - 1)
+
+afficher(ackermann(2, 150), hanoi(16, "a", "b", "c"))
+afficher(somme([profondeur(400) pour _ dans intervalle(200)]))

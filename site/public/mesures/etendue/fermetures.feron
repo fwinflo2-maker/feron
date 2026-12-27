@@ -1,0 +1,12 @@
+# Des fonctions fabriquées par d'autres, puis données en valeur.
+fonction ajouter(n):
+    retourner fonction(x): x + n
+
+fonction composer(f, g):
+    retourner fonction(x): g(f(x))
+
+total = 0
+pour n dans intervalle(60000):
+    f = composer(ajouter(n), ajouter(1))
+    total = total + f(n) + f(1)
+afficher(total)

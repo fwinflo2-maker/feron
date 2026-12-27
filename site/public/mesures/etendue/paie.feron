@@ -1,0 +1,34 @@
+# Un programme de gestion : la paie de mille personnes sur douze mois.
+classe Employé:
+    fonction __créer__(soi, numéro, base):
+        soi.numéro = numéro
+        soi.base = base
+        soi.enfants = numéro % 4
+        soi.versements = []
+
+    fonction prime(soi, mois):
+        retourner 50 * soi.enfants si mois == 12 sinon 0
+
+    fonction payer(soi, mois):
+        brut = soi.base + soi.prime(mois)
+        retenue = brut * 9 // 100
+        net = brut - retenue - impôt(brut - retenue)
+        soi.versements.ajouter({"mois": mois, "brut": brut, "net": net})
+        retourner net
+
+fonction impôt(montant):
+    dû = 0
+    pour seuil, taux dans [(3000, 30), (1500, 20), (500, 10)]:
+        si montant > seuil:
+            dû += (montant - seuil) * taux // 100
+            montant = seuil
+    retourner dû
+
+équipe = [Employé(n, 800 + n * 13 % 4000) pour n dans intervalle(1000)]
+masse = {}
+pour mois dans intervalle(1, 13):
+    masse[mois] = somme([e.payer(mois) pour e dans équipe])
+mieux_payés = trier(équipe, clé=fonction(e): somme([v["net"] pour v dans e.versements]), inverse=vrai)
+pour mois dans [1, 12]:
+    afficher(f"Mois {mois:>2} : {masse[mois]:>12,}")
+afficher(", ".joindre([texte(e.numéro) pour e dans mieux_payés[:5]]))

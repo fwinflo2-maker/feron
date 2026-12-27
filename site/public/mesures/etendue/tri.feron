@@ -1,0 +1,14 @@
+# Trier des nombres, des textes, des tuples, et selon une clé.
+nombres = []
+graine = 7
+pour n dans intervalle(60000):
+    graine = (graine * 1103515245 + 12345) % 2147483648
+    nombres.ajouter(graine)
+textes = [texte(n) pour n dans nombres]
+paires = [(n % 100, n) pour n dans nombres]
+a = trier(nombres)
+b = trier(textes)
+c = trier(paires)
+d = trier(nombres, clé=fonction(n): n % 1000, inverse=vrai)
+e = trier(a)
+afficher(a[5], b[5], c[5], d[5], e[5])

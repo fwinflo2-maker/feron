@@ -1,0 +1,28 @@
+# Des objets avec des méthodes, rangés les uns dans les autres.
+classe Point:
+    fonction __créer__(soi, x, y):
+        soi.x = x
+        soi.y = y
+
+    fonction déplacer(soi, dx, dy):
+        soi.x = soi.x + dx
+        soi.y = soi.y + dy
+        retourner soi
+
+classe Segment:
+    fonction __créer__(soi, a, b):
+        soi.a = a
+        soi.b = b
+
+    fonction largeur(soi):
+        retourner soi.b.x - soi.a.x
+
+segments = []
+pour n dans intervalle(40000):
+    segments.ajouter(Segment(Point(n, 0), Point(n * 2, 5)))
+total = 0
+pour s dans segments:
+    s.a.déplacer(1, 1)
+    s.b.déplacer(3, 1).déplacer(1, 0)
+    total = total + s.largeur() + s.b.y
+afficher(longueur(segments), total)
