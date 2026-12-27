@@ -95,8 +95,8 @@ recouvrir un autre, entrer dans une carte ou en sortir. Les autres ne bougent pa
 
 Le programme reçoit `gauche=…` et `haut=…`, mesurés depuis le coin du cadre. La page est à
 la taille de la fenêtre, qui se règle en cliquant sur son titre : une place choisie dans le
-dessin est la même une fois le programme lancé. Une page plus large que l'écran défile
-avec Maj et la molette.
+dessin est la même une fois le programme lancé. Une page plus grande que l'écran défile à la
+molette, avec Maj de gauche à droite, et d'elle-même quand un élément tenu approche du bord.
 
 Ces places sont fixes : elles ne suivent pas une fenêtre qu'on agrandit. Pour une
 interface qui s'adapte, éteignez **Placement libre** : les éléments se rangent alors l'un

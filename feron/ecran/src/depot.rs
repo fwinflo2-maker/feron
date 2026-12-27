@@ -202,6 +202,57 @@ impl Moteur {
         Some((pris, self.page_libre(pris)?))
     }
 
+    /// Fait défiler une zone, par la molette ou parce qu'un élément tenu en
+    /// touche le bord. Cet élément reste sous la souris.
+    pub(crate) fn defiler_de(&mut self, zone: usize, dx: f32, dy: f32) {
+        let pris = self.prise.and_then(|p| self.rang(p.id));
+        let avant = pris.map(|i| self.elements[i].rect);
+        let etat = self.etat(zone);
+        etat.decalage += dx;
+        etat.defilement += dy;
+        self.disposer();
+        if let (Some(i), Some(a), Some(p)) = (pris, avant, self.prise.as_mut()) {
+            let r = self.elements[i].rect;
+            p.depart.0 += r.x - a.x;
+            p.depart.1 += r.y - a.y;
+            self.avancer(self.heure);
+        }
+    }
+
+    /// Près du bord de la zone visible, la page avance d'elle-même vers ce
+    /// qu'elle cache. Vrai si elle a avancé.
+    pub(crate) fn suivre_le_vol(&mut self, millisecondes: f32) -> bool {
+        const BORD: f32 = 28.0;
+        const VITESSE: f32 = 0.6;
+        let Some((_, page)) = self.vol_de() else {
+            return false;
+        };
+        let mut zone = self.elements[page].parent;
+        while let Some(z) = zone.filter(|z| !self.elements[*z].noeud.style.defiler) {
+            zone = self.elements[z].parent;
+        }
+        let Some(z) = zone else { return false };
+        let ((x, y), r) = (self.souris, self.elements[z].montre);
+        let pas = VITESSE * millisecondes.min(50.0);
+        let vers = |v: f32, debut: f32, long: f32| match v {
+            v if v < debut + BORD => -pas,
+            v if v > debut + long - BORD => pas,
+            _ => 0.0,
+        };
+        let large = self.elements[z].noeud.style.defiler_large;
+        let dx = if large { vers(x, r.x, r.l) } else { 0.0 };
+        let dy = vers(y, r.y, r.h);
+        let place = |m: &Self| {
+            let etat = m.etats.get(&m.elements[z].id);
+            etat.map_or((0.0, 0.0), |e| (e.decalage, e.defilement))
+        };
+        let avant = place(self);
+        if (dx, dy) != (0.0, 0.0) {
+            self.defiler_de(z, dx, dy);
+        }
+        place(self) != avant
+    }
+
     pub(crate) fn vol(&self) -> Option<Vol> {
         let (pris, page) = self.vol_de()?;
         let ((x, y), depart) = (self.souris, self.prise?.depart);
@@ -346,7 +397,8 @@ impl Moteur {
         let chez_lui = |i: usize| vol.is_some() && self.elements[pris].parent == Some(i);
         if let Some((i, place)) = cible.filter(|c| !chez_lui(c.0)) {
             let e = &self.elements[i];
-            let r = e.montre;
+            // Une page plus grande que sa zone ne déborde pas sur le reste.
+            let r = e.montre.commun(&e.coupe_montree);
             marques.push(match (place, self.en_ligne(e)) {
                 (Place::Dans, _) => Marque::Cadre(r),
                 (Place::Avant, false) => Marque::Trait(Rect::new(r.x, r.y - 2.0, r.l, 3.0)),

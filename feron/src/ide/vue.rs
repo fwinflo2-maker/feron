@@ -2467,7 +2467,7 @@ impl Ide {
             false => colonne(vec![
                 atelier.s(|s| (s.grandir, s.hauteur) = (1.0, Taille::Points(0.0))),
                 separateur(),
-                reglages.s(|s| (s.grandir, s.hauteur) = (1.1, Taille::Points(0.0))),
+                reglages.s(|s| (s.grandir, s.hauteur) = (0.7, Taille::Points(0.0))),
             ]),
             true => {
                 let (min, max) = LARGEUR_REGLAGES;

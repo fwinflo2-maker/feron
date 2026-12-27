@@ -127,8 +127,20 @@ impl Moteur {
         for zone in &zones {
             self.toile.couper(*zone);
             self.toile.rectangle(fenetre, 0.0, self.theme.fond);
+            // Une zone finie, ses barres passent devant ce qu'elle montrait.
+            let mut ouvertes: Vec<usize> = Vec::new();
             for i in &ordre {
+                while let Some(z) = ouvertes.last().copied().filter(|z| !self.dans(*i, *z)) {
+                    ouvertes.pop();
+                    self.barres_de_defilement(z, zone);
+                }
                 self.element(*i, zone);
+                if self.elements[*i].noeud.style.defiler {
+                    ouvertes.push(*i);
+                }
+            }
+            for z in ouvertes.into_iter().rev() {
+                self.barres_de_defilement(z, zone);
             }
             self.marquer(&marques, zone);
             if self.inspecteur {
@@ -211,7 +223,7 @@ impl Moteur {
             enfants: Vec::new(),
             ..e.noeud.clone()
         };
-        let (contenu, large, s) = (e.contenu, e.contenu_large, &n.style);
+        let s = &n.style;
         let etat = self.etats.get(&id).cloned().unwrap_or_default();
         let t = self.theme.clone();
         let rayon = s.rayon.unwrap_or(t.rayon);
@@ -405,22 +417,36 @@ impl Moteur {
             Genre::Courbe | Genre::Barres => self.graphique(i, &n, r, o),
             _ => {}
         }
-        if s.defiler && contenu > r.h + 0.5 {
+        if self.focus == Some(id) && self.focus_visible {
+            self.toile
+                .contour(r.agrandi(3.0), rayon + 3.0, 2.0, t.accent.opacite(o));
+        }
+    }
+
+    /// Les barres d'une zone qui défile, par-dessus ce qu'elle contient.
+    fn barres_de_defilement(&mut self, i: usize, zone: &Rect) {
+        let e = &self.elements[i];
+        let visible = e.montre.commun(&e.coupe_montree).commun(zone);
+        if visible.vide() {
+            return;
+        }
+        let (r, o, contenu, large) = (e.montre, e.opacite, e.contenu, e.contenu_large);
+        let (haute, longue) = (e.noeud.style.defiler, e.noeud.style.defiler_large);
+        let etat = self.etats.get(&e.id).cloned().unwrap_or_default();
+        let couleur = self.theme.discret.opacite(o * 0.6);
+        self.toile.couper(visible);
+        if haute && contenu > r.h + 0.5 {
             let part = r.h / contenu;
             let h = (r.h * part).max(24.0);
             let y = r.y + (r.h - h) * etat.defilement / (contenu - r.h);
             let b = Rect::new(r.x + r.l - 7.0, y + 2.0, 4.0, h - 4.0);
-            self.toile.rectangle(b, 2.0, t.discret.opacite(o * 0.6));
+            self.toile.rectangle(b, 2.0, couleur);
         }
-        if s.defiler_large && large > r.l + 0.5 {
+        if longue && large > r.l + 0.5 {
             let l = (r.l * r.l / large).max(24.0);
             let x = r.x + (r.l - l) * etat.decalage / (large - r.l);
             let b = Rect::new(x + 2.0, r.y + r.h - 7.0, l - 4.0, 4.0);
-            self.toile.rectangle(b, 2.0, t.discret.opacite(o * 0.6));
-        }
-        if self.focus == Some(id) && self.focus_visible {
-            self.toile
-                .contour(r.agrandi(3.0), rayon + 3.0, 2.0, t.accent.opacite(o));
+            self.toile.rectangle(b, 2.0, couleur);
         }
     }
 

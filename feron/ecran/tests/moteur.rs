@@ -991,3 +991,38 @@ fn une_zone_defile_aussi_de_gauche_a_droite() {
     assert_eq!(m.elements[1].montre.x, -560.0);
     m.peindre();
 }
+
+#[test]
+fn la_page_avance_quand_un_element_tenu_touche_le_bord() {
+    let mut m = moteur(300, 200);
+    let page = page_ou_poser(None).style(|s| {
+        (s.largeur, s.hauteur) = (Taille::Points(700.0), Taille::Points(500.0));
+    });
+    let zone = Noeud::nouveau(Genre::Colonne)
+        .avec(vec![page])
+        .style(|s| (s.defiler, s.defiler_large) = (true, true));
+    m.montrer(zone);
+    m.recevoir(Entree::Bas(20.0, 20.0));
+    m.recevoir(Entree::Souris(150.0, 100.0));
+    let sous = |m: &Moteur| (m.elements[2].montre.x, m.elements[2].montre.y);
+    assert_eq!(sous(&m), (140.0, 90.0));
+    // Au milieu, rien ne défile ; à la molette, il reste sous la souris.
+    m.avancer(100.0);
+    assert_eq!(m.elements[1].montre.x, 0.0);
+    m.recevoir(Entree::Molette(150.0, 100.0, 1.0));
+    assert_eq!(m.elements[1].montre.y, -60.0);
+    assert_eq!(sous(&m), (140.0, 90.0));
+    // Contre le bord droit, la page avance jusqu'au bout.
+    m.recevoir(Entree::Souris(290.0, 100.0));
+    let mut heure = 100.0;
+    while m.avancer(heure) || heure < 150.0 {
+        heure += 16.0;
+        assert!(heure < 5000.0, "la page s'arrête à son bord");
+    }
+    assert_eq!(m.elements[1].montre.x, -400.0);
+    let s = m.recevoir(Entree::Haut(290.0, 100.0));
+    let Action::Pose(x, y) = s[0].action else {
+        panic!("une place attendue : {:?}", s[0].action)
+    };
+    assert_eq!((x, y), (640.0, 150.0));
+}

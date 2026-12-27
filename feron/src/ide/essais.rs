@@ -1764,8 +1764,8 @@ fn images() {
     b.donner(Entree::Haut(x, y));
     garder(&mut b, "7-libre");
     b.ide.changer_mode(Mode::Deux);
+    b.ide.cliquer(&mut b.m, Msg::Piece(vec![2]));
     b.montrer();
-    b.appuyer("Bouton Annuler");
     garder(&mut b, "7-libre-code");
     b.faire(Cmd::Annuler);
     b.faire(Cmd::Annuler);

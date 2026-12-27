@@ -401,9 +401,11 @@ impl Moteur {
     /// Met les animations à l'heure donnée, en millisecondes. Vrai tant qu'il
     /// en reste une en cours.
     pub fn avancer(&mut self, heure: f64) -> bool {
-        let ecoule = ((heure - self.heure).max(0.0) / DUREE_SURVOL) as f32;
+        let passe = (heure - self.heure).max(0.0);
+        let ecoule = (passe / DUREE_SURVOL) as f32;
         self.heure = heure;
-        self.anime = false;
+        let avance = passe > 0.0 && self.suivre_le_vol(passe as f32);
+        self.anime = avance;
         let vol = self.vol().map(|v| (v.pris, v.page, v.ecart));
         for i in 0..self.elements.len() {
             // L'élément tenu suit la souris, avec ce qu'il contient, et sans
@@ -686,8 +688,7 @@ impl Moteur {
                         }
                 });
                 if let Some(i) = cible {
-                    self.etat(i).defilement += crans * 60.0;
-                    self.disposer();
+                    self.defiler_de(i, 0.0, crans * 60.0);
                     self.survoler();
                 }
             }
@@ -696,8 +697,7 @@ impl Moteur {
                     e.noeud.style.defiler_large && e.contenu_large > e.rect.l + 0.5
                 });
                 if let Some(i) = cible {
-                    self.etat(i).decalage += crans * 60.0;
-                    self.disposer();
+                    self.defiler_de(i, crans * 60.0, 0.0);
                     self.survoler();
                 }
             }
