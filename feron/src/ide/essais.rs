@@ -892,7 +892,10 @@ fn le_code_du_dessin_se_voit_d_un_clic() {
     let i = b.trouver(|e| e.noeud.genre == Genre::Editeur);
     assert!(b.m.elements[i].montre.l > 100.0);
     // L'élément choisi est montré dans le code, et le dessin garde le clavier.
-    b.appuyer("Titre Titre");
+    let i = b.trouver(|e| e.noeud.nom == "Titre Titre");
+    let r = b.m.elements[i].montre;
+    b.donner(Entree::Bas(r.x + 20.0, r.y + 10.0));
+    b.donner(Entree::Haut(r.x + 20.0, r.y + 10.0));
     let cle = b.ide.onglet().unwrap().cle.clone();
     let d = &b.m.documents[&cle];
     let (de, a) = d.choix();
@@ -934,6 +937,8 @@ fn la_page_a_la_taille_de_la_fenetre() {
 fn chaque_element_change_de_taille_a_la_souris() {
     for genre in ["Bouton", "Champ", "Grille", "Carte", "Défilant", "Texte"] {
         let mut b = Banc::dessin(&[genre]);
+        // Assez haute pour que le coin d'un élément qui remplit la page se voie.
+        b.donner(Entree::Redimension(1280, 1000, 1.0));
         // Une largeur de départ : sinon l'élément remplit déjà la page.
         b.ide
             .cliquer(&mut b.m, Msg::Tailler(true, Taille::Points(120.0)));
