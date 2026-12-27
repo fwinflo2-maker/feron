@@ -193,7 +193,7 @@ export const GENERATIONS: Generation[] = [
     difficultes: "Un paquet a les mêmes droits que le programme qui l'emploie, et rien ne signe son auteur. Des extensions branchées dans le moteur demanderaient des règles de sécurité : elles restent à l'étude.",
     criteres: [
       { texte: "Mise en forme, tests et serveur de langage sont publiés", etat: "rempli", constat: "Depuis la 0.5.0." },
-      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows, Linux et macOS : 19 essais. Pas encore employée chaque jour par d'autres." },
+      { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows et Linux : 19 essais. Publiée en préversion. Pas encore employée chaque jour par d'autres." },
       { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "rempli", constat: "Il s'arrête aussi dans les modules. Essayé sur trois applications du dépôt et dans VS Code." },
       { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Une seule application les emploie, dans le dépôt de Feron." },
       { texte: "Les règles pour contribuer et proposer une évolution sont publiques", etat: "rempli", constat: "Elles sont dans le dépôt." },
