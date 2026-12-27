@@ -67,12 +67,21 @@ pub fn charger(travail: &Path) -> Result<Vec<Entree>, String> {
     let clone = travail.join("catalogue");
     let git = |arguments: &[&str]| {
         let mut git = Command::new("git");
-        git.env("GIT_TERMINAL_PROMPT", "0").args(arguments);
+        git.env("GIT_TERMINAL_PROMPT", "0");
+        // Comme pour les paquets : ni commande dans une adresse, ni crochet.
+        git.args(["-c", "protocol.ext.allow=never"]);
+        git.args(["-c", "core.hooksPath=/dev/null"]);
+        git.args(arguments);
         git
     };
     // Seul le dossier du catalogue est pris, pas tout le dépôt.
     let mut cloner = git(&["clone", "--quiet", "--depth", "1"]);
-    cloner.args(["--filter=blob:none", "--sparse", "--"]);
+    cloner.args([
+        "--filter=blob:none",
+        "--sparse",
+        "--no-recurse-submodules",
+        "--",
+    ]);
     let statut = cloner.arg(&depot).arg(&clone).status().map_err(|_| {
         "Erreur de paquet : Git est introuvable\n   = aide : installez-le depuis https://git-scm.com"
     })?;
