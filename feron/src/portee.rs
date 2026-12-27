@@ -771,8 +771,8 @@ mod tests {
         for oui in [
             "x = 1\npourquoi x\n",
             "x = 1\npourquoi x + 1\n",
-            "si vrai:\n    pourquoi 1\n",
-            "fonction f():\n    fonction g():\n        pourquoi 1\n",
+            "x = 1\nsi vrai:\n    pourquoi x\n",
+            "fonction f(a):\n    fonction g():\n        pourquoi a\n",
             "classe C:\n    fonction f(soi):\n        pourquoi soi\n",
         ] {
             assert!(interroge(oui), "{oui}");
