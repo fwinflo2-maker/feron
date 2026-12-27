@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 27 décembre 2026, pour la version 0.12.0, publiée le même jour. La
+Relevé du 27 décembre 2026, pour la version 0.13.0, publiée le même jour. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 

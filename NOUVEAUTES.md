@@ -5,6 +5,12 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
+Rien pour l'instant.
+
+## 0.13.0, décembre 2026
+
+Le langage n'a pas changé : les programmes de la 0.12.0 marchent tels quels.
+
 - Feron IDE : dans le dessin, un élément suit la souris et reste où vous le lâchez, au point près.
   Les autres ne bougent pas. Il s'aligne sur ses voisins quand il en est tout proche, et les flèches
   du clavier l'ajustent. « Placement libre » s'éteint pour ranger les éléments à la suite :
@@ -12,6 +18,7 @@ L'historique jusqu'à la 0.4.0 est sur le
 - Feron IDE : « Voir le code », au-dessus de la page, montre à côté du dessin le programme qu'il écrit.
   Un clic sur un élément y montre sa ligne.
 - Feron IDE : la page du dessin a la taille de la fenêtre du programme, qui se règle à droite.
+- Feron IDE : une lettre tapée puis effacée aussitôt n'ouvre plus la liste des mots.
 - Module `écran` : `haut`, `droite`, `bas` et `gauche` placent un `Champ` entier, étiquette comprise.
 
 ## 0.12.0, décembre 2026

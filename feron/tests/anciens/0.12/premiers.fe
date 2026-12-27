@@ -1,0 +1,28 @@
+# Les nombres premiers jusqu'à 50, par le crible d'Ératosthène.
+
+fonction premiers(limite):
+    possible = [vrai] * (limite + 1)
+    trouvés = []
+    pour n dans intervalle(2, limite + 1):
+        si non possible[n]:
+            continuer
+        trouvés.ajouter(n)
+        pour multiple dans intervalle(n * n, limite + 1, n):
+            possible[multiple] = faux
+    retourner trouvés
+
+afficher(premiers(50))
+
+# Le premier nombre premier après 1000, avec « tant que ».
+fonction est_premier(n):
+    d = 2
+    tant que d * d <= n:
+        si n % d == 0:
+            retourner faux
+        d = d + 1
+    retourner n >= 2
+
+candidat = 1000
+tant que non est_premier(candidat):
+    candidat = candidat + 1
+afficher(candidat)

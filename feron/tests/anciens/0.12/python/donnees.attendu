@@ -1,0 +1,15 @@
+  produit  prix  qte  total
+0    pain   150    2    300
+1    lait   500    1    500
+2    pain   150    3    450
+3     riz   700    1    700
+produit
+pain    750
+riz     700
+lait    500
+Name: total, dtype: int64
+["lait", "riz"]
+(2, 4)
+[165.0, 550.0, 165.0, 770.0]
+10 3.75
+vrai

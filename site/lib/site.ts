@@ -64,6 +64,7 @@ export const DOCS = [
   { groupe: "Le projet Feron", href: "/docs/vision", titre: "Vision" },
   { groupe: "Le projet Feron", href: "/docs/mesures", titre: "Mesures" },
   { groupe: "Le projet Feron", href: "/docs/feuille-de-route", titre: "Feuille de route" },
+  { groupe: "Le projet Feron", href: "/docs/version-0-13", titre: "La version 0.13 en détail" },
   { groupe: "Le projet Feron", href: "/docs/version-0-12", titre: "La version 0.12 en détail" },
   { groupe: "Le projet Feron", href: "/docs/version-0-11", titre: "La version 0.11 en détail" },
   { groupe: "Le projet Feron", href: "/docs/version-0-9", titre: "La version 0.9 en détail" },

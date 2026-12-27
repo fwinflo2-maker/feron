@@ -13,6 +13,20 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.13.0, décembre 2026</h2>
+      <p>Dans Feron IDE, posez les éléments où vous voulez. Le langage n'a pas changé.</p>
+      <ul>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> : dans le dessin, un élément suit la souris et reste où vous le lâchez. Les autres
+          ne bougent pas.
+        </li>
+        <li>Feron IDE : « Voir le code » montre à côté du dessin le programme qu'il écrit.</li>
+        <li>Feron IDE : la page du dessin a la taille de la fenêtre du programme.</li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-13">version 0.13 en détail</Link> montre comment s'en servir.
+      </p>
+
       <h2>Feron 0.12.0, décembre 2026</h2>
       <p>Feron IDE propose la suite de votre programme, et votre application reçoit son logo. Le langage n'a pas changé.</p>
       <ul>

@@ -1,0 +1,6 @@
+vendu : 4 cahier pour 2000
+refusé : il ne reste que 3 stylo
+refusé : article inconnu : gomme
+vendu : 2 stylo pour 300
+total : 2300
+stock : {"cahier": 6, "stylo": 1}

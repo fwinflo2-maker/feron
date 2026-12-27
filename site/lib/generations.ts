@@ -186,6 +186,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Dans l'éditeur, les membres d'un objet proposés d'après sa classe", version: "0.11.0", lien: "/docs/version-0-11" },
       { texte: "Mettre à jour les paquets d'un projet avec une commande", version: "0.11.0", lien: "/docs/paquets" },
       { texte: "Feron IDE : un assistant propose la suite du programme pendant la frappe", version: "0.12.0", lien: "/docs/version-0-12" },
+      { texte: "Feron IDE : poser les éléments d'une fenêtre où l'on veut, à la souris", version: "0.13.0", lien: "/docs/version-0-13" },
     ],
     developpement: [],
     avenir: [
@@ -270,6 +271,12 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.13.0",
+    generations: "Écosystème",
+    apport: "Dans Feron IDE, un élément du dessin reste où la souris le lâche",
+    tests: [{ titre: "le placement libre", href: preuve("0.13.0", "feron/src/ide/essais.rs") }],
+  },
   {
     version: "0.12.0",
     generations: "Écosystème",

@@ -1,0 +1,51 @@
+# Bataille de dés. Le hasard vient d'un petit générateur écrit ici :
+# avec la même graine, la partie est toujours la même.
+
+classe Hasard:
+    fonction __créer__(soi, graine):
+        soi.état = graine
+
+    fonction __appeler__(soi, faces):
+        soi.état = (soi.état * 1103515245 + 12345) % 2 ** 31
+        retourner (soi.état >> 16) % faces + 1
+
+classe Joueur:
+    fonction __créer__(soi, nom, vie=20):
+        soi.nom, soi.vie = nom, vie
+
+    fonction lancer(soi, dé):
+        retourner [dé(6), dé(6)]
+
+    fonction __booléen__(soi):
+        retourner soi.vie > 0
+
+    fonction __texte__(soi):
+        retourner f"{soi.nom} ({maximum(soi.vie, 0)})"
+
+# Le prudent relance son plus petit dé s'il vaut 1 ou 2.
+classe Prudent(Joueur):
+    fonction lancer(soi, dé):
+        dés = trier(parent().lancer(dé))
+        si dés[0] <= 2:
+            dés[0] = dé(6)
+        retourner dés
+
+fonction points(dés):
+    a, b = dés
+    retourner (a + b) * 2 si a == b sinon a + b
+
+fonction jouer(gauche, droite, dé, tours_max=20):
+    pour tour dans intervalle(1, tours_max + 1):
+        à_gauche, à_droite = gauche.lancer(dé), droite.lancer(dé)
+        écart = points(à_gauche) - points(à_droite)
+        si écart > 0:
+            droite.vie -= écart
+        sinon:
+            gauche.vie += écart
+        afficher(f"{tour:>2}. {à_gauche} contre {à_droite} : {gauche}, {droite}")
+        si non (gauche et droite):
+            retourner gauche si gauche sinon droite
+    retourner rien
+
+gagnant = jouer(Joueur("Ali"), Prudent("Zoé"), Hasard(2026))
+afficher("Égalité" si gagnant == rien sinon f"{gagnant.nom} gagne")

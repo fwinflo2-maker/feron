@@ -26,7 +26,9 @@ export default function Ide() {
       <ol>
         <li>Ouvrez un fichier et appuyez sur F4 pour passer du code au dessin, puis aux deux côte à côte.</li>
         <li>Glissez un élément de la boîte à outils, à gauche, vers la page : le code s'écrit à mesure.</li>
-        <li>Changez son texte et ses réglages, ou déplacez-le dans la page.</li>
+        <li>Déplacez-le à la souris : il reste où vous le lâchez, et les autres ne bougent pas. Les flèches l'ajustent.</li>
+        <li>Changez son texte et ses réglages, à droite.</li>
+        <li>Cliquez sur <strong>Voir le code</strong> : le programme s'affiche à côté, à la ligne de l'élément choisi.</li>
         <li>Ctrl+Z annule un geste, comme une frappe.</li>
       </ol>
       <h3>Poser votre logo</h3>
@@ -73,7 +75,8 @@ export default function Ide() {
         <Link href="/docs/version-0-9">0.9.0</Link>. Les tailles à la souris et les projets récents, avec la{" "}
         <Link href="/docs/version-0-10">0.10.0</Link>. Les blocs repliés gardés d'une séance à l'autre, avec la{" "}
         <Link href="/docs/version-0-11">0.11.0</Link>. La suite proposée pendant la frappe, avec la{" "}
-        <Link href="/docs/version-0-12">0.12.0</Link>.
+        <Link href="/docs/version-0-12">0.12.0</Link>. Le placement libre à la souris, avec la{" "}
+        <Link href="/docs/version-0-13">0.13.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />

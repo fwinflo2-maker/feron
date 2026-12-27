@@ -1,0 +1,27 @@
+# Un carnet de notes en plusieurs fichiers : le dossier carnet_outils
+# contient les modules « eleves » et « calculs ».
+
+depuis carnet_outils importer calculs, eleves
+depuis carnet_outils.eleves importer Élève comme E
+
+carnet = eleves.Carnet("Seconde A")
+carnet.inscrire(E("Awa", maths=[15, 17], français=[12]))
+carnet.inscrire(E("Bruno", maths=[8, 9.5], français=[14, 13]))
+carnet.inscrire(E("Chantal", maths=[11], français=[]))
+
+carnet["Bruno"].noter("maths", 14)
+carnet["Chantal"].noter("français", 16)
+
+essayer:
+    carnet["Awa"].noter("maths", 25)
+sauf ErreurValeur comme e:
+    afficher("Note refusée :", e)
+
+afficher(carnet.titre, "-", longueur(carnet), "élèves")
+pour rang, élève dans énumérer(carnet.classement(), 1):
+    m = élève.moyenne
+    afficher(f"{rang}. {élève.nom:<8} {m:5.2f}  {calculs.mention(m)}")
+
+pour matière dans ["maths", "français"]:
+    toutes = [n pour é dans carnet pour n dans é.notes[matière]]
+    afficher(f"{matière:<9}", f"moyenne {calculs.moyenne(toutes):.2f},", "médiane", calculs.médiane(toutes))

@@ -378,8 +378,8 @@ export default async function Accueil() {
             <h2>Emportez la forge chez vous.</h2>
             <p>
               Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient. La{" "}
-              <Link href="/docs/version-0-12">{VERSION}</Link> ajoute à <Link href="/docs/ide">Feron IDE</Link> un assistant qui propose
-              la suite pendant que vous écrivez.
+              <Link href="/docs/version-0-13">{VERSION}</Link> laisse poser les éléments d'une fenêtre où vous voulez, à la souris, dans{" "}
+              <Link href="/docs/ide">Feron IDE</Link>.
             </p>
             <Telecharger />
             <p className="suite-liens">
