@@ -74,3 +74,9 @@ fn reference_de_la_langue() {
 fn guide_de_feron_metier() {
     verifier("METIER.md", include_str!("../../docs/METIER.md"), 2);
 }
+
+#[test]
+fn proposition_des_enumerations() {
+    let page = include_str!("../../docs/propositions/FER-0003-choix-et-enumerations.md");
+    verifier("FER-0003", page, 1);
+}

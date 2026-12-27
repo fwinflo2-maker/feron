@@ -3,7 +3,7 @@
 Feron n'est pas du Python traduit. Un mot-clé doit se lire dans une phrase
 française et dire ce que fait le programme.
 
-La liste complète vit dans un seul fichier, `src/vocabulaire.rs` : 62 entrées.
+La liste complète vit dans un seul fichier, `src/vocabulaire.rs` : 67 entrées.
 L'analyse, l'aide au survol, la complétion et `feron vocabulaire` s'en servent.
 
     feron vocabulaire              la liste
@@ -37,6 +37,9 @@ L'analyse, l'aide au survol, la complétion et `feron vocabulaire` s'en servent.
 | `enfin:` | `finalement:`, déprécié | stable |
 | `pour chaque x dans l:` | `pour x dans l:`, toujours conseillé pour un compteur | expérimental |
 | `x pas dans l` | `non x dans l` | expérimental |
+| `selon x:` et `cas A, B:` | une suite de `sinon si x == …` | expérimental |
+| `énumération Statut:` | des textes ou des nombres convenus | expérimental |
+| `x à défaut 0` | `0 si x est rien sinon x` | expérimental |
 | `a est b`, `a n'est pas b` | rien d'équivalent | expérimental |
 | `x est un T`, `x n'est pas un T` | `est_instance(x, T)`, gardé | expérimental |
 | `importer a depuis m` | `depuis m importer a`, gardé | expérimental |
@@ -87,8 +90,10 @@ absent
 | Même objet | est, est le même que, === | `est`, à ne pas confondre avec `==` ; « est un » pour la classe |
 | Hériter | (Base), étend, hérite de | `hérite de` : se lit sans connaître la parenthèse |
 
-Écartés : `quand` et `selon` pour un choix multiple (deux emplois possibles dans
-toutes les applications du projet, voir [Langue](LANGUE.md)), `soit` pour une variable (n'ajoute rien à `x = 1`), et des synonymes
+`selon` et `cas`, d'abord écartés, sont arrivés avec `énumération` : ensemble, ils
+signalent un cas oublié ([proposition](propositions/FER-0003-choix-et-enumerations.md)).
+
+Écartés : `quand` pour un choix multiple, `soit` pour une variable (n'ajoute rien à `x = 1`), et des synonymes
 libres (`si`/`lorsque`), qui obligeraient chaque lecteur à tout connaître.
 
 ## Accents et caractères

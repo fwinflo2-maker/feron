@@ -10,6 +10,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | [Classes et objets](OBJETS.md) | le modèle objet, du premier exemple à la référence |
 | [Vocabulaire](VOCABULAIRE.md) | les mots-clés, leurs raisons, le passage d'une version à l'autre |
 | [Langue](LANGUE.md) | pourquoi Feron se dit ainsi : trois syntaxes comparées, règles pour un mot nouveau |
+| [Insuffisances](INSUFFISANCES.md) | ce que l'on reproche aux langages, et ce que Feron y répond |
 | [Feron Métier](METIER.md) | nombres exacts, montants, enregistrements, traitements par lots |
 | [Feron UI](ECRAN.md) | écrire une application graphique ; architecture et limites |
 | [Bibliothèques](BIBLIOTHEQUES.md) | choisir une bibliothèque officielle, connaître ses limites, en écrire une |

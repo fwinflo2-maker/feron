@@ -37,6 +37,11 @@ remise = rien
 afficher(remise à défaut 0)
 ```
 
+```text
+expédier
+0
+```
+
 - Un membre est un objet unique, avec un `nom` et une `valeur`. L'énumération ne change pas.
 - `selon` lit la valeur une fois. Un cas ne continue pas dans le suivant.
 - Sans `sinon`, une valeur sans cas est une `ErreurValeur` à l'exécution. `feron verifier` nomme les

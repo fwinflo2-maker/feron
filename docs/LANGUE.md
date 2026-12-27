@@ -25,7 +25,7 @@ comptages du corpus et des applications sont des mesures.
 | --- | --- | --- |
 | Une classe de données répète chaque champ quatre fois ou plus | attribut, paramètre, `soi.x = x`, égalité, texte | prototype `fiche` |
 | Aucun mot ne change une variable du module depuis une fonction | il fallait un dictionnaire ou un objet | `modifie`, expérimental |
-| Pas de choix multiple | `si signe == … sinon si …` | proposition `selon`, reportée |
+| Pas de choix multiple | `si signe == … sinon si …` | `selon` et `énumération`, expérimentaux |
 | Type des collections emprunté | `liste[entier]` | idée : `liste de entier` |
 | Genre des mots | `x est un liste` | idée ; dans les noms fournis, seul `est_un(x, liste)` évite la faute |
 | Négation technique | `non x` | gardé : court et sans ambiguïté ; `n'est pas` et `pas dans` existent |
@@ -77,7 +77,7 @@ B donne ses idées, pas ses phrases** (le but dans la documentation, `exige`, `g
 | Élément | Statut | Raison |
 | --- | --- | --- |
 | `fiche` | prototype | un constructeur sur quatre en profite ; les règles sont à côté des champs |
-| `selon` / `cas` | proposition | deux emplois en 5 677 lignes ne justifient pas un mot de plus |
+| `selon` / `cas` | prototype | seul, il épargne peu ; avec `énumération`, il montre les cas oubliés, voir la [proposition](propositions/FER-0003-choix-et-enumerations.md) |
 | `modifie compteur` dans une fonction | prototype | utile, mais un objet convient souvent mieux ; à comparer sur de vrais cas |
 | `règle` | idée | attend les besoins de [Feron Métier](METIER.md) |
 | phrases à articles et accords (B) | écarté | plusieurs lectures possibles, pas moins de mots |

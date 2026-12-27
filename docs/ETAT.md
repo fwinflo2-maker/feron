@@ -18,6 +18,7 @@ chose d'extérieur), **non implémenté**.
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones, éléments ajoutés à une liste après coup |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
+| `énumération`, `selon`, `à défaut` | expérimental | en développement | essais avec des personnes ; [pourquoi](INSUFFISANCES.md) |
 | Fichiers COBOL, module `cobol` | expérimental | 0.6.0 ; `REDEFINES` : 0.8.0 | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
 | Nombre décimal exact, module `métier` | expérimental | 0.5.0 | états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
