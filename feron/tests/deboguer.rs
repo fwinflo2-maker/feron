@@ -564,8 +564,10 @@ fn applications_du_depot() {
     // Le pas entre dans la méthode d'un autre objet.
     assert_eq!(e.pas("stepIn"), 80);
     assert_eq!(e.calculer("soi.nombre", 0), "0");
-    assert_eq!(e.pas("stepOut"), 129);
-    assert_eq!(e.pas("next"), 130);
+    // L'appel finit la ligne 129 : on ressort sur l'instruction suivante.
+    assert_eq!(e.pas("stepOut"), 130);
+    assert_eq!(e.pile().len(), 2);
+    assert_eq!(e.pas("next"), 131);
     assert!(e.finir().contains(r#""exitCode":0"#));
     assert_eq!(e.affiche, attendu);
 
