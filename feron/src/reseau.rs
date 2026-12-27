@@ -13,8 +13,9 @@ use crate::valeurs::{Dico, Valeur, TEXTE_MAX};
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv6Addr, Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -1001,27 +1002,90 @@ struct Correspondant {
     delai: Duration,
 }
 
+type Travail = Box<dyn FnOnce() + Send>;
+
+/// Fils gardés d'un travail au suivant, créés à mesure des besoins et jamais
+/// plus de [`LECTURES_MAX`]. Au-delà, les travaux attendent leur tour, et
+/// `confier` attend quand trop attendent déjà.
+struct Equipe {
+    travaux: SyncSender<Travail>,
+    file: Arc<Mutex<Receiver<Travail>>>,
+    /// Fils qui attendent un travail que personne ne leur a encore destiné.
+    libres: Arc<AtomicUsize>,
+    fils: Vec<JoinHandle<()>>,
+}
+
+impl Default for Equipe {
+    fn default() -> Self {
+        let (travaux, file) = sync_channel(LECTURES_MAX);
+        Self {
+            travaux,
+            file: Arc::new(Mutex::new(file)),
+            libres: Arc::new(AtomicUsize::new(0)),
+            fils: Vec::new(),
+        }
+    }
+}
+
+impl Equipe {
+    fn confier(&mut self, travail: impl FnOnce() + Send + 'static) {
+        self.fils.retain(|fil| !fil.is_finished());
+        // Lui seul retire des fils libres : le compte lu ne peut que monter.
+        if self.libres.load(Ordering::SeqCst) > 0 {
+            self.libres.fetch_sub(1, Ordering::SeqCst);
+        } else if self.fils.len() < LECTURES_MAX {
+            let (file, libres) = (self.file.clone(), self.libres.clone());
+            let servir = move || loop {
+                // Le verrou se rend avant de travailler.
+                let recu = match file.lock() {
+                    Ok(file) => file.recv(),
+                    Err(_) => break,
+                };
+                let Ok(travail) = recu else { break };
+                travail();
+                libres.fetch_add(1, Ordering::SeqCst);
+            };
+            self.fils
+                .extend(std::thread::Builder::new().spawn(servir).ok());
+        }
+        // Sans aucun fil, le travail est abandonné : sa connexion se ferme.
+        if !self.fils.is_empty() {
+            let _ = self.travaux.send(Box::new(travail));
+        }
+    }
+
+    /// Attend que tous les travaux confiés soient faits.
+    fn finir(self) {
+        drop(self.travaux);
+        for fil in self.fils {
+            let _ = fil.join();
+        }
+    }
+}
+
 /// Port ouvert par un programme, et la demande à laquelle il répond.
 ///
-/// Le programme répond à une demande à la fois, mais chaque connexion est lue
-/// et écrite par son propre fil : un client lent ne fait pas attendre les
+/// Le programme répond à une demande à la fois, mais les connexions sont lues
+/// et écrites par d'autres fils : un client lent ne fait pas attendre les
 /// autres.
 pub(crate) struct Ecoute {
     port: TcpListener,
     client: Option<Correspondant>,
     depot: SyncSender<(Recue, Correspondant)>,
     lues: Receiver<(Recue, Correspondant)>,
-    /// Chaque fil qui lit en garde une copie : leur nombre est donc connu.
+    /// Chaque lecture en cours en garde une copie : leur nombre est donc connu.
     lecteurs: Arc<()>,
-    envois: Vec<JoinHandle<()>>,
+    /// Une équipe de chaque côté : des clients lents à lire ne retardent pas
+    /// les réponses.
+    lectures: Equipe,
+    envois: Equipe,
 }
 
 impl Drop for Ecoute {
     /// Le programme peut finir juste après : les réponses partent d'abord.
     fn drop(&mut self) {
-        for envoi in self.envois.drain(..) {
-            let _ = envoi.join();
-        }
+        // Les lectures en cours, elles, ne sont attendues par personne.
+        std::mem::take(&mut self.envois).finir();
     }
 }
 
@@ -1059,7 +1123,8 @@ impl Ecoute {
             depot,
             lues,
             lecteurs: Arc::new(()),
-            envois: Vec::new(),
+            lectures: Equipe::default(),
+            envois: Equipe::default(),
         };
         Ok((ecoute, numero))
     }
@@ -1089,7 +1154,7 @@ impl Ecoute {
         }))
     }
 
-    fn lire_a_part(&self, flux: TcpStream, origine: String, delai: Duration, maximum: u64) {
+    fn lire_a_part(&mut self, flux: TcpStream, origine: String, delai: Duration, maximum: u64) {
         let regle = flux
             .set_nonblocking(false)
             .and_then(|()| flux.patienter(delai));
@@ -1124,8 +1189,7 @@ impl Ecoute {
                 }
             }
         };
-        // Sans fil disponible, la connexion se ferme ; le service continue.
-        let _ = std::thread::Builder::new().spawn(lire);
+        self.lectures.confier(lire);
     }
 
     /// Répond à la demande en cours, puis ferme sa connexion.
@@ -1135,12 +1199,7 @@ impl Ecoute {
             return valeur("aucune demande n'attend de réponse");
         };
         let message = rediger(code, entetes, corps, client.sans_corps);
-        self.envois.retain(|envoi| !envoi.is_finished());
-        if self.envois.len() >= LECTURES_MAX {
-            let _ = self.envois.remove(0).join();
-        }
-        let envoi = std::thread::Builder::new().spawn(move || client.recevoir(&message));
-        self.envois.extend(envoi.ok());
+        self.envois.confier(move || client.recevoir(&message));
         Ok(())
     }
 }
@@ -1675,7 +1734,7 @@ mod tests {
     #[test]
     fn file_pleine() {
         const EN_TROP: usize = 8;
-        let (ecoute, port) = Ecoute::ouvrir("127.0.0.1", 0).unwrap();
+        let (mut ecoute, port) = Ecoute::ouvrir("127.0.0.1", 0).unwrap();
         let clients: Vec<TcpStream> = (0..LECTURES_MAX + EN_TROP)
             .map(|_| {
                 let mut client = TcpStream::connect(("127.0.0.1", port)).unwrap();
@@ -1716,6 +1775,25 @@ mod tests {
             })
             .count();
         assert_eq!(refus, EN_TROP);
+    }
+
+    #[test]
+    fn un_fil_resservi() {
+        let mut equipe = Equipe::default();
+        let (fait, faits) = std::sync::mpsc::channel();
+        for n in 0..100 {
+            let fait = fait.clone();
+            equipe.confier(move || fait.send(n).unwrap());
+            assert_eq!(faits.recv_timeout(Duration::from_secs(10)), Ok(n));
+            // Le fil se déclare libre juste après son travail.
+            let limite = Instant::now() + Duration::from_secs(10);
+            while equipe.libres.load(Ordering::SeqCst) == 0 {
+                assert!(Instant::now() < limite);
+                std::thread::yield_now();
+            }
+        }
+        assert_eq!(equipe.fils.len(), 1);
+        equipe.finir();
     }
 
     #[test]
