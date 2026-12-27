@@ -1,5 +1,5 @@
 // Trois exceptions : `python.rs` laisse Ctrl+C à Python, `heure.rs` lit l'heure
-// locale de Windows, `memoire.rs` compte les octets réservés.
+// locale de Windows, `memoire.rs` donne et compte les octets réservés.
 #![deny(unsafe_code)]
 
 mod aide;

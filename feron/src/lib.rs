@@ -207,6 +207,27 @@ impl Session {
     }
 }
 
+impl Session {
+    /// Termine un programme dont le processus va s'arrêter : le système reprend
+    /// d'un coup la mémoire de ses variables, les rendre une à une ne servirait
+    /// à rien. Aucune valeur de Feron ne tient de fichier ni de connexion ouverts.
+    pub fn abandonner(self) {
+        if self.monde.pont.is_some() {
+            return;
+        }
+        for module in self
+            .monde
+            .modules
+            .borrow()
+            .values()
+            .chain([&self.principal])
+        {
+            std::mem::forget(std::mem::take(&mut module.globales.borrow_mut().valeurs));
+        }
+        std::mem::forget(self.monde.suspects.take());
+    }
+}
+
 /// Un module contient ses fonctions, qui retiennent leur module : ce cercle
 /// est défait ici pour rendre la mémoire.
 impl Drop for Session {

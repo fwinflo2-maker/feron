@@ -46,7 +46,7 @@ pub fn executer(
     if let Some(profil) = &session.monde().profil {
         signaler(&profil.borrow().bilan());
     }
-    match resultat {
+    let code = match resultat {
         Ok(_) => SUCCES,
         Err(erreur) => {
             if let (Some(pont), true) = (&session.monde().pont, trace_demandee()) {
@@ -54,7 +54,9 @@ pub fn executer(
             }
             conclure(&erreur, source, origine)
         }
-    }
+    };
+    session.abandonner();
+    code
 }
 
 /// `FERON_TRACE=1` ajoute aux erreurs la trace complète de Python.
