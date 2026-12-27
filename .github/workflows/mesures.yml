@@ -1,0 +1,98 @@
+name: Mesures
+
+# Mesure le moteur de Feron contre sa version de départ et contre Python, et dit
+# où passe le temps. Les chiffres viennent de machines partagées : ils comparent
+# des moteurs entre eux, sur la même machine et au même moment.
+
+on:
+  push:
+    branches: ["phase-*"]
+    paths:
+      - "feron/src/**"
+      - "feron/Cargo.toml"
+      - "site/public/mesures/**"
+      - ".github/workflows/mesures.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mesures-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Le moteur avant ce chantier.
+  DEPART: 48e300f
+
+jobs:
+  comparer:
+    name: Comparer (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustc -vV
+      - uses: actions/setup-python@v6
+        id: ancien
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-python@v6
+        id: stable
+        with:
+          python-version: "3.x"
+      - uses: actions/cache@v4
+        id: depart
+        with:
+          path: depart
+          key: depart-${{ matrix.systeme }}-${{ env.DEPART }}
+      - name: Moteur de départ
+        if: steps.depart.outputs.cache-hit != 'true'
+        run: |
+          git worktree add ../avant "$DEPART"
+          (cd ../avant/feron && cargo build --release --target-dir ../cible)
+          mkdir depart && cp ../avant/cible/release/feron* depart/
+      - name: Moteur de cette version
+        run: cd feron && cargo build --release
+      - name: Mesurer
+        run: |
+          fin=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          python site/public/mesures/etudier.py \
+            "feron=$PWD/feron/target/release/feron$fin" "depart=$PWD/depart/feron$fin" \
+            "python-3.13=${{ steps.ancien.outputs.python-path }}" \
+            "python-stable=${{ steps.stable.outputs.python-path }}" \
+            --essais 30 --chaud 8 --machine "GitHub Actions, ${{ matrix.systeme }}" \
+            --sortie "etude-${{ matrix.systeme }}.json" | tee tableau.md
+          cat tableau.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: etude-${{ matrix.systeme }}
+          path: etude-*.json
+          if-no-files-found: ignore
+
+  profil:
+    name: Profil d'exécution et de mémoire
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: sudo apt-get update -q && sudo apt-get install -yq valgrind
+      - run: cd feron && cargo build --release
+        env:
+          CARGO_PROFILE_RELEASE_STRIP: none
+          CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+      - name: Instructions et réservations par programme
+        working-directory: site/public/mesures
+        run: python3 profiler.py ../../../feron/target/release/feron profils
+      - uses: actions/upload-artifact@v7
+        with:
+          name: profils
+          path: site/public/mesures/profils
