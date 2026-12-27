@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { VERSION, VERSION_MAC_INTEL } from "@/lib/site";
+import { VERSION, VERSION_MAC_APPLE, VERSION_MAC_INTEL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Notes de version",
@@ -48,6 +48,12 @@ export default function Nouveautes() {
       <p>
         Le détail est dans la page <Link href="/docs/version-0-11">version 0.11</Link>.
       </p>
+      {VERSION_MAC_INTEL !== VERSION && (
+        <p className="note">Pour un Mac à processeur Intel, la version à télécharger est encore la {VERSION_MAC_INTEL} ; la {VERSION} suivra.</p>
+      )}
+      {VERSION_MAC_APPLE !== VERSION && (
+        <p className="note">Pour un Mac à puce Apple, la version à télécharger est encore la {VERSION_MAC_APPLE} ; la {VERSION} suivra.</p>
+      )}
 
       <h2>Feron 0.10.0, décembre 2026</h2>
       <p>Le dessin de Feron IDE est refait, et l'IDE s'ouvre sur vos projets.</p>
@@ -173,9 +179,6 @@ export default function Nouveautes() {
         Des mots plus français, de vrais objets et des outils de développement. La{" "}
         <Link href="/docs/version-0-5">version 0.5 en détail</Link> montre chaque nouveauté avec un programme.
       </p>
-{VERSION_MAC_INTEL !== VERSION && (
-        <p className="note">Pour un Mac à processeur Intel, la version à télécharger est encore la {VERSION_MAC_INTEL} ; la {VERSION} suivra.</p>
-      )}
       <h3>Langage</h3>
       <ul>
         <li>

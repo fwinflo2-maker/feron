@@ -100,6 +100,8 @@ const essais = {
   async "la mise en page s'applique"() {
     const d = await ouvrir("faute.fe");
     await remettre(d, "prix=3\nafficher(prix)\n");
+    // L'avertissement de l'essai précédent s'efface quand le serveur a lu ce texte.
+    await attendre("texte lu", () => !languages.getDiagnostics(d.uri).length);
     await commands.executeCommand("editor.action.formatDocument");
     await attendre(() => d.getText(), () => d.getText().startsWith("prix = 3\n"));
     assert.equal(d.getText(), "prix = 3\nafficher(prix)\n");
