@@ -1055,6 +1055,30 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn remplacer_fichier_detache_un_lien_physique() {
+        let dossier = dossier_essai();
+        let cible = dossier.join("cible.txt");
+        let destination = dossier.join("copie.txt");
+        std::fs::write(&cible, "contenu original").expect("la cible doit être écrite");
+        std::fs::hard_link(&cible, &destination).expect("le lien physique doit être créé");
+
+        remplacer_fichier(&dossier, "copie.txt", "nouveau contenu")
+            .expect("le remplacement atomique doit réussir");
+
+        assert_eq!(
+            std::fs::read_to_string(&cible).expect("la cible doit rester lisible"),
+            "contenu original"
+        );
+        assert_eq!(
+            std::fs::read_to_string(&destination)
+                .expect("le nouveau fichier doit être lisible"),
+            "nouveau contenu"
+        );
+        std::fs::remove_dir_all(dossier).expect("le dossier d'essai doit être retiré");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn actualiser_remplace_un_lien_symbolique_sans_ecrire_dans_sa_cible() {
         use std::os::unix::fs::symlink;
 
@@ -1097,7 +1121,7 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(description)
                 .expect("la description mise à jour doit être lisible"),
-            *contenu_attendu
+            contenu_attendu
         );
         std::fs::remove_dir_all(parent).expect("le dossier d'essai doit être retiré");
     }
