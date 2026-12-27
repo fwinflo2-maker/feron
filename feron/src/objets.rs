@@ -824,20 +824,21 @@ impl Evaluateur {
             .globales
             .borrow_mut()
             .ranger(&"__file__".into(), Some(nom));
-        if crate::raisons::demandees(&source.texte) {
-            self.monde.observer.set(true);
-        }
+        let mut interroge = false;
         let mut resultat = None;
         let mut lire = || {
             resultat = Some(crate::analyser(&source.texte).map(|mut programme| {
                 let mut globales = module.globales.borrow_mut();
-                crate::portee::resoudre(&mut programme, &source, &mut globales);
+                interroge = crate::portee::resoudre(&mut programme, &source, &mut globales);
                 programme
             }));
         };
         match self.pont() {
             Some(pont) => pont.relayer(&mut lire),
             None => lire(),
+        }
+        if interroge {
+            self.monde.observer.set(true);
         }
         let resultat = resultat
             .unwrap_or_else(|| Err(illisible("la mémoire manque".into())))
