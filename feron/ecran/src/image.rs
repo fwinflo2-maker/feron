@@ -135,9 +135,9 @@ impl Entete {
     }
 
     fn pixels(&self, suite: &[u8]) -> Option<Image> {
-        let palette: Vec<&[u8]> = morceaux(suite, b"PLTE")
+        let palette: Vec<[u8; 3]> = morceaux(suite, b"PLTE")
             .next()
-            .map_or(Vec::new(), |p| p.chunks_exact(3).collect());
+            .map_or(Vec::new(), |p| p.as_chunks::<3>().0.to_vec());
         let vide = morceaux(suite, b"tRNS").next().unwrap_or(&[]);
         // Départ et pas de chaque passe, en largeur puis en hauteur.
         let passes: &[[usize; 4]] = match self.entrelacee {
@@ -188,7 +188,7 @@ impl Entete {
         })
     }
 
-    fn couleur(&self, ligne: &[u8], x: usize, palette: &[&[u8]], vide: &[u8]) -> Option<Couleur> {
+    fn couleur(&self, ligne: &[u8], x: usize, palette: &[[u8; 3]], vide: &[u8]) -> Option<Couleur> {
         let n = self.valeurs();
         let lue = |k: usize| {
             let rang = x * n + k;
