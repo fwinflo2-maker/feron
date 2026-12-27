@@ -800,7 +800,7 @@ impl Moteur {
         }
     }
 
-    fn etat(&mut self, i: usize) -> &mut Etat {
+    pub(crate) fn etat(&mut self, i: usize) -> &mut Etat {
         self.etats.entry(self.elements[i].id).or_default()
     }
 
