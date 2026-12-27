@@ -101,7 +101,7 @@ export const AXES: Axe[] = [
       "Des modules en français, compris dans Feron : fichiers, données (JSON et CSV), dates, ensembles, textes, hasard, maths et d'autres. Aucun ne démarre Python.",
     suite: [
       { etat: "developpement", texte: "Huit bibliothèques expérimentales, dont un client et un service web. Ces deux-là emploient encore Python." },
-      { etat: "operationnel", texte: "Un module réseau qui ne démarre pas Python, depuis la 0.6.0, encore expérimental." },
+      { etat: "operationnel", texte: "Un module réseau qui ne démarre pas Python, depuis la 0.6.0. Il peut encore changer." },
     ],
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
   },
@@ -112,7 +112,7 @@ export const AXES: Axe[] = [
     present:
       "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. Elle met aussi le code en forme, lance les tests et sert un débogueur aux éditeurs.",
     suite: [
-      { etat: "developpement", texte: "Une extension VS Code, publiée en préversion et essayée sous Windows et Linux." },
+      { etat: "operationnel", texte: "Une extension VS Code, essayée sous Windows, Linux et macOS." },
     ],
     lien: { href: "/construire#outils", titre: "La feuille de route des outils" },
   },
@@ -124,16 +124,16 @@ type Outil = { nom: string; etat: Etat; present: string };
 export const OUTILS: Outil[] = [
   { nom: "Gestion des projets", etat: "operationnel", present: "`feron nouveau` crée le dossier, `feron installer` y range les bibliothèques" },
   { nom: "Recherche d'erreurs", etat: "operationnel", present: "`feron verifier` lit tout un projet sans l'exécuter et ne signale que ce qui est certain" },
-  { nom: "Gestionnaire de paquets", etat: "developpement", present: "`feron paquet` crée, ajoute et retire, depuis un dossier, un dépôt Git ou le catalogue (0.8.0)" },
-  { nom: "Bibliothèques natives", etat: "developpement", present: "Fichiers, données, dates, textes et ensembles ; réseau et calcul parallèle depuis la 0.6.0, expérimentaux" },
-  { nom: "Coloration du code", etat: "developpement", present: "Sur ce site et dans l'extension VS Code" },
-  { nom: "Extension VS Code", etat: "developpement", present: "Publiée en préversion ; essayée dans VS Code sous Windows et Linux" },
+  { nom: "Gestionnaire de paquets", etat: "operationnel", present: "`feron paquet` crée, ajoute, met à jour et retire, depuis un dossier, un dépôt Git ou le catalogue" },
+  { nom: "Bibliothèques natives", etat: "operationnel", present: "Fichiers, données, dates, textes, ensembles, réseau et calcul sur plusieurs cœurs ; ces deux derniers peuvent encore changer" },
+  { nom: "Coloration du code", etat: "operationnel", present: "Sur ce site, dans Feron IDE et dans VS Code, comparée sur tous les exemples du site" },
+  { nom: "Extension VS Code", etat: "operationnel", present: "Sur la place de marché ; essayée dans VS Code sous Windows, Linux et macOS" },
   { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },
-  { nom: "Autocomplétion", etat: "developpement", present: "Fournie par le serveur de langage, employée par l'extension VS Code" },
+  { nom: "Autocomplétion", etat: "operationnel", present: "Mots, noms du projet, membres d'un module ou d'un objet ; dans Feron IDE et dans VS Code" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
   { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
-  { nom: "Feron IDE", etat: "developpement", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre ; depuis la 0.6.0, expérimental, sous Windows" },
-  { nom: "Débogueur", etat: "developpement", present: "`feron deboguer`, expérimental ; sert dans Feron IDE et dans VS Code" },
+  { nom: "Feron IDE", etat: "operationnel", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre ; sous Windows seulement" },
+  { nom: "Débogueur", etat: "operationnel", present: "Points d'arrêt, pas à pas et variables, dans Feron IDE et dans VS Code ; essayé sur des applications en plusieurs fichiers" },
 ];
 
 type Etape = { nom: string; etat: Etat; raison: string; contenu: string; critere: string };
@@ -142,15 +142,15 @@ type Etape = { nom: string; etat: Etat; raison: string; contenu: string; critere
 export const ETAPES: Etape[] = [
   {
     nom: "Voir",
-    etat: "developpement",
+    etat: "operationnel",
     raison: "On lit son code toute la journée. C'est aussi l'étape la plus courte.",
     contenu:
       "Une extension VS Code : couleurs, retrait automatique, commentaires, extraits de code et un bouton pour exécuter le fichier.",
-    critere: "Tous les exemples du site s'affichent dans VS Code avec les couleurs du site.",
+    critere: "Tous les exemples du site s'affichent dans VS Code avec les mêmes familles de couleurs que sur le site.",
   },
   {
     nom: "Être prévenu",
-    etat: "developpement",
+    etat: "operationnel",
     raison: "Une faute vue pendant l'écriture ne coûte presque rien.",
     contenu:
       "Un serveur de langage, lancé par la commande `feron`, qui souligne les erreurs de syntaxe et celles de `feron verifier`. Le protocole LSP le rend utilisable dans d'autres éditeurs.",
@@ -158,7 +158,7 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Être aidé",
-    etat: "developpement",
+    etat: "operationnel",
     raison: "Compléter « énumérer » évite aussi de chercher ses accents sur le clavier.",
     contenu:
       "Autocomplétion des mots, des fonctions, des modules et des noms du projet ; aide au survol ; aller à la définition.",
@@ -166,22 +166,22 @@ export const ETAPES: Etape[] = [
   },
   {
     nom: "Mettre en forme",
-    etat: "developpement",
+    etat: "operationnel",
     raison: "Une présentation unique met fin aux discussions sur les espaces.",
     contenu: "Une commande qui range les espaces et les lignes, sans toucher aux commentaires.",
     critere: "Appliquée deux fois, elle ne change plus rien, et le programme garde le même arbre.",
   },
   {
     nom: "Partager",
-    etat: "developpement",
+    etat: "operationnel",
     raison: "Les paquets existent ; encore faut-il les trouver et retrouver la même version partout.",
     contenu: "Un catalogue public de paquets, des versions compatibles et un module natif pour le réseau.",
     critere: "Un projet s'installe à l'identique sur deux ordinateurs.",
   },
   {
     nom: "Déboguer",
-    etat: "developpement",
-    raison: "Le chantier le plus long. Le débogueur est publié et sert dans Feron IDE et dans VS Code ; reste à l'employer sur de vrais projets.",
+    etat: "operationnel",
+    raison: "Le chantier le plus long. Le débogueur est publié et sert dans Feron IDE et dans VS Code ; il est essayé sur trois applications en plusieurs fichiers.",
     contenu: "Points d'arrêt, pas à pas et valeurs des variables dans l'éditeur, avec le protocole DAP.",
     critere: "Suivre un programme en plusieurs fichiers sans y ajouter un seul `afficher`.",
   },

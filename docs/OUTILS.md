@@ -12,11 +12,11 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Tests | `feron tester` | opérationnelle, depuis la 0.5.0 |
 | Diagnostic | `feron diagnostic` | opérationnelle, depuis la 0.5.0 |
 | Serveur de langage | `feron serveur` | opérationnelle, depuis la 0.5.0 |
-| VS Code | [`editeurs/vscode`](../editeurs/vscode/LISEZMOI.md) | [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron), en préversion |
+| VS Code | [`editeurs/vscode`](../editeurs/vscode/LISEZMOI.md) | [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron), depuis la 0.8.0 |
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, avec un catalogue ; pas de signature d'auteur |
-| Débogueur | `feron deboguer`, F5 dans VS Code | expérimental |
+| Débogueur | `feron deboguer`, F5 dans VS Code | opérationnel, depuis la 0.5.0 |
 | Profileur | `feron profiler` | expérimental |
-| [Feron IDE](IDE.md) | `feron ide` | expérimental, depuis la 0.6.0, Windows |
+| [Feron IDE](IDE.md) | `feron ide` | opérationnel sous Windows, depuis la 0.6.0 |
 
 ## Mise en page
 
@@ -58,6 +58,10 @@ celle qui les appelle. La mesure ralentit le programme : comparez les parts, pas
 `feron serveur` parle le Language Server Protocol sur l'entrée et la sortie
 standard : erreurs, complétion, aide au survol, définition, emplois, plan,
 renommage, mise en page. Rien n'est exécuté.
+
+Après `livre.`, la complétion donne les membres de la classe de `livre`, avec ceux de ses
+parents, si cette classe se déduit de la même façon que pour un renommage. Sinon, elle propose
+les méthodes connues de tous les types. Les membres privés n'apparaissent que dans leur classe.
 
 Un renommage touche tous les fichiers du dossier ouvert : la définition, les
 imports, `outils.nom` et les modules qui redonnent le nom. Il est d'abord essayé

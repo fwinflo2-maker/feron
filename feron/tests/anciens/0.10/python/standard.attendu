@@ -1,0 +1,30 @@
+{
+  "nom": "Awa",
+  "notes": [
+    12,
+    15.5,
+    null,
+    true
+  ],
+  "tuple": [
+    1,
+    2
+  ]
+}
+{"nom": "Awa", "notes": [12, 15.5, rien, vrai], "tuple": [1, 2]} 15.5 ["nom", "notes", "tuple"]
+[12, 15.5, rien, vrai, 3] 5
+4.0 15511210043330985984000000 ["1", "22"]
+2026-02-01 [("a", 5), ("b", 2)]
+defaultdict(<class 'list'>, {'a': [1]}) __main__
+Point(x=3, y=4) 5.0 {"x": 3, "y": 4} vrai Point(x=1, y=0)
+23416728348467685 CacheInfo(hits=78, misses=81, maxsize=None, currsize=81) Suite de Fibonacci fib
+24 [2, 3] ["a", "bb"]
+[1, 2, 3] rien [1, 2, 3]
+P(a=1, b=2) 1 2
+été
+fin
+été
+fin faux
+[Errno 2] No such file or directory: 'absent.txt' / [Errno 2] No such file or directory: 'absent.txt'
+Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+1 Expecting property name enclosed in double quotes: line 1 column 2 (char 1)

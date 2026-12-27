@@ -1,0 +1,20 @@
+# demande : pandas, matplotlib
+importer pandas comme pd
+importer matplotlib
+matplotlib.use("Agg")
+importer matplotlib.pyplot comme plt
+ventes = pd.DataFrame({"produit": ["pain", "lait", "pain", "riz"], "prix": [150, 500, 150, 700], "qte": [2, 1, 3, 1]})
+ventes["total"] = ventes["prix"] * ventes["qte"]
+afficher(ventes)
+afficher(ventes.groupby("produit")["total"].sum().sort_values(ascending=faux))
+afficher(ventes[ventes["prix"] > 200]["produit"].tolist())
+afficher(ventes[(ventes["prix"] > 100) & (ventes["qte"] > 1)].shape)
+afficher(ventes["prix"].apply(fonction(p): p * 1.1).round(2).tolist())
+ventes.loc[0, "qte"] = 10
+afficher(ventes.iloc[0]["qte"], ventes["qte"].mean())
+fig, axe = plt.subplots()
+axe.bar(ventes["produit"], ventes["total"])
+axe.set_title("Ventes")
+fig.savefig("ventes.png")
+importer os
+afficher(os.path.getsize("ventes.png") > 1000)

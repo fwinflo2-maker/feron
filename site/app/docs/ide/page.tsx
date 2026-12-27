@@ -62,7 +62,8 @@ export default function Ide() {
         Le terminal, les versions du projet, les menus, plusieurs curseurs et le renommage dans tout le projet arrivent avec la{" "}
         <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
         <Link href="/docs/version-0-9">0.9.0</Link>. Les tailles à la souris et les projets récents, avec la{" "}
-        <Link href="/docs/version-0-10">0.10.0</Link>.
+        <Link href="/docs/version-0-10">0.10.0</Link>. Les blocs repliés gardés d'une séance à l'autre, avec la{" "}
+        <Link href="/docs/version-0-11">0.11.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />

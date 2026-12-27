@@ -557,7 +557,7 @@ fn applications_du_depot() {
     e.points("modeles.fe", r#"{"line":129,"condition":"code == \"R1\""}"#);
     e.lancer("", r#""non_rattrapees""#, "");
     e.attendre("stopped");
-    assert_eq!(lignes(&mut e), [129, 14]);
+    assert_eq!(lignes(&mut e), [129, 12]);
     assert_eq!(e.calculer("nom", 0), r#"\"Koffi\""#);
     assert_eq!(e.calculer("document.titre", 0), r#"\"Sciences du mois\""#);
     assert_eq!(e.calculer("longueur(b.catalogue())", 1), "4");

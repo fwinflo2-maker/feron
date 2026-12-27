@@ -105,10 +105,10 @@ export default function Construire() {
         </section>
 
         <section className="suite-univers">
-          <h2>Ce qui vient, dans l'ordre.</h2>
+          <h2>Dans quel ordre, et pourquoi.</h2>
           <p>
-            D'abord ce qui sert chaque jour, puis ce qui demande le plus de travail. Les cinq
-            premières sont écrites au moins en partie. L'extension VS Code est publiée, en préversion. Aucune date n'est fixée.
+            D'abord ce qui sert chaque jour, puis ce qui demandait le plus de travail. Chaque étape a un critère, vérifié à
+            chaque changement de Feron. La suite est de les faire employer par d'autres que leur auteur.
           </p>
           <ol className="etapes-outils">
             {ETAPES.map((e) => (

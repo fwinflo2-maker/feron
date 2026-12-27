@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 27 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.10.0, publiée le 27 décembre.
+qui contient le travail. La dernière à télécharger est la 0.11.0, publiée le 27 décembre.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ qui contient le travail. La dernière à télécharger est la 0.10.0, publiée l
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.9.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.10.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
 | Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
@@ -46,12 +46,12 @@ qui contient le travail. La dernière à télécharger est la 0.10.0, publiée l
 | **2. Autonomie** | | | | | |
 | Fichiers, JSON, CSV, dates, hasard, maths | terminé | `tests/fournis.rs` | 0.4.0 | étendre, voir ci-dessous | |
 | Paquets Feron | partiel | `src/paquets.rs` | 0.4.0 | signature | |
-| Catalogue de paquets | en cours | `src/catalogue.rs`, `tests/outils.rs`, `catalogue/` | 0.8.0 | page de recherche du site, essai avec le vrai dépôt | |
+| Catalogue de paquets | terminé | `src/catalogue.rs`, `tests/outils.rs`, `catalogue/`, contrôle `catalogue.yml` | 0.8.0 ; mise à jour : 0.11.0 | des paquets d'autres auteurs | |
 | Verrou des dépendances | en cours | `src/paquets.rs` | 0.5.0 | retours d'autres personnes | |
 | Arguments, environnement | en cours | module `programme` | 0.5.0 | retours d'autres personnes | |
 | Client et service web, SQLite | en cours, avec Python | `bibliotheques/` : `http.client`, `ssl`, `wsgiref`, `sqlite3` | 0.5.0 | relecture, autres programmes | |
 | Interfaces graphiques (Feron UI) | prototype, expérimental | `feron/ecran/tests`, `tests/ecran.rs`, `applications/gestion` | 0.5.0, Windows | lecteurs d'écran, Linux, macOS | |
-| Réseau natif | expérimental | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | 0.6.0 | plusieurs clients à la fois | |
+| Réseau natif | expérimental | `tests/reseau.rs`, `tests/https.rs`, [FER-0002](propositions/FER-0002-reseau.md) | 0.6.0 ; plusieurs clients : 0.11.0 | service en HTTPS | |
 | Date avec heure, chemins, ensembles, accents, statistiques | terminé | `tests/fournis.rs` | 0.5.0 | | |
 | Fuseaux horaires | expérimental | `tests/fournis.rs`, `src/zoneinfo.rs` | 0.6.0 | navigateur | |
 | Fichiers en octets | réalisé | `tests/fournis.rs` | 0.6.0 | | |
@@ -69,9 +69,9 @@ qui contient le travail. La dernière à télécharger est la 0.10.0, publiée l
 | Commande, projets | terminé | `src/projet.rs` | 0.3.0 | | |
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
 | Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : 0.8.0 ; des membres de classe : 0.9.0 | suivre les valeurs d'un dictionnaire et ce que renvoie une fonction | |
-| Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | place de marché, 0.4.0 | emploi sur de vrais projets | |
+| Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | place de marché | emploi par d'autres personnes | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
-| Débogueur | en cours | `tests/deboguer.rs`, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : 0.8.0 | emploi sur de vrais projets | |
+| Débogueur | terminé | `tests/deboguer.rs`, dont trois applications, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : 0.8.0 | emploi par d'autres personnes | |
 | Profileur | en cours, expérimental | `src/profil.rs`, `tests/outils.rs` | 0.5.0 | l'employer sur de vrais programmes | |
 | Feron IDE | en cours, expérimental | `src/ide/essais.rs`, [IDE](IDE.md) | 0.6.0 | l'essayer sur de vrais projets ; macOS et Linux | |
 | Outils de Feron UI | en partie | F12, `Essai`, galerie | 0.5.0 | concepteur : listes, conditions | |
@@ -144,6 +144,12 @@ fichiers changés marqués dans la liste, branches Git. Extension VS Code publi�
 
 Feron IDE : dessin refait, avec boîte à outils, réglages à droite et tailles à la souris ; accueil et
 projets récents. `renvoyer`, `rattraper` et `enfin` stables ; un objet à égalité propre n'est plus une clé.
+
+### Fait dans la 0.11.0
+
+Complétion des membres d'un objet et noms trouvés sans accent, plusieurs clients à la fois pour `servir`,
+`feron paquet actualiser`, débogueur essayé sur trois applications, extension VS Code sortie de la préversion
+et essayée sous macOS, blocs repliés gardés par Feron IDE.
 
 ### Ensuite
 

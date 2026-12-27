@@ -14,7 +14,7 @@ const FONCTIONS = [
   ["`télécharger(adresse, chemin)`", "Écrit la réponse dans un fichier, une fois tout reçu"],
   ["`réponse.code`, `réponse.texte()`, `réponse.json()`", "Lit la réponse"],
   ["`réponse.vérifier()`", "Signale une erreur si la demande a été refusée"],
-  ["`servir(répondeur, port=8000)`", "Répond aux demandes, une par une"],
+  ["`servir(répondeur, port=8000)`", "Reçoit plusieurs clients à la fois, et répond à une demande à la fois"],
 ];
 
 export default function Reseau() {
@@ -39,6 +39,10 @@ réseau.servir(répondre, port=8765, demandes=2)`}</Code>
       <p>
         Ce programme s'arrête après deux réponses. Sans <code>demandes</code>, il répond jusqu'à Ctrl+C. Il n'écoute que
         sur votre ordinateur, sauf si vous donnez un autre <code>hôte</code>.
+      </p>
+      <p>
+        Depuis la <Link href="/docs/version-0-11">0.11.0</Link>, plusieurs clients sont reçus à la fois : celui qui envoie
+        lentement sa demande ne fait pas attendre les autres. Votre fonction, elle, traite une demande après l'autre.
       </p>
 
       <h2>Demander</h2>

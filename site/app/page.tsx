@@ -388,8 +388,8 @@ export default async function Accueil() {
             <h2>Emportez la forge chez vous.</h2>
             <p>
               Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient. La{" "}
-              <Link href="/docs/version-0-10">{VERSION}</Link> refait le dessin de <Link href="/docs/ide">Feron IDE</Link> : boutons,
-              champs et grilles changent de taille à la souris.
+              <Link href="/docs/version-0-11">{VERSION}</Link> propose les membres d'un objet pendant la frappe et met à jour vos{" "}
+              <Link href="/docs/paquets">paquets</Link>.
             </p>
             <Telecharger />
             <p className="suite-liens">

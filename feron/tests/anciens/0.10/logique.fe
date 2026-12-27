@@ -1,0 +1,9 @@
+# Comparaisons et logique.
+afficher(3 > 2 et 2 > 1)
+afficher(non vrai ou faux)
+afficher(0 <= 5 < 10)
+afficher(1 == 1.0, 1 == "1")
+
+# « et » et « ou » s'arrêtent dès que le résultat est connu.
+afficher(faux et 1 / 0)
+afficher(rien ou "valeur par défaut")
