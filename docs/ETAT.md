@@ -38,7 +38,7 @@ chose d'extérieur), **non implémenté**.
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
-| Extension VS Code | opérationnel | 0.8.0 | essayée dans VS Code 1.151 sous Windows et Linux (19 essais) ; macOS à confirmer ; pas encore employée par d'autres personnes |
+| Extension VS Code | expérimental | 0.8.0 | essayée dans VS Code 1.151 sous Windows, Linux et macOS (17 essais) ; la 0.5.0 reste à envoyer sur la place de marché ; pas encore employée par d'autres personnes |
 | Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |
 | Rechargement à chaud, profileur | expérimental | 0.5.0 | employés par leurs seuls essais |

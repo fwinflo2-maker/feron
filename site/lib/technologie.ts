@@ -112,7 +112,7 @@ export const AXES: Axe[] = [
     present:
       "La commande feron crée un projet, installe ses bibliothèques, partage des paquets et cherche les erreurs avant l'exécution. Elle met aussi le code en forme, lance les tests et sert un débogueur aux éditeurs.",
     suite: [
-      { etat: "developpement", texte: "Une extension VS Code, publiée en préversion et essayée sous Windows et Linux." },
+      { etat: "developpement", texte: "Une extension VS Code, publiée en préversion et essayée sous Windows, Linux et macOS." },
     ],
     lien: { href: "/construire#outils", titre: "La feuille de route des outils" },
   },
@@ -127,7 +127,7 @@ export const OUTILS: Outil[] = [
   { nom: "Gestionnaire de paquets", etat: "operationnel", present: "`feron paquet` crée, ajoute, met à jour et retire, depuis un dossier, un dépôt Git ou le catalogue" },
   { nom: "Bibliothèques natives", etat: "operationnel", present: "Fichiers, données, dates, textes, ensembles, réseau et calcul sur plusieurs cœurs ; ces deux derniers peuvent encore changer" },
   { nom: "Coloration du code", etat: "operationnel", present: "Sur ce site, dans Feron IDE et dans VS Code, comparée sur tous les exemples du site" },
-  { nom: "Extension VS Code", etat: "developpement", present: "Sur la place de marché, en préversion ; essayée dans VS Code sous Windows et Linux" },
+  { nom: "Extension VS Code", etat: "developpement", present: "Sur la place de marché, en préversion ; essayée dans VS Code sous Windows, Linux et macOS" },
   { nom: "Serveur de langage (LSP)", etat: "operationnel", present: "`feron serveur`, depuis la 0.5.0" },
   { nom: "Autocomplétion", etat: "operationnel", present: "Mots, noms du projet, membres d'un module ou d'un objet ; dans Feron IDE et dans VS Code" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },

@@ -56,7 +56,7 @@ feron paquet actualiser validation`}</Code>
           <Link href="/docs/ide">Feron IDE</Link> retrouve les blocs repliés de la séance précédente.
         </li>
         <li>Le débogueur est essayé sur trois applications en plusieurs fichiers, à chaque changement de Feron.</li>
-        <li>L'extension VS Code est essayée sous Windows et Linux.</li>
+        <li>L'extension VS Code est essayée sous Windows, Linux et macOS.</li>
       </ul>
       <p>
         La version précédente : <Link href="/docs/version-0-10">la 0.10 en détail</Link>.
