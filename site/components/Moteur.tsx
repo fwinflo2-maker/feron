@@ -52,7 +52,6 @@ export function Moteur({ trajets }: { trajets: Trajet[] }) {
       dernierPas = n;
       suivre.current(n);
     }
-    defiler();
     window.addEventListener("scroll", defiler, { passive: true });
     return () => window.removeEventListener("scroll", defiler);
   }, [epingle, dernier, choix]);
