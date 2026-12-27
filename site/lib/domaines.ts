@@ -94,7 +94,7 @@ Atakpamé     870 €`,
     nom: "Sites web",
     bibliotheque: "Flask",
     paquets: "flask",
-    promesse: "Votre site répond, en huit lignes.",
+    promesse: "Votre site répond, en six lignes.",
     texte: "Lancez le programme, ouvrez l'adresse : la page s'adresse à la personne qui la visite.",
     code: `depuis flask importer Flask
 
