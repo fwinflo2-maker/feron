@@ -917,17 +917,21 @@ impl Client<'_> {
 }
 
 /// Essaie les machines d'un nom l'une après l'autre. Le délai vaut pour
-/// l'ensemble, pas pour chacune.
+/// l'ensemble : chacune reçoit une part égale de ce qui reste, pour qu'une
+/// adresse muette ne prive pas les suivantes de leur tour.
 fn joindre(adresse: &Adresse, machines: &[SocketAddr], delai: Duration) -> Issue<TcpStream> {
     let limite = Instant::now() + delai;
     let mut cause = None;
-    for machine in machines {
+    for (rang, machine) in machines.iter().enumerate() {
         let reste = limite.saturating_duration_since(Instant::now());
         if reste.is_zero() {
             cause = Some(echec(adresse, delai, &io::ErrorKind::TimedOut.into()));
             break;
         }
-        match TcpStream::connect_timeout(machine, reste) {
+        let restantes = u32::try_from(machines.len() - rang).unwrap_or(u32::MAX);
+        // Une attente nulle n'est pas acceptée par le système.
+        let part = (reste / restantes).max(Duration::from_millis(1));
+        match TcpStream::connect_timeout(machine, part) {
             Ok(flux) => return Ok(flux),
             // Le système a renoncé de lui-même, avant le délai demandé.
             Err(refus) if lent(&refus) && refus.raw_os_error().is_some() => {
@@ -1612,6 +1616,15 @@ mod tests {
         let debut = Instant::now();
         assert!(joindre(&adresse, &machines, Duration::from_secs(1)).is_err());
         assert!(debut.elapsed() < Duration::from_millis(2500));
+    }
+
+    /// Une première adresse muette laisse son tour à la suivante.
+    #[test]
+    fn une_adresse_muette_ne_prend_pas_tout() {
+        let adresse = Adresse::lire("http://ex.org/").unwrap();
+        let port = TcpListener::bind("127.0.0.1:0").unwrap();
+        let machines = ["192.0.2.1:9".parse().unwrap(), port.local_addr().unwrap()];
+        assert!(joindre(&adresse, &machines, Duration::from_secs(4)).is_ok());
     }
 
     fn corps(message: &str, longueur: Longueur, maximum: u64) -> io::Result<String> {
