@@ -177,7 +177,7 @@ await Promise.all(
   verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
   await page.context().close();
 }
-for (const chemin of ["/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-9", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+for (const chemin of ["/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-12", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
   const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
   verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
   await debordement(page, chemin);
