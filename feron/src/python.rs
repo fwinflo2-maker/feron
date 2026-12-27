@@ -164,6 +164,30 @@ pub fn trouver(dossier: &Path) -> Option<Python> {
         .or_else(installe)
 }
 
+/// Python qui peut chercher des modules sans lancer un programme reçu avec le
+/// projet : ouvrir ou vérifier un fichier ne doit rien exécuter. Un `.venv`
+/// trouvé sur le disque n'est donc pas lancé, sauf si l'utilisateur l'a activé.
+/// `None` si le projet en a un : ses bibliothèques ne se voient que de lui.
+pub fn sans_le_projet(dossier: &Path) -> Option<Python> {
+    if let Some(choisi) = choisi() {
+        return Some(choisi);
+    }
+    if let Some(actif) = variable("VIRTUAL_ENV") {
+        let executable = dans_environnement(Path::new(&actif));
+        if executable.is_file() {
+            return Some(exact(executable));
+        }
+    }
+    let dossier = std::path::absolute(dossier).unwrap_or_else(|_| dossier.into());
+    let le_sien = dossier
+        .ancestors()
+        .any(|d| dans_environnement(&d.join(".venv")).is_file());
+    if le_sien {
+        return None;
+    }
+    installe()
+}
+
 fn variable(nom: &str) -> Option<OsString> {
     std::env::var_os(nom).filter(|v| !v.is_empty())
 }

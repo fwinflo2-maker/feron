@@ -52,7 +52,7 @@ pub struct Bilan {
     pub avertissements: Vec<String>,
     pub fichiers: usize,
     pub fichiers_fautifs: usize,
-    /// Modules Python impossibles à chercher, faute de Python.
+    /// Modules Python non cherchés : Python manque, ou c'est celui du projet.
     pub ignores: Vec<String>,
 }
 
@@ -71,7 +71,7 @@ pub fn commander(chemin: &str, types: bool, python: ModulesPython) -> i32 {
     }
     if !bilan.ignores.is_empty() {
         signaler(&format!(
-            "Python est introuvable, ces modules n'ont pas été cherchés : {}",
+            "Ces modules n'ont pas été cherchés, faute d'un Python sûr à lancer : {}",
             bilan.ignores.join(", ")
         ));
     }

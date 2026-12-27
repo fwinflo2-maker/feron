@@ -15,6 +15,9 @@ Le langage n'a pas changé. Des programmes en réseau ou à paquets peuvent le r
 - Module `réseau` : une redirection qui passe à `GET` ne garde aucun entête décrivant le corps.
 - `feron paquet` : les noms réservés par Windows, comme `con`, `aux` ou `com1`, sont refusés. Git ne
   lance plus de crochet, et une installation qui échoue remet tous les anciens paquets.
+- `feron vérifier` et les éditeurs ne lancent plus le Python du dossier `.venv` d'un projet : ouvrir
+  un projet reçu d'ailleurs n'exécute rien. Ses bibliothèques ne sont alors pas vérifiées, sauf si
+  vous avez activé son environnement ou réglé `FERON_PYTHON`.
 - `exact` accepte un nombre dont seuls des zéros après le point dépassent les limites.
 - La mémoire d'un programme qui remplit plusieurs listes ou dictionnaires ne grandit plus à chaque
   ajout.
