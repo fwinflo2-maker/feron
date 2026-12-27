@@ -1,20 +1,20 @@
 // Exécute avec Feron les programmes de `site/lib/domaines.ts`, et vérifie que
 // le site montre bien leur réponse. L'image produite va dans captures/domaines.
 import { spawn, spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DOMAINES, VENTES } from "../../site/lib/domaines.ts";
 
-const feron = process.argv[2];
+// `ici` est le dossier où `feron installer` a rangé les bibliothèques.
+const [, , feron, ici] = process.argv;
 const sorties = new URL("captures/domaines/", import.meta.url).pathname;
 mkdirSync(sorties, { recursive: true });
-const ici = mkdtempSync(join(tmpdir(), "domaines-"));
+
 writeFileSync(join(ici, "ventes.csv"), VENTES);
 let fautes = 0;
 
 for (const d of DOMAINES) {
-  const nom = `${d.paquets}.fe`;
+  const nom = `essai-${DOMAINES.indexOf(d)}.fe`;
   writeFileSync(join(ici, nom), d.code + "\n");
   let dit;
   let code = 0;
@@ -31,7 +31,7 @@ for (const d of DOMAINES) {
     code = fait.status;
     if (code) console.log(fait.stderr);
   }
-  if (d.image) copyFileSync(join(ici, d.image), join(sorties, d.image));
+  if (d.image && existsSync(join(ici, d.image))) copyFileSync(join(ici, d.image), join(sorties, d.image));
   const bon = code === 0 && dit === (d.reponse ?? "");
   if (!bon) fautes++;
   console.log(`${bon ? "bon " : "FAUX"} ${d.bibliotheque}\n${dit}\n`);

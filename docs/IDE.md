@@ -29,6 +29,7 @@ dossier que vous choisissez. « Fermer le dossier », dans le menu Fichier, revi
 | Débogage | points d'arrêt dans la marge, pas à pas, pile, variables, calcul d'une expression |
 | Versions | avec Git : fichiers changés, comparaison, version gardée, retour en arrière, lignes changées dans la marge, branches |
 | Dessin | éléments glissés sur la page et redimensionnés à la souris, actions des boutons, réglages, code et dessin côte à côte |
+| Assistant | la suite du programme, proposée pendant la frappe : Tab l'accepte, Échap la refuse. Avec l'extension [Claude Code](EXTENSIONS_IDE.md#compléter-pendant-la-frappe), à activer |
 | Extensions | commandes ajoutées à l'IDE, et conversation avec [Claude Code](EXTENSIONS_IDE.md) ; ce qu'il change se relit, se garde ou s'annule |
 
 ## La fenêtre
@@ -152,6 +153,7 @@ Ce qu'il montre est donc ce que montrent la ligne de commande et VS Code.
 | `langage.rs`, `seance.rs` | conversation avec le serveur et le débogueur |
 | `dessin.rs`, `actions.rs` | lecture et écriture d'une vue, et de ce que font ses éléments |
 | `conversation.rs` | échanges avec l'assistant d'une extension |
+| `souffleur.rs` | suite proposée pendant la frappe |
 | `extensions.rs`, `catalogue/` | extensions, et celles qui sont livrées |
 | `relecture.rs` | changements d'un assistant, à garder ou à annuler |
 | `git.rs`, `branches.rs`, `differences.rs` | versions du projet, branches, comparaison de deux textes |

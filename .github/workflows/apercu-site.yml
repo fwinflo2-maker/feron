@@ -30,8 +30,9 @@ jobs:
           gh release download --pattern '*linux-x64.tar.gz' --dir feron-publie
           tar -xzf feron-publie/*.tar.gz -C feron-publie
           programme=$(find "$PWD/feron-publie" -type f -name feron | head -1)
-          "$programme" installer matplotlib scikit-learn pandas flask numpy
-          node .github/apercu/domaines.mjs "$programme"
+          mkdir "$RUNNER_TEMP/essais"
+          (cd "$RUNNER_TEMP/essais" && "$programme" installer matplotlib scikit-learn pandas flask numpy)
+          node .github/apercu/domaines.mjs "$programme" "$RUNNER_TEMP/essais"
       - run: npm ci
         working-directory: site
       - run: npm run types

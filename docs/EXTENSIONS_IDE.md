@@ -12,7 +12,7 @@ livrées avec l'IDE et s'installent d'un clic :
 
 | Extension | Ce qu'elle ajoute |
 | --- | --- |
-| Claude Code | parler de votre projet avec l'assistant d'Anthropic, dans un panneau à droite du code |
+| Claude Code | parler de votre projet avec l'assistant d'Anthropic, dans un panneau à droite du code, et compléter pendant la frappe |
 | Trier les lignes | range les lignes choisies, ou tout le fichier, dans l'ordre du dictionnaire |
 | Compter les mots | lignes, mots et signes du texte choisi, ou de tout le fichier |
 
@@ -49,6 +49,22 @@ La conversation dure tant que l'IDE est ouvert sur ce dossier. Une commande non
 permise n'est pas lancée, et la conversation le dit : passez par le terminal. Ce que vous avez
 permis dans vos propres réglages de Claude Code l'est aussi ici.
 
+### Compléter pendant la frappe
+
+Depuis la 0.11.0. Arrêté au départ : le bouton « Compléter pendant la frappe » du panneau
+Extensions, ou Ctrl+Maj+Espace, le met en route après avoir dit ce qui est envoyé.
+
+Écrivez dans un programme Feron, puis marquez une pause en fin de ligne. La suite proposée
+paraît en gris. Tab l'accepte, et Ctrl+Z la retire d'un coup. Échap la refuse. Continuer à écrire la
+fait avancer si vous tapez la même chose, ou la remplace. La réponse peut prendre quelques secondes.
+
+Chaque pause envoie à Anthropic le texte autour du curseur, 6000 lettres avant et 2000 après au plus,
+et compte dans l'usage de votre compte. Les autres fichiers ne partent pas, et seuls les programmes
+Feron sont concernés : un `.env` ouvert n'est jamais envoyé ainsi. Claude Code n'a ici aucun outil : il ne
+lit et ne change rien. Relisez ce qu'il propose avant de l'exécuter.
+
+Une extension installée avec une version précédente montre « Mettre à jour » dans le panneau.
+
 Vos questions et les fichiers lus sont envoyés à Anthropic. Sans cette extension, l'IDE
 n'envoie rien.
 
@@ -77,7 +93,7 @@ trier-les-lignes/
 }
 ```
 
-`nom` est obligatoire, avec `commandes`, `conversation` ou les deux. Chaque commande a un `nom`
+`nom` est obligatoire, avec au moins `commandes`, `conversation` ou `complétion`. Chaque commande a un `nom`
 et un `programme` : un fichier `.fe` du dossier, ou le nom d'un logiciel installé ; jamais un
 chemin.
 
@@ -110,6 +126,10 @@ deuxième message, avec `{session}`) et `modes`, chacun avec `nom`, `aide` et `a
 programme lit la demande sur son entrée et répond par des lignes JSON, celles de
 `claude -p --output-format stream-json`.
 
+`complétion` décrit un assistant qui complète : `programme` et `arguments`. À chaque pause, il reçoit sur
+son entrée les règles de Feron puis le programme, où `<CURSEUR>` marque la place. Il écrit seulement le texte à
+insérer, douze lignes au plus, et finit avec le code 0.
+
 `logiciel` annonce un logiciel nécessaire : `nom`, `programme`, `installer` (la commande,
 mot par mot), `site` et `avertissement`. Le modèle est
 [celui de Claude Code](../feron/src/ide/catalogue/claude-code/extension.json).
@@ -128,5 +148,6 @@ suit ses propres règles.
 ## Limites
 
 - Une extension ajoute des commandes ou un assistant : ni panneau à elle, ni couleurs, ni langage.
-- Pas de catalogue en ligne ni de mise à jour : retirez l'ancienne, installez la nouvelle.
+- Pas de catalogue en ligne. Seules les extensions livrées avec l'IDE se mettent à jour d'un clic ;
+  pour une autre, retirez l'ancienne et installez la nouvelle.
 - Une seule commande à la fois, sauf dans une fenêtre à part.

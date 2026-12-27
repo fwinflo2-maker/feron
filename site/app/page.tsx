@@ -316,15 +316,15 @@ export default async function Accueil() {
       <section className="section marine" id="bibliotheques">
         <div className="large">
           <div className="eco-tete">
-            <h2>Pour l'IA, les données et le web, des bibliothèques.</h2>
+            <h2>Un graphique, une IA, un site web. En français.</h2>
             <p>
-              Elles existent déjà et appartiennent à leurs auteurs. Un programme Feron les importe avec des mots français.
-              Elles demandent Python, compris dans les fichiers à télécharger ; sans elles, il ne démarre pas.
+              Les grandes bibliothèques de Python s'emploient depuis Feron. Voici le programme, et ce qu'il produit vraiment.
+              Python est compris dans le téléchargement.
             </p>
           </div>
           <Bibliotheques />
           <p className="suite-liens">
-            <Link href="/docs/bibliotheques-approuvees">Choisir une bibliothèque, par usage</Link>
+            <Link href="/docs/bibliotheques-approuvees">Trouver la bibliothèque qu'il vous faut</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
           </p>
         </div>

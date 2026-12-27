@@ -5,7 +5,12 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Rien pour l'instant.
+Le langage n'a pas changé : les programmes de la 0.10.0 marchent tels quels.
+
+- Feron IDE : l'assistant complète le code pendant la frappe. À chaque pause, la suite proposée
+  paraît en gris ; Tab l'accepte, Échap la refuse. Il demande l'extension Claude Code, un compte
+  Anthropic et votre accord : [ce qui est envoyé](docs/EXTENSIONS_IDE.md#compléter-pendant-la-frappe).
+- Feron IDE : une extension livrée avec l'IDE se met à jour d'un clic.
 
 ## 0.10.0, décembre 2026
 

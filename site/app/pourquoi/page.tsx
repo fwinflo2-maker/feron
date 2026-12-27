@@ -166,10 +166,10 @@ export default async function Pourquoi() {
       <section className="section marine domaines-section">
         <div className="cadre">
           <div className="intro">
-            <h2>Avec une bibliothèque externe.</h2>
+            <h2>Un graphique, une IA, un site web.</h2>
             <p>
-              Un extrait par domaine. Ces programmes demandent Python sur votre ordinateur : le site montre le code, sans
-              résultat.
+              Les grandes bibliothèques de Python s'emploient depuis Feron. Voici chaque programme, et ce qu'il a produit sur
+              notre machine d'essai.
             </p>
           </div>
           <Bibliotheques />
