@@ -18,7 +18,7 @@ use crate::objets::formule_fixe;
 use crate::operations::ecrire_entier;
 use crate::ramasseur::relie;
 use crate::valeurs::Valeur::{self, Booleen, Decimal, Entier, Rien};
-use crate::valeurs::{Dico, Fonction, Resultat};
+use crate::valeurs::{Case, Classe, Dico, Fonction, Objet, Resultat, Table};
 use std::rc::Rc;
 
 /// Une collection en cours de parcours.
@@ -54,6 +54,26 @@ struct Cadre {
     /// Vrai si la fonction appelée vient d'un autre module ou d'une autre
     /// classe que l'appelant.
     ailleurs: bool,
+    /// Présent pour peu d'appels.
+    soin: Option<Box<Soin>>,
+}
+
+/// Ce que certains appels demandent de plus.
+#[derive(Default)]
+struct Soin {
+    /// Variables partagées de l'appelant, à lui remettre.
+    cases: Option<Vec<Case>>,
+    /// L'objet que `__créer__` prépare : l'appelant le reçoit à la place du
+    /// résultat.
+    cree: Option<Valeur>,
+}
+
+impl Cadre {
+    /// Ce que l'appelant reçoit d'une fonction qui rend `valeur`.
+    fn rendre(&mut self, valeur: Valeur) -> Rendue {
+        let cree = self.soin.as_mut().and_then(|s| s.cree.take());
+        Rendue::Autre(self.vers, cree.unwrap_or(valeur))
+    }
 }
 
 /// Un bloc `essayer` en cours.
@@ -156,6 +176,7 @@ struct Entree {
     haut: usize,
     fin: usize,
     ailleurs: bool,
+    cases: Option<Vec<Case>>,
 }
 
 /// Le code de la fonction en cours, ou celui du départ.
@@ -255,6 +276,12 @@ impl Evaluateur {
                     _ => None,
                 }
             }
+            Lieu::Partagee(rang, _) => {
+                return match *self.cases[usize::from(rang)].borrow() {
+                    Some(Entier(n)) => Some(n),
+                    _ => None,
+                }
+            }
             Lieu::Constante(_) | Lieu::NullePart => return None,
         };
         match valeur {
@@ -280,6 +307,7 @@ impl Evaluateur {
                 let globales = self.module.globales.borrow();
                 voir(globales.valeurs[usize::from(rang)].as_ref()?)
             }
+            Lieu::Partagee(rang, _) => voir(self.cases[usize::from(rang)].borrow().as_ref()?),
             Lieu::Constante(rang) => voir(&code.constantes[usize::from(rang)]),
             Lieu::Entier(n) => voir(&Entier(i64::from(n))),
             Lieu::NullePart => None,
@@ -318,6 +346,7 @@ impl Evaluateur {
                 let globales = self.module.globales.borrow();
                 (globales.valeurs[usize::from(rang)].clone(), noeud)
             }
+            Lieu::Partagee(rang, noeud) => (self.cases[usize::from(rang)].borrow().clone(), noeud),
         };
         match valeur {
             Some(valeur) if !matches!(valeur, Valeur::Formule(_)) => Ok(valeur),
@@ -340,6 +369,7 @@ impl Evaluateur {
             Lieu::Globale(rang, _) => {
                 self.module.globales.borrow_mut().valeurs[usize::from(rang)].replace(valeur)
             }
+            Lieu::Partagee(rang, _) => self.cases[usize::from(rang)].replace(Some(valeur)),
             Lieu::NullePart | Lieu::Entier(_) | Lieu::Constante(_) => return Ok(()),
         };
         if let Some(Valeur::Formule(_)) = &ancienne {
@@ -386,7 +416,8 @@ impl Evaluateur {
         lieu: Lieu,
         formule: Option<Valeur>,
     ) -> Resultat<()> {
-        let (Lieu::Locale(_, rang) | Lieu::Globale(_, rang)) = lieu else {
+        let (Lieu::Locale(_, rang) | Lieu::Globale(_, rang) | Lieu::Partagee(_, rang)) = lieu
+        else {
             return Ok(());
         };
         let noeud = &code.noeuds[usize::from(rang)];
@@ -399,7 +430,7 @@ impl Evaluateur {
 
     /// La valeur d'une variable que `x += 1` va changer.
     fn prendre(&mut self, code: &Code, haut: usize, lieu: Lieu) -> Resultat<Valeur> {
-        if let Lieu::Locale(_, rang) | Lieu::Globale(_, rang) = lieu {
+        if let Lieu::Locale(_, rang) | Lieu::Globale(_, rang) | Lieu::Partagee(_, rang) = lieu {
             let noeud = &code.noeuds[usize::from(rang)];
             if let Noeud::Nom(variable) = &noeud.noeud {
                 let valeur = self.lire(variable, noeud.etendue)?;
@@ -703,6 +734,9 @@ impl Evaluateur {
             let ligne = code_de(&cadre.appelant, depart).endroits[cadre.e as usize].ligne;
             let d = &finie.definition;
             erreur.traverser(&d.nom, &d.source, ligne);
+            if let Some(Valeur::Objet(o)) = cadre.soin.as_ref().and_then(|s| s.cree.as_ref()) {
+                erreur.nommer_l_appel("__init__", &o.classe.nom);
+            }
             let fin = cadre.fin as usize;
             course.active = self.revenir(&finie, cadre, fin, origine);
         }
@@ -736,10 +770,11 @@ impl Evaluateur {
             }
             Flux::Retour(valeur) => {
                 self.fermer_fonction(&mut course.gardes, course.pile.len());
-                let (Some(cadre), Some(finie)) = (course.pile.pop(), course.active.take()) else {
+                let (Some(mut cadre), Some(finie)) = (course.pile.pop(), course.active.take())
+                else {
                     return Ok(Some(Flux::Retour(valeur)));
                 };
-                course.rendue = Rendue::Autre(cadre.vers, valeur);
+                course.rendue = cadre.rendre(valeur);
                 course.i = cadre.i as usize;
                 course.haut = cadre.haut as usize;
                 course.boucles.truncate(cadre.boucles as usize);
@@ -776,6 +811,86 @@ impl Evaluateur {
         (code.direct && code.hauteur <= marge).then_some(code)
     }
 
+    /// Des arguments calculés, pour un appel que la machine ne fait pas.
+    fn arguments_places(&mut self, places: std::ops::Range<usize>) -> Donnees {
+        // Une place de plus : l'objet d'une méthode vient devant.
+        let mut positions = Vec::with_capacity(places.len() + 1);
+        positions.extend(self.locales[places].iter_mut().filter_map(Option::take));
+        Donnees::simples(positions)
+    }
+
+    /// La fonction `__créer__` d'une classe ordinaire, si elle attend juste
+    /// ces arguments.
+    fn createur(classe: &Rc<Classe>, nombre: usize) -> Option<Rc<Fonction>> {
+        if classe.modele.is_some() || classe.genre.is_some() || classe.ailleurs.get().is_some() {
+            return None;
+        }
+        match classe.membre("__init__")? {
+            Valeur::Fonction(f)
+                if f.definition.simple && f.definition.parametres.len() == nombre + 1 =>
+            {
+                Some(f)
+            }
+            _ => None,
+        }
+    }
+
+    /// Variables partagées d'un appel : celles que la fonction a prises en
+    /// naissant, puis les siennes.
+    #[inline(never)]
+    fn cases_d_appel(&mut self, f: &Fonction, base: usize) -> Vec<Case> {
+        let d = &*f.definition;
+        let mut cases = Vec::with_capacity(d.captures.len() + d.partagees);
+        cases.extend(f.captures.iter().cloned());
+        cases.resize_with(d.captures.len() + d.partagees, Case::default);
+        if d.partagees > 0 {
+            let mut suspects = self.monde.suspects.borrow_mut();
+            cases[d.captures.len()..]
+                .iter()
+                .for_each(|c| suspects.case(c));
+        }
+        for (rang, case) in &d.parametres_partages {
+            cases[*case].replace(self.locales[base + rang].take());
+        }
+        cases
+    }
+
+    /// `objet.nom = valeur` pour un objet d'une classe sans règles, quand rien
+    /// n'est à surveiller. Rend la valeur dans les autres cas.
+    #[inline]
+    fn changer_attribut_court(
+        &mut self,
+        objet: &Valeur,
+        nom: &str,
+        valeur: Valeur,
+    ) -> Result<(), Valeur> {
+        let Valeur::Objet(o) = objet else {
+            return Err(valeur);
+        };
+        if self.monde.niveau.get() != 0 || !Self::ordinaire(o) {
+            return Err(valeur);
+        }
+        // Une propriété ne reçoit pas de valeur, même si l'objet a ce nom.
+        let propriete = o.classe.lignee().any(|c| {
+            let membres = c.membres.borrow();
+            matches!(membres.obtenir(nom), Some(Valeur::Descripteur(_)))
+        });
+        if propriete {
+            return Err(valeur);
+        }
+        let ancienne = match o.attributs.borrow_mut().obtenir_mut(nom) {
+            Some(place) if !relie(&valeur) => std::mem::replace(place, valeur),
+            _ => return Err(valeur),
+        };
+        drop(ancienne);
+        Ok(())
+    }
+
+    #[inline]
+    fn ordinaire(o: &Objet) -> bool {
+        o.classe.modele.is_none() && o.ailleurs.get().is_none()
+    }
+
     /// Commence l'exécution d'une fonction admise, comme
     /// [`Evaluateur::executer_fonction`]. Ses variables commencent là où ses
     /// arguments ont été calculés : les places de travail qui suivent ne
@@ -805,6 +920,12 @@ impl Evaluateur {
         if self.locales.len() < fin {
             self.locales.resize_with(fin, || None);
         }
+        let d = &*fonction.definition;
+        let mut cases = None;
+        if d.captures.len() + d.partagees > 0 {
+            let neuves = self.cases_d_appel(fonction, base);
+            cases = Some(std::mem::replace(&mut self.cases, neuves));
+        }
         let meme_modele = match (&self.modele, &fonction.modele) {
             (None, None) => true,
             (Some(a), Some(b)) => Rc::ptr_eq(a, b),
@@ -821,6 +942,7 @@ impl Evaluateur {
             haut,
             fin,
             ailleurs,
+            cases,
         })
     }
 
@@ -831,7 +953,7 @@ impl Evaluateur {
     fn revenir(
         &mut self,
         finie: &Fonction,
-        cadre: Cadre,
+        mut cadre: Cadre,
         fin: usize,
         depart: &Depart,
     ) -> Option<Rc<Fonction>> {
@@ -844,6 +966,10 @@ impl Evaluateur {
             };
             self.module = module.clone();
             self.modele = modele.clone();
+        }
+        if let Some(cases) = cadre.soin.as_mut().and_then(|s| s.cases.take()) {
+            let finies = std::mem::replace(&mut self.cases, cases);
+            drop(finies);
         }
         // Un entier n'a rien à libérer : il reste là, et l'appel suivant écrit
         // par-dessus.
@@ -1121,6 +1247,39 @@ impl Evaluateur {
                         let endroits = (endroit(e), endroit(e + 1));
                         self.modifier_element((&objet, &rang), op, (avant, droite), endroits)?;
                     }
+                    Op::ChangerAttribut {
+                        valeur,
+                        objet,
+                        nom,
+                        e,
+                    } => {
+                        let nom = &code.noms[usize::from(nom)].0;
+                        let valeur = self.valeur(code, haut, valeur)?;
+                        let objet = self.valeur(code, haut, objet)?;
+                        if let Err(valeur) = self.changer_attribut_court(&objet, nom, valeur) {
+                            self.changer_attribut(&objet, nom, Some(valeur), endroit(e))?;
+                        }
+                    }
+                    Op::PrendreAttribut { place, nom, e } => {
+                        let objet = self.locales[haut + usize::from(place)].clone();
+                        let nom = &code.noms[usize::from(nom)].0;
+                        let avant = self.attribut(&objet.unwrap_or(Rien), nom, endroit(e))?;
+                        self.poser(code, haut, Lieu::Temporaire(place + 1), avant)?;
+                    }
+                    Op::ModifierAttribut {
+                        op,
+                        place,
+                        b,
+                        nom,
+                        e,
+                    } => {
+                        let nom = &code.noms[usize::from(nom)].0;
+                        let droite = self.valeur(code, haut, b)?;
+                        let objet = self.valeur(code, haut, Lieu::Temporaire(place))?;
+                        let avant = self.valeur(code, haut, Lieu::Temporaire(place + 1))?;
+                        let endroits = (endroit(e), endroit(e + 1));
+                        self.modifier_attribut((&objet, nom), op, (avant, droite), endroits)?;
+                    }
                     Op::Attribut {
                         objet,
                         nom,
@@ -1201,6 +1360,10 @@ impl Evaluateur {
                                         fin: entree.fin as u32,
                                         boucles: boucles.len() as u32,
                                         ailleurs: entree.ailleurs,
+                                        soin: entree.cases.map(|cases| {
+                                            let cases = Some(cases);
+                                            Box::new(Soin { cases, cree: None })
+                                        }),
                                     });
                                     haut = entree.haut;
                                     i = 0;
@@ -1215,6 +1378,40 @@ impl Evaluateur {
                                 }
                                 self.executer_fonction(&f, base, endroit(e))?
                             }
+                            Valeur::Classe(c) => {
+                                if let Some(f) = Self::createur(&c, usize::from(nombre)) {
+                                    if let Some(corps) = Self::admettre(&f, marge) {
+                                        let endroit = endroit(e);
+                                        let objet = self.monde.objet(&c, Table::default());
+                                        self.locales[place] = Some(objet.clone());
+                                        let entree = self.descendre(&f, corps, place..fin, endroit);
+                                        let entree = entree.map_err(|mut erreur| {
+                                            erreur.nommer_l_appel("__init__", &c.nom);
+                                            erreur
+                                        })?;
+                                        pile.push(Cadre {
+                                            appelant: active.replace(f),
+                                            i: i as u32,
+                                            e,
+                                            vers,
+                                            base: entree.base as u32,
+                                            haut: haut as u32,
+                                            fin: entree.fin as u32,
+                                            boucles: boucles.len() as u32,
+                                            ailleurs: entree.ailleurs,
+                                            soin: Some(Box::new(Soin {
+                                                cases: entree.cases,
+                                                cree: Some(objet),
+                                            })),
+                                        });
+                                        haut = entree.haut;
+                                        i = 0;
+                                        continue 'fonction;
+                                    }
+                                }
+                                let positions = self.arguments_places(place + 1..fin);
+                                self.appeler(&Valeur::Classe(c), positions, endroit(e))?
+                            }
                             f => 'natif: {
                                 if let (Valeur::Interne(f), 1) = (&f, nombre) {
                                     if let Some(resultat) =
@@ -1223,15 +1420,8 @@ impl Evaluateur {
                                         break 'natif resultat?;
                                     }
                                 }
-                                // Une place de plus : l'objet d'une méthode vient
-                                // devant.
-                                let mut positions = Vec::with_capacity(usize::from(nombre) + 1);
-                                positions.extend(
-                                    self.locales[place + 1..fin]
-                                        .iter_mut()
-                                        .filter_map(Option::take),
-                                );
-                                self.appeler(&f, Donnees::simples(positions), endroit(e))?
+                                let positions = self.arguments_places(place + 1..fin);
+                                self.appeler(&f, positions, endroit(e))?
                             }
                         };
                         self.poser(code, haut, vers, valeur)?;
@@ -1271,6 +1461,10 @@ impl Evaluateur {
                                     fin: entree.fin as u32,
                                     boucles: boucles.len() as u32,
                                     ailleurs: entree.ailleurs,
+                                    soin: entree.cases.map(|cases| {
+                                        let cases = Some(cases);
+                                        Box::new(Soin { cases, cree: None })
+                                    }),
                                 });
                                 haut = entree.haut;
                                 i = 0;
@@ -1399,10 +1593,13 @@ impl Evaluateur {
                             if !gardes.is_empty() {
                                 self.fermer_fonction(gardes, pile.len());
                             }
-                            let (Some(cadre), Some(finie)) = (pile.pop(), active.take()) else {
+                            let (Some(mut cadre), Some(finie)) = (pile.pop(), active.take()) else {
                                 return Ok(Flux::Retour(Entier(n)));
                             };
-                            rendue = Rendue::Entier(cadre.vers, n);
+                            rendue = match cadre.soin {
+                                None => Rendue::Entier(cadre.vers, n),
+                                Some(_) => cadre.rendre(Entier(n)),
+                            };
                             i = cadre.i as usize;
                             let fin = std::mem::replace(&mut haut, cadre.haut as usize);
                             if boucles.len() > cadre.boucles as usize {
@@ -1438,14 +1635,14 @@ impl Evaluateur {
                 }
             };
             self.fermer_fonction(gardes, pile.len());
-            let (Some(cadre), Some(finie)) = (pile.pop(), active.take()) else {
+            let (Some(mut cadre), Some(finie)) = (pile.pop(), active.take()) else {
                 return Ok(flux);
             };
             let valeur = match flux {
                 Flux::Retour(valeur) => valeur,
                 _ => Rien,
             };
-            rendue = Rendue::Autre(cadre.vers, valeur);
+            rendue = cadre.rendre(valeur);
             i = cadre.i as usize;
             let fin = std::mem::replace(&mut haut, cadre.haut as usize);
             boucles.truncate(cadre.boucles as usize);

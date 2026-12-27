@@ -23,6 +23,8 @@ use std::rc::Rc;
 pub(crate) enum Lieu {
     Locale(u16, u16),
     Globale(u16, u16),
+    /// Variable partagée entre des fonctions : rang de sa case.
+    Partagee(u16, u16),
     /// Place de travail ; sa valeur n'est lue qu'une fois.
     Temporaire(u16),
     Entier(i32),
@@ -214,6 +216,28 @@ pub(crate) enum Op {
         b: Lieu,
         e: u32,
     },
+    /// `objet.nom = valeur`
+    ChangerAttribut {
+        valeur: Lieu,
+        objet: Lieu,
+        nom: u16,
+        e: u32,
+    },
+    /// Lit `objet.nom` sans vider la place de l'objet ; la valeur va dans la
+    /// suivante.
+    PrendreAttribut {
+        place: u16,
+        nom: u16,
+        e: u32,
+    },
+    /// La fin de `objet.nom += b`. L'endroit du nom suit celui de l'instruction.
+    ModifierAttribut {
+        op: OpBinaire,
+        place: u16,
+        b: Lieu,
+        nom: u16,
+        e: u32,
+    },
     Attribut {
         objet: Lieu,
         nom: u16,
@@ -390,8 +414,6 @@ impl Cellule {
             let mut code = Traducteur::traduire(d.corps.iter(), d.locales.len())?;
             code.direct = d.simple
                 && d.sorte == Sorte::Fonction
-                && d.captures.is_empty()
-                && d.partagees == 0
                 && d.signature.as_ref().is_none_or(|s| !s.exacts);
             code.hauteur = d.hauteur.max(1);
             code.place = d.hauteur + PLACE_APPEL;
@@ -469,7 +491,7 @@ fn est_feuille(e: &Expression) -> bool {
         | Noeud::Texte(_)
         | Noeud::Booleen(_)
         | Noeud::Rien => true,
-        Noeud::Nom(v) => matches!(v.adresse, Adresse::Locale(_) | Adresse::Globale(_)),
+        Noeud::Nom(v) => !matches!(v.adresse, Adresse::Inconnue),
         _ => false,
     }
 }
@@ -655,7 +677,8 @@ impl Traducteur {
         Ok(match v.adresse {
             Adresse::Locale(rang) => Some(Lieu::Locale(court(rang)?, noeud(self)?)),
             Adresse::Globale(rang) => Some(Lieu::Globale(court(rang)?, noeud(self)?)),
-            Adresse::Partagee(_) | Adresse::Inconnue => None,
+            Adresse::Partagee(rang) => Some(Lieu::Partagee(court(rang)?, noeud(self)?)),
+            Adresse::Inconnue => None,
         })
     }
 
@@ -683,7 +706,9 @@ impl Traducteur {
         for (i, e) in expressions.iter().enumerate() {
             let tranquille = expressions[i + 1..].iter().all(|e| est_feuille(e));
             lieux[i] = match self.feuille(e)? {
-                Some(lieu @ (Lieu::Locale(..) | Lieu::Globale(..))) if !tranquille => {
+                Some(lieu @ (Lieu::Locale(..) | Lieu::Globale(..) | Lieu::Partagee(..)))
+                    if !tranquille =>
+                {
                     let vers = self.temporaire()?;
                     self.emettre(Op::Copier { a: lieu, vers });
                     vers
@@ -1005,6 +1030,22 @@ impl Traducteur {
                     e,
                 });
             }
+            Action::Modifier(Cible::Attribut(objet, nom, lieu), op, valeur) => {
+                let place = self.reserver(2)?;
+                self.calculer(objet, Lieu::Temporaire(place))?;
+                let nom = ranger(&mut self.code.noms, (nom.clone(), None))?;
+                let e = self.endroit(*lieu);
+                self.gagner(Op::PrendreAttribut { place, nom, e });
+                let [b] = self.operandes([valeur])?;
+                let e = self.deux_endroits(i.etendue, *lieu);
+                self.gagner(Op::ModifierAttribut {
+                    op: *op,
+                    place,
+                    b,
+                    nom,
+                    e,
+                });
+            }
             Action::Essayer(essai)
                 if !essai.atomique && essai.finalement.is_none() && !essai.saufs.is_empty() =>
             {
@@ -1125,6 +1166,18 @@ impl Traducteur {
                     valeur,
                     objet,
                     rang: lieu,
+                    e,
+                });
+                Ok(())
+            }
+            Cible::Attribut(objet, nom, lieu) => {
+                let [valeur, objet] = self.operandes([valeur, objet])?;
+                let nom = ranger(&mut self.code.noms, (nom.clone(), None))?;
+                let e = self.endroit(*lieu);
+                self.gagner(Op::ChangerAttribut {
+                    valeur,
+                    objet,
+                    nom,
                     e,
                 });
                 Ok(())

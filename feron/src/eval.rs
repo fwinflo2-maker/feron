@@ -1073,13 +1073,9 @@ impl Evaluateur {
                     self.noter_attribut(ou, nom, (&objet, &avant), debut);
                 }
                 let droite = self.evaluer(valeur)?;
-                let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
-                let apres = self.binaire_en_place(op, avant, droite, e)?;
-                let change = self.changer_attribut(&objet, nom, Some(apres.clone()), *place);
-                if self.agrandie(liste, &apres, change)? {
-                    return Ok(());
+                if !self.modifier_attribut((&objet, nom), op, (avant, droite), (e, *place))? {
+                    self.noter_attribut_ecrit(ou, &objet, nom);
                 }
-                self.noter_attribut_ecrit(ou, &objet, nom);
                 Ok(())
             }
             Cible::Plusieurs(_, place) => Err(Erreur::nouvelle(
@@ -1103,6 +1099,20 @@ impl Evaluateur {
         let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
         let apres = self.binaire_en_place(op, avant, droite, e)?;
         let change = self.changer_element(objet, rang, apres.clone(), e_rang);
+        self.agrandie(liste, &apres, change)
+    }
+
+    /// La fin de `objet.nom += droite`, de même.
+    pub(crate) fn modifier_attribut(
+        &mut self,
+        (objet, nom): (&Valeur, &Rc<str>),
+        op: OpBinaire,
+        (avant, droite): (Valeur, Valeur),
+        (e, e_nom): (Etendue, Etendue),
+    ) -> Resultat<bool> {
+        let liste = longueur_suivie(&avant).map(|n| (avant.clone(), n));
+        let apres = self.binaire_en_place(op, avant, droite, e)?;
+        let change = self.changer_attribut(objet, nom, Some(apres.clone()), e_nom);
         self.agrandie(liste, &apres, change)
     }
 

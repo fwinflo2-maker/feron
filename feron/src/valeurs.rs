@@ -116,6 +116,10 @@ impl Table {
         self.0.iter().find(|(n, _)| &**n == nom).map(|(_, v)| v)
     }
 
+    pub(crate) fn obtenir_mut(&mut self, nom: &str) -> Option<&mut Valeur> {
+        self.0.iter_mut().find(|(n, _)| &**n == nom).map(|(_, v)| v)
+    }
+
     /// Range une valeur et renvoie celle qu'elle remplace.
     pub fn ranger(&mut self, nom: &Rc<str>, valeur: Valeur) -> Option<Valeur> {
         match self.0.iter_mut().find(|(n, _)| n == nom) {
