@@ -41,7 +41,7 @@
 /* Deux classes : la règle des paragraphes de l'accueil ne doit pas rapetisser le nom. */
 .hero .hero-texte p.hero-nom { margin: 0 0 16px; font: 850 clamp(3.6rem, min(9vw, 14svh), 9rem)/.86 var(--titres); letter-spacing: -.055em; }
 .hero-nom span { display: block; overflow: hidden; padding: .04em .03em; }
-.hero-nom b { display: block; font-weight: inherit; color: transparent; background: linear-gradient(175deg, #fff 30%, #a5dcf0 58%, var(--ciel) 74%, var(--bleu)); background-clip: text; -webkit-background-clip: text; }
+.hero-nom b { display: block; font-weight: inherit; color: transparent; background: linear-gradient(105deg, transparent 38%, rgb(255 214 176 / .95) 50%, transparent 62%) 100% 0 / 320% 100% no-repeat, linear-gradient(175deg, #fff 26%, #a5dcf0 48%, var(--ciel) 64%, #4f8fd0 76%, var(--braise-vive) 94%); background-clip: text; -webkit-background-clip: text; }
 .hero .hero-texte { z-index: 1; }
 /* Le titre en deux temps : la règle, puis sa preuve. */
 .hero h1 .h1-regle { display: block; font-weight: 600; color: #d3e0f0; }
@@ -57,7 +57,7 @@
 .hero-in { padding-block: 16px 22px; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .hero-nom b { animation: lettre 1s calc(var(--i) * 90ms + 100ms) cubic-bezier(.16, 1, .3, 1) backwards; }
+  .hero-nom b { animation: lettre 1s calc(var(--i) * 90ms + 100ms) cubic-bezier(.16, 1, .3, 1) backwards, reflet 4.8s calc(var(--i) * 140ms + 1.5s) ease-in-out infinite, houle 4.8s calc(var(--i) * 140ms + 1.5s) ease-in-out infinite; }
   .mot-monte > span { animation: monte-mot .7s calc(var(--i) * 55ms + 550ms) cubic-bezier(.16, 1, .3, 1) backwards; }
   .hero-texte > p, .hero-texte .actions { animation: monte-bloc .8s cubic-bezier(.16, 1, .3, 1) backwards; }
   .hero-texte > p:not(.hero-nom) { animation-delay: 1s; }
@@ -70,6 +70,9 @@
 }
 .hero-halo::before { border-top-color: var(--ciel); }
 @keyframes lettre { from { transform: translateY(105%); } }
+/* Un reflet chaud passe d'une lettre à l'autre, qui se soulève à peine. */
+@keyframes reflet { 0% { background-position: 100% 0, 0 0; } 45%, 100% { background-position: 0 0, 0 0; } }
+@keyframes houle { 0%, 40%, 100% { translate: 0 0; } 20% { translate: 0 -.035em; } }
 @keyframes monte-mot { from { opacity: 0; transform: translateY(.55em); } }
 @keyframes defiler-sol { from { background-position: 0 0; } to { background-position: 0 56px; } }
 @keyframes tour { to { rotate: 1turn; } }
