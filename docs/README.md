@@ -16,6 +16,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | [Architecture](ARCHITECTURE.md) | comprendre ou modifier l'interpréteur |
 | [Garanties](GARANTIES.md) | savoir ce que Feron assure, et ce qu'il n'assure pas |
 | [Performances](PERFORMANCES.md) | mesures, optimisations, pistes écartées |
+| [Compétitivité](COMPETITIVITE.md) | forces, faiblesses, chiffres face à Python et plan pour être compétitif |
 | [Innovations](INNOVATIONS.md) | contrats, budget, rejeu : problème, état, critères |
 | [État du projet](ETAT.md) | audit, statut de chaque domaine, manques connus |
 | [Compatibilité](COMPATIBILITE.md) | ce que la 1.0 figera, et ce qu'il reste à décider |

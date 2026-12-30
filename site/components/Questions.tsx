@@ -28,7 +28,7 @@ export const QUESTIONS: { question: string; reponse: string }[] = [
   {
     question: "Feron est-il plus rapide que Python ?",
     reponse:
-      "Au démarrage et sur une longue boucle, oui, dans nos mesures. Sur les appels de fonction et les textes, Python reste devant, et c'est là que le moteur progresse. La page Mesures donne tous les chiffres et la méthode.",
+      "Cela dépend du programme. Dans nos mesures sur vingt-six programmes, Feron passe devant pour onze, surtout au démarrage, dans les boucles et sur les nombres premiers ; Python reste devant pour huit, surtout pour les appels de fonction, les objets et les listes. La page Mesures donne tous les chiffres et la méthode.",
   },
   {
     question: "Un collègue qui ne parle pas français peut-il m'aider ?",

@@ -11,7 +11,7 @@ Cette page garde les preuves et l'ordre du travail.
 | 2. Autonomie | partiellement réalisé | modules courants et réseau sans Python, le réseau encore expérimental |
 | 3. Innovation | partiellement réalisé | trois capacités publiées ; plusieurs cœurs à titre expérimental, pas de compilation |
 | 4. Écosystème | en cours | outils écrits, publiés dans la 0.5.0 ; extension VS Code publiée le 25 décembre 2026 ; aucun contributeur extérieur |
-| 5. Compétition internationale | en recherche | un relevé publié ; aucun domaine établi |
+| 5. Compétition internationale | en recherche | un relevé élargi à 26 programmes, mesuré sur Linux et Windows ; aucun domaine établi |
 
 ## Changer un état
 
@@ -79,9 +79,9 @@ qui contient le travail. La dernière à télécharger est la 0.13.0, publiée l
 | Contribution, propositions | en cours | `CONTRIBUTING.md`, `GOUVERNANCE.md` | 0.5.0 | retours d'autres personnes | |
 | Contributeurs extérieurs | à venir | un seul auteur dans l'historique Git | | | version 1 |
 | **5. Compétition** | | | | | |
-| Relevé face à Python et JavaScript | terminé pour un ordinateur | `site/public/mesures` | 0.4.0 | | |
-| Autres systèmes et ordinateurs | à venir | | | refaire le relevé | un Mac et un ordinateur sous Linux |
-| Relevé à chaque version | à venir | `outils/comparer_mesures.py` aide | | l'ajouter à la publication | |
+| Relevé face à Python et JavaScript | en cours | `site/public/mesures` (0.4.0 : 9 programmes, 22 décembre) ; `.github/workflows/mesures.yml` : 26 programmes, Linux et Windows, à froid et à chaud, artéfacts de l'exécution `52181428665` du 27 décembre 2026 | 0.4.0 ; relevé élargi : `phase-19-libre` | publier le relevé élargi sur le site | |
+| Autres systèmes et ordinateurs | en cours | artéfacts `etude-ubuntu-latest` et `etude-windows-latest` du travail « Mesures », 27 décembre 2026 | | macOS ; un Mac et un ordinateur sous Linux hors GitHub | |
+| Relevé à chaque version | en cours | `.github/workflows/mesures.yml`, lancé à chaque envoi sur une branche `phase-*` | | l'ajouter à `publier.yml`, sur chaque étiquette | |
 | Domaine établi | en recherche | priorité à l'automatisation, `ETAT.md` | | programmes réels | version 1 |
 | Langages compilés | à venir | | | les classer à part | |
 
