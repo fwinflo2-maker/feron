@@ -76,6 +76,8 @@ mod petits {
         libres: [Cell<*mut Libre>; RANGS],
         debut: Cell<*mut u8>,
         fin: Cell<*mut u8>,
+        /// Le gardien de ce fil est inscrit, ou en train de l'être.
+        garde: Cell<bool>,
     }
 
     thread_local! {
@@ -84,6 +86,7 @@ mod petits {
                 libres: [const { Cell::new(null_mut()) }; RANGS],
                 debut: Cell::new(null_mut()),
                 fin: Cell::new(null_mut()),
+                garde: Cell::new(false),
             }
         };
         static GARDIEN: Gardien = const { Gardien };
@@ -95,6 +98,16 @@ mod petits {
     impl Drop for Gardien {
         fn drop(&mut self) {
             FIL.with(|fil| commun(|c| c.recevoir(fil)));
+        }
+    }
+
+    /// Tout fil qui retient des blocs inscrit son gardien, une seule fois. La
+    /// marque est posée avant : l'inscription peut elle-même demander de la
+    /// mémoire, et ne doit pas recommencer.
+    #[inline(always)]
+    fn garder(fil: &Fil) {
+        if !fil.garde.replace(true) {
+            let _ = GARDIEN.try_with(|_| ());
         }
     }
 
@@ -219,6 +232,7 @@ mod petits {
         });
         if !libres.is_null() {
             fil.libres[rang].set(libres);
+            garder(fil);
             return prendre(rang);
         }
         let (debut, fin) = if reste.is_null() {
@@ -235,9 +249,9 @@ mod petits {
         fil.debut.set(debut);
         fil.fin.set(fin);
         let bloc = entamer(fil, rang);
-        // Inscrit le gardien une fois la réserve en place : s'il demande de la
+        // Le gardien s'inscrit une fois la réserve en place : s'il demande de la
         // mémoire, il y en a.
-        let _ = GARDIEN.try_with(|_| ());
+        garder(fil);
         bloc
     }
 
@@ -259,6 +273,8 @@ mod petits {
                 });
             }
             fil.libres[rang].set(bloc);
+            // Un fil peut ne faire que rendre les blocs d'un autre.
+            garder(fil);
         });
     }
 }
