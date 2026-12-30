@@ -13,9 +13,9 @@ export function Nom() {
   );
 }
 
-export function Mots({ texte }: { texte: string }) {
+export function Mots({ texte, rang = 0 }: { texte: string; rang?: number }) {
   return texte.split(" ").map((mot, i) => (
-    <span key={i} className="mot-monte" style={{ "--i": i } as CSSProperties}>
+    <span key={i} className="mot-monte" style={{ "--i": rang + i } as CSSProperties}>
       <span>{mot}</span>{" "}
     </span>
   ));

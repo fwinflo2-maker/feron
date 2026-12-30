@@ -153,7 +153,12 @@ export default async function Accueil() {
           <div className="hero-texte">
             <Nom />
             <h1>
-              <Mots texte="Écrivez la règle en français. Feron montre son calcul." />
+              <span className="h1-regle">
+                <Mots texte="Écrivez la règle en français." />
+              </span>{" "}
+              <span className="h1-preuve">
+                <Mots texte="Feron montre son calcul." rang={5} />
+              </span>
             </h1>
             <p>
               Un programme Feron explique ses montants, tient ses règles et ne laisse rien à moitié fait. Son moteur est écrit
@@ -385,28 +390,25 @@ export default async function Accueil() {
         </div>
       </section>
 
-      <section className="section" id="createur">
-        <div className="large createur">
-          <div className="portrait">
-            <Image
-              src="/winamou-florent.webp"
-              alt="Portrait de Winamou Florent"
-              width={800}
-              height={890}
-              sizes="(max-width: 800px) 90vw, 340px"
-            />
-          </div>
-          <div>
-            <blockquote>
-              <p>
-                « Le français ne sert pas qu'à lire la technique, il peut l'écrire. Feron part d'une langue parlée sur cinq
-                continents pour proposer au monde une exigence : aucun résultat sans explication. »
-              </p>
-            </blockquote>
-            <h3>Winamou Florent</h3>
-            <p className="titre">Ingénieur en génie logiciel, NEXUS TECHNOLOGIES</p>
-          </div>
-        </div>
+      <section className="manifeste" id="createur">
+        <figure className="large manifeste-in">
+          <blockquote>
+            <p className="manifeste-amorce" data-revele="">
+              Le français ne sert pas qu'à lire la technique, il peut l'écrire. Feron part d'une langue parlée sur cinq
+              continents pour proposer au monde une exigence :
+            </p>
+            <p className="manifeste-exigence" data-revele="">
+              aucun résultat sans explication.
+            </p>
+          </blockquote>
+          <figcaption>
+            <Image src="/winamou-florent.webp" alt="Portrait de Winamou Florent" width={800} height={890} sizes="112px" />
+            <div>
+              <h3>Winamou Florent</h3>
+              <p>Ingénieur en génie logiciel, NEXUS TECHNOLOGIES</p>
+            </div>
+          </figcaption>
+        </figure>
       </section>
 
       <section className="avenir" id="avenir">

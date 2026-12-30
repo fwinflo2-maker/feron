@@ -291,12 +291,6 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .faite .porte strong { color: var(--braise-vive); }
 
 /* Créateur */
-.createur { display: grid; grid-template-columns: minmax(0, 340px) 1fr; gap: clamp(40px, 7vw, 96px); align-items: center; }
-.portrait { position: relative; isolation: isolate; }
-.portrait img { width: 100%; border-radius: 120px 28px 28px 28px; }
-.portrait::before { content: ""; position: absolute; z-index: -1; inset: 22px 22px -18px -18px; border-radius: 120px 28px 28px 28px; background: var(--bleu); }
-.createur p { margin-top: 16px; max-width: 36em; }
-.createur .titre { font: 400 1.05rem/1.5 var(--titres); color: var(--bleu); }
 
 
 /* Console en page entière et pages simples */
@@ -501,8 +495,7 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
   .menu a { padding-block: 12px; }
 }
 @media (max-width: 800px) {
-  .createur, .docs { grid-template-columns: minmax(0, 1fr); }
-  .portrait { max-width: 360px; margin-left: 18px; }
+  .docs { grid-template-columns: minmax(0, 1fr); }
   .docs { padding-block: 20px 72px; gap: 28px; }
   .docs-cote { position: static; max-height: none; }
   .chercher kbd { display: none; }

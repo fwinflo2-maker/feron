@@ -43,6 +43,9 @@
 .hero-nom span { display: block; overflow: hidden; padding: .04em .03em; }
 .hero-nom b { display: block; font-weight: inherit; color: transparent; background: linear-gradient(175deg, #fff 30%, #a5dcf0 58%, var(--ciel) 74%, var(--bleu)); background-clip: text; -webkit-background-clip: text; }
 .hero .hero-texte { z-index: 1; }
+/* Le titre en deux temps : la règle, puis sa preuve. */
+.hero h1 .h1-regle { display: block; font-weight: 600; color: #d3e0f0; }
+.hero h1 .h1-preuve { display: block; width: fit-content; margin-top: .3em; padding-left: .55em; border-left: 4px solid var(--braise-vive); font-size: 1.18em; color: #fff; }
 .hero h1 { font-size: clamp(1.6rem, min(3vw, 4.8svh), 3rem); line-height: 1.1; letter-spacing: -.03em; max-width: 19em; }
 .mot-monte { display: inline; }
 .mot-monte > span { display: inline-block; }
@@ -215,11 +218,9 @@
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .rejoindre-nom { animation: nom-monte linear both; animation-timeline: view(); animation-range: entry 0% cover 55%; }
-    .portrait::before { animation: derive linear both; animation-timeline: view(); }
   }
 }
 @keyframes nom-monte { from { transform: translateY(45%); opacity: 0; } }
-@keyframes derive { from { transform: translate(14px, 30px); } to { transform: translate(-8px, -18px); } }
 
 /* ---------- Écrans plus petits ---------- */
 @media (max-width: 1100px) {
