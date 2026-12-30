@@ -418,6 +418,17 @@
 .commencer .suite-liens { margin-top: 28px; }
 
 /* 10. Rejoindre. */
+.applications { background: var(--voile); }
+.genre-phare { margin: 44px 0 0; }
+.genre-phare img { width: 100%; height: auto; border-radius: 16px; box-shadow: 0 34px 60px -30px rgb(7 17 38 / .65); }
+.genre-phare h3 { margin-top: 18px; }
+.genre-phare p { margin-top: 6px; color: var(--texte); }
+.genres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 52px) clamp(24px, 3vw, 40px); margin-top: 44px; padding: 0; list-style: none; }
+.genres img { width: 100%; height: auto; aspect-ratio: 14 / 9; object-fit: cover; object-position: top left; border: 1px solid var(--ligne); border-radius: 14px; box-shadow: 0 26px 44px -30px rgb(7 17 38 / .5); }
+.genres h3 { margin-top: 18px; }
+.genres p { margin-top: 6px; color: var(--texte); }
+.genres-note { margin-top: 32px; font-size: .95rem; color: var(--texte); }
+@media (max-width: 800px) { .genres { grid-template-columns: minmax(0, 1fr); } }
 .manifeste { --focus: var(--ciel); padding-block: clamp(80px, 11vw, 160px); background: var(--nuit); color: #fff; text-align: center; }
 .manifeste-in { display: flex; flex-direction: column; align-items: center; }
 .manifeste-amorce { max-width: 34em; margin-inline: auto; font: 500 clamp(1.15rem, 2.1vw, 1.6rem)/1.6 var(--titres); color: #c3d4ea; }

@@ -118,6 +118,41 @@ async function repondre(code: string): Promise<string> {
   return sortie.trimEnd() || valeur || "rien";
 }
 
+const GENRES = [
+  {
+    titre: "Tableaux de bord",
+    texte: "Les ventes, les montants à encaisser et les dernières commandes, en chiffres, en courbes et en tableaux.",
+    image: "gestion-sombre.webp",
+    largeur: 1120,
+    hauteur: 740,
+    alt: "Application de gestion en thème sombre : trois indicateurs, la courbe des ventes par mois et les dernières commandes.",
+  },
+  {
+    titre: "Gestion et saisie",
+    texte: "Fiches clients, formulaires vérifiés et recherche. Ici, une fiche « Nouveau client » en cours de dessin.",
+    image: "concepteur-client.webp",
+    largeur: 1180,
+    hauteur: 760,
+    alt: "Un formulaire « Nouveau client », avec un nom, un téléphone et un bouton, en cours de dessin.",
+  },
+  {
+    titre: "Outils et réglages",
+    texte: "Boutons, curseurs, cases à cocher et dialogues, dans quatre thèmes.",
+    image: "galerie.webp",
+    largeur: 1060,
+    hauteur: 720,
+    alt: "Galerie des composants : boutons, curseur, barre de progression, champs, cases à cocher et dialogue.",
+  },
+  {
+    titre: "Outils de création",
+    texte: "Le concepteur visuel de Feron est lui-même un programme Feron : on pose les éléments, il écrit le code.",
+    image: "concepteur.webp",
+    largeur: 1180,
+    hauteur: 760,
+    alt: "Le concepteur : la liste des éléments à gauche, la page au centre, les réglages de l'élément choisi à droite.",
+  },
+];
+
 export default async function Accueil() {
   const ouvrages = await Promise.all(
     OUVRAGES.map(async (o) => {
@@ -176,7 +211,7 @@ export default async function Accueil() {
               </Link>
             </div>
             <p className="hero-batir">
-              À construire avec lui : <Link href="/construire">des programmes</Link>, <Link href="/docs/feron-ui">des applications</Link>,{" "}
+              À construire avec lui : <Link href="/construire">des programmes</Link>, <Link href="#applications">des applications</Link>,{" "}
               <Link href="/docs/metier">de la gestion</Link>, <Link href="#bibliotheques">des sites et des graphiques</Link>.
             </p>
           </div>
@@ -369,6 +404,51 @@ export default async function Accueil() {
           <p className="suite-liens">
             <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
             <Link href="/construire">Créer, vérifier et partager un projet</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="section applications" id="applications">
+        <div className="large">
+          <div className="eco-tete">
+            <h2 data-revele="titre">Des applications à fenêtres, écrites en Feron.</h2>
+            <p>
+              Feron UI, sa bibliothèque d'interface, dessine boutons, champs, tableaux et graphiques. Voici des genres
+              d'applications, avec les images de programmes réels.
+            </p>
+          </div>
+          <figure className="genre-phare" data-revele="">
+            <Image
+              src="/ecran/pilotage.png"
+              alt="Centre de pilotage sombre : quatre indicateurs, la courbe du trafic sur 24 heures, la santé des services, les livraisons de la semaine et les derniers événements."
+              width={1280}
+              height={832}
+              sizes="(max-width: 1400px) 92vw, 1320px"
+            />
+            <figcaption>
+              <h3>Centre de pilotage</h3>
+              <p>Indicateurs, trafic sur 24 heures, santé des services et journal des événements, sur un fond sombre.</p>
+            </figcaption>
+          </figure>
+          <ul className="genres">
+            {GENRES.map((g, i) => (
+              <li key={g.titre} data-revele="" style={{ "--i": i % 2 } as React.CSSProperties}>
+                <figure>
+                  <Image src={`/ecran/${g.image}`} alt={g.alt} width={g.largeur} height={g.hauteur} sizes="(max-width: 800px) 90vw, 600px" />
+                  <figcaption>
+                    <h3>{g.titre}</h3>
+                    <p>{g.texte}</p>
+                  </figcaption>
+                </figure>
+              </li>
+            ))}
+          </ul>
+          <p className="genres-note">
+            Feron UI fonctionne sous Windows et reste expérimental. Les données montrées sont inventées.
+          </p>
+          <p className="suite-liens">
+            <Link href="/docs/feron-ui">Écrire sa première fenêtre</Link>
+            <Link href="/docs/concepteur">La dessiner à la souris</Link>
           </p>
         </div>
       </section>
