@@ -153,7 +153,7 @@ export default async function Accueil() {
           <div className="hero-texte">
             <Nom />
             <h1>
-              <Mots texte="Le langage en français qui justifie ses résultats." />
+              <Mots texte="Écrivez la règle en français. Feron montre son calcul." />
             </h1>
             <p>
               Un programme Feron explique ses montants, tient ses règles et ne laisse rien à moitié fait. Son moteur est écrit
@@ -291,8 +291,8 @@ export default async function Accueil() {
           <Tableau titres={["Ce que vous voulez", "Avec Feron", "Avec un autre langage"]} lignes={BESOINS} />
           <div className="comparer-suite">
             <p>
-              Et vos bibliothèques vous suivent : NumPy, pandas et les autres paquets de Python s'importent dans un programme
-              Feron.
+              Feron a ses propres bibliothèques : dates, fichiers, réseau, interfaces avec Feron UI. Vos paquets NumPy ou
+              pandas s'importent aussi.
             </p>
             <div className="actions">
               <Link className="bouton" href="/console">
@@ -373,8 +373,8 @@ export default async function Accueil() {
           <div className="eco-tete">
             <h2 data-revele="titre">Un graphique, une IA, un site web. En français.</h2>
             <p>
-              Les grandes bibliothèques de Python s'emploient depuis Feron. Voici le programme, et ce qu'il produit vraiment.
-              Python est compris dans le téléchargement.
+              Feron a ses propres modules, et sait aussi employer les grandes bibliothèques Python, comprises dans le
+              téléchargement. Voici le programme, et ce qu'il produit vraiment.
             </p>
           </div>
           <Bibliotheques />
@@ -399,8 +399,8 @@ export default async function Accueil() {
           <div>
             <blockquote>
               <p>
-                « Feron vient du latin ferō, porter. Il porte un interpréteur en Rust et les bibliothèques de Python,
-                avec des mots que l'on comprend dès la première lecture. »
+                « Le français ne sert pas qu'à lire la technique, il peut l'écrire. Feron part d'une langue parlée sur cinq
+                continents pour proposer au monde une exigence : aucun résultat sans explication. »
               </p>
             </blockquote>
             <h3>Winamou Florent</h3>

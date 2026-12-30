@@ -14,7 +14,7 @@ const DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(ADRESSE),
-  title: { default: "Feron, le langage en français qui justifie ses résultats", template: "%s | Feron" },
+  title: { default: "Feron, le langage en français qui montre son calcul", template: "%s | Feron" },
   description: DESCRIPTION,
   // « ./ » : chaque page se déclare à sa propre adresse.
   alternates: { canonical: "./" },

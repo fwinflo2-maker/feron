@@ -8,7 +8,7 @@ const TRAITS = [
   { nom: "Règles vérifiables", texte: "Une règle écrite une fois reste vraie, et un contrat s'énonce dans le programme.", code: "toujours total = prix * quantité\nexige total >= 0", vers: "#instruction-toujours", voir: "Voir la règle tenir" },
   { nom: "Fiabilité", texte: "Une opération refusée ne laisse rien à moitié fait.", code: "tout ou rien:\n    stock -= 5", vers: "#instruction-tout-ou-rien", voir: "Voir l'annulation" },
   { nom: "Un moteur en Rust", texte: "Un interpréteur écrit pour Feron, sans bibliothèque externe, qui tourne aussi dans cette page.", code: "lexer.rs → parser.rs\nportee.rs → eval.rs", vers: "#architecture", voir: "Suivre une instruction" },
-  { nom: "Les bibliothèques de Python", texte: "Matplotlib, pandas, Flask ou NumPy s'importent dans un programme Feron.", code: "importer pandas comme pd", vers: "#bibliotheques", voir: "Voir ce qu'elles font" },
+  { nom: "Ses propres bibliothèques", texte: "Dates, fichiers, réseau et interfaces : des modules en français, compris dans Feron.", code: "importer dates", vers: "/docs/bibliotheque", voir: "Voir les modules" },
 ];
 
 export function Traits() {

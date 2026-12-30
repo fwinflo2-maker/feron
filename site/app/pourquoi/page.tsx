@@ -11,7 +11,7 @@ import { executerIci } from "@/lib/feron-construction";
 export const metadata: Metadata = {
   title: "Pourquoi Feron",
   description:
-    "Pourquoi un langage en français qui justifie ses résultats, pour qui, et ce que Rust apporte.",
+    "Pourquoi un langage en français qui montre son calcul, pour qui, et ce que Rust apporte.",
 };
 
 const PAIE = `brut = exact("2400.00")
