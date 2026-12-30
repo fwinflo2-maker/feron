@@ -51,6 +51,7 @@ const SECTIONS = {
   emplois: "#capacites",
   console: ".atelier-vif",
   moteur: "#architecture",
+  applications: "#applications",
   bibliotheques: "#bibliotheques",
   createur: "#createur",
   generations: "#avenir",
