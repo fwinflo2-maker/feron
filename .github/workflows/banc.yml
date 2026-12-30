@@ -1,0 +1,72 @@
+name: Banc Mesures
+
+# Banc de mesure partagé : il compare le moteur de Feron à sa version de
+# départ et à Python, sous Linux et sous Windows, et dépose les résultats en
+# artefacts. Appelé par mesures.yml (branches phase-*) et par publier.yml
+# (étiquettes v*), pour que les chiffres restent comparables.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  # Le moteur avant ce chantier.
+  DEPART: 48e300f
+
+jobs:
+  comparer:
+    name: Comparer (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable && rustc -vV
+      - uses: actions/setup-python@v6
+        id: ancien
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-python@v6
+        id: stable
+        with:
+          python-version: "3.x"
+      - uses: actions/cache@v4
+        id: depart
+        with:
+          path: depart
+          key: depart-${{ matrix.systeme }}-${{ env.DEPART }}
+      - name: Moteur de départ
+        if: steps.depart.outputs.cache-hit != 'true'
+        run: |
+          git worktree add ../avant "$DEPART"
+          (cd ../avant/feron && cargo build --release --target-dir ../cible)
+          mkdir depart && cp ../avant/cible/release/feron* depart/
+      - name: Moteur de cette version
+        run: cd feron && cargo build --release
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq time
+      - name: Mesurer
+        run: |
+          fin=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          python site/public/mesures/etudier.py \
+            "feron=$PWD/feron/target/release/feron$fin" "depart=$PWD/depart/feron$fin" \
+            "python-3.13=${{ steps.ancien.outputs.python-path }}" \
+            "python-stable=${{ steps.stable.outputs.python-path }}" \
+            --essais 30 --chaud 8 --machine "GitHub Actions, ${{ matrix.systeme }}" \
+            --sortie "etude-${{ matrix.systeme }}.json" | tee tableau.md
+          cat tableau.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: etude-${{ matrix.systeme }}
+          path: etude-*.json
+          if-no-files-found: ignore

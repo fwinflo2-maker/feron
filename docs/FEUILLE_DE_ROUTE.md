@@ -81,7 +81,7 @@ qui contient le travail. La dernière à télécharger est la 0.13.0, publiée l
 | **5. Compétition** | | | | | |
 | Relevé face à Python et JavaScript | en cours | `site/public/mesures` : 26 programmes comparés à Python 3.13, à froid et à chaud, mémoire, Linux et Windows, exécution `52661185842` du 30 décembre 2026 ; `.github/workflows/mesures.yml` | `phase-19-libre` | publier le relevé élargi sur le site | |
 | Autres systèmes et ordinateurs | en cours | `resultats.json` et `resultats-windows.json` du 30 décembre 2026 | | macOS ; un Mac et un ordinateur sous Linux hors GitHub | |
-| Relevé à chaque version | terminé | `.github/workflows/mesures.yml`, lancé à chaque envoi sur une branche `phase-*` ; `.github/workflows/publier.yml`, sur chaque étiquette `v*` | | | |
+| Relevé à chaque version | terminé | `.github/workflows/banc.yml`, travail réutilisable appelé par `mesures.yml` (chaque envoi sur une branche `phase-*`) et par `publier.yml` (chaque étiquette `v*`) | | | |
 | Domaine établi | en recherche | priorité à l'automatisation, `ETAT.md` | | programmes réels | version 1 |
 | Langages compilés | à venir | | | les classer à part | |
 
