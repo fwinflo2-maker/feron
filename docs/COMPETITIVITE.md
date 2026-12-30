@@ -1,5 +1,10 @@
 # Analyse compétitive et plan
 
+> Note du 30 décembre : le relevé élargi de 26 programmes est publié sur `/docs/mesures`
+> (exécution `52661185842` : à froid sous Linux, Feron devant 11 fois, Python 8 fois,
+> équivalents 7 fois ; à chaud, Python devant 14 fois sur 25). Les chiffres et l'état
+> décrits ci-dessous datent du 28 décembre et sont gardés comme analyse.
+
 28 décembre 2026. Base : branche `phase-19-libre` (0.13.0 publiée le 27 décembre, plus le
 chantier moteur du 27 au soir), [État du projet](ETAT.md), [Feuille de route](FEUILLE_DE_ROUTE.md),
 et les artéfacts du travail « Mesures » sur GitHub Actions (exécution `52181428665`,

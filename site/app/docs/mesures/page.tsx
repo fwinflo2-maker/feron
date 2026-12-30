@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
 import rapport from "@/public/mesures/resultats.json";
+import fenetres from "@/public/mesures/resultats-windows.json";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -95,6 +96,12 @@ const agites = [
     (["feron", "python-3.13"] as const).filter((m) => r[m].agite).map((m) => `${sujet} à chaud (${m === "feron" ? "Feron" : "Python"})`),
   ),
 ];
+
+const finance15 = rapport.froid.finance["python-stable"].mediane;
+const finance13 = rapport.froid.finance["python-3.13"].mediane;
+const finance15Windows = fenetres.froid.finance["python-stable"].mediane;
+const finance13Windows = fenetres.froid.finance["python-3.13"].mediane;
+const rapport15 = nombre(finance15 / finance13, 1);
 
 const date = new Date(rapport.date).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 /** « Afficher un mot » dans une phrase ; un nom propre plus loin garde sa majuscule. */
@@ -224,6 +231,16 @@ export default function Mesures() {
         <li>
           Chaque durée, les minimums, les quartiles, la dispersion et l'empreinte de chaque programme sont dans{" "}
           <a href="/mesures/resultats.json">le relevé complet</a>, avec aussi Python 3.15.
+        </li>
+        <li>
+          Python 3.15 surprend sur un seul programme, et seulement sous Linux : « Calcul exact : compte en nombres exacts »
+          prend {nombre(finance15)} ms avec Python 3.15, contre {nombre(finance13)} ms avec Python 3.13, soit {rapport15}{" "}
+          fois plus lent. Sous Windows, Python 3.15 est au contraire un peu plus rapide ({nombre(finance15Windows)} ms
+          contre {nombre(finance13Windows)} ms). La cause est dans la construction de ce Python : sous Linux, l'archive
+          de Python 3.15.3 fournie par GitHub Actions ne contient pas le module compilé <code>_decimal</code> ; la
+          bibliothèque <code>decimal</code> emploie alors sa version écrite en Python pur. L'archive de Python 3.13.18,
+          elle, contient ce module compilé. Pour comparer Feron à Python, le tableau principal prend donc Python 3.13.
+          Les chiffres de Python 3.15 restent dans le fichier brut, à titre indicatif.
         </li>
       </ul>
 

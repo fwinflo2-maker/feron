@@ -52,7 +52,6 @@ export const GENERATIONS: Generation[] = [
     disponible: [
       { texte: "Variables, fonctions, classes, modules et erreurs", version: "0.3.0", lien: "/docs/grammaire" },
       { texte: "`feron verifier` trouve des erreurs sans exécuter le programme", version: "0.4.0", lien: "/docs/commandes" },
-      { texte: "Neuf programmes mesurés, avec le script et les résultats bruts", version: "0.4.0", lien: "/docs/mesures" },
       { texte: "Un vocabulaire revu mot par mot : `renvoyer`, `rattraper`, `x est un Livre`. Les anciens mots marchent toujours", version: "0.5.0", lien: "/docs/version-0-5" },
       { texte: "Un modèle objet complet : attributs déclarés, visibilité vérifiée, interfaces", version: "0.5.0", lien: "/docs/version-0-5" },
       { texte: "Les objets qui se désignent entre eux, libérés pendant l'exécution : un programme qui dure ne grossit plus à cause d'eux", version: "0.5.0" },
@@ -61,6 +60,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Des programmes abîmés au hasard, pour vérifier que rien ne fait planter l'interpréteur", version: "0.5.0" },
       { texte: "Une politique de compatibilité écrite : ce que garantit une version, et comment une fonction est retirée", version: "0.5.0" },
       { texte: "De grands entiers, jusqu'à environ 301 000 chiffres : le résultat d'un calcul ne dépend plus de la présence de Python", version: "0.7.0", lien: "/docs/version-0-7" },
+      { texte: "Vingt-six programmes comparés à Python, avec leur code et les résultats bruts, à froid et à chaud", version: "0.13.0", lien: "/docs/mesures" },
     ],
     developpement: [],
     avenir: [
@@ -208,16 +208,16 @@ export const GENERATIONS: Generation[] = [
     titre: "Se mesurer par les résultats.",
     texte: "Comparer Feron aux langages établis sur des domaines précis, et publier des preuves que chacun peut refaire.",
     statut: "recherche",
-    raison: "Un relevé face à Python et JavaScript est publié pour la 0.4.0. Un banc élargi à 26 programmes tourne sur les machines GitHub, sous Linux et Windows. Aucun domaine où Feron se justifie par des chiffres n'est encore établi.",
+    raison: "Un banc de vingt-six programmes compare Feron à Python sur les machines GitHub, sous Linux et Windows, à froid et à chaud. Aucun domaine où Feron se justifie par des chiffres n'est encore établi.",
     vision: "Savoir où Feron est bon, où il doit progresser et où il ne faut pas le choisir. Un résultat défavorable se publie comme les autres.",
     disponible: [
-      { texte: "Neuf programmes équivalents en Feron, Python et JavaScript, avec leur code", version: "0.4.0", lien: "/docs/mesures" },
-      { texte: "Quinze essais par programme, avec la dispersion et la mémoire", version: "0.4.0", lien: "/docs/mesures" },
+      { texte: "Vingt-six programmes comparés à Python, avec leur code, à froid et à chaud", version: "0.13.0", lien: "/docs/mesures" },
+      { texte: "Trente essais par programme, avec la dispersion et la mémoire, sous Linux et Windows", version: "0.13.0", lien: "/docs/mesures" },
+      { texte: "La comparaison avec le moteur du début du chantier, sur les mêmes machines", version: "0.13.0", lien: "/docs/mesures" },
       { texte: "Un outil qui compare deux versions de Feron et refuse des réponses différentes", version: "0.5.0" },
     ],
     developpement: [
-      { texte: "Un banc de 26 programmes comparés à Python, à froid et à chaud, mesuré sur Linux et Windows par GitHub Actions" },
-      { texte: "Une comparaison entre le moteur d'une version et celui d'avant, sur les mêmes machines" },
+      { texte: "Le lancement du banc à chaque version publiée" },
     ],
     avenir: [
       { texte: "Le même relevé sous macOS, puis sur d'autres ordinateurs" },
@@ -225,11 +225,11 @@ export const GENERATIONS: Generation[] = [
       { texte: "L'aide apportée par les messages d'erreur, mesurée avec des débutants" },
       { texte: "Java, Go, C++ et Rust, comparés à part : ils compilent, Feron non" },
     ],
-    difficultes: "Sur 26 programmes mesurés le 27 décembre 2026 par GitHub Actions, Python 3.13 reste devant Feron sur 14 programmes sous Linux et 16 sous Windows. Feron passe devant pour le démarrage, les boucles, les nombres premiers, les erreurs rattrapées et les montants exacts. Python garde l'avantage sur les appels de fonction, les objets et les textes.",
+    difficultes: "Sur 26 programmes mesurés le 30 décembre 2026 par GitHub Actions sous Linux, à froid, Feron passe devant Python 3.13 pour 11 programmes, Python pour 8, et les deux se valent pour 7. À chaud, sans le démarrage, Python passe devant pour 14 programmes sur 25. Python garde l'avantage sur les appels de fonction, les objets, les matrices, les listes et la lecture de fichier.",
     criteres: [
-      { texte: "Les programmes, le script et les résultats bruts sont publics", etat: "rempli", constat: "Pour les neuf programmes publiés et pour les 26 programmes du banc, avec leur code dans le dépôt." },
+      { texte: "Les programmes, le script et les résultats bruts sont publics", etat: "rempli", constat: "Pour les vingt-six programmes du banc, avec leur code dans le dépôt." },
       { texte: "Les résultats défavorables sont publiés", etat: "rempli", constat: "Ils sont dans le même tableau que les autres." },
-      { texte: "Le relevé couvre trois systèmes et plusieurs ordinateurs", etat: "partie", constat: "Un ordinateur portable sous Windows 11 pour le relevé publié ; le banc mesure aussi sur les machines GitHub, sous Linux et Windows, pas encore macOS." },
+      { texte: "Le relevé couvre trois systèmes et plusieurs ordinateurs", etat: "partie", constat: "Deux machines GitHub Actions, sous Linux et sous Windows ; pas encore macOS." },
       { texte: "Chaque version est mesurée de la même façon", etat: "partie", constat: "Le banc tourne à chaque envoi sur une branche de développement ; il reste à le lancer sur chaque version publiée." },
       { texte: "Un domaine précis est comparé sur des programmes réels", etat: "partie", constat: "Le rapport de ventes, la paie, la finance et un flux de ventes de 300 000 lignes font partie du banc ; ils mesurent la vitesse, pas la justesse ni l'explication." },
       { texte: "Dans un domaine au moins, les chiffres justifient de choisir Feron, et une autre personne les a retrouvés", etat: "manque", constat: "Pas démontré." },

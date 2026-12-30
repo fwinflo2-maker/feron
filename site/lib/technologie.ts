@@ -38,7 +38,7 @@ export const AXES: Axe[] = [
     etat: "developpement",
     present:
       "Feron démarre plus vite que Python et passe devant sur une longue boucle. Les appels de fonction, les textes et les grandes quantités d'objets restent à améliorer. Chaque programme de mesure est publié avec son résultat, favorable ou non.",
-    suite: [{ etat: "developpement", texte: "Refaire le relevé à chaque version, puis l'étendre à Linux et macOS." }],
+    suite: [{ etat: "developpement", texte: "Refaire le relevé à chaque version, puis l'étendre à macOS." }],
     lien: { href: "/docs/mesures", titre: "Voir les mesures" },
   },
   {
