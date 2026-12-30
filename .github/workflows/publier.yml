@@ -99,6 +99,28 @@ jobs:
     name: Mesures
     uses: ./.github/workflows/banc.yml
 
+  chiffres:
+    name: Chiffres de la version
+    needs: [publier, mesures]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: etude-*
+          path: chiffres
+      - name: Joindre les chiffres à la version
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for systeme in ubuntu-latest windows-latest; do
+            fichier=$(ls "chiffres/etude-$systeme/etude-$systeme.json")
+            cp "$fichier" "feron-$version-mesures-$systeme.json"
+          done
+          ls -l feron-*-mesures-*.json
+          gh release upload "$GITHUB_REF_NAME" feron-*-mesures-*.json --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
   publier:
     needs: construire
     # Les machines macOS manquent parfois : la version sort sans attendre, et
