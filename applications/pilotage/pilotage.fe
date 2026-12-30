@@ -1,0 +1,95 @@
+# Pilotage : un tableau de bord sombre, écrit entièrement en Feron.
+# Lancer : feron pilotage.fe   (Windows ; les données sont inventées)
+
+depuis écran importer Barres, Carte, Colonne, Courbe, Indicateur, Ligne, Progression, Tableau, Texte, Titre, lancer
+
+FOND = "#050b18"
+CARTE = "#0b1730"
+TRAIT = "#1d3a66"
+CYAN = "#39e0ff"
+VERT = "#4dffb0"
+AMBRE = "#ffb454"
+
+HEURES = ["00 h", "02 h", "04 h", "06 h", "08 h", "10 h", "12 h", "14 h", "16 h", "18 h", "20 h", "22 h"]
+TRAFIC = [180, 140, 120, 210, 520, 760, 690, 810, 940, 870, 610, 380]
+JOURS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+LIVRAISONS = [42, 55, 48, 67, 81, 39, 22]
+SERVICES = [("Paiements", 99), ("Commandes", 96), ("Messagerie", 88), ("Sauvegardes", 72)]
+
+
+fonction carte(*enfants, **options):
+    renvoyer Carte(*enfants, fond=CARTE, bordure=TRAIT, rayon=14, **options)
+
+
+fonction indicateur(nom, valeur, détail, couleur):
+    renvoyer Indicateur(nom, valeur, détail, couleur=couleur, fond=CARTE, bordure=couleur, rayon=14)
+
+
+fonction service(nom, taux):
+    couleur = VERT si taux >= 95 sinon (CYAN si taux >= 80 sinon AMBRE)
+    renvoyer Colonne(
+        Ligne(Texte(nom, grandir=1), Texte(f"{taux} %", couleur=couleur, gras=vrai)),
+        Progression(taux, couleur=couleur),
+        espace=6,
+    )
+
+
+fonction vue():
+    renvoyer Colonne(
+        Ligne(
+            Colonne(Titre("Centre de pilotage", couleur=CYAN), Texte("Activité du jour, en direct", couleur="discret"), espace=2, grandir=1),
+            Texte("● tous les systèmes répondent", couleur=VERT, gras=vrai),
+            aligner="centre",
+        ),
+        Ligne(
+            Colonne(indicateur("Requêtes", "6 230", "+ 12 % depuis hier", CYAN), grandir=1),
+            Colonne(indicateur("Disponibilité", "99,98 %", "30 derniers jours", VERT), grandir=1),
+            Colonne(indicateur("Temps de réponse", "84 ms", "médiane", CYAN), grandir=1),
+            Colonne(indicateur("Alertes", "3", "à examiner", AMBRE), grandir=1),
+            espace=14,
+        ),
+        Ligne(
+            carte(
+                Texte("Trafic sur 24 heures", gras=vrai),
+                Courbe(TRAFIC, HEURES, hauteur=230, couleur=CYAN, nom="Trafic"),
+                grandir=2,
+            ),
+            carte(
+                Texte("Santé des services", gras=vrai),
+                *[service(nom, taux) pour nom, taux dans SERVICES],
+                grandir=1,
+            ),
+            espace=14,
+            aligner="étirer",
+        ),
+        Ligne(
+            carte(
+                Texte("Livraisons de la semaine", gras=vrai),
+                Barres(LIVRAISONS, JOURS, hauteur=170, couleur=VERT, nom="Livraisons"),
+                grandir=1,
+            ),
+            carte(
+                Texte("Derniers événements", gras=vrai),
+                Tableau(
+                    [("Heure", 1), ("Événement", 3), ("État", 1, "fin")],
+                    [
+                        ["16:42", "Sauvegarde nocturne planifiée", "prévue"],
+                        ["16:18", "Pic de commandes absorbé", "réglé"],
+                        ["15:57", "Messagerie ralentie", "suivi"],
+                        ["14:05", "Mise à jour des paiements", "réglé"],
+                    ],
+                ),
+                grandir=2,
+            ),
+            espace=14,
+            aligner="étirer",
+        ),
+        espace=14,
+        intérieur=22,
+        fond=FOND,
+        hauteur="100%",
+    )
+
+
+si __name__ == "__main__":
+    lancer(vue, "Pilotage", 1280, 800, thème="sombre")

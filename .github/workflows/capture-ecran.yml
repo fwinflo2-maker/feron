@@ -1,0 +1,29 @@
+name: Capture d'écran Feron UI
+
+on:
+  push:
+    branches: ["capture-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Photographier avec la dernière version publiée
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --pattern '*windows-x64.zip' --dir publie
+          Expand-Archive (Get-ChildItem publie/*.zip).FullName publie/feron
+          $feron = (Get-ChildItem publie/feron -Recurse -Filter feron.exe | Select-Object -First 1).FullName
+          Set-Location applications/pilotage
+          & $feron photo.fe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: capture
+          path: applications/pilotage/pilotage.png

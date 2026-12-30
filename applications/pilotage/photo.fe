@@ -1,0 +1,6 @@
+# Peint le tableau de bord dans une image, sans ouvrir de fenêtre.
+depuis pilotage importer vue
+depuis écran importer Essai
+
+Essai(vue, 1280, 800, "sombre").capturer("pilotage.png")
+afficher("image écrite")
