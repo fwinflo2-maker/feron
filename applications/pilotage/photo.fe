@@ -2,5 +2,5 @@
 depuis pilotage importer vue
 depuis écran importer Essai
 
-Essai(vue, 1280, 800, "sombre").capturer("pilotage.png")
+Essai(vue, 1280, 832, "sombre").capturer("pilotage.png")
 afficher("image écrite")

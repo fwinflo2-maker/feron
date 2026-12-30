@@ -91,4 +91,4 @@ fonction vue():
 
 
 si __name__ == "__main__":
-    lancer(vue, "Pilotage", 1280, 800, thème="sombre")
+    lancer(vue, "Pilotage", 1280, 832, thème="sombre")
