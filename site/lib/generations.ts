@@ -230,7 +230,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les programmes, le script et les résultats bruts sont publics", etat: "rempli", constat: "Pour les vingt-six programmes du banc, avec leur code dans le dépôt." },
       { texte: "Les résultats défavorables sont publiés", etat: "rempli", constat: "Ils sont dans le même tableau que les autres." },
       { texte: "Le relevé couvre trois systèmes et plusieurs ordinateurs", etat: "partie", constat: "Deux machines GitHub Actions, sous Linux et sous Windows ; pas encore macOS." },
-      { texte: "Chaque version est mesurée de la même façon", etat: "partie", constat: "Le banc tourne à chaque envoi sur une branche de développement ; il reste à le lancer sur chaque version publiée." },
+      { texte: "Chaque version est mesurée de la même façon", etat: "rempli", constat: "Le banc tourne à chaque envoi sur une branche de développement et sur chaque étiquette de version publiée." },
       { texte: "Un domaine précis est comparé sur des programmes réels", etat: "partie", constat: "Le rapport de ventes, la paie, la finance et un flux de ventes de 300 000 lignes font partie du banc ; ils mesurent la vitesse, pas la justesse ni l'explication." },
       { texte: "Dans un domaine au moins, les chiffres justifient de choisir Feron, et une autre personne les a retrouvés", etat: "manque", constat: "Pas démontré." },
     ],
