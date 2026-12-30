@@ -5,7 +5,6 @@ depuis écran importer Barres, Carte, Colonne, Courbe, Indicateur, Ligne, Progre
 
 FOND = "#050b18"
 CARTE = "#0b1730"
-TRAIT = "#1d3a66"
 CYAN = "#39e0ff"
 VERT = "#4dffb0"
 AMBRE = "#ffb454"
@@ -18,11 +17,11 @@ SERVICES = [("Paiements", 99), ("Commandes", 96), ("Messagerie", 88), ("Sauvegar
 
 
 fonction carte(*enfants, **options):
-    renvoyer Carte(*enfants, fond=CARTE, bordure=TRAIT, rayon=14, **options)
+    renvoyer Carte(*enfants, fond=CARTE, bordure=vrai, rayon=14, **options)
 
 
 fonction indicateur(nom, valeur, détail, couleur):
-    renvoyer Indicateur(nom, valeur, détail, couleur=couleur, fond=CARTE, bordure=couleur, rayon=14)
+    renvoyer Indicateur(nom, valeur, détail, couleur=couleur, fond=CARTE, bordure=vrai, rayon=14)
 
 
 fonction service(nom, taux):
