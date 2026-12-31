@@ -21,6 +21,12 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
 - `feron verifier` avertit d'un `rattraper:` qui cache toute erreur, et d'une fonction gardée dans une
   boucle qui lira la dernière valeur.
 
+Un seul changement touche des programmes existants, le dernier avant le gel de la syntaxe :
+
+- Une valeur de départ qui construit quelque chose, comme `l=[]` ou `quand=maintenant()`, est refaite à
+  chaque appel. Jusqu'à la 0.13.0, elle était calculée une fois : un programme qui comptait sur cette
+  liste partagée doit la garder dans une variable et écrire `l=mémoire`.
+
 Des programmes en réseau ou à paquets peuvent le remarquer :
 
 - Module `réseau` : le corps d'une réponse doit avancer. Il dispose de 10 fois le `délai`, plus une

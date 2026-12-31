@@ -57,6 +57,10 @@ afficher(prix_final(20000, 10))
 afficher(prix_final(20000, livraison=0))`}</Essai>
       <h3>Le piège de la liste par défaut</h3>
       <p>
+        En développement, pour la prochaine version : une liste, un dictionnaire ou un appel par défaut sera refait à
+        chaque appel, et ce piège disparaîtra. Ce qui suit décrit la version que vous téléchargez.
+      </p>
+      <p>
         La valeur par défaut est calculée une seule fois, à la définition. Une liste par défaut est donc la même à
         chaque appel :
       </p>

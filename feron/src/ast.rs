@@ -213,6 +213,28 @@ pub struct Parametre {
     pub annotation: Option<Expression>,
 }
 
+/// Nom de la fonction cachée qui refait une valeur de départ.
+pub(crate) const DEPART: &str = "·départ";
+
+impl Parametre {
+    /// La fonction cachée, si la valeur de départ est refaite à chaque appel.
+    pub(crate) fn refaite(&self) -> bool {
+        matches!(&self.defaut, Some(Expression { noeud: Noeud::Anonyme(d), .. }) if &*d.nom == DEPART)
+    }
+
+    /// La valeur de départ telle que l'auteur l'a écrite.
+    pub(crate) fn ecrite(&self) -> Option<&Expression> {
+        let valeur = self.defaut.as_ref()?;
+        let Noeud::Anonyme(d) = &valeur.noeud else {
+            return Some(valeur);
+        };
+        match d.corps.first().map(|i| &i.action) {
+            Some(Action::Retourner(Some(x))) if &*d.nom == DEPART => Some(x),
+            _ => Some(valeur),
+        }
+    }
+}
+
 /// Ce que contient une définition.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sorte {

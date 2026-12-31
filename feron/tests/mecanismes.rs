@@ -719,16 +719,11 @@ fn un_exact_ne_recoit_pas_un_decimal() {
 }
 
 #[test]
-fn verifier_annonce_les_valeurs_de_depart() {
-    let source = "fonction f(l=[], k=3, z=exact(\"1\"), t=longueur(\"a\")):\n    renvoyer l\nf()\n";
+fn verifier_ne_previent_plus_pour_les_valeurs_de_depart() {
+    let source = "fonction f(l=[], t=longueur(\"a\")):\n    renvoyer l\nf()\n";
     let (erreurs, avertissements) = bilan("depart", &[("p.fe", source)]);
     assert!(erreurs.is_empty(), "{erreurs:#?}");
-    assert_eq!(avertissements.len(), 2, "{avertissements:#?}");
-    assert!(
-        avertissements[0].contains("de départ de « l »"),
-        "{}",
-        avertissements[0]
-    );
+    assert!(avertissements.is_empty(), "{avertissements:#?}");
 }
 
 #[test]

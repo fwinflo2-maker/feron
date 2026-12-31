@@ -160,8 +160,9 @@ le définit.
 fonction f(a, b=2, *reste, c, d=4, **options):
 ```
 
-- `a` est obligatoire, `b` a une valeur par défaut, calculée une seule fois, à la définition.
-  La version 1.0 la recalculera à chaque appel ; `feron verifier` avertit là où cela change quelque chose.
+- `a` est obligatoire, `b` a une valeur par défaut. Une valeur qui construit quelque chose, liste,
+  dictionnaire ou appel, est refaite à chaque appel qui ne la donne pas. Les noms qu'elle lit gardent
+  leur valeur de la définition : `b=i` comme `b=[i]`.
 - `*reste` reçoit dans un tuple les valeurs en trop. Ce qui suit se donne par son nom.
 - `*` seule oblige à nommer la suite : `fonction f(a, *, précis):`.
 - `**options` reçoit dans un dictionnaire les valeurs nommées en trop.

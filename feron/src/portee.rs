@@ -546,9 +546,93 @@ fn est_reserve(nom: &str) -> bool {
     nom.starts_with('·')
 }
 
+/// Une valeur de départ qui construit quelque chose est refaite à chaque
+/// appel : elle devient le corps d'une fonction cachée. Les noms qu'elle lit
+/// gardent leur valeur de la définition, `f(x=i)` comme `f(x=[i])` : la
+/// fonction les reçoit comme ses propres valeurs de départ.
+fn departs(d: &mut Definition) {
+    for parametre in &mut d.parametres {
+        if !parametre.defaut.as_ref().is_some_and(construit) {
+            continue;
+        }
+        let Some(valeur) = parametre.defaut.take() else {
+            continue;
+        };
+        let (etendue, hauteur) = (valeur.etendue, valeur.hauteur + 1);
+        let mut calcul = Definition {
+            nom: crate::ast::DEPART.into(),
+            corps: vec![Instruction::nouvelle(
+                Action::Retourner(Some(valeur)),
+                etendue,
+            )],
+            ..Definition::default()
+        };
+        calcul.parametres = lus_tout_de_suite(&mut calcul.corps)
+            .into_iter()
+            .map(|nom| Parametre {
+                defaut: Some(Expression {
+                    noeud: Noeud::Nom(Variable::nouvelle(&nom)),
+                    etendue,
+                    hauteur: 1,
+                }),
+                nom,
+                place: crate::ast::Place::Normale,
+                annotation: None,
+            })
+            .collect();
+        calcul.simple = calcul.parametres.is_empty();
+        preparer_corps(&mut calcul);
+        parametre.defaut = Some(Expression {
+            noeud: Noeud::Anonyme(Rc::new(calcul)),
+            etendue,
+            hauteur,
+        });
+    }
+}
+
+/// Vrai si le calcul donne un objet nouveau, qu'un appel pourrait modifier.
+fn construit(e: &Expression) -> bool {
+    match &e.noeud {
+        Noeud::Liste(_) | Noeud::Dictionnaire(_) | Noeud::Comprehension(..) => true,
+        Noeud::Methode(..) => true,
+        // Un nombre exact ne change pas.
+        Noeud::Appel(f, _) => !matches!(&f.noeud, Noeud::Nom(v) if &*v.nom == "exact"),
+        Noeud::Tuple(elements) => elements.iter().any(construit),
+        Noeud::Unaire(_, a) | Noeud::Attribut(a, _) => construit(a),
+        Noeud::Binaire(_, a, b) | Noeud::Element(a, b) => construit(a) || construit(b),
+        Noeud::Selon(s) => construit(&s.0) || construit(&s.1) || construit(&s.2),
+        _ => false,
+    }
+}
+
+/// Noms que ces instructions lisent en s'exécutant. Une compréhension
+/// s'exécute aussitôt ; une fonction anonyme lit les siens plus tard.
+fn lus_tout_de_suite(instructions: &mut Bloc) -> Vec<Rc<str>> {
+    let mut noms: Vec<Rc<str>> = Vec::new();
+    let mut ajouter = |nom: &Rc<str>| {
+        if !est_reserve(nom) && !noms.contains(nom) {
+            noms.push(nom.clone());
+        }
+    };
+    bloc(instructions, &mut |noeud| match noeud {
+        Visite::Lue(v) => ajouter(&v.nom),
+        Visite::Fonction(d) if matches!(d.sorte, Sorte::Comprehension { .. }) => {
+            preparer(d);
+            d.libres.iter().for_each(&mut ajouter);
+        }
+        _ => {}
+    });
+    noms
+}
+
 /// Calcule la hauteur et les noms libres, en commençant par les fonctions
 /// intérieures.
 fn preparer(d: &mut Definition) {
+    departs(d);
+    preparer_corps(d);
+}
+
+fn preparer_corps(d: &mut Definition) {
     d.hauteur = hauteur(&d.corps);
     let locales: HashSet<Rc<str>> = locales(d).into_iter().collect();
     let mut libres = Vec::new();

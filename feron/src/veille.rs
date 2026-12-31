@@ -311,7 +311,6 @@ impl<'a> Veille<'a> {
         for i in bloc {
             match &i.action {
                 Action::Fonction(_, d) => {
-                    self.departs(d);
                     self.fonction(d);
                 }
                 Action::Classe(_, d) => self.fonctions(&d.definition.corps),
@@ -326,28 +325,6 @@ impl<'a> Veille<'a> {
                 Action::Choix(c) => self.fonctions(&c.corps),
                 _ => {}
             }
-        }
-    }
-
-    /// La version 1.0 recalculera les valeurs de départ à chaque appel : dit
-    /// où cela changera quelque chose.
-    fn departs(&mut self, d: &Definition) {
-        const AIDE: &str = "la version 1.0 la recalculera à chaque appel ; pour ne pas dépendre \
-                            de ce changement, partez de rien et donnez la valeur dans la fonction";
-        for p in &d.parametres {
-            let Some(x) = &p.defaut else { continue };
-            let constat = match &x.noeud {
-                Noeud::Liste(_) | Noeud::Dictionnaire(_) | Noeud::Comprehension(..) => {
-                    "la même à chaque appel"
-                }
-                Noeud::Appel(f, _) if !matches!(&f.noeud, Noeud::Nom(v) if &*v.nom == "exact") => {
-                    "calculée une seule fois"
-                }
-                _ => continue,
-            };
-            let message = format!("la valeur de départ de « {} » est {constat}", p.nom);
-            self.avertissements
-                .push(avertir(message, x.etendue).avec_aide(AIDE));
         }
     }
 

@@ -353,12 +353,24 @@ afficher(2 ** 3 ** 2, 2 ** -1)
 § | 15 | `f(…)` `x.nom` `x[…]` | |
 afficher("a,b".séparer(",")[1] * 2, -[1, 2][1])
 -- bb -2
-§ `b` a une valeur par défaut, calculée une seule fois, à la définition
+§ `b` a une valeur par défaut. Une valeur qui construit quelque chose
 fonction f(a, b=[]):
     b.ajouter(a)
     retourner b
 f(1)
 afficher(f(2))
+-- [2]
+§ Les noms qu'elle lit gardent
+i = 1
+fonction g(b=[i]):
+    retourner b
+i = 2
+afficher(g())
+-- [1]
+§ Une valeur qui construit quelque chose, liste,
+fonction f(a, b=[]):
+    b.ajouter(a)
+    retourner b
 f()
 !! f()
 § `*reste` reçoit dans un tuple les valeurs en trop

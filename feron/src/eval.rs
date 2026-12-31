@@ -7,8 +7,8 @@
 use crate::annotations::{Signature, Type};
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
-    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Place, Sorte,
-    Source, Variable,
+    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Parametre, Place,
+    Sorte, Source, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
@@ -1971,6 +1971,30 @@ impl Evaluateur {
         }
     }
 
+    /// Appelle la fonction cachée de chaque valeur de départ qui construit et
+    /// que l'appel n'a pas donnée.
+    fn refaire_les_departs(&mut self, f: &Fonction, places: &mut [Option<Valeur>]) -> Resultat<()> {
+        for (i, parametre) in f.definition.parametres.iter().enumerate() {
+            if places[i].is_some() || !parametre.refaite() {
+                continue;
+            }
+            let (Some(Some(calcul)), Some(ecrite)) = (f.defauts.get(i), parametre.ecrite()) else {
+                continue;
+            };
+            // Ce calcul ne doit ni prendre ni effacer ce que `pourquoi` a
+            // noté sur les arguments de l'appel en cours.
+            let note = self.mettre_de_cote_les_arguments();
+            let marque = self.marque();
+            let valeur = self.appeler(calcul, Donnees::default(), ecrite.etendue);
+            self.oublier(marque);
+            if let Some((arguments, toutes)) = note {
+                self.donner_arguments(arguments, toutes);
+            }
+            places[i] = Some(valeur?);
+        }
+        Ok(())
+    }
+
     fn appeler_fonction(&mut self, f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Valeur> {
         let base = self.locales.len();
         if f.definition.simple && d.nommes.is_empty() {
@@ -1979,7 +2003,9 @@ impl Evaluateur {
             }
             self.locales.extend(d.positions.into_iter().map(Some));
         } else {
-            self.locales.extend(lier(f, d, e)?);
+            let mut places = lier(f, d, e)?;
+            self.refaire_les_departs(f, &mut places)?;
+            self.locales.extend(places);
         }
         self.executer_fonction(f, base, e)
     }
@@ -2338,17 +2364,19 @@ fn lier(f: &Fonction, d: Donnees, e: Etendue) -> Resultat<Vec<Option<Valeur>>> {
         places[rang] = Some(Valeur::dictionnaire(dico));
     }
     for (i, place) in places.iter_mut().enumerate() {
-        if place.is_none() {
+        // Une valeur à refaire reste absente jusqu'à `refaire_les_departs`.
+        if place.is_none() && !parametres[i].refaite() {
             *place = f.defauts.get(i).cloned().flatten();
         }
     }
-    if places.iter().all(Option::is_some) {
+    let manque = |(place, p): &(&Option<Valeur>, &Parametre)| place.is_none() && !p.refaite();
+    if !places.iter().zip(parametres).any(|couple| manque(&couple)) {
         return Ok(places);
     }
     let manquants: Vec<String> = places
         .iter()
         .zip(parametres)
-        .filter(|(place, _)| place.is_none())
+        .filter(manque)
         .map(|(_, p)| format!("« {} »", p.nom))
         .collect();
     Err(erreur(format!(

@@ -495,7 +495,7 @@ afficher(f(*[1, 2], *(3,), c=0, **{"d": 1, "e": 2}))
 }
 
 #[test]
-fn valeurs_par_defaut_calculees_une_fois() {
+fn valeurs_par_defaut_noms_gardes_listes_refaites() {
     verifier(
         r#"
 n = 1
@@ -504,9 +504,9 @@ fonction f(x=n, l=[]):
     retourner l
 n = 2
 f()
-afficher(f(5), f(6, []))
+afficher(f(), f(6, []))
 "#,
-        "[1, 5] [6]",
+        "[1] [6]",
     );
 }
 

@@ -126,3 +126,38 @@ fn une_classe_qui_definit_son_egalite_n_est_pas_une_cle() {
         "1 2\n"
     );
 }
+
+#[test]
+fn une_valeur_de_depart_qui_construit_est_refaite() {
+    for (programme, attendu) in [
+        (
+            "fonction f(x, l=[]):\n    l.ajouter(x)\n    retourner l\nafficher(f(1), f(2))\n",
+            "[1] [2]\n",
+        ),
+        // Une liste donnée par l'appelant reste la sienne.
+        (
+            "fonction f(l=[]):\n    l.ajouter(1)\n    retourner l\na = []\nf(a)\nf(a)\nafficher(a)\n",
+            "[1, 1]\n",
+        ),
+        // Un appel n'est fait que si la valeur manque.
+        (
+            "n = [0]\nfonction neuf():\n    n[0] += 1\n    retourner n[0]\nfonction f(a=neuf()):\n    retourner a\nafficher(n[0], f(), f(9), f(), n[0])\n",
+            "0 1 9 2 2\n",
+        ),
+        // Les noms gardent la valeur de la définition, liste ou pas.
+        (
+            "fs = []\npour i dans [1, 2]:\n    fonction f(a=i, b=[i], c=[i + j pour j dans [10]]):\n        retourner (a, b, c)\n    fs.ajouter(f)\nafficher(fs[0]())\n",
+            "(1, [1], [11])\n",
+        ),
+        (
+            "classe C:\n    TAILLE = 2\n    fonction f(soi, l=[TAILLE]):\n        l.ajouter(0)\n        retourner l\nafficher(C().f(), C().f())\n",
+            "[2, 0] [2, 0]\n",
+        ),
+        (
+            "g = fonction(l=[]): l + [1]\nafficher(g(), g())\n",
+            "[1] [1]\n",
+        ),
+    ] {
+        assert_eq!(sortie(programme), attendu, "{programme}");
+    }
+}
