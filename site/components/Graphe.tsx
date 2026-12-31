@@ -10,9 +10,9 @@ import { useFeron } from "./scene";
 
 type Nom = keyof Panier | "articles" | "taxe" | "livraison" | "total";
 const PLACES: Record<Nom, [number, number]> = {
-  prix: [11, 50],
-  taux: [11, 14],
-  port: [11, 86],
+  prix: [12, 50],
+  taux: [12, 14],
+  port: [12, 86],
   articles: [38, 50],
   taxe: [64, 18],
   livraison: [64, 82],
