@@ -4,6 +4,11 @@
 /* ---------- Une scène vivante ---------- */
 .relief { position: relative; isolation: isolate; height: min(100svh, 62vw); min-height: 620px; overflow: hidden; background: var(--fond); color: var(--encre); transition: color .8s; }
 .relief-scene, .relief-scene atlas-scene { position: absolute; inset: 0; }
+/* Le titre est à gauche : la scène se tient à droite. */
+@media (min-width: 901px) {
+  .relief-scene atlas-scene { left: 22%; }
+  .relief[data-id="radio"] .relief-scene atlas-scene { left: 16%; top: 12%; }
+}
 .relief-attente { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transition: opacity .5s; }
 .relief[data-vif] .relief-attente { opacity: 0; }
 .relief-dit { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
@@ -116,6 +121,8 @@
   .relief-choix > div { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .relief-choix button { flex: none; padding-inline: 12px; font-size: 14px; }
   .atlas-ciel .relief-dit > div { bottom: 146px; }
+  .atlas-ciel .relief-scene atlas-scene { bottom: 34%; }
+  .atlas-radio .relief-dit h2 + p { bottom: 206px; }
   .atlas-ciel .relief { height: max(760px, 100svh - 75px); }
   .atlas-code, .atlas-moteur dl { grid-template-columns: minmax(0, 1fr); }
   .atlas-code.inverse > :first-child { order: 0; }
