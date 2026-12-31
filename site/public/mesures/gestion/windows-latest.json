@@ -1,0 +1,22 @@
+{
+  "systeme": "Windows",
+  "python": "3.13.17",
+  "factures": 5000,
+  "lignes": 20000,
+  "essais": 15,
+  "resultats": {
+    "Feron, `exact`": {
+      "mediane": 52.1,
+      "faux": 0
+    },
+    "Python, `float`": {
+      "mediane": 65.4,
+      "faux": 310
+    },
+    "Python, `decimal`": {
+      "mediane": 77.9,
+      "faux": 0
+    }
+  },
+  "prix_cites": 4
+}
