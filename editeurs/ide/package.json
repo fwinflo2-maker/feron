@@ -2,5 +2,5 @@
   "name": "feron-ide-fabrique",
   "private": true,
   "type": "module",
-  "optionalDependencies": { "rcedit": "5.0.0" }
+  "optionalDependencies": { "rcedit": "4.0.1" }
 }

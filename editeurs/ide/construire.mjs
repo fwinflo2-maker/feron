@@ -130,7 +130,7 @@ if (systeme === "win32") {
     writeFileSync(join(racine, "Feron IDE.VisualElementsManifest.xml"), texte);
     rmSync(manifeste);
   }
-  const { rcedit } = await import("rcedit");
+  const { default: rcedit } = await import("rcedit");
   await rcedit(programme, {
     icon: join(depot, "logo/feron.ico"),
     "version-string": {
@@ -150,10 +150,23 @@ if (systeme === "win32") {
   );
 } else {
   const infos = join(racine, "Contents/Info.plist");
-  const regler = (cle, valeur) => lancer("plutil", ["-replace", cle, "-string", valeur, infos]);
-  regler("CFBundleName", "Feron IDE");
-  regler("CFBundleDisplayName", "Feron IDE");
-  regler("CFBundleIdentifier", "dev.feron.ide");
+  // Le programme cherche ses assistants d'après le nom de l'application.
+  const nommer = (application, nom, identifiant) => {
+    const fiche = join(application, "Contents/Info.plist");
+    const programmes = join(application, "Contents/MacOS");
+    const [programme] = readdirSync(programmes);
+    if (programme !== nom) renameSync(join(programmes, programme), join(programmes, nom));
+    const valeurs = { CFBundleName: nom, CFBundleDisplayName: nom, CFBundleExecutable: nom, CFBundleIdentifier: identifiant };
+    for (const [cle, valeur] of Object.entries(valeurs)) lancer("plutil", ["-replace", cle, "-string", valeur, fiche]);
+  };
+  nommer(racine, "Feron IDE", "dev.feron.ide");
+  const cadres = join(racine, "Contents/Frameworks");
+  for (const f of readdirSync(cadres).filter((f) => f.startsWith("VSCodium Helper") && f.endsWith(".app"))) {
+    const nom = f.replace("VSCodium", "Feron IDE").replace(/\.app$/, "");
+    const role = /\((.+)\)/.exec(nom)?.[1].toLowerCase();
+    renameSync(join(cadres, f), join(cadres, `${nom}.app`));
+    nommer(join(cadres, `${nom}.app`), nom, `dev.feron.ide.helper${role ? `.${role}` : ""}`);
+  }
   // Une icône macOS se fait de plusieurs tailles.
   const tailles = join(sortie, "feron.iconset");
   mkdirSync(tailles, { recursive: true });
