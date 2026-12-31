@@ -1,7 +1,10 @@
-# Extensions de Feron IDE
+# Extensions de Feron IDE léger
 
-Une extension ajoute des commandes à [Feron IDE](IDE.md), ou un assistant avec qui parler. C'est un dossier : une
-description et, si besoin, des programmes Feron.
+Feron IDE, bâti sur la base de VS Code, prend directement les extensions d'[Open VSX](https://open-vsx.org).
+Cette page parle de [l'édition légère](IDE.md).
+
+Une extension lui ajoute des commandes, des thèmes, des extraits de code ou un assistant avec qui parler. C'est un
+dossier : une description et, si besoin, des programmes Feron.
 
 **Expérimental**, depuis la 0.6.0. Le format peut changer.
 
@@ -20,7 +23,15 @@ L'icône de dossier, en haut du panneau, en installe une autre depuis l'ordinate
 commandes installées sont dans le panneau et dans la palette (Ctrl+Maj+P). Retirer une
 extension met son dossier à la corbeille.
 
-Les extensions de VS Code ne fonctionnent pas ici : elles sont écrites pour son moteur.
+## Thèmes et extraits d'Open VSX
+
+Dans le panneau Extensions, la partie « Open VSX » cherche parmi les milliers de thèmes et d'extraits de code publiés
+pour VS Code. Un clic installe. « Choisir un thème » et « Insérer un extrait » sont dans la palette, Ctrl+Maj+P.
+
+L'IDE lit les couleurs et les extraits de l'archive, les écrit à sa façon dans `extension.json`, puis la jette :
+aucun programme n'est gardé ni lancé. Une couleur trop pâle pour être lue est renforcée.
+
+Les autres extensions de VS Code demandent son moteur : elles s'installent dans Feron IDE.
 
 ## Claude Code
 
@@ -65,8 +76,8 @@ lit et ne change rien. Relisez ce qu'il propose avant de l'exécuter.
 
 Une extension installée avec une version précédente montre « Mettre à jour » dans le panneau.
 
-Vos questions et les fichiers lus sont envoyés à Anthropic. Sans cette extension, l'IDE
-n'envoie rien.
+Vos questions et les fichiers lus sont envoyés à Anthropic. Sans cette extension, l'IDE n'envoie que
+ce que vous cherchez sur Open VSX.
 
 ## Écrire une extension
 
@@ -93,7 +104,7 @@ trier-les-lignes/
 }
 ```
 
-`nom` est obligatoire, avec au moins `commandes`, `conversation` ou `complétion`. Chaque commande a un `nom`
+`nom` est obligatoire, avec au moins `commandes`, `conversation`, `complétion`, `thèmes` ou `extraits`. Chaque commande a un `nom`
 et un `programme` : un fichier `.fe` du dossier, ou le nom d'un logiciel installé ; jamais un
 chemin.
 
@@ -130,6 +141,9 @@ programme lit la demande sur son entrée et répond par des lignes JSON, celles 
 son entrée les règles de Feron puis le programme, où `<CURSEUR>` marque la place. Il écrit seulement le texte à
 insérer, douze lignes au plus, et finit avec le code 0.
 
+`thèmes` est une liste de `nom` et `couleurs`. `extraits` est une liste de `nom`, `texte`, `curseur` (rang de
+la lettre où écrire ensuite) et `fichiers` (`[".fe"]` ; vide, l'extrait vaut partout).
+
 `logiciel` annonce un logiciel nécessaire : `nom`, `programme`, `installer` (la commande,
 mot par mot), `site` et `avertissement`. Le modèle est
 [celui de Claude Code](../feron/src/ide/catalogue/claude-code/extension.json).
@@ -147,8 +161,8 @@ suit ses propres règles.
 
 ## Limites
 
-- Une extension ajoute des commandes ou un assistant : ni panneau à elle, ni couleurs, ni langage.
-- Pas de catalogue en ligne. Seules les extensions livrées avec l'IDE se mettent à jour d'un clic ;
+- Une extension n'ajoute ni panneau à elle, ni langage.
+- Seules les extensions livrées avec l'IDE se mettent à jour d'un clic ;
   pour une autre, retirez l'ancienne et installez la nouvelle.
 - Une seule commande à la fois, sauf dans une fenêtre à part.
 - La complétion est essayée avec un assistant de remplacement, pas encore avec Claude Code lui-même.

@@ -1,5 +1,35 @@
 # Feron IDE
 
+Il y en a deux, à choisir selon la machine et le travail. Les deux peuvent être installés ensemble.
+
+| | Feron IDE | Feron IDE léger |
+| --- | --- | --- |
+| Bâti sur | la base ouverte de VS Code (VSCodium 1.143) | Rust et [Feron UI](ECRAN.md) |
+| Systèmes | Windows, macOS et Linux | Windows |
+| Extensions | toutes celles d'[Open VSX](https://open-vsx.org), avec leurs programmes | les siennes ; thèmes et extraits d'Open VSX |
+| Dessin d'interfaces | ouvre l'édition légère, sous Windows | compris |
+| Taille | plusieurs centaines de Mo | environ 20 Mo à télécharger, avec Feron et Python |
+
+## Feron IDE
+
+Il s'installe avec Feron, Python et Atlas : rien d'autre n'est à préparer. L'interface est en français et
+les couleurs sont celles de Feron, « Feron nuit » et « Feron jour ».
+
+- L'accueil crée un programme, un projet ou un site [Atlas](ATLAS.md).
+- Un programme Feron s'exécute, se débogue et se vérifie avec [l'extension du langage](../editeurs/vscode/README.md),
+  déjà installée.
+- « Voir le site Atlas à côté du code » montre le site pendant qu'on l'écrit.
+- Le panneau Extensions cherche et installe depuis Open VSX : langages, thèmes, Git, bases de données,
+  assistants. Le magasin de Microsoft est réservé par contrat à ses propres produits ; la plupart des
+  extensions connues sont publiées sur les deux.
+- VSCodium, sa base, est construit sans l'envoi de statistiques de Microsoft.
+
+Il est fabriqué par [`editeurs/ide`](../editeurs/ide) à partir d'une version précise de VSCodium, vérifiée par
+son empreinte. Ses installateurs ne sont pas signés : Windows et macOS demandent une confirmation à la
+première ouverture.
+
+## Feron IDE léger
+
 `feron ide` ouvre une fenêtre pour écrire, dessiner, exécuter et déboguer un
 programme Feron. Il est écrit en Rust, avec le moteur de [Feron UI](ECRAN.md) :
 ni navigateur, ni bibliothèque extérieure.
@@ -48,7 +78,8 @@ La disposition est celle des éditeurs de code courants, avec le style de Feron.
 Ctrl+P trouve un fichier ; `>` y passe aux commandes. Ctrl+Maj+P montre toutes les
 commandes, et Maj+F1 leurs raccourcis. Une icône dit son nom quand la souris s'y
 arrête. Les panneaux se règlent en tirant leur bord, et gardent leur taille d'une
-fois à l'autre. Quatre thèmes : sombre au départ, papier, contraste et clair.
+fois à l'autre. Quatre thèmes sont livrés : sombre au départ, papier, contraste et clair ; le panneau
+Extensions en ajoute d'autres, pris sur [Open VSX](EXTENSIONS_IDE.md#thèmes-et-extraits-dopen-vsx).
 
 Un bloc se replie par le chevron qui apparaît à gauche de sa première ligne, et se rouvre
 par le même chevron ou par ses trois points. Rien n'y est caché longtemps : y aller, par une

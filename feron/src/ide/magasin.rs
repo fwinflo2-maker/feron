@@ -879,7 +879,8 @@ mod tests {
         assert_eq!(t.nom, "Nuit d'essai");
         assert_eq!(t.surface, Couleur::rvb(0x181828));
         assert_eq!(t.fond, Couleur::rvb(0x101020));
-        assert_eq!(t.accent, Couleur::rvb(0xff00ff));
+        // Le magenta d'origine, 0xff00ff, éclairci juste assez pour se lire.
+        assert_eq!(t.accent, Couleur::rvb(0xff33ff));
         let encres = t.syntaxe.unwrap();
         assert_eq!(encres[1], Couleur::rvb(0xa0ffa0));
         // Le commentaire, illisible à l'origine, s'est éclairci.

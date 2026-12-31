@@ -115,7 +115,7 @@ jobs:
       - name: Joindre les chiffres à la version
         run: |
           version=${GITHUB_REF_NAME#v}
-          for systeme in ubuntu-latest windows-latest; do
+          for systeme in ubuntu-latest windows-latest macos-latest; do
             fichier=$(ls "chiffres/etude-$systeme/etude-$systeme.json")
             cp "$fichier" "feron-$version-mesures-$systeme.json"
           done

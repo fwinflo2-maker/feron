@@ -45,6 +45,15 @@ jobs:
         if: ${{ !cancelled() }}
         run: python feron/outils/comparer_vitesse.py publies/v0.5.0/feron feron/target/release/feron | tee -a "$GITHUB_STEP_SUMMARY"
 
+  documentation:
+    name: La documentation dit la même chose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cd feron && cargo build
+      - run: python feron/outils/verifier_docs.py feron/target/debug/feron
+
   projet:
     name: Écrire un projet
     runs-on: ubuntu-latest

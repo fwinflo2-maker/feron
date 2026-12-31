@@ -28,11 +28,10 @@ enum Etape {
     Autre(Parcours),
 }
 
-/// Le résultat d'une fonction, en route vers l'appelant. Un entier voyage à
-/// part : le copier de place en place coûterait plus que le calculer.
+/// Le résultat d'une fonction, en route vers l'appelant. Un entier n'y passe
+/// pas : le copier de place en place coûterait plus que le calculer.
 enum Rendue {
     Rien,
-    Entier(Lieu, i64),
     Autre(Lieu, Valeur),
 }
 
@@ -56,6 +55,77 @@ struct Cadre {
     ailleurs: bool,
     /// Présent pour peu d'appels.
     soin: Option<Box<Soin>>,
+}
+
+impl Default for Cadre {
+    fn default() -> Self {
+        Self {
+            appelant: None,
+            i: 0,
+            e: 0,
+            vers: Lieu::NullePart,
+            base: 0,
+            haut: 0,
+            fin: 0,
+            boucles: 0,
+            ailleurs: false,
+            soin: None,
+        }
+    }
+}
+
+/// Les fonctions qui attendent. Un cadre s'écrit et se lit à sa place : le
+/// construire ailleurs puis le copier prendrait le dixième du temps d'un appel.
+/// Au-delà de `nombre`, les cadres sont vides et resservent.
+#[derive(Default)]
+struct Pile {
+    cadres: Vec<Cadre>,
+    nombre: usize,
+}
+
+impl Pile {
+    fn len(&self) -> usize {
+        self.nombre
+    }
+
+    fn is_empty(&self) -> bool {
+        self.nombre == 0
+    }
+
+    /// La place d'un appel de plus.
+    #[inline(always)]
+    fn suivant(&mut self) -> &mut Cadre {
+        if self.nombre == self.cadres.len() {
+            self.agrandir();
+        }
+        self.nombre += 1;
+        &mut self.cadres[self.nombre - 1]
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn agrandir(&mut self) {
+        self.cadres.push(Cadre::default());
+    }
+
+    /// Le dernier cadre, laissé à sa place. S'il ne demande aucun soin,
+    /// l'appelant n'a qu'à y reprendre sa fonction et à appeler `oublier`.
+    #[inline(always)]
+    fn dernier(&mut self) -> Option<&mut Cadre> {
+        let rang = self.nombre.checked_sub(1)?;
+        self.cadres.get_mut(rang)
+    }
+
+    #[inline(always)]
+    fn oublier(&mut self) {
+        self.nombre -= 1;
+    }
+
+    fn pop(&mut self) -> Option<Cadre> {
+        let cadre = std::mem::take(self.dernier()?);
+        self.oublier();
+        Some(cadre)
+    }
 }
 
 /// Ce que certains appels demandent de plus.
@@ -96,7 +166,7 @@ struct Course {
     /// La fonction en cours ; `None` pour le code de départ.
     active: Option<Rc<Fonction>>,
     /// Celles qui l'attendent.
-    pile: Vec<Cadre>,
+    pile: Pile,
     boucles: Vec<Etape>,
     gardes: Vec<Garde>,
     rendue: Rendue,
@@ -176,7 +246,7 @@ struct Entree {
     haut: usize,
     fin: usize,
     ailleurs: bool,
-    cases: Option<Vec<Case>>,
+    soin: Option<Box<Soin>>,
 }
 
 /// Le code de la fonction en cours, ou celui du départ.
@@ -679,7 +749,7 @@ impl Evaluateur {
         let tampon = self.tampon.len();
         let mut course = Course {
             active: None,
-            pile: Vec::new(),
+            pile: Pile::default(),
             boucles: Vec::new(),
             gardes: Vec::new(),
             rendue: Rendue::Rien,
@@ -895,7 +965,7 @@ impl Evaluateur {
     /// [`Evaluateur::executer_fonction`]. Ses variables commencent là où ses
     /// arguments ont été calculés : les places de travail qui suivent ne
     /// servent plus à l'appelant.
-    #[inline]
+    #[inline(always)]
     fn descendre(
         &mut self,
         fonction: &Fonction,
@@ -921,10 +991,11 @@ impl Evaluateur {
             self.locales.resize_with(fin, || None);
         }
         let d = &*fonction.definition;
-        let mut cases = None;
+        let mut soin = None;
         if d.captures.len() + d.partagees > 0 {
             let neuves = self.cases_d_appel(fonction, base);
-            cases = Some(std::mem::replace(&mut self.cases, neuves));
+            let cases = Some(std::mem::replace(&mut self.cases, neuves));
+            soin = Some(Box::new(Soin { cases, cree: None }));
         }
         let meme_modele = match (&self.modele, &fonction.modele) {
             (None, None) => true,
@@ -942,14 +1013,11 @@ impl Evaluateur {
             haut,
             fin,
             ailleurs,
-            cases,
+            soin,
         })
     }
 
-    /// Rend à l'appelant ses variables et ses droits, et le désigne. Les places
-    /// de la fonction finie se vident jusqu'à `fin` : ses places de travail le
-    /// sont déjà si elle s'est terminée sans erreur.
-    #[inline]
+    /// Rend à l'appelant ses variables et ses droits, et le désigne.
     fn revenir(
         &mut self,
         finie: &Fonction,
@@ -957,19 +1025,35 @@ impl Evaluateur {
         fin: usize,
         depart: &Depart,
     ) -> Option<Rc<Fonction>> {
-        self.place -= finie.definition.hauteur + PLACE_APPEL;
+        if let Some(cases) = cadre.soin.as_mut().and_then(|s| s.cases.take()) {
+            let finies = std::mem::replace(&mut self.cases, cases);
+            drop(finies);
+        }
+        let place = finie.definition.hauteur + PLACE_APPEL;
+        self.quitter(&mut cadre, place, fin, depart)
+    }
+
+    /// La part de [`Evaluateur::revenir`] qui vaut pour tous les appels. Les
+    /// places de la fonction finie se vident jusqu'à `fin` : ses places de
+    /// travail le sont déjà si elle s'est terminée sans erreur.
+    #[inline(always)]
+    fn quitter(
+        &mut self,
+        cadre: &mut Cadre,
+        place: usize,
+        fin: usize,
+        depart: &Depart,
+    ) -> Option<Rc<Fonction>> {
+        self.place -= place;
         let base = std::mem::replace(&mut self.base, cadre.base as usize);
+        let appelant = cadre.appelant.take();
         if cadre.ailleurs {
-            let (module, modele) = match &cadre.appelant {
+            let (module, modele) = match &appelant {
                 Some(f) => (&f.module, &f.modele),
                 None => (&depart.0, &depart.1),
             };
             self.module = module.clone();
             self.modele = modele.clone();
-        }
-        if let Some(cases) = cadre.soin.as_mut().and_then(|s| s.cases.take()) {
-            let finies = std::mem::replace(&mut self.cases, cases);
-            drop(finies);
         }
         // Un entier n'a rien à libérer : il reste là, et l'appel suivant écrit
         // par-dessus.
@@ -978,7 +1062,7 @@ impl Evaluateur {
                 *place = None;
             }
         }
-        cadre.appelant
+        appelant
     }
 
     /// Exécute les opérations. En cas d'erreur, `course` dit ce qui était en
@@ -998,10 +1082,10 @@ impl Evaluateur {
         // chacune où l'on revient.
         'fonction: loop {
             let code = code_de(active, depart);
-            match std::mem::replace(&mut rendue, Rendue::Rien) {
-                Rendue::Rien => {}
-                Rendue::Entier(vers, n) => self.poser_entier(code, haut, vers, n)?,
-                Rendue::Autre(vers, valeur) => self.poser(code, haut, vers, valeur)?,
+            if let Rendue::Autre(..) = rendue {
+                if let Rendue::Autre(vers, valeur) = std::mem::replace(&mut rendue, Rendue::Rien) {
+                    self.poser(code, haut, vers, valeur)?;
+                }
             }
             let premiere = haut - code.locales;
             macro_rules! place {
@@ -1038,6 +1122,24 @@ impl Evaluateur {
                         Some(false) => i = $sinon as usize,
                         None => {}
                     }
+                }};
+            }
+            // Met l'appelant en attente et passe à la fonction `f`. Une place est
+            // bornée par `PLACE_MAX`, bien en dessous de `u32`.
+            macro_rules! attendre {
+                ($f:expr, $entree:expr, $soin:expr, $vers:expr, $e:expr) => {{
+                    let cadre = pile.suivant();
+                    cadre.i = i as u32;
+                    cadre.e = $e;
+                    cadre.vers = $vers;
+                    cadre.base = $entree.base as u32;
+                    cadre.haut = haut as u32;
+                    cadre.fin = $entree.fin as u32;
+                    cadre.boucles = boucles.len() as u32;
+                    cadre.ailleurs = $entree.ailleurs;
+                    cadre.soin = $soin;
+                    cadre.appelant = active.replace($f);
+                    haut = $entree.haut;
                 }};
             }
             let endroit = |e: u32| code.endroits[e as usize];
@@ -1348,24 +1450,7 @@ impl Evaluateur {
                                 if let Some(corps) = Self::admettre(&f, marge) {
                                     let endroit = endroit(e);
                                     let entree = self.descendre(&f, corps, places, endroit)?;
-                                    // Une place est bornée par `PLACE_MAX`, bien en
-                                    // dessous de `u32`.
-                                    pile.push(Cadre {
-                                        appelant: active.replace(f),
-                                        i: i as u32,
-                                        e,
-                                        vers,
-                                        base: entree.base as u32,
-                                        haut: haut as u32,
-                                        fin: entree.fin as u32,
-                                        boucles: boucles.len() as u32,
-                                        ailleurs: entree.ailleurs,
-                                        soin: entree.cases.map(|cases| {
-                                            let cases = Some(cases);
-                                            Box::new(Soin { cases, cree: None })
-                                        }),
-                                    });
-                                    haut = entree.haut;
+                                    attendre!(f, entree, entree.soin, vers, e);
                                     i = 0;
                                     continue 'fonction;
                                 }
@@ -1389,22 +1474,9 @@ impl Evaluateur {
                                             erreur.nommer_l_appel("__init__", &c.nom);
                                             erreur
                                         })?;
-                                        pile.push(Cadre {
-                                            appelant: active.replace(f),
-                                            i: i as u32,
-                                            e,
-                                            vers,
-                                            base: entree.base as u32,
-                                            haut: haut as u32,
-                                            fin: entree.fin as u32,
-                                            boucles: boucles.len() as u32,
-                                            ailleurs: entree.ailleurs,
-                                            soin: Some(Box::new(Soin {
-                                                cases: entree.cases,
-                                                cree: Some(objet),
-                                            })),
-                                        });
-                                        haut = entree.haut;
+                                        let mut soin = entree.soin.unwrap_or_default();
+                                        soin.cree = Some(objet);
+                                        attendre!(f, entree, Some(soin), vers, e);
                                         i = 0;
                                         continue 'fonction;
                                     }
@@ -1449,24 +1521,7 @@ impl Evaluateur {
                             {
                                 let endroit = endroit(e);
                                 let entree = self.descendre(&f, corps, place..fin, endroit)?;
-                                // Une place est bornée par `PLACE_MAX`, bien en
-                                // dessous de `u32`.
-                                pile.push(Cadre {
-                                    appelant: active.replace(f),
-                                    i: i as u32,
-                                    e,
-                                    vers,
-                                    base: entree.base as u32,
-                                    haut: haut as u32,
-                                    fin: entree.fin as u32,
-                                    boucles: boucles.len() as u32,
-                                    ailleurs: entree.ailleurs,
-                                    soin: entree.cases.map(|cases| {
-                                        let cases = Some(cases);
-                                        Box::new(Soin { cases, cree: None })
-                                    }),
-                                });
-                                haut = entree.haut;
+                                attendre!(f, entree, entree.soin, vers, e);
                                 i = 0;
                                 continue 'fonction;
                             }
@@ -1593,19 +1648,23 @@ impl Evaluateur {
                             if !gardes.is_empty() {
                                 self.fermer_fonction(gardes, pile.len());
                             }
-                            let (Some(mut cadre), Some(finie)) = (pile.pop(), active.take()) else {
+                            let Some(cadre) = pile.dernier() else {
+                                active.take();
                                 return Ok(Flux::Retour(Entier(n)));
                             };
-                            rendue = match cadre.soin {
-                                None => Rendue::Entier(cadre.vers, n),
-                                Some(_) => cadre.rendre(Entier(n)),
-                            };
+                            if cadre.soin.is_some() {
+                                break Flux::Retour(Entier(n));
+                            }
+                            let vers = cadre.vers;
                             i = cadre.i as usize;
                             let fin = std::mem::replace(&mut haut, cadre.haut as usize);
                             if boucles.len() > cadre.boucles as usize {
                                 boucles.truncate(cadre.boucles as usize);
                             }
-                            *active = self.revenir(&finie, cadre, fin, origine);
+                            let appelant = self.quitter(cadre, code.place, fin, origine);
+                            pile.oublier();
+                            *active = appelant;
+                            self.poser_entier(code_de(active, depart), haut, vers, n)?;
                             continue 'fonction;
                         }
                         break Flux::Retour(self.valeur(code, haut, a)?);

@@ -16,9 +16,11 @@
 
 1. Stabiliser la grammaire fondamentale et documenter chaque règle.
 2. Arrêter la [liste des changements incompatibles](COMPATIBILITE.md) prévus, puis la terminer.
-3. Geler la syntaxe pendant la préparation finale. Une version candidate
-   (`1.0.0-rc.1`) ouvre le gel ; on n'y corrige que des défauts. S'il faut
-   quand même changer la syntaxe, une nouvelle version candidate rouvre le gel.
+3. Geler la syntaxe pendant la préparation finale. La 0.14.0 ouvre le gel : la
+   [grammaire figée](../feron/tests/syntaxe-gelee.ebnf) est comparée à celle du
+   langage à chaque vérification. Une écriture stable ne change plus ; une
+   écriture nouvelle, ou expérimentale, reste possible. S'il fallait quand même
+   changer une écriture stable, la version qui le ferait rouvrirait le gel.
 4. Valider les fonctions par des tests de conformité et de non-régression.
 
 Aucun nombre de versions sans changement n'est exigé : la 1.0 dépend de ces quatre

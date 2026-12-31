@@ -1224,7 +1224,7 @@ fn les_blocs_replies_reviennent() {
 fn la_palette_trouve_sans_accent() {
     let mut b = Banc::nouveau(&[("a.fe", "")]);
     b.faire(Cmd::Palette);
-    b.ecrire("theme");
+    b.ecrire("theme suivant");
     assert_eq!(b.ide.choix().len(), 1);
     b.touche(Touche::Entree);
     assert_eq!(b.ide.theme, SOMBRE + 1);

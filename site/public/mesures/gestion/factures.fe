@@ -1,0 +1,12 @@
+# Lit des lignes de factures et calcule le total de chacune.
+importer données, fichiers, programme
+
+lignes = données.lire_csv(fichiers.lire(programme.arguments()[0]))
+totaux = {}
+pour l dans lignes:
+    ht = entier(l["quantité"]) * exact(l["prix"])
+    taxe = arrondir(ht * exact(l["taux"]) / 100, 2)
+    totaux[l["facture"]] = totaux.obtenir(l["facture"], exact(0)) + ht + taxe
+
+pour facture, total dans totaux.éléments():
+    afficher(f"{facture};{total:.2f}")

@@ -1,4 +1,7 @@
-(* Grammaire de Feron 0.5 : expressions et instructions.
+(* Grammaire de Feron 0.14 : expressions et instructions.
+
+   La syntaxe est gelée depuis cette version : ce qui n'est pas marqué
+   « expérimental » reste permis. Voir docs/COMPATIBILITE.md.
 
    Les mots entre guillemets sont des mots-clés, sauf ceux-ci, qui restent
    des noms ordinaires ailleurs qu'à la place montrée ici :
@@ -8,13 +11,16 @@
      asynchrone                devant « fonction », en début d'instruction ;
      attendre                  devant un nom ;
      finalement                devant « : », après un bloc essayer ou sauf ;
-     exige, garantit           devant une condition, en début d'instruction
-                               (expérimental) ;
-     renvoyer, constante,
-     modifie                   en début d'instruction (expérimental) ;
-     rattraper, enfin          comme « sauf » et « finalement » (expérimental) ;
+     exige, garantit           devant une condition, en début d'instruction ;
+     renvoyer                  en début d'instruction ;
+     constante, modifie        en début d'instruction (expérimental) ;
+     rattraper, enfin          comme « sauf » et « finalement » ;
      chaque                    après « pour » (expérimental) ;
-     pas, est                  après une valeur (expérimental) ;
+     pas, est, à défaut        après une valeur (expérimental) ;
+     selon                     en début d'instruction, si la ligne finit par « : »
+                               (expérimental) ;
+     cas                       dans un bloc « selon » (expérimental) ;
+     énumération               devant « Nom : » (expérimental) ;
      interface, hérite, respecte, attribut, constructeur, propriété et les
      qualités                  dans ou devant une classe (expérimental) ;
      parent                    suivi de « () », dans une méthode.
@@ -23,8 +29,9 @@
 programme    = { NOUVELLE_LIGNE | instruction } ;
 
 instruction  = simple NOUVELLE_LIGNE
-             | si | tant_que | pour | essayer | tout_ou_rien | avec
-             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) | interface | fiche ;
+             | si | selon | tant_que | pour | essayer | tout_ou_rien | avec
+             | { "@" expression NOUVELLE_LIGNE } ( fonction | classe ) | interface | fiche
+             | enumeration ;
 
 simple       = expression
              | cibles "=" valeurs
@@ -44,12 +51,16 @@ simple       = expression
 operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
              | "&" | "|" | "^" | "<<" | ">>" ;
 
-cibles       = cible { "," cible } [ "," ] ;
+cibles       = receveuse { "," receveuse } [ "," ] ;
+receveuse    = [ "*" ] cible ;                           (* expérimental ; ? une seule
+                  étoile, et au moins une virgule ? *)
 cible        = NOM
              | postfixe "." MEMBRE
              | postfixe "[" rangs "]"
              | "(" cibles ")" ;
-valeurs      = expression { "," expression } [ "," ] ;   (* avec virgule : tuple *)
+valeurs      = element { "," element } [ "," ] ;         (* avec virgule : tuple *)
+element      = expression | "*" defaut ;                 (* expérimental ; ? « * » demande
+                  une virgule ou des crochets ? *)
 
 importer     = "importer" module [ "comme" NOM ]
                { "," module [ "comme" NOM ] } ;
@@ -60,6 +71,11 @@ importer_de  = "importer" noms "depuis" module ;
 module       = MEMBRE { "." MEMBRE } ;
 
 (* Instructions à blocs. *)
+(* Expérimental. Sans « sinon », une valeur sans cas est une erreur. *)
+selon        = "selon" condition ":" NOUVELLE_LIGNE INDENTATION cas { cas }
+               [ "sinon" bloc ] DESINDENTATION ;
+cas          = "cas" motif { "," motif } bloc ;
+motif        = [ "un" | "une" ] defaut ;
 bloc         = ":" NOUVELLE_LIGNE INDENTATION instruction { instruction }
                DESINDENTATION ;
 
@@ -105,6 +121,12 @@ ligne_fiche  = NOM ":" expression [ "=" expression ] NOUVELLE_LIGNE
              | "exige" expression [ "," expression ] NOUVELLE_LIGNE
              | "toujours" NOM "=" expression NOUVELLE_LIGNE
              | TEXTE NOUVELLE_LIGNE | fonction ;
+(* Expérimental : réécrite en classe finale à attributs partagés. *)
+enumeration  = "énumération" NOM ":" NOUVELLE_LIGNE INDENTATION
+               ligne_enumeration { ligne_enumeration } DESINDENTATION ;
+               (* ? au moins un membre ? *)
+ligne_enumeration = NOM [ "=" expression ] NOUVELLE_LIGNE
+             | TEXTE NOUVELLE_LIGNE | fonction | propriete ;
 interface    = "interface" NOM [ "hérite" "de" bases ] corps ;
                (* ? ses fonctions et propriétés n'ont pas de bloc ? *)
 
@@ -124,9 +146,10 @@ choix        = disjonction [ "si" disjonction "sinon" expression ] ;
 disjonction  = conjonction { "ou" conjonction } ;
 conjonction  = negation { "et" negation } ;
 negation     = "non" negation | comparaison ;
-comparaison  = ou_bits { comparateur ou_bits } ;
+comparaison  = defaut { comparateur defaut } ;
 comparateur  = "==" | "!=" | "<" | "<=" | ">" | ">=" | [ "pas" ] "dans"
              | "est" [ "un" | "une" ] | "n'est pas" [ "un" | "une" ] ;
+defaut       = ou_bits { "à" "défaut" ou_bits } ;
 ou_bits      = ou_exclusif { "|" ou_exclusif } ;
 ou_exclusif  = et_bits { "^" et_bits } ;
 et_bits      = decalage { "&" decalage } ;
@@ -141,8 +164,8 @@ postfixe     = primaire { "(" [ arguments ] ")" | "." MEMBRE | "[" rangs "]" } ;
 arguments    = argument { "," argument } [ "," ] ;
 argument     = expression [ suite_comp ]
              | ( NOM | MOT_CLE ) "=" expression
-             | "*" ou_bits
-             | "**" ou_bits ;
+             | "*" defaut
+             | "**" defaut ;
                (* ? une valeur sans nom ne suit ni « nom= » ni « ** » ? *)
 rangs        = rang { "," rang } [ "," ] ;             (* avec virgule : tuple *)
 rang         = expression
@@ -151,12 +174,13 @@ rang         = expression
 primaire     = litteral | NOM | "parent" "(" ")"
              | "(" expression [ suite_comp ] ")"
              | tuple | liste | dictionnaire ;
-tuple        = "(" ")" | "(" expression "," [ expression { "," expression } [ "," ] ] ")" ;
-liste        = "[" [ expression { "," expression } [ "," ] ] "]"
+tuple        = "(" ")" | "(" element "," [ element { "," element } [ "," ] ] ")" ;
+liste        = "[" [ element { "," element } [ "," ] ] "]"
              | "[" expression suite_comp "]" ;
 dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}"
              | "{" paire suite_comp "}" ;
-paire        = expression ":" expression ;
+paire        = expression ":" expression | "**" defaut ; (* « ** » : expérimental,
+                  ? sans suite_comp ? *)
 suite_comp   = pour_comp { pour_comp | "si" disjonction } ;
 pour_comp    = "pour" [ "chaque" ] cibles "dans" disjonction ;
 litteral     = ENTIER | DECIMAL | TEXTE | FORMAT

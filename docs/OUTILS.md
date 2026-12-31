@@ -16,7 +16,7 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, avec un catalogue ; pas de signature d'auteur |
 | Débogueur | `feron deboguer`, F5 dans VS Code | opérationnel, depuis la 0.5.0 |
 | Profileur | `feron profiler` | expérimental |
-| [Feron IDE](IDE.md) | `feron ide` | opérationnel sous Windows, depuis la 0.6.0 |
+| [Feron IDE](IDE.md) | `feron ide` | opérationnel sous Windows, depuis la 0.6.0 ; Windows, macOS et Linux depuis la 0.14.0 |
 
 ## Mise en page
 
@@ -33,7 +33,8 @@ continue.
 ## Types écrits
 
 `feron verifier --types` compare les annotations avec ce qui est certain à la
-lecture : un texte donné à un paramètre `entier`, un `retourner` d'un autre type.
+lecture : un texte donné à un paramètre `entier`, un `retourner` d'un autre type, ou
+`notes.ajouter("dix")` quand `notes` est annoncée `liste[entier]`.
 Il se tait dès qu'il ne peut pas savoir. Un programme sans annotation n'est pas
 concerné.
 

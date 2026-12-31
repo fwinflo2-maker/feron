@@ -1,4 +1,7 @@
-(* Grammaire de Feron 0.5 : expressions et instructions.
+(* Grammaire de Feron 0.14 : expressions et instructions.
+
+   La syntaxe est gelée depuis cette version : ce qui n'est pas marqué
+   « expérimental » reste permis. Voir docs/COMPATIBILITE.md.
 
    Les mots entre guillemets sont des mots-clés, sauf ceux-ci, qui restent
    des noms ordinaires ailleurs qu'à la place montrée ici :

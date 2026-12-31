@@ -1,9 +1,9 @@
 # Ce que la 1.0 figera
 
-État au 25 décembre 2026, sur la branche de développement. Une fois la 1.0 publiée, un
+État au 31 décembre 2026, pour la 0.14.0, qui ouvre le gel de la syntaxe. Une fois la 1.0 publiée, un
 programme juste doit garder son résultat dans toutes les versions 1.x : voir la
-[politique](PUBLICATION.md#politique-de-compatibilité). Cette page dit ce qu'il faut
-décider avant.
+[politique](PUBLICATION.md#politique-de-compatibilité). Cette page dit ce qui a été
+décidé avant.
 
 **La règle qui trie tout** : une erreur peut devenir un résultat, un résultat ne peut pas
 changer. Les grands entiers, refusés jusqu'à la 0.6, sont ainsi arrivés dans la 0.7.
@@ -19,6 +19,16 @@ changer. Les grands entiers, refusés jusqu'à la 0.6, sont ainsi arrivés dans 
 Une erreur pourra redevenir un résultat : une clé par valeur reste possible dans une version 1.x.
 Conséquence dans les modules fournis : une `Date`, un `Moment`, une `Durée`, un `Montant` ou un
 `Ensemble` ne sert plus de clé ni d'élément d'ensemble.
+
+## La syntaxe gelée
+
+La [grammaire](../feron/docs/grammaire.ebnf) publiée avec la 0.14.0 est figée dans
+[`syntaxe-gelee.ebnf`](../feron/tests/syntaxe-gelee.ebnf). Un essai compare les deux à chaque
+vérification et refuse toute écriture disparue ou changée. `pourquoi`, `toujours` et `tout ou rien` en
+font partie.
+
+Restent hors du gel, parce que leur forme peut encore s'améliorer : `selon` et `cas`, `énumération`,
+`fiche`, `modifie`, `à défaut`, les mots des objets, et `*` ou `**` pour recopier une collection.
 
 ## Fait avant le gel
 

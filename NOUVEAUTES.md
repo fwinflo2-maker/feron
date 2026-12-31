@@ -25,7 +25,14 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
   pages gardées, moteur en Rust, sans Node. Il a [son propre dépôt](https://github.com/fwinflo2-maker/atlas).
 - `importer lodash depuis javascript` : les bibliothèques de JavaScript, Java, PHP, Ruby, C# et C, et
   `feron installer npm:lodash` pour les installer. [Comment faire](docs/AUTRES_LANGAGES.md).
-- `feron verifier` connaît les éléments d'une `liste[entier]` ou d'un `dictionnaire[texte, entier]`.
+- `feron verifier --types` connaît les éléments d'une `liste[entier]` ou d'un `dictionnaire[texte,
+  entier]`, et ceux qu'on y ajoute ensuite : `notes.ajouter("dix")` est signalé.
+- **Feron IDE existe en deux éditions**. La nouvelle est bâtie sur la base ouverte de VS Code : ses
+  extensions, son débogueur, son terminal, sous Windows, macOS et Linux, avec Feron et Atlas compris.
+  L'édition légère, celle des versions précédentes, garde le mode dessin et reçoit les thèmes et les
+  extraits de code d'Open VSX. [Laquelle choisir](docs/IDE.md).
+- La syntaxe est gelée : une écriture stable ne change plus. [Ce qui est figé](docs/COMPATIBILITE.md).
+- Les appels de fonctions sont plus rapides.
 
 Un seul changement touche des programmes existants, le dernier avant le gel de la syntaxe :
 

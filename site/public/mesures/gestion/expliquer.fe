@@ -1,0 +1,14 @@
+# Le total d'une facture, puis d'où il vient, ligne par ligne.
+importer données, fichiers, programme
+
+
+fonction montant(l):
+    ht = entier(l["quantité"]) * exact(l["prix"])
+    retourner ht + arrondir(ht * exact(l["taux"]) / 100, 2)
+
+
+lignes = données.lire_csv(fichiers.lire(programme.arguments()[0]))
+numéro = lignes[0]["facture"]
+facture = [l pour l dans lignes si l["facture"] == numéro]
+total = somme([montant(l) pour l dans facture])
+pourquoi total

@@ -1,7 +1,7 @@
 name: Banc Mesures
 
 # Banc de mesure partagé : il compare le moteur de Feron à sa version de
-# départ et à Python, sous Linux et sous Windows, et dépose les résultats en
+# départ et à Python, sous Linux, Windows et macOS, et dépose les résultats en
 # artefacts. Appelé par mesures.yml (branches phase-*) et par publier.yml
 # (étiquettes v*), pour que les chiffres restent comparables.
 
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        systeme: [ubuntu-latest, windows-latest]
+        systeme: [ubuntu-latest, windows-latest, macos-latest]
     defaults:
       run:
         shell: bash
@@ -70,3 +70,15 @@ jobs:
           name: etude-${{ matrix.systeme }}
           path: etude-*.json
           if-no-files-found: ignore
+      # Un vrai travail de gestion : la vitesse, la justesse et l'explication.
+      - name: Comparer sur des factures
+        run: |
+          fin=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          export PYTHONUTF8=1
+          "${{ steps.ancien.outputs.python-path }}" site/public/mesures/gestion/comparer.py \
+            "feron/target/release/feron$fin" --sortie "gestion-${{ matrix.systeme }}.json" | tee gestion.md
+          cat gestion.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: gestion-${{ matrix.systeme }}
+          path: gestion-*.json

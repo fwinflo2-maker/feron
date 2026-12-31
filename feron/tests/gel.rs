@@ -161,3 +161,66 @@ fn une_valeur_de_depart_qui_construit_est_refaite() {
         assert_eq!(sortie(programme), attendu, "{programme}");
     }
 }
+
+/// La syntaxe est gelée depuis la 0.14.0 : une règle stable de la grammaire ne
+/// change plus. `syntaxe-gelee.ebnf` en est la copie : chaque façon d'écrire qui
+/// s'y trouve reste permise. Les écritures expérimentales n'y sont pas, et une
+/// écriture nouvelle peut s'ajouter.
+#[test]
+fn la_syntaxe_est_gelee() {
+    // Les choix d'une règle, séparés par des « | » hors de toute parenthèse.
+    let choix = |mots: &[&str]| -> Vec<String> {
+        let (mut choix, mut profondeur) = (vec![Vec::new()], 0);
+        for mot in mots.iter().filter(|m| **m != ";") {
+            match *mot {
+                "(" | "[" | "{" => profondeur += 1,
+                ")" | "]" | "}" => profondeur -= 1,
+                "|" if profondeur == 0 => {
+                    choix.push(Vec::new());
+                    continue;
+                }
+                _ => {}
+            }
+            choix.last_mut().unwrap().push(*mot);
+        }
+        choix.iter().map(|c| c.join(" ")).collect()
+    };
+    let regles = |page: &str| -> Vec<(String, Vec<String>)> {
+        let mut texte = String::new();
+        let mut reste = page;
+        while let Some((avant, suite)) = reste.split_once("(*") {
+            texte.push_str(avant);
+            reste = suite.split_once("*)").expect("commentaire fermé").1;
+        }
+        texte.push_str(reste);
+        let mots: Vec<&str> = texte.split_whitespace().collect();
+        let mut regles: Vec<(String, Vec<&str>)> = Vec::new();
+        for (i, mot) in mots.iter().enumerate() {
+            if mots.get(i + 1) == Some(&"=") {
+                regles.push((mot.to_string(), Vec::new()));
+            } else if let Some((_, corps)) = regles.last_mut() {
+                corps.push(mot);
+            }
+        }
+        regles.into_iter().map(|(n, c)| (n, choix(&c))).collect()
+    };
+    let actuelles = regles(include_str!("../docs/grammaire.ebnf"));
+    let gelees = regles(include_str!("syntaxe-gelee.ebnf"));
+    assert!(gelees.len() >= 70, "{} règles", gelees.len());
+    for (nom, gelee) in &gelees {
+        let actuelle = actuelles.iter().find(|(n, _)| n == nom);
+        for ecriture in gelee {
+            assert!(
+                actuelle.is_some_and(|(_, choix)| choix.contains(ecriture)),
+                "la règle « {nom} » est gelée, avec {ecriture} : voir docs/COMPATIBILITE.md"
+            );
+        }
+    }
+    // Les trois capacités propres à Feron en font partie.
+    for mot in ["\"toujours\"", "\"pourquoi\"", "\"tout\" \"ou\" \"rien\""] {
+        assert!(
+            gelees.iter().flat_map(|(_, c)| c).any(|c| c.contains(mot)),
+            "{mot}"
+        );
+    }
+}
