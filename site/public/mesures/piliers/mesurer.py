@@ -4,7 +4,7 @@
 
 `complet` relance le même programme avec FERON_FORMULES=0 : chaque lecture refait
 la formule. Les réponses doivent être identiques, sinon la mesure s'arrête. Les
-programmes alternent, et le premier essai de chacun ne compte pas.
+programmes alternent, cinq fois chacun, après un premier tour qui ne compte pas.
 """
 
 import json

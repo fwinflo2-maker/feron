@@ -28,7 +28,7 @@ vérification et refuse toute écriture disparue ou changée. `pourquoi`, `toujo
 font partie.
 
 Restent hors du gel, parce que leur forme peut encore s'améliorer : `selon` et `cas`, `énumération`,
-`fiche`, `modifie`, `à défaut`, les mots des objets, et `*` ou `**` pour recopier une collection.
+`fiche`, `modifie`, `à défaut`, `parce que`, `en clair`, `en données`, les mots des objets, et `*` ou `**` pour recopier une collection.
 
 ## Fait avant le gel
 

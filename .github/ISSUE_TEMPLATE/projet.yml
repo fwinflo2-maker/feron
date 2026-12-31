@@ -1,0 +1,30 @@
+name: J'emploie Feron
+description: Un programme, un projet ou une extension utilisée chaque jour
+title: "Projet : "
+labels: [projet]
+body:
+  - type: input
+    id: adresse
+    attributes:
+      label: Où le voir
+      description: Un dépôt public, une page. Laissez vide si le programme est privé.
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qu'il fait
+    validations:
+      required: true
+  - type: checkboxes
+    id: emploie
+    attributes:
+      label: Ce qu'il emploie
+      options:
+        - label: pourquoi, toujours ou tout ou rien
+        - label: une bibliothèque officielle (base, envois, web, validation…)
+        - label: Atlas
+        - label: Feron UI
+        - label: l'extension VS Code, chaque jour
+  - type: textarea
+    id: manque
+    attributes:
+      label: Ce qui vous a manqué

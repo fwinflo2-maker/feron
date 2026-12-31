@@ -99,6 +99,13 @@ Aucun secret n'est nécessaire dans le dépôt. La publication emploie le jeton 
 GitHub crée pour la durée du travail. De futurs certificats de signature iraient
 dans un environnement protégé de GitHub Actions, avec approbation manuelle.
 
+Il manque aujourd'hui, pour une installation sans avertissement :
+
+| Système | Ce qu'il faut | Qui peut l'obtenir |
+| --- | --- | --- |
+| Windows | un certificat de signature de code | le créateur, à son nom ; certaines fondations en offrent aux logiciels libres, sur dossier |
+| macOS | un compte de développeur Apple, payant chaque année, puis la notarisation | le créateur |
+
 ## En cas de défaut grave
 
 Écrire l'avis dans la page de la version concernée, publier un correctif, ajouter

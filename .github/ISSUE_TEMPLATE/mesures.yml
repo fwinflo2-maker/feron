@@ -1,0 +1,21 @@
+name: J'ai refait les mesures
+description: Vos chiffres, sur votre machine, meilleurs ou moins bons
+title: "Mesures refaites : "
+labels: [mesures]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Dans une copie du dépôt : `python feron/outils/refaire_les_mesures.py chemin/de/feron`. Trois minutes environ.
+        Le script n'envoie rien ; il écrit un texte à coller ici, sans nom ni chemin de votre machine.
+  - type: textarea
+    id: releve
+    attributes:
+      label: Le relevé
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: remarque
+    attributes:
+      label: Ce qui diffère, ou ce qui vous étonne

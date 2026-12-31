@@ -55,3 +55,19 @@ export const remise = (client: Client, montant: number) => `fonction remise(clie
 
 accordée = remise("${client}", ${montant})
 pourquoi accordée`;
+
+export type Salaire = { prime: number; avance: number };
+export const SALAIRE: Salaire = { prime: 50000, avance: 30000 };
+/** Les trois instructions dans un même programme. */
+export const bulletin = ({ prime, avance }: Salaire) => `base = 300000 parce que {"nom": "Salaire de base", "motif": "contrat du 3 janvier", "unité": "FCFA"}
+prime = ${prime} parce que {"motif": "prime de rendement", "règle": "accord, article 12"}
+avance = 0 parce que "aucune avance en cours"
+toujours net = base + prime - avance parce que {"nom": "Salaire net"}
+
+tout ou rien:
+    avance = ${avance} parce que {"motif": "avance sur salaire", "auteur": "Awa Koné", "date": "2026-12-12"}
+    exige net >= 200000, "il resterait moins de 200 000 FCFA"
+sauf ErreurContrat comme refus:
+    afficher("Refusé :", refus)
+
+pourquoi net en clair`;

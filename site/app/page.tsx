@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AileVivante } from "@/components/AileVivante";
 import { Bibliotheques } from "@/components/Bibliotheques";
 import { Braises } from "@/components/Braises";
+import { Bulletin } from "@/components/Bulletin";
 import { Console } from "@/components/Console";
 import { Couverture } from "@/components/Couverture";
 import { Emplois } from "@/components/Emplois";
@@ -23,7 +24,7 @@ import { Telecharger } from "@/components/Telecharger";
 import { Toujours } from "@/components/Toujours";
 import { ToutOuRien } from "@/components/ToutOuRien";
 import { Trajectoires } from "@/components/Trajectoires";
-import { COMMANDE, PAIE, commande, paie, remise, suivi } from "@/lib/capacites";
+import { bulletin, COMMANDE, commande, PAIE, paie, remise, SALAIRE, suivi } from "@/lib/capacites";
 import { COUVERTURE } from "@/lib/couverture";
 import { DESSINS, source } from "@/lib/dessins";
 import { EMPLOIS } from "@/lib/emplois";
@@ -357,6 +358,29 @@ export default async function Accueil() {
             </header>
             <ToutOuRien depart={await repondre(commande(4, true))} />
           </article>
+          <article className="acte" id="instruction-ensemble">
+            <header>
+              <h3>Ensemble</h3>
+              <p>Un bulletin qui se calcule, se protège et se justifie. Demandez une avance trop grande.</p>
+            </header>
+            <Bulletin depart={await repondre(bulletin(SALAIRE))} />
+          </article>
+          <dl className="trio">
+            <div>
+              <dt>Des raisons, pas seulement des calculs</dt>
+              <dd>
+                <code>parce que</code> rattache un motif, une règle, un auteur, une date. Ce que personne n'a justifié est annoncé.
+              </dd>
+            </div>
+            <div>
+              <dt>Le seul calcul nécessaire</dt>
+              <dd>Une donnée change : les formules qui la lisent se refont, les autres gardent leur résultat.</dd>
+            </div>
+            <div>
+              <dt>Jusque dans la base de données</dt>
+              <dd>SQLite, PostgreSQL, MariaDB et MySQL valident ou annulent avec le bloc. Un paiement attend que tout soit validé.</dd>
+            </div>
+          </dl>
           <p className="suite-liens">
             <Link href="/docs/pourquoi">Leurs règles et leurs limites</Link>
           </p>

@@ -18,7 +18,7 @@ const FONCTIONS = new Set(
   ).split(" "),
 );
 const MORCEAUX =
-  /(#.*)|((?<![\p{L}\p{N}_])[fFrR]{0,2}(?:"""[\s\S]*?(?:"""|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|tout[ \t]+ou[ \t]+rien(?=[ \t]*:)|parce[ \t]+que(?![\p{L}\p{N}_])|(?<=^[ \t]*pourquoi [^\n]*)en[ \t]+(?:clair|données)(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gmu;
+  /(#.*)|((?<![\p{L}\p{N}_])[fFrR]{0,2}(?:"""[\s\S]*?(?:"""|(?![\s\S]))|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?))|(\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)|(tant[ \t]+que(?![\p{L}\p{N}_])|tout[ \t]+ou[ \t]+rien(?=[ \t]*:)|parce[ \t]+que(?![\p{L}\p{N}_])|(?<=^[ \t]*pourquoi [^\n]*)en[ \t]+(?:clair|données)(?![\p{L}\p{N}_])|[\p{L}_][\p{L}\p{N}_]*)/gmu;
 
 function ouvreInstruction(code: string, debut: number, mot: string) {
   const ligne = code.slice(code.lastIndexOf("\n", debut - 1) + 1, debut);

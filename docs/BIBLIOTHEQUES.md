@@ -18,6 +18,8 @@ flowchart LR
     web --> journal
     commandes --> validation
     base --> sqlite["sqlite3 (Python)"]
+    base -.-> pilotes["psycopg ou pymysql, à installer"]
+    envois --> base
     client_http --> http["http.client, ssl (Python)"]
     canaux --> socket["socket, http.server (Python)"]
     fenetres --> tk["tkinter (Python)"]
@@ -25,15 +27,16 @@ flowchart LR
 ```
 
 « Python » désigne ici sa bibliothèque standard, jointe à l'installateur de Feron.
-Aucune bibliothèque officielle ne télécharge autre chose.
+Aucune bibliothèque officielle ne télécharge autre chose. Les pilotes de PostgreSQL, de MariaDB et de MySQL ne
+servent qu'avec ces bases, et s'installent à la demande.
 
 Le module fourni `réseau` fait sans Python l'essentiel de `client_http`, qui reste là pour
 les programmes écrits avec la 0.5.
 
 ## État
 
-Toutes sont **expérimentales** : en version 0.1, employées par une seule
-application. Elles demandent Feron 0.5.0 ou plus.
+Toutes sont **expérimentales**, et employées par les seules applications du dépôt. Elles demandent Feron 0.5.0 ou
+plus ; `base` 0.2 et `envois`, Feron 0.15.0.
 
 | Bibliothèque | Fait | Ne fait pas |
 | --- | --- | --- |
@@ -98,11 +101,6 @@ La 1 et la 2 sont en bonne voie ; la 3 et la 4 ne sont pas commencées.
 | Tests | attentes, résultats, délai | tests de propriétés, préparation commune |
 
 ## Études
-
-**PostgreSQL et MariaDB.** Pas maintenant : il faudrait un pilote Python à installer,
-et un serveur pour l'essayer dans l'intégration continue.
-Si le besoin vient, une bibliothèque par base avec les mêmes verbes que `base`
-(`lire`, `exécuter`, `transaction`), plutôt qu'une couche qui cache les différences.
 
 **Interfaces web.** Feron convient au serveur, avec une page écrite en HTML et
 JavaScript. L'interpréteur tourne dans le navigateur (0,7 Mo), mais n'accède pas à

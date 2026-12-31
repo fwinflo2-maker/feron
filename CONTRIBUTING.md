@@ -8,6 +8,14 @@ Un message d'erreur qui ne vous a pas aidé est un défaut : signalez-le avec le
 programme et ce que vous attendiez. Un exemple, une correction du guide ou un
 retour d'enseignant comptent autant qu'une fonction.
 
+## Ce que l'auteur du langage ne peut pas faire seul
+
+Huit critères de la [feuille de route](docs/FEUILLE_DE_ROUTE.md) demandent d'autres personnes. Vous pouvez en
+faire avancer un en quelques minutes :
+
+- [refaire les mesures](https://github.com/fwinflo2-maker/feron/issues/new?template=mesures.yml) sur votre machine, même si Feron y perd ;
+- [montrer un programme ou un projet](https://github.com/fwinflo2-maker/feron/issues/new?template=projet.yml) qui emploie Feron, une de ses bibliothèques ou son extension.
+
 ## Préparer sa machine
 
 Il faut Rust stable. Python 3.9 ou plus sert au pont (3.10 et 3.13 sont essayés), Node 24 au site et à
