@@ -1,0 +1,8 @@
+# Le pire cas : une donnée change avant chaque lecture, la mémoire ne sert jamais.
+l = [n pour n dans intervalle(200)]
+toujours total = somme([n * 2 pour n dans l])
+contrôle = 0
+pour tour dans intervalle(6000):
+    l[tour % 200] = tour
+    contrôle += total % 7
+afficher(contrôle)

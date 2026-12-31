@@ -1,0 +1,29 @@
+# Les chambres et la note d'un client : des totaux toujours à jour, et une
+# réservation qui passe en entier ou pas du tout.
+chambres = {"101": rien, "102": rien, "201": rien}
+note = []
+
+toujours libres = [n pour n, client dans chambres.éléments() si client == rien]
+toujours dû = somme([ligne["prix"] pour ligne dans note]) parce que {"nom": "À payer", "unité": "FCFA"}
+
+
+fonction réserver(client, demandées, prix):
+    tout ou rien:
+        pour n dans demandées:
+            exige chambres[n] == rien, f"la chambre {n} est déjà prise"
+            chambres[n] = client
+            note.ajouter({"quoi": f"chambre {n}", "prix": prix})
+
+
+réserver("Awa", ["101"], 25000)
+note.ajouter({"quoi": "restaurant", "prix": 8500})
+afficher("À payer :", dû, "Libres :", libres)
+
+essayer:
+    réserver("Koffi", ["201", "101"], 25000)
+sauf ErreurContrat comme e:
+    afficher("Refusé :", e)
+# La chambre 201, réservée juste avant le refus, est de nouveau libre.
+afficher("À payer :", dû, "Libres :", libres)
+
+pourquoi dû

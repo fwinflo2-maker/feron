@@ -242,6 +242,64 @@ Sans justification
 }
 
 #[test]
+fn une_condition_ne_trahit_pas_un_secret() {
+    let source = "note = 16 parce que {\"secret\": vrai}\navis = \"non\"\nsi note >= 12:\n    avis = \"oui\"\n";
+    for question in ["avis", "avis en clair", "avis en données"] {
+        let (sortie, resultat) = executer(&format!("{source}pourquoi {question}"));
+        assert!(resultat.is_ok(), "{resultat:?}");
+        assert!(!sortie.contains("12"), "{question} :\n{sortie}");
+        assert!(!sortie.contains("vraie"), "{question} :\n{sortie}");
+    }
+}
+
+#[test]
+fn une_etape_justifiee_garde_sa_ligne() {
+    verifier(
+        "base = 100\nprime = 20\nbrut = base + prime parce que \"règle du brut\"\nrepris = brut parce que \"repris du mois\"\nnet = repris - 5 * 1\ntotal = brut - prime\npourquoi total en clair",
+        "Total : 100
+
+Composition
+  Brut : 120
+    Base : 100
+    Prime : + 20
+  Prime : - 20
+
+Justifications
+  Brut : règle du brut
+
+Sans justification
+  Base, ligne 1
+  Prime, ligne 2",
+    );
+}
+
+#[test]
+fn explications_nomme_ce_qui_a_change() {
+    verifier(
+        r#"
+importer explications
+fonction net(base, prime, caché):
+    ajout = prime parce que "prime du mois"
+    secret = caché parce que {"secret": vrai}
+    résultat = base + ajout - secret
+    pourquoi résultat en données comme trace
+    retourner trace
+a = net(100, 10, 5)
+afficher(explications.comparer(a, net(100, 10, 5)))
+afficher(explications.comparer(a, net(100, 30, 5)))
+afficher(explications.raconter(a, net(100, 10, 7)))
+lignes = explications.aplatir(a)
+afficher([(l["niveau"], l["nom"], l["valeur"], l["motif"]) pour l dans lignes[:3]])
+"#,
+        "[]
+[{\"nom\": \"prime\", \"avant\": 10, \"après\": 30, \"motif\": \"prime du mois\"}]
+résultat valait 105, et vaut 103, à cause de :
+  secret : a peut-être changé, sa valeur est masquée
+[(0, \"résultat\", \"105\", \"\"), (1, \"base\", \"100\", \"\"), (2, \"base\", \"100\", \"\")]",
+    );
+}
+
+#[test]
 fn une_justification_est_verifiee_sans_pourquoi() {
     // La même faute, que le programme se questionne ou non.
     for fin in ["", "\npourquoi x"] {

@@ -1797,7 +1797,13 @@ impl Dessin {
                 let code = extrait(&r.source, r.etendue.ligne);
                 let code = code.trim_end_matches(':');
                 let quand = if *repris { ", la dernière fois," } else { "" };
-                let _ = write!(self.texte, "car{quand} « {code} » est {verdict}");
+                let _ = match r.touche_un_secret() {
+                    true => write!(
+                        self.texte,
+                        "car{quand} une condition sur une valeur {MASQUE} l'a voulu"
+                    ),
+                    false => write!(self.texte, "car{quand} « {code} » est {verdict}"),
+                };
                 let endroit = self.endroit(r);
                 if !endroit.is_empty() {
                     let _ = write!(self.texte, ", {endroit}");

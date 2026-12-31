@@ -4,7 +4,9 @@
 //! le résultat, et ce qui a été écrit après `parce que`. Ce que personne n'a
 //! justifié est annoncé. La seconde donne la même histoire à un programme.
 
-use super::{enfants, nommer, sans_motif, Apercu, Cause, Dessin, Enfant, Lien, Motif, Raison};
+use super::{
+    enfants, nommer, sans_motif, Apercu, Cause, Dessin, Enfant, Lien, Motif, Raison, MASQUE,
+};
 use crate::ast::{Action, Expression, Noeud, OpBinaire, OpUnaire};
 use crate::erreurs::Etendue;
 use crate::operations::cle;
@@ -116,20 +118,36 @@ fn composer<'a>(r: &'a Raison, retranche: bool, niveau: usize, sortie: &mut Vec<
             let mut termes = Vec::new();
             !r.liens.is_empty() && calcul(r).is_some_and(|e| additionner(&e, false, &mut termes))
         });
+        // Une étape que l'auteur a nommée ou justifiée garde sa ligne, et sa
+        // propre composition se lit dessous.
+        let nommee = lien.raison.as_ref().is_some_and(|r| r.motif.is_some());
         let place = sortie.len();
+        if nommee {
+            sortie.push(Terme {
+                lien,
+                retranche: Some(retranche),
+                niveau,
+            });
+        }
         if let Some(suite) = depliable {
-            composer(suite, retranche, niveau, sortie);
-            // Une étape qui n'est pas entièrement une somme reste une ligne.
-            if sortie[place..].iter().all(|t| t.retranche.is_some()) {
+            let debut = sortie.len();
+            composer(suite, retranche, niveau + usize::from(nommee), sortie);
+            let dessous = &sortie[debut..];
+            // Une étape qui n'est pas entièrement une somme reste une ligne ;
+            // une simple recopie n'apprend rien de plus.
+            let somme = dessous.iter().all(|t| t.retranche.is_some());
+            if somme && (!nommee || dessous.len() > 1) {
                 continue;
             }
-            sortie.truncate(place);
+            sortie.truncate(debut);
         }
-        sortie.push(Terme {
-            lien,
-            retranche: Some(retranche),
-            niveau,
-        });
+        if sortie.len() == place {
+            sortie.push(Terme {
+                lien,
+                retranche: Some(retranche),
+                niveau,
+            });
+        }
     }
 }
 
@@ -212,7 +230,11 @@ fn conditions(liens: &[&Lien], dessin: &Dessin) -> Vec<String> {
             };
             let ecrite = code(c);
             let endroit = dessin.endroit(c);
-            let mut ligne = format!("« {} » est {verdict}", ecrite.trim_end_matches(':'));
+            // Son résultat en dirait trop sur la valeur masquée.
+            let mut ligne = match c.touche_un_secret() {
+                true => format!("une condition sur une valeur {MASQUE}"),
+                false => format!("« {} » est {verdict}", ecrite.trim_end_matches(':')),
+            };
             if !endroit.is_empty() {
                 let _ = write!(ligne, ", {endroit}");
             }
@@ -375,18 +397,24 @@ impl Releve {
             Cause::Condition(_) => "condition",
         };
         self.ranger(dico, "origine", Valeur::texte(cause))?;
+        // Le résultat d'une condition en dirait trop sur une valeur masquée.
+        let cachee = matches!(r.cause, Cause::Condition(_)) && r.touche_un_secret();
         if !question {
             let ligne = i64::try_from(r.etendue.ligne).unwrap_or(i64::MAX);
             self.ranger(dico, "ligne", Valeur::Entier(ligne))?;
             if !r.source.nom.is_empty() {
                 self.ranger(dico, "fichier", Valeur::texte(&*r.source.nom))?;
             }
-            if !r.secrete() {
+            if !r.secrete() && !cachee {
                 self.ranger(dico, "code", Valeur::texte(code(r)))?;
             }
         }
-        if let Cause::Condition(vraie) = r.cause {
-            self.ranger(dico, "vraie", Valeur::Booleen(vraie))?;
+        match r.cause {
+            Cause::Condition(_) if cachee => {
+                self.ranger(dico, "masquée", Valeur::Booleen(true))?;
+            }
+            Cause::Condition(vraie) => self.ranger(dico, "vraie", Valeur::Booleen(vraie))?,
+            _ => {}
         }
         if r.fois > 1 {
             let fois = i64::try_from(r.fois).unwrap_or(i64::MAX);

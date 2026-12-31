@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier`, `cobol`, `transactions`, `parallèle`, `réseau`, `écran` et `atlas`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `cobol`, `transactions`, `explications`, `parallèle`, `réseau`, `écran` et `atlas`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -44,6 +44,7 @@ const MODULES: &[(&str, &str)] = &[
     ("métier", include_str!("fournis/métier.fe")),
     ("cobol", include_str!("fournis/cobol.fe")),
     ("transactions", include_str!("fournis/transactions.fe")),
+    ("explications", include_str!("fournis/explications.fe")),
     ("parallèle", include_str!("fournis/parallèle.fe")),
     ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),

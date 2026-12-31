@@ -66,6 +66,7 @@ fn comparer(dossier: &str) -> usize {
 #[test]
 fn les_exemples_donnent_le_resultat_attendu() {
     assert!(comparer("exemples") >= 7);
+    assert_eq!(comparer("exemples/metiers"), 5);
 }
 
 /// Ce qu'un programme de tous les jours demande aux textes, aux dates et aux

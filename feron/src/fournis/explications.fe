@@ -1,0 +1,109 @@
+# Compare et range les réponses de « pourquoi x en données ».
+
+
+# Ce qui a fait changer un résultat : les valeurs différentes dont rien, plus
+# loin, n'explique la différence. Rend une liste de dictionnaires : nom, avant,
+# après et, s'il est connu, le motif d'après.
+fonction comparer(avant, après):
+    causes = []
+    chercher(avant, après, causes, [], rien)
+    retourner causes
+
+
+# `motif` : celui de l'étape au-dessus, quand elle ne fait que recopier.
+fonction chercher(avant, après, causes, vues, motif):
+    si avant["valeur"] == après["valeur"] et non masquée(après):
+        retourner faux
+    couple = (avant["nom"], après["nom"], texte(avant["valeur"]), texte(après["valeur"]))
+    si couple dans vues:
+        retourner vrai
+    vues.ajouter(couple)
+    motif = après.obtenir("justification", {}).obtenir("motif", motif)
+    anciennes = origines(avant)
+    nouvelles = origines(après)
+    transmis = motif si longueur(nouvelles) == 1 sinon rien
+    trouvées = faux
+    cachées = []
+    pour nom, o dans nouvelles.éléments():
+        si nom dans anciennes:
+            si masquée(o):
+                cachées.ajouter(o)
+            sinon si chercher(anciennes[nom], o, causes, vues, transmis):
+                trouvées = vrai
+        sinon:
+            causes.ajouter(cause(nom, rien, o["valeur"], o))
+            trouvées = vrai
+    pour nom, o dans anciennes.éléments():
+        si nom pas dans nouvelles:
+            causes.ajouter(cause(nom, o["valeur"], rien, o))
+            trouvées = vrai
+    si avant["valeur"] == après["valeur"]:
+        retourner trouvées
+    si non trouvées et cachées:
+        # On sait que l'une d'elles a changé, pas laquelle.
+        pour o dans cachées:
+            causes.ajouter(cause(o["nom"], o["valeur"], o["valeur"], o))
+    sinon si non trouvées:
+        causes.ajouter(cause(après["nom"], avant["valeur"], après["valeur"], après, motif))
+    retourner vrai
+
+
+fonction masquée(o):
+    retourner o.obtenir("masquée", faux)
+
+
+fonction origines(trace):
+    retourner {o["nom"]: o pour o dans trace.obtenir("vient_de", [])}
+
+
+fonction cause(nom, avant, après, origine, motif=rien):
+    trouvée = {"nom": nom, "avant": avant, "après": après}
+    motif = origine.obtenir("justification", {}).obtenir("motif", motif)
+    si motif != rien:
+        trouvée["motif"] = motif
+    si masquée(origine):
+        trouvée["masquée"] = vrai
+    retourner trouvée
+
+
+# La même comparaison, à lire.
+fonction raconter(avant, après):
+    si avant["valeur"] == après["valeur"]:
+        retourner f"{après['nom']} n'a pas changé : {après['valeur']}"
+    lignes = [f"{après['nom']} valait {avant['valeur']}, et vaut {après['valeur']}, à cause de :"]
+    pour c dans comparer(avant, après):
+        si c.obtenir("masquée", faux):
+            quoi = f"{c['nom']} : a peut-être changé, sa valeur est masquée"
+        sinon si c["avant"] == rien:
+            quoi = f"{c['nom']} : nouveau, {c['après']}"
+        sinon si c["après"] == rien:
+            quoi = f"{c['nom']} : valait {c['avant']}, ne compte plus"
+        sinon:
+            quoi = f"{c['nom']} : {c['avant']}, puis {c['après']}"
+        si "motif" dans c:
+            quoi += f", parce que « {c['motif']} »"
+        lignes.ajouter("  " + quoi)
+    retourner "\n".joindre(lignes)
+
+
+COLONNES = ["niveau", "nom", "valeur", "origine", "ligne", "code", "motif", "règle", "source", "référence", "auteur", "date", "début", "fin"]
+
+
+# Une ligne par étape, pour un tableur ou un outil d'audit : à donner à
+# données.écrire_csv.
+fonction aplatir(trace):
+    lignes = []
+    descendre(trace, 0, lignes)
+    retourner lignes
+
+
+fonction descendre(trace, niveau, lignes):
+    ligne = {c: "" pour c dans COLONNES}
+    ligne["niveau"] = niveau
+    pour c dans ["nom", "valeur", "origine", "ligne", "code"]:
+        ligne[c] = texte(trace.obtenir(c, ""))
+    pour c, dit dans trace.obtenir("justification", {}).éléments():
+        ligne[c] = dit
+    lignes.ajouter(ligne)
+    pour o dans trace.obtenir("vient_de", []):
+        descendre(o, niveau + 1, lignes)

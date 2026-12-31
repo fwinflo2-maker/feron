@@ -1,0 +1,23 @@
+# Un salaire qui se justifie, puis le même après une correction.
+importer explications
+
+PRIME = {"motif": "prime de rendement", "règle": "accord du 4 mai, article 12"}
+
+
+fonction bulletin(prime, avance):
+    base = exact("300000") parce que {"nom": "Salaire de base", "motif": "contrat du 3 janvier 2025", "unité": "FCFA"}
+    rendement = prime parce que {"nom": "Prime", **PRIME}
+    avances = avance parce que {"nom": "Avance", "motif": "avance demandée par l'employée", "auteur": "Awa Koné", "date": "2026-12-12"}
+    absences = exact("10000") parce que {"nom": "Absence", "motif": "une journée, le 8 décembre", "source": "pointeuse"}
+    brut = base + rendement
+    net = brut - avances - absences parce que {"nom": "Salaire net"}
+    pourquoi net en données comme trace
+    pourquoi net en clair comme détail
+    retourner détail, trace
+
+
+détail, avant = bulletin(exact("50000"), exact("30000"))
+afficher(détail)
+_, après = bulletin(exact("50000"), exact("45000"))
+afficher()
+afficher(explications.raconter(avant, après))

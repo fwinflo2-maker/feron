@@ -347,6 +347,17 @@ impl Valeur {
         )
     }
 
+    /// Taille d'une collection que Feron tient ; `None` pour le reste.
+    pub(crate) fn nombre_d_elements(&self) -> Option<usize> {
+        match self {
+            _ if self.est_ailleurs() => None,
+            Valeur::Liste(l) => Some(l.0.borrow().len()),
+            Valeur::Tuple(t) => Some(t.0.len()),
+            Valeur::Dictionnaire(d) => Some(d.0.borrow().longueur()),
+            _ => None,
+        }
+    }
+
     /// Vrai si les deux valeurs sont le même objet. Une valeur simple n'a pas
     /// d'identité : elle est la même qu'une valeur égale du même type.
     pub fn est_le_meme(&self, autre: &Valeur) -> bool {

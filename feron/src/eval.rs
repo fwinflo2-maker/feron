@@ -446,6 +446,13 @@ impl Evaluateur {
                 Valeur::Interne(_) | Valeur::Fonction(_) | Valeur::Classe(_) | Valeur::Module(_)
             );
             if simple && valeurs.len() < 4 {
+                // Écrire une grande collection en entier coûterait plus que le
+                // reste du bloc, pour n'en montrer que le début.
+                if v.nombre_d_elements().is_some_and(|n| n > 60) {
+                    let resume = crate::raisons::resumer(&v, false);
+                    valeurs.push(format!("{} = {resume}", variable.nom));
+                    continue;
+                }
                 let Ok(texte) = self.representation(&v) else {
                     continue;
                 };

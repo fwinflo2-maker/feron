@@ -1,0 +1,18 @@
+# Trois totaux recalculés à la main après chaque changement, puis lus 50 fois.
+lignes = [(n % 40 + 1, n % 97 + 3) pour n dans intervalle(2000)]
+
+
+fonction calculer():
+    sous_total = somme([q * p pour q, p dans lignes])
+    taxe = sous_total * 18 // 100
+    retourner sous_total, taxe, sous_total + taxe
+
+
+contrôle = 0
+sous_total, taxe, total = calculer()
+pour tour dans intervalle(300):
+    lignes[tour] = (tour, 5)
+    sous_total, taxe, total = calculer()
+    pour i dans intervalle(50):
+        contrôle += total % 7
+afficher(contrôle, total)

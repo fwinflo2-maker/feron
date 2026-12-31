@@ -1,0 +1,27 @@
+# Une commande retire les articles du stock, ou ne touche à rien.
+stock = {"cahier": 40, "stylo": 3, "règle": 12}
+tarif = {"cahier": exact("450"), "stylo": exact("150"), "règle": exact("300")}
+
+toujours valeur_du_stock = somme([q * tarif[a] pour a, q dans stock.éléments()])
+toujours à_commander = [a pour a, q dans stock.éléments() si q < 5]
+
+
+fonction livrer(commande):
+    tout ou rien:
+        pour article, quantité dans commande.éléments():
+            stock[article] -= quantité
+            exige stock[article] >= 0, f"il manque {-stock[article]} {article}"
+
+
+afficher("Stock :", valeur_du_stock, "À commander :", à_commander)
+pour commande dans [{"cahier": 10, "règle": 8}, {"cahier": 5, "stylo": 4}]:
+    essayer:
+        livrer(commande)
+        afficher("Livrée :", commande)
+    sauf ErreurContrat comme e:
+        afficher("Refusée :", e)
+    afficher("Stock :", valeur_du_stock, "À commander :", à_commander)
+
+tarif["cahier"] = exact("500") parce que "nouveau tarif du fournisseur"
+afficher("Stock :", valeur_du_stock)
+pourquoi tarif["cahier"]

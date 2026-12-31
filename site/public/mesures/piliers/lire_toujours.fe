@@ -1,0 +1,12 @@
+# Les mêmes totaux, écrits une fois avec « toujours ».
+lignes = [(n % 40 + 1, n % 97 + 3) pour n dans intervalle(2000)]
+toujours sous_total = somme([q * p pour q, p dans lignes])
+toujours taxe = sous_total * 18 // 100
+toujours total = sous_total + taxe
+
+contrôle = 0
+pour tour dans intervalle(300):
+    lignes[tour] = (tour, 5)
+    pour i dans intervalle(50):
+        contrôle += total % 7
+afficher(contrôle, total)

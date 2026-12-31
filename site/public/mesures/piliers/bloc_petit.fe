@@ -1,0 +1,20 @@
+# Trois mille opérations protégées sur un grand stock ; une sur trois échoue.
+stock = {n: 100 pour n dans intervalle(50000)}
+journal = []
+
+
+fonction livrer(a, b, quantité):
+    tout ou rien:
+        stock[a] -= quantité
+        stock[b] -= quantité
+        journal.ajouter((a, b))
+        exige stock[b] >= 0
+
+
+refus = 0
+pour tour dans intervalle(3000):
+    essayer:
+        livrer(tour * 7 % 50000, tour * 11 % 50000, 101 si tour % 3 == 0 sinon 1)
+    sauf ErreurContrat:
+        refus += 1
+afficher(refus, longueur(journal), somme(stock.valeurs()))

@@ -1,0 +1,58 @@
+name: Mesures des trois instructions
+
+# « toujours » et « tout ou rien » : avec leurs mémoires, sans, et comparés à la
+# version publiée.
+on:
+  push:
+    branches: ["phase-*", "mesures-*"]
+    paths:
+      - "feron/src/**"
+      - "site/public/mesures/piliers/**"
+      - ".github/workflows/piliers.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AVANT: v0.14.0
+
+jobs:
+  mesurer:
+    name: Mesurer (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cd feron && cargo build --release --bin feron
+      - name: La version publiée
+        run: |
+          mkdir avant
+          if [ "$RUNNER_OS" = Windows ]; then
+            gh release download "$AVANT" -p "feron-${AVANT#v}-windows-x64.zip" -O avant.zip && unzip -q avant.zip -d avant
+          else
+            gh release download "$AVANT" -p "feron-${AVANT#v}-linux-x64.tar.gz" -O - | tar -xz -C avant
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Mesurer
+        run: |
+          fin=$([ "$RUNNER_OS" = Windows ] && echo .exe || true)
+          ancien=$(find avant -type f -name "feron$fin" | head -1)
+          python -X utf8 site/public/mesures/piliers/mesurer.py "feron/target/release/feron$fin" "$ancien" \
+            --sortie "piliers-${{ matrix.systeme }}.json" | tee tableau.md
+          cat tableau.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: piliers-${{ matrix.systeme }}
+          path: piliers-*.json

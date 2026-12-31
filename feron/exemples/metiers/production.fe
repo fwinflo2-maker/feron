@@ -1,0 +1,34 @@
+# Trois étapes qui dépendent l'une de l'autre. Une étape ratée rend la matière.
+matière = {"farine": 50, "sucre": 12, "sachets": 100}
+fait = {}
+
+RECETTE = {
+    "pétrir": {"avant": [], "prend": {"farine": 20, "sucre": 4}},
+    "cuire": {"avant": ["pétrir"], "prend": {}},
+    "emballer": {"avant": ["cuire"], "prend": {"sachets": 80}},
+}
+
+toujours prêtes = [nom pour nom, étape dans RECETTE.éléments() si nom pas dans fait et longueur([a pour a dans étape["avant"] si a pas dans fait]) == 0]
+toujours avancement = arrondir(100 * longueur(fait) / longueur(RECETTE))
+
+
+fonction lancer(nom, température=rien):
+    tout ou rien:
+        exige nom dans prêtes, f"« {nom} » attend une étape précédente"
+        pour quoi, combien dans RECETTE[nom]["prend"].éléments():
+            matière[quoi] -= combien
+            exige matière[quoi] >= 0, f"pas assez de {quoi}"
+        si température != rien:
+            exige 170 <= température <= 190, f"four à {température} degrés"
+        fait[nom] = longueur(fait) + 1 parce que {"motif": f"étape « {nom} » contrôlée", "auteur": "ligne 2"}
+
+
+pour nom, température dans [("emballer", rien), ("pétrir", rien), ("cuire", 230), ("cuire", 180), ("emballer", rien)]:
+    essayer:
+        lancer(nom, température)
+        afficher(f"{nom} : fait, {avancement} %")
+    sauf ErreurContrat comme e:
+        afficher(f"{nom} : refusé, {e}")
+    afficher("  matière :", matière)
+
+pourquoi fait["cuire"]

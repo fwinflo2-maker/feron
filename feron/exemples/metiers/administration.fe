@@ -1,0 +1,21 @@
+# Une décision qui s'explique à la personne concernée, sans montrer ce qui doit
+# rester caché.
+ANCIENNETÉ = 3
+
+
+fonction étudier(dossier):
+    années = dossier["années"] parce que {"nom": "Ancienneté", "source": "contrat de travail"}
+    évaluation = dossier["note"] parce que {"nom": "Évaluation", "source": "entretien annuel", "secret": vrai}
+    avis = "refusé" parce que {"règle": "règlement intérieur, article 7", "motif": f"il faut {ANCIENNETÉ} ans d'ancienneté"}
+    si années >= ANCIENNETÉ:
+        avis = "à revoir" parce que {"règle": "règlement intérieur, article 8", "motif": "évaluation à compléter"}
+        si évaluation >= 12:
+            avis = "accordé" parce que {"règle": "règlement intérieur, article 8", "motif": "ancienneté et évaluation suffisantes", "auteur": "service du personnel"}
+    pourquoi avis en clair comme réponse
+    retourner réponse
+
+
+pour dossier dans [{"nom": "Awa", "années": 5, "note": 16}, {"nom": "Koffi", "années": 2, "note": 18}]:
+    afficher(f"Formation de {dossier['nom']}")
+    afficher(étudier(dossier))
+    afficher()
