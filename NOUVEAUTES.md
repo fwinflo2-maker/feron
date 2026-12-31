@@ -5,7 +5,20 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Rien pour l'instant.
+`pourquoi`, `toujours` et `tout ou rien` vont plus loin : [guide, garanties et limites](docs/PILIERS.md).
+Les programmes de la 0.14.0 marchent tels quels.
+
+- `parce que` justifie une valeur ou une formule : motif, règle, source, auteur, date… Expérimental.
+- `pourquoi net en clair` donne la composition d'un résultat, ses justifications, et ce qui n'en a pas.
+  `pourquoi net en données` donne la même histoire à un programme. Une valeur `secret` est masquée partout.
+- Module `explications` : ce qui a fait changer un résultat, et une ligne par étape pour un outil d'audit.
+- `toujours` ne refait que les formules dont une donnée a changé. Une formule qui dépend d'elle-même montre le cycle.
+- `tout ou rien` ne copie plus une grande collection pour un seul élément écrit ou ajouté.
+- Module `transactions` : une base suit le bloc, des actions attendent la validation, d'autres compensent.
+- Bibliothèque `base` 0.2 : PostgreSQL, MariaDB et MySQL rejoignent SQLite, et suivent `tout ou rien`.
+- Bibliothèque `envois` : un paiement ou un message part une fois les données validées, sans se perdre ni se répéter
+  en silence.
+- `exige` ne met plus en texte une grande collection pour écrire son message.
 
 ## 0.14.0, décembre 2026
 

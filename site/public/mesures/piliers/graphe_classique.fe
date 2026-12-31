@@ -1,7 +1,7 @@
 # Deux cents totaux ; à chaque tour, une seule liste change.
 listes = [[n * k % 101 pour n dans intervalle(200)] pour k dans intervalle(200)]
 contrôle = 0
-pour tour dans intervalle(300):
+pour tour dans intervalle(150):
     listes[tour % 200][0] = tour
     totaux = [somme([n * 2 pour n dans l]) pour l dans listes]
     contrôle += somme(totaux) % 9973

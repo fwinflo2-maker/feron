@@ -24,7 +24,8 @@ fonction partout(essai, isolation=rien):
             un.exécuter("create table comptes (nom varchar(50) primary key, solde integer not null)")
             un.exécuter("insert into comptes values (?, ?), (?, ?)", ["Awa", 100, "Koffi", 0])
             essai(un, deux)
-            un.exécuter("drop table comptes")
+            # « un » a pu être coupé par l'essai.
+            deux.exécuter("drop table comptes")
         finalement:
             un.fermer()
             deux.fermer()
@@ -62,7 +63,9 @@ fonction test_rien_ne_se_voit_avant_la_fin():
     fonction essai(un, deux):
         tout ou rien:
             un.exécuter("update comptes set solde = 1")
-            attentes.égal(soldes(deux), [100, 0])
+            # Par le moteur : « deux » reste hors du bloc.
+            vus = deux.moteur.envoyer("select solde from comptes order by nom", []).contenu
+            attentes.égal([l[0] pour l dans vus], [100, 0])
         attentes.égal(soldes(deux), [1, 1])
     partout(essai)
 

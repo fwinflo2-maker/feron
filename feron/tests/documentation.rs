@@ -80,3 +80,8 @@ fn proposition_des_enumerations() {
     let page = include_str!("../../docs/propositions/FER-0003-choix-et-enumerations.md");
     verifier("FER-0003", page, 1);
 }
+
+#[test]
+fn guide_des_trois_instructions() {
+    verifier("PILIERS.md", include_str!("../../docs/PILIERS.md"), 9);
+}

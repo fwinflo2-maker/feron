@@ -1,0 +1,22 @@
+# Un opérateur de paiement simulé. `pannes` : ce qui arrive aux appels suivants.
+importer envois
+
+
+classe Opérateur:
+    fonction __créer__(soi, pannes=[]):
+        soi.pannes = pannes
+        soi.reçus = {}
+
+    fonction payer(soi, envoi):
+        panne = soi.pannes.retirer(0) si soi.pannes sinon rien
+        si panne == "refus":
+            échouer(envois.PasEnvoyé("service fermé"))
+        # La même clé ne paie qu'une fois.
+        si envoi.clé pas dans soi.reçus:
+            soi.reçus[envoi.clé] = envoi.contenu["montant"]
+        si panne == "silence":
+            échouer(ErreurFichier("pas de réponse"))
+        retourner {"reçu": envoi.clé}
+
+    fonction chercher(soi, clé):
+        retourner {"reçu": clé} si clé dans soi.reçus sinon rien

@@ -1,0 +1,42 @@
+# Les comptes, et les paiements vers l'extérieur.
+importer base
+importer envois
+
+
+classe Banque:
+    fonction __créer__(soi, adresse):
+        soi.base = base.ouvrir_base(adresse)
+        soi.base.exécuter("create table if not exists comptes (nom varchar(50) primary key, solde integer not null)")
+        soi.boîte = envois.Boîte(soi.base)
+        soi.virements = 0
+
+    fonction ouvrir(soi, nom, solde):
+        soi.base.exécuter("insert into comptes values (?, ?)", [nom, solde])
+
+    fonction solde(soi, nom):
+        ligne = soi.base.lire_une("select solde from comptes where nom = ?", [nom])
+        exige ligne != rien, f"aucun compte au nom de {nom}"
+        retourner ligne["solde"]
+
+    fonction virer(soi, source, cible, montant):
+        exige montant > 0, "le montant doit être positif"
+        tout ou rien:
+            soi.virements += 1
+            soi.base.exécuter("update comptes set solde = solde - ? where nom = ?", [montant, source])
+            soi.base.exécuter("update comptes set solde = solde + ? where nom = ?", [montant, cible])
+            exige soi.solde(source) >= 0, f"solde insuffisant : {source}"
+            soi.solde(cible)
+
+    # Le débit et la demande de paiement sont validés ensemble ; le paiement
+    # part ensuite, avec `clé` pour ne jamais partir deux fois.
+    fonction payer(soi, source, numéro, montant, clé):
+        tout ou rien:
+            soi.base.exécuter("update comptes set solde = solde - ? where nom = ?", [montant, source])
+            exige soi.solde(source) >= 0, f"solde insuffisant : {source}"
+            soi.boîte.prévoir("paiement", {"numéro": numéro, "montant": montant}, clé=clé)
+
+    # Une réponse perdue se demande à l'opérateur ; elle ne se devine pas.
+    fonction trancher(soi, opérateur):
+        pour envoi dans soi.boîte.incertains():
+            reçu = opérateur.chercher(envoi.clé)
+            soi.boîte.trancher(envoi.clé, fait=reçu != rien, réponse=reçu)

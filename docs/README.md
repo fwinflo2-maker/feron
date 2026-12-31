@@ -8,6 +8,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | [Outils](OUTILS.md) | commandes, éditeur, tests |
 | [Feron IDE](IDE.md) | écrire, dessiner, exécuter et déboguer dans une fenêtre |
 | [Classes et objets](OBJETS.md) | le modèle objet, du premier exemple à la référence |
+| [Les trois instructions](PILIERS.md) | `pourquoi`, `toujours` et `tout ou rien` : fonctionnement, garanties, limites, mesures |
 | [Vocabulaire](VOCABULAIRE.md) | les mots-clés, leurs raisons, le passage d'une version à l'autre |
 | [Langue](LANGUE.md) | pourquoi Feron se dit ainsi : trois syntaxes comparées, règles pour un mot nouveau |
 | [Insuffisances](INSUFFISANCES.md) | ce que l'on reproche aux langages, et ce que Feron y répond |

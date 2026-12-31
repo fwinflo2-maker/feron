@@ -11,6 +11,9 @@ Cinq degrés, du plus fort au plus faible.
 | Imbrication, texte (16 Mio) et collection (10 millions d'éléments) bornés | contrôlé à l'exécution |
 | `exige` et `garantit` | contrôlé à l'exécution ; désactivable |
 | `tout ou rien` rétablit la mémoire du programme | contrôlé à l'exécution ; les fichiers et Python n'en font pas partie |
+| `tout ou rien` valide ou annule une base ouverte avec `base` | par la transaction de la base ; une coupure pendant la validation est signalée, pas résolue |
+| Une formule `toujours` donne ce que donnerait le calcul refait | contrôlé à l'exécution ; ce que Feron ne peut pas surveiller est relu |
+| Une justification de `pourquoi` a été écrite par l'auteur | par conception : Feron n'en déduit aucune |
 | `fichiers.remplacer` laisse l'ancien contenu ou le nouveau | protégé par la bibliothèque, si le système de fichiers renomme d'un coup |
 | Droits d'accès aux fichiers, réseau, mémoire totale | dépend du système |
 | Vérité d'une annotation de type à l'exécution | attributs déclarés : contrôlé ; ailleurs, avec `feron --types` seulement |

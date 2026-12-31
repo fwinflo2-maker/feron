@@ -281,10 +281,14 @@ pub(super) fn en_clair(dessin: &Dessin, racine: &Lien, question: bool) -> String
             lignes.push(code(r));
         }
     }
-    for (rang, t) in termes.iter().enumerate() {
+    let mut niveau = None;
+    for t in &termes {
+        // Le premier terme de chaque composition s'écrit sans signe.
+        let premier = niveau.is_none_or(|n| t.niveau > n);
+        niveau = Some(t.niveau);
         let signe = match t.retranche {
             Some(true) => "- ",
-            Some(false) if rang > 0 => "+ ",
+            Some(false) if !premier => "+ ",
             _ => "",
         };
         let marge = "  ".repeat(t.niveau);

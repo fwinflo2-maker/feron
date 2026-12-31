@@ -1,0 +1,7 @@
+Stock : 22050 À commander : ["stylo"]
+Livrée : {"cahier": 10, "règle": 8}
+Stock : 15150 À commander : ["stylo", "règle"]
+Refusée : il manque 1 stylo
+Stock : 15150 À commander : ["stylo", "règle"]
+Stock : 16650
+tarif["cahier"] vaut 500, ligne 25, parce que « nouveau tarif du fournisseur »

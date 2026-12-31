@@ -424,7 +424,7 @@ toujours s1_0 = s0_0 + s0_1 + s0_2 + s0_3 + s0_4 + s0_5 + s0_6 + s0_7 + s0_8 + s
 toujours s1_1 = s0_10 + s0_11 + s0_12 + s0_13 + s0_14 + s0_15 + s0_16 + s0_17 + s0_18 + s0_19
 toujours s2_0 = s1_0 + s1_1
 contrôle = 0
-pour tour dans intervalle(300):
+pour tour dans intervalle(150):
     listes[tour % 200][0] = tour
     contrôle += s2_0 % 9973
 afficher(contrôle)

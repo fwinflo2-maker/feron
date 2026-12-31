@@ -1,0 +1,14 @@
+emballer : refusé, « emballer » attend une étape précédente
+  matière : {"farine": 50, "sucre": 12, "sachets": 100}
+pétrir : fait, 33 %
+  matière : {"farine": 30, "sucre": 8, "sachets": 100}
+cuire : refusé, four à 230 degrés
+  matière : {"farine": 30, "sucre": 8, "sachets": 100}
+cuire : fait, 67 %
+  matière : {"farine": 30, "sucre": 8, "sachets": 100}
+emballer : fait, 100 %
+  matière : {"farine": 30, "sucre": 8, "sachets": 20}
+fait["cuire"] vaut 2, ligne 23 : fait[nom] = longueur(fait) + 1, parce que « étape « cuire » contrôlée »
+├─ fait valait {"pétrir": 1}, ligne 23 : fait[nom] = longueur(fait) + 1, parce que « étape « pétrir » contrôlée » (suite non montrée)
+└─ nom valait "cuire", valeur donnée, ligne 28 : lancer(nom, température)
+   └─ nom valait "cuire", 4e tour, ligne 26 : pour nom, température dans [("emballer", rien), ("pétrir", rien), ("cuire", 230), ("cui...

@@ -279,8 +279,37 @@ x = 1
 tout ou rien:
     attendre x
 !! ne s'emploie pas dans un bloc « tout ou rien »
-§ Une collection est copiée avant sa première modification
->> tout_ou_rien_au_hasard
+§ Écrire ou ajouter un élément ne note que de quoi le défaire
+>> un_bloc_ne_copie_pas_une_grande_collection tout_ou_rien_au_hasard
+§ Un bloc dans un autre s'annule seul
+>> tout_ou_rien_imbriques un_bloc_interieur_est_un_point_de_sauvegarde
+§ Une base de données suit le bloc
+>> une_base_valide_ou_annule_avec_le_bloc
+§ Son résultat est gardé tant que
+>> toujours_ne_refait_pas_un_calcul_inchange une_formule_vaut_le_calcul_refait
+§ Une formule qui lit l'heure, le hasard
+>> toujours_ne_garde_pas_ce_qu_il_ne_peut_pas_surveiller
+§ Une formule qui dépend d'elle-même
+>> un_cycle_se_montre
+§ `pourquoi net en clair`, `pourquoi net en données comme trace`
+brut = 10
+pourquoi brut en clair comme r
+pourquoi brut en données comme t
+afficher(r.commence_par("Brut : 10"), t["valeur"])
+-- vrai 10
+§ `prime = 50 parce que "rendement"`
+prime = 50 parce que "rendement"
+pourquoi prime
+-- prime vaut 50, ligne 1, parce que « rendement »
+§ montre la composition du résultat et ses justifications
+>> pourquoi_en_clair_compose_et_justifie
+§ donne la même histoire en JSON
+>> pourquoi_en_donnees_se_lit_par_un_programme
+§ `parce que` est suivi d'un texte, ou d'un dictionnaire
+x = 1 parce que {"raison": "a"}
+!! n'a pas de clé
+§ masque la valeur dans toutes les réponses
+>> une_valeur_secrete_n_apparait_nulle_part
 § Avec `pourquoi`, toute l'exécution est suivie
 >> pourquoi_dans_la_console
 § L'explication montre au plus 6 niveaux et 40 lignes

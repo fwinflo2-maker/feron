@@ -1,0 +1,33 @@
+# Trois instructions, une base et un paiement vers l'extérieur.
+importer programme
+depuis banque importer Banque
+depuis operateur importer Opérateur
+
+adresse = programme.arguments()[0] si programme.arguments() sinon ":memory:"
+banque = Banque(adresse)
+banque.ouvrir("Awa", 500000)
+banque.ouvrir("Koffi", 20000)
+
+banque.virer("Awa", "Koffi", 100000)
+essayer:
+    banque.virer("Koffi", "Awa", 900000)
+sauf ErreurContrat comme e:
+    afficher("Refusé :", e)
+afficher("Awa :", banque.solde("Awa"), "Koffi :", banque.solde("Koffi"), "Virements :", banque.virements)
+
+# L'opérateur refuse une fois, puis paie sans répondre.
+opérateur = Opérateur(["refus", "silence"])
+banque.payer("Awa", "+229 01 00 00 00", 40000, clé="facture-12")
+pour essai dans [1, 2]:
+    banque.boîte.envoyer(opérateur.payer)
+    afficher(f"Essai {essai} : à faire {longueur(banque.boîte.lire('à faire'))}, incertain {longueur(banque.boîte.incertains())}")
+banque.trancher(opérateur)
+afficher("Payé :", opérateur.reçus, "À faire :", longueur(banque.boîte.lire("à faire")))
+
+départ = 500000 parce que {"motif": "dépôt d'ouverture", "unité": "FCFA"}
+viré = 100000 parce que {"motif": "virement à Koffi"}
+payé = 40000 parce que {"motif": "facture 12", "source": "opérateur"}
+toujours attendu = départ - viré - payé parce que {"nom": "Solde attendu"}
+exige attendu == banque.solde("Awa")
+afficher()
+pourquoi attendu en clair

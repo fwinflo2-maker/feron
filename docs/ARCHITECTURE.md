@@ -21,6 +21,9 @@
 | `modele.rs`, `annotations.rs` | membres déclarés, visibilité, interfaces ; types vérifiés à l'exécution |
 | `fiches.rs` | prototype : réécrit une `fiche` en classe |
 | `exact.rs` | arithmétique décimale exacte |
+| `raisons.rs`, `raisons/` | `pourquoi` : histoire des valeurs, justifications, réponses en clair et en données |
+| `formules.rs` | mémoire de `toujours` : ce qu'une formule lit, et ce qui la fait refaire |
+| `retour.rs`, `transactions.rs` | `tout ou rien` : journal des changements ; base, compensations et actions d'après |
 | `copie.rs`, `parallele.rs` | module `parallèle` : copie de valeurs d'un fil à l'autre, distribution des tâches |
 | `renommage.rs` | renommage dans tous les fichiers d'un projet |
 | `paquets.rs`, `catalogue.rs` | paquets écrits en Feron ; leur recherche par nom |

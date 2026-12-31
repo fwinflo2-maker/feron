@@ -1,4 +1,4 @@
-# Trois mille opérations protégées sur un grand stock ; une sur trois échoue.
+# Mille opérations protégées sur un grand stock ; une sur trois échoue.
 stock = {n: 100 pour n dans intervalle(50000)}
 journal = []
 
@@ -12,7 +12,7 @@ fonction livrer(a, b, quantité):
 
 
 refus = 0
-pour tour dans intervalle(3000):
+pour tour dans intervalle(1000):
     essayer:
         livrer(tour * 7 % 50000, tour * 11 % 50000, 101 si tour % 3 == 0 sinon 1)
     sauf ErreurContrat:

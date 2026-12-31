@@ -1,0 +1,53 @@
+importer attentes
+depuis banque importer Banque
+depuis operateur importer Opérateur
+
+
+fonction créer():
+    b = Banque(":memory:")
+    b.ouvrir("Awa", 100)
+    b.ouvrir("Koffi", 0)
+    retourner b
+
+
+fonction test_virement():
+    b = créer()
+    b.virer("Awa", "Koffi", 30)
+    attentes.égal((b.solde("Awa"), b.solde("Koffi"), b.virements), (70, 30, 1))
+
+
+fonction test_un_virement_refusé_ne_laisse_rien():
+    b = créer()
+    attentes.échoue(fonction(): b.virer("Awa", "Koffi", 500), ErreurContrat, "insuffisant")
+    attentes.échoue(fonction(): b.virer("Awa", "Inconnue", 10), ErreurContrat, "aucun compte")
+    attentes.égal((b.solde("Awa"), b.solde("Koffi"), b.virements), (100, 0, 0))
+
+
+fonction test_un_paiement_ne_part_qu_une_fois():
+    b = créer()
+    o = Opérateur(["silence"])
+    b.payer("Awa", "1", 40, clé="a")
+    b.boîte.envoyer(o.payer)
+    b.trancher(o)
+    b.boîte.envoyer(o.payer)
+    attentes.égal(o.reçus, {"a": 40})
+    attentes.égal(b.solde("Awa"), 60)
+
+
+fonction test_un_silence_sans_paiement_se_refait():
+    b = créer()
+    o = Opérateur()
+    b.payer("Awa", "1", 40, clé="a")
+    # La demande s'est perdue avant d'arriver.
+    fonction perdue(envoi):
+        échouer(ErreurFichier("coupure"))
+    b.boîte.envoyer(perdue)
+    b.trancher(o)
+    attentes.égal(b.boîte.envoyer(o.payer), 1)
+    attentes.égal(o.reçus, {"a": 40})
+
+
+fonction test_un_paiement_refusé_ne_se_prévoit_pas():
+    b = créer()
+    attentes.échoue(fonction(): b.payer("Awa", "1", 400, clé="a"), ErreurContrat)
+    attentes.égal(b.boîte.lire("à faire"), [])

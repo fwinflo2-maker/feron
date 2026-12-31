@@ -1,0 +1,18 @@
+Refusé : solde insuffisant : Koffi
+Awa : 400000 Koffi : 120000 Virements : 1
+Essai 1 : à faire 1, incertain 0
+Essai 2 : à faire 0, incertain 1
+Payé : {"facture-12": 40000} À faire : 0
+
+Solde attendu : 360 000 FCFA
+
+Composition
+  Départ : 500 000 FCFA
+  Viré : - 100 000 FCFA
+  Payé : - 40 000 FCFA
+
+Justifications
+  Départ : dépôt d'ouverture
+  Viré : virement à Koffi
+  Payé : facture 12
+    source : opérateur

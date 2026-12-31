@@ -52,21 +52,26 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Garder à jour | `toujours total = prix * quantité` |
 | Annuler si ça échoue | `tout ou rien:`, suivi au besoin de `sauf` et `finalement` |
 | Expliquer | `pourquoi total`, `pourquoi compte.solde`, `pourquoi stock["cahier"]`, `pourquoi net comme raison` |
+| Expliquer autrement | `pourquoi net en clair`, `pourquoi net en données comme trace` (expérimental) |
+| Justifier | `prime = 50 parce que "rendement"`, `toujours net = brut - taxe parce que {"règle": "article 3"}` (expérimental) |
 | Fixer | `constante TVA = 0.2` : le nom ne reçoit pas d'autre valeur |
 | Changer une variable du dehors | `modifie total`, `modifie a, b` : au début d'une fonction ; ensuite `total = …` change la variable du programme ou de la fonction qui entoure |
 | Importer | `importer outils`, `importer outils.texte comme t`, `depuis outils importer (a, b comme c)`, `importer a, b comme c depuis outils` |
 
 ### `toujours`
 
-`toujours total = prix * quantité` lie un nom à une formule. La formule est calculée à chaque lecture :
-elle est donc juste même après `liste.ajouter(…)` ou `compte.solde = …`. Elle se recalcule aussi à chaque
-fois : si elle est longue et relue dans une boucle, copiez son résultat dans une variable ordinaire.
+`toujours total = prix * quantité` lie un nom à une formule. La formule est calculée à la lecture :
+elle est donc juste même après `liste.ajouter(…)` ou `compte.solde = …`. Son résultat est gardé tant que
+rien de ce qu'elle lit ne change.
 
 - Le nom ne reçoit pas d'autre valeur : `total = 3` est une erreur. Une nouvelle ligne `toujours total = …`
   change la formule, `supprimer total` libère le nom. Une fonction, une classe, un import ou un
   `sauf … comme` du même nom est aussi une erreur. `feron verifier` signale ces erreurs sans exécuter.
 - `feron verifier` avertit quand une formule modifie visiblement quelque chose.
 - Une erreur dans la formule apparaît à la lecture, pas à la définition.
+- Une formule qui lit l'heure, le hasard, un fichier ou un objet Python, ou qui modifie quelque chose, est
+  refaite à chaque lecture.
+- Une formule qui dépend d'elle-même est une erreur, qui montre le cycle.
 - Dans une classe, `toujours aire = soi.l * soi.h` donne une propriété à chaque objet.
 - `depuis boutique importer total` importe la formule : elle reste liée aux variables du module.
 
@@ -83,7 +88,10 @@ sorties normales : ils gardent les changements.
   `t[0] = 1` est refusée dans le bloc, mais l'effet d'une méthode comme `t.sort()` n'est pas annulé ;
   `feron verifier` avertit de cet appel.
 - `attendre` est refusé dans le bloc.
-- Une collection est copiée avant sa première modification : le coût dépend de sa taille.
+- Écrire ou ajouter un élément ne note que de quoi le défaire. Une collection est copiée avant une
+  modification plus large : le coût dépend alors de sa taille.
+- Un bloc dans un autre s'annule seul ; ce qu'il a réussi n'est définitif qu'à la fin du bloc extérieur.
+- Une base de données suit le bloc, avec la bibliothèque `base` : voir [les trois instructions](../../docs/PILIERS.md).
 
 ### `pourquoi`
 
@@ -99,6 +107,11 @@ pendant l'exécution. Une instruction répétée, comme `total += x`, compte pou
 - `pourquoi longueur(l)` répond sur l'expression écrite. Ce que l'expression modifie en mémoire est
   aussitôt annulé ; un texte affiché ou un fichier écrit reste.
 - `pourquoi net comme raison` n'affiche rien : l'explication est rangée, en texte, dans `raison`.
+- `pourquoi net en clair` montre la composition du résultat et ses justifications, puis ce qui n'en a pas.
+- `pourquoi net en données` donne la même histoire en JSON, ou dans un dictionnaire avec `comme trace`.
+- `parce que` est suivi d'un texte, ou d'un dictionnaire dont les clés sont `motif`, `règle`, `source`,
+  `référence`, `auteur`, `date`, `début`, `fin`, `nom`, `unité` ou `secret`.
+- `{"secret": vrai}` masque la valeur dans toutes les réponses.
 - Ce qui se passe à l'intérieur d'une bibliothèque Python n'est pas suivi.
 - Un `retourner` ou un `arrêter` anticipé n'apparaît pas parmi les conditions de ce qui suit.
 
@@ -285,7 +298,7 @@ modules fournis, puis Python. Un fichier `dates.py` à côté du programme passe
 `dates`.
 
 Modules fournis, sans Python : `fichiers`, `données` (JSON et CSV), `dates`, `hasard`, `maths`,
-`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `cobol` ([fichiers COBOL](../../docs/METIER.md#module-cobol), en développement), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
+`chemins`, `textes` (accents, tri), `ensembles`, `attentes` (tests), `programme` (arguments, environnement, sortie d'erreur, mémoire), `motifs` (expressions régulières), `métier` ([nombres exacts, montants, lots](../../docs/METIER.md), expérimental), `cobol` ([fichiers COBOL](../../docs/METIER.md#module-cobol), en développement), `transactions` et `explications` ([les trois instructions](../../docs/PILIERS.md), expérimental), `parallèle` (plusieurs cœurs, expérimental), `réseau` (HTTP et HTTPS, expérimental) et `écran` ([interfaces graphiques](../../docs/ECRAN.md), expérimental). Dans le
 navigateur, `fichiers` et `réseau` signalent une erreur.
 
 `fichiers.lire` attend un texte en UTF-8. Pour tout autre fichier, `fichiers.lire_octets(chemin)` donne

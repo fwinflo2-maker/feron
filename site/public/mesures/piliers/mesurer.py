@@ -17,7 +17,7 @@ from statistics import median
 from time import perf_counter
 
 ICI = Path(__file__).resolve().parent
-ESSAIS = 9
+ESSAIS = 5
 
 
 def lancer(feron, nom, formules=True):

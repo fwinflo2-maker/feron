@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | A. Cœur | syntaxe, types, erreurs | `feron/src` | la sémantique en dépend |
 | B. Modules fournis | `fichiers`, `chemins`, `données`, `dates`, `textes`, `ensembles`, `hasard`, `maths`, `attentes`, `programme`, `motifs`, `métier`, `parallèle`, `réseau`, `écran` | dans l'exécutable | utile à la plupart des programmes, sans Python, sans dépendance |
-| C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `client_http`, `canaux`, `fenetres` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
+| C. Bibliothèques officielles | `validation`, `journal`, `commandes`, `base`, `envois`, `client_http`, `canaux`, `fenetres` | `bibliotheques/` | un besoin précis ; s'installe avec `feron paquet` |
 | D. Cadres officiels | `web` ; `commandes` joue ce rôle pour le terminal | `bibliotheques/` | réunit des bibliothèques C, chacune restant utilisable seule |
 | E. Communauté | vos paquets | n'importe quel dépôt Git | aucune : pas d'accord à demander |
 
@@ -40,7 +40,8 @@ application. Elles demandent Feron 0.5.0 ou plus.
 | `validation` | textes, nombres, dates, choix, listes, objets imbriqués, règles entre champs, toutes les fautes d'un coup | adresses de courriel internationales |
 | `journal` | niveaux, détails nommés, contexte, texte ou JSON, rotation, secrets masqués | plusieurs programmes sur un même fichier ; masquer un secret écrit dans le message lui-même |
 | `commandes` | sous-commandes, options, variables d'environnement, aide, codes de sortie | complétion du terminal, commandes imbriquées |
-| `base` | SQLite : valeurs à part, transactions, migrations | PostgreSQL, MariaDB, réserve de connexions, ORM |
+| `base` | SQLite, PostgreSQL, MariaDB et MySQL : valeurs à part, transactions qui suivent `tout ou rien`, migrations | réserve de connexions, ORM, transaction répartie sur deux bases |
+| `envois` | boîte d'envoi : une action extérieure part une fois les données validées, avec une clé | appeler le service, choisir quand réessayer |
 | `client_http` | JSON, délais, tailles, redirections, certificats, connexion gardée | HTTP/2, serveur mandataire, lecture au fil de l'eau, asynchrone |
 | `canaux` | WebSocket, client et serveur : textes, octets, sondes, origines, limites | compression, sous-protocoles, grand nombre de canaux (un fil chacun, 100 par défaut) |
 | `fenetres` | champs, choix, listes, boutons, erreurs montrées | menus, images, mise en page libre, aspect du système sous Linux |

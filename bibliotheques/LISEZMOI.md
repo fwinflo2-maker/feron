@@ -102,6 +102,76 @@ avec base.ouvrir_base(":memory:") comme b:
 **Une valeur ne se colle jamais dans la requête** : elle va dans la liste, à la place d'un
 `?`. Sinon, un texte bien choisi peut lire ou effacer toute la base.
 
+Dans un bloc `tout ou rien`, la base suit le bloc : elle valide ou annule avec les variables.
+
+```
+importer base
+
+b = base.ouvrir_base(":memory:")
+b.exécuter("create table comptes (nom text, solde integer)")
+b.exécuter("insert into comptes values ('Awa', 100)")
+retraits = []
+essayer:
+    tout ou rien:
+        retraits.ajouter(500)
+        b.exécuter("update comptes set solde = solde - ?", [500])
+        exige b.lire_une("select solde from comptes")["solde"] >= 0, "solde insuffisant"
+sauf ErreurContrat comme e:
+    afficher(e, retraits, b.lire("select * from comptes"))
+```
+
+```text
+solde insuffisant [] [{"nom": "Awa", "solde": 100}]
+```
+
+| Adresse | Pilote à installer |
+| --- | --- |
+| `boutique.db`, `:memory:` | aucun |
+| `postgresql://qui:secret@machine/base` | `feron installer "psycopg[binary]"` |
+| `mariadb://…`, `mysql://…` | `feron installer pymysql cryptography` |
+
+- `isolation="validée"`, `"répétable"` ou `"sérialisable"` règle ce qu'un autre programme peut changer entre deux lectures.
+- `ErreurConflit` : un autre programme écrit au même endroit. `transactions.rejouer(f)` recommence le bloc.
+- `ErreurIncertaine` : la connexion s'est coupée pendant la validation. La base a peut-être tout gardé : relisez-la.
+- Avec PostgreSQL, `insérer` rend le numéro si la requête finit par `returning id`.
+- MariaDB et MySQL valident d'elles-mêmes quand on crée une table : `migrer` les refuse, et un bloc le signale.
+- Ne laissez pas un mot de passe dans le programme : lisez l'adresse avec `programme.variable`.
+
+## envois
+
+Un paiement, un SMS, un e-mail : ce qui part ne s'annule pas. La boîte d'envoi range la demande avec les données, dans la même
+transaction, puis l'envoie.
+
+```
+importer base
+importer envois
+
+b = base.ouvrir_base(":memory:")
+boîte = envois.Boîte(b)
+
+tout ou rien:
+    boîte.prévoir("sms", {"numéro": "+229 01 00 00 00", "texte": "Commande prête"}, clé="commande-12")
+
+fonction service(envoi):
+    # Donnez envoi.clé au service : il ne le fera pas deux fois.
+    afficher("Envoi", envoi.clé, ":", envoi.contenu["texte"])
+    retourner "reçu"
+
+afficher(boîte.envoyer(service), "fait,", longueur(boîte.incertains()), "incertain")
+```
+
+```text
+Envoi commande-12 : Commande prête
+1 fait, 0 incertain
+```
+
+| Ce que fait le service | État de l'envoi |
+| --- | --- |
+| il répond | fait |
+| il dit non, ou n'est pas joint : signalez `envois.PasEnvoyé` | à faire, avec la même clé |
+| toute autre erreur | **incertain** : `boîte.trancher(clé, fait=…)` après l'avoir demandé au service |
+| le programme s'arrête en route | incertain, après `boîte.reprendre()` au démarrage |
+
 ## client_http
 
 ```

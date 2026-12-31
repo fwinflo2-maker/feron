@@ -289,13 +289,13 @@ afficher(explications.comparer(a, net(100, 10, 5)))
 afficher(explications.comparer(a, net(100, 30, 5)))
 afficher(explications.raconter(a, net(100, 10, 7)))
 lignes = explications.aplatir(a)
-afficher([(l["niveau"], l["nom"], l["valeur"], l["motif"]) pour l dans lignes[:3]])
+afficher([(l["niveau"], l["nom"], l["valeur"], l["motif"]) pour l dans lignes[:4]])
 "#,
         "[]
 [{\"nom\": \"prime\", \"avant\": 10, \"après\": 30, \"motif\": \"prime du mois\"}]
 résultat valait 105, et vaut 103, à cause de :
   secret : a peut-être changé, sa valeur est masquée
-[(0, \"résultat\", \"105\", \"\"), (1, \"base\", \"100\", \"\"), (2, \"base\", \"100\", \"\")]",
+[(0, \"résultat\", \"105\", \"\"), (1, \"base\", \"100\", \"\"), (2, \"base\", \"100\", \"\"), (1, \"ajout\", \"10\", \"prime du mois\")]",
     );
 }
 

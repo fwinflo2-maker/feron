@@ -16,6 +16,8 @@ chose d'extérieur), **non implémenté**.
 | Vocabulaire de la 0.5 | expérimental | 0.5.0 | retours de personnes qui apprennent |
 | Modèle objet (attributs, visibilité, interfaces) | expérimental | 0.5.0 | références faibles, classes génériques |
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
+| `parce que`, `en clair`, `en données`, module `explications` | expérimental | en développement | essais avec des personnes du métier ; voir [Les trois instructions](PILIERS.md) |
+| Bases de données et boîte d'envoi dans `tout ou rien` | expérimental | en développement | emploi réel ; ces bibliothèques passent par Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
 | `énumération`, `selon`, `à défaut` | expérimental | 0.14.0 | essais avec des personnes ; [pourquoi](INSUFFISANCES.md) |

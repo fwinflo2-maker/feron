@@ -1,0 +1,12 @@
+À payer : 33500 Libres : ["102", "201"]
+Refusé : la chambre 101 est déjà prise
+À payer : 33500 Libres : ["102", "201"]
+dû vaut 33500, ligne 7 : toujours dû = somme([ligne["prix"] pour ligne dans note])
+├─ note valait [un dictionnaire de 2 éléments, un dictionnaire de 2 éléments], ligne 19 : note.ajouter({"quoi": "restaurant", "prix": 8500})
+│  └─ note valait [un dictionnaire de 2 éléments], ligne 15 : note.ajouter({"quoi": f"chambre {n}", "prix": prix})
+│     ├─ note valait [], ligne 4
+│     ├─ n valait "101", 1er tour, ligne 12 : pour n dans demandées:
+│     │  └─ demandées valait ["101"], valeur donnée, ligne 18 : réserver("Awa", ["101"], 25000)
+│     └─ prix valait 25000, valeur donnée, ligne 18 : réserver("Awa", ["101"], 25000)
+├─ ligne["prix"] valait 25000, 1er tour, ligne 7 : toujours dû = somme([ligne["prix"] pour ligne dans note])
+└─ ligne["prix"] valait 8500, 2e tour, ligne 7 : toujours dû = somme([ligne["prix"] pour ligne dans note])

@@ -20,7 +20,7 @@ Tout ce qui suit marche avec Feron seul, sans Python ni compilateur COBOL.
 | Fichiers indexés ou relatifs, enregistrements de longueur variable | non implémenté | |
 | États imprimables, totaux de pages | non implémenté | |
 | Piste d'audit, règles versionnées | non implémenté | |
-| SQLite, PostgreSQL, MariaDB natifs | non implémenté | SQLite passe par `base` et Python |
+| SQLite, PostgreSQL, MariaDB et MySQL | expérimental, en développement | transactions liées à `tout ou rien`, avec la bibliothèque `base` et Python |
 
 ## Nombre exact
 

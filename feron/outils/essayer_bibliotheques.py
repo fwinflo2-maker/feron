@@ -18,6 +18,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parents[2]
 BIBLIOTHEQUES = RACINE / "bibliotheques"
 TACHES = RACINE / "applications" / "taches"
+VIREMENTS = RACINE / "applications" / "virements"
 FERON = RACINE / "feron" / "target" / "feron" / ("feron.exe" if os.name == "nt" else "feron")
 
 
@@ -94,6 +95,16 @@ def application():
     return f"{bilan} ; le service répond"
 
 
+def virements():
+    """Base, boîte d'envoi et « tout ou rien » dans un même programme."""
+    lancer(VIREMENTS, "installer")
+    lancer(VIREMENTS, "verifier")
+    bilan = lancer(VIREMENTS, "tester").strip().splitlines()[-1]
+    if lancer(VIREMENTS, "virements.fe") != (VIREMENTS / "virements.attendu").read_text(encoding="utf-8"):
+        raise RuntimeError("virements.fe ne donne pas virements.attendu")
+    return bilan
+
+
 def chronometrer(partie):
     debut = time.monotonic()
     bilan = partie()
@@ -101,7 +112,7 @@ def chronometrer(partie):
 
 
 if __name__ == "__main__":
-    # Trois parties sans rien en commun, donc ensemble.
+    # Quatre parties sans rien en commun, donc ensemble.
     with ThreadPoolExecutor() as fils:
-        for fini in [fils.submit(chronometrer, partie) for partie in (tests, exemples, application)]:
+        for fini in [fils.submit(chronometrer, partie) for partie in (tests, exemples, application, virements)]:
             fini.result()
