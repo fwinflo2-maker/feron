@@ -56,9 +56,11 @@ pub enum Action {
     Retourner(Option<Expression>),
     /// `toujours x = formule` : la formule est relue à chaque usage.
     Toujours(Variable, Rc<Definition>),
-    /// `pourquoi x` : montre d'où vient une valeur.
-    /// `pourquoi x`, ou `pourquoi x comme raison`
-    Pourquoi(Expression, Option<Variable>),
+    /// `pourquoi x` : montre d'où vient une valeur. Avec `comme raison`, la
+    /// réponse est rangée dans une variable.
+    Pourquoi(Expression, Facon, Option<Variable>),
+    /// `x = 3 parce que "..."` : une seule instruction, et sa justification.
+    Justifier(Bloc, Expression),
     Essayer(Box<Essai>),
     Avec(Vec<(Expression, Option<Cible>)>, Bloc),
     Importer(Vec<Importation>),
@@ -70,6 +72,17 @@ pub enum Action {
     Garantir(Box<Garantie>),
     /// Ajoute une valeur, ou une clé et sa valeur, à la compréhension en cours.
     Recolter(Expression, Option<Expression>),
+}
+
+/// Ce que `pourquoi` répond.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Facon {
+    /// Le calcul, étape par étape.
+    Technique,
+    /// `en clair` : la composition du résultat et ses justifications.
+    Claire,
+    /// `en données` : un dictionnaire.
+    Donnees,
 }
 
 /// `selon valeur:` et ses cas.
@@ -262,6 +275,8 @@ pub struct Definition {
     /// Les mêmes types, prêts à être vérifiés.
     pub signature: Option<Box<Signature>>,
     pub decorateurs: Vec<Expression>,
+    /// `toujours x = formule parce que "..."`
+    pub justification: Option<Expression>,
     pub corps: Bloc,
     /// Texte où la fonction est écrite, pour situer ses erreurs.
     pub source: Rc<Source>,
@@ -861,9 +876,22 @@ impl Instruction {
                 e.iter().map(Expression::arbre).collect::<Vec<_>>(),
             ),
             Action::Toujours(v, d) => bloc(&format!("toujours {}", v.nom), &d.corps),
-            Action::Pourquoi(e, None) => Arbre::nouveau("pourquoi", vec![e.arbre()]),
-            Action::Pourquoi(e, Some(v)) => {
-                Arbre::nouveau(format!("pourquoi, comme {}", v.nom), vec![e.arbre()])
+            Action::Pourquoi(e, facon, nom) => {
+                let mut titre = String::from("pourquoi");
+                titre.push_str(match facon {
+                    Facon::Technique => "",
+                    Facon::Claire => " en clair",
+                    Facon::Donnees => " en données",
+                });
+                if let Some(v) = nom {
+                    titre.push_str(&format!(", comme {}", v.nom));
+                }
+                Arbre::nouveau(titre, vec![e.arbre()])
+            }
+            Action::Justifier(corps, e) => {
+                let mut enfants: Vec<Arbre> = corps.iter().map(Instruction::arbre).collect();
+                enfants.push(e.arbre());
+                Arbre::nouveau("parce que", enfants)
             }
             Action::Emprunter(variables) => {
                 let noms: Vec<&str> = variables.iter().map(|v| &*v.nom).collect();

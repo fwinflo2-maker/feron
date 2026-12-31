@@ -344,6 +344,7 @@ fn blocs(action: &Action) -> Vec<&Bloc> {
         Action::TantQue(_, b) | Action::Pour(_, _, b) | Action::Avec(_, b) => vec![b],
         Action::Choix(c) => vec![&c.corps],
         Action::Garantir(g) => vec![&g.corps],
+        Action::Justifier(corps, _) => vec![corps],
         Action::Essayer(essai) => std::iter::once(&essai.corps)
             .chain(essai.saufs.iter().map(|s| &s.corps))
             .chain(&essai.finalement)

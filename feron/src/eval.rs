@@ -352,10 +352,17 @@ impl Evaluateur {
                 }
                 return Ok(Flux::Retour(valeur));
             }
-            Action::Pourquoi(e, None) => self.pourquoi(e, i.etendue)?,
-            Action::Pourquoi(e, Some(variable)) => {
-                let reponse = self.raison_ecrite(e, i.etendue)?;
-                self.donner(variable, Valeur::texte(reponse), i.etendue)?;
+            Action::Pourquoi(e, facon, None) => self.pourquoi(e, *facon, i.etendue)?,
+            Action::Pourquoi(e, facon, Some(variable)) => {
+                let reponse = self.reponse(e, *facon, i.etendue)?;
+                self.donner(variable, reponse, i.etendue)?;
+            }
+            Action::Justifier(corps, justification) => {
+                let motif = self.motiver(justification)?;
+                self.annoncer_motif(motif);
+                let resultat = self.bloc(corps);
+                self.oublier_motif();
+                return resultat;
             }
             Action::Essayer(essai) => return self.essayer(essai, i.etendue),
             Action::Avec(ressources, corps) => return self.avec(ressources, corps),
@@ -756,6 +763,10 @@ impl Evaluateur {
                     None => None,
                 });
             }
+        }
+        if let Some(justification) = &definition.justification {
+            let motif = self.motiver(justification)?;
+            self.retenir_motif(definition, motif);
         }
         // Des bibliothèques Python lisent les types ; Feron s'en passe.
         let mut annotations = Vec::new();

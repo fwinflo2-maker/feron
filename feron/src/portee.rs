@@ -258,7 +258,11 @@ fn bloc(instructions: &mut [Instruction], voir: &mut dyn FnMut(Visite)) {
             }
             Action::Arreter | Action::Continuer | Action::Retourner(None) => {}
             Action::Retourner(Some(e)) => expression(e, voir),
-            Action::Pourquoi(e, v) => {
+            Action::Justifier(corps, e) => {
+                expression(e, voir);
+                bloc(corps, voir);
+            }
+            Action::Pourquoi(e, _, v) => {
                 voir(Visite::Question);
                 expression(e, voir);
                 if let Some(v) = v {
@@ -349,6 +353,7 @@ fn definition(d: &mut Rc<Definition>, voir: &mut dyn FnMut(Visite)) {
         .decorateurs
         .iter_mut()
         .chain(&mut interieur.retour)
+        .chain(&mut interieur.justification)
     {
         expression(e, voir);
     }
@@ -694,7 +699,8 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::SansCas(sujet) => sujet.hauteur,
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
-            Action::Retourner(Some(e)) | Action::Pourquoi(e, _) => e.hauteur,
+            Action::Retourner(Some(e)) | Action::Pourquoi(e, ..) => e.hauteur,
+            Action::Justifier(corps, e) => e.hauteur.max(hauteur(corps)),
             Action::Exiger(c) => hauteur_contrat(c),
             Action::Garantir(g) => g
                 .contrats
@@ -718,7 +724,7 @@ fn hauteur(instructions: &Bloc) -> usize {
                 .iter()
                 .map(|(e, c)| e.hauteur.max(c.as_ref().map_or(0, cible)))
                 .fold(ressources.len() + hauteur(corps), usize::max),
-            Action::Fonction(_, d) => hauteur_definition(d),
+            Action::Fonction(_, d) | Action::Toujours(_, d) => hauteur_definition(d),
             Action::Classe(_, d) => d
                 .bases
                 .valeurs
@@ -733,7 +739,6 @@ fn hauteur(instructions: &Bloc) -> usize {
             Action::Recolter(a, b) => a.hauteur.max(b.as_ref().map_or(0, |b| b.hauteur)),
             Action::Arreter
             | Action::Continuer
-            | Action::Toujours(..)
             | Action::Emprunter(_)
             | Action::Importer(_)
             | Action::Depuis(..)
@@ -748,6 +753,7 @@ fn hauteur_definition(d: &Definition) -> usize {
     d.decorateurs
         .iter()
         .chain(&d.retour)
+        .chain(&d.justification)
         .chain(d.parametres.iter().flat_map(|p| {
             [&p.defaut, &p.annotation]
                 .into_iter()

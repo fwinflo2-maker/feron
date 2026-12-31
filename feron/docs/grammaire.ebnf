@@ -7,6 +7,8 @@
    des noms ordinaires ailleurs qu'à la place montrée ici :
      classe, avec, supprimer,
      toujours, pourquoi        devant un nom, en début d'instruction ;
+     parce que                 après une valeur rangée (expérimental) ;
+     en clair, en données      après la question de « pourquoi » (expérimental) ;
      tout                      dans « tout ou rien : », en début d'instruction ;
      asynchrone                devant « fonction », en début d'instruction ;
      attendre                  devant un nom ;
@@ -34,12 +36,12 @@ instruction  = simple NOUVELLE_LIGNE
              | enumeration ;
 
 simple       = expression
-             | cibles "=" valeurs
-             | cible operation "=" valeurs            (* sans espace : += *)
-             | NOM ":" expression [ "=" valeurs ]     (* type indicatif *)
+             | cibles "=" valeurs [ justification ]
+             | cible operation "=" valeurs [ justification ]   (* sans espace : += *)
+             | NOM ":" expression [ "=" valeurs [ justification ] ]   (* type indicatif *)
              | "supprimer" cible { "," cible }
-             | "toujours" NOM "=" valeurs             (* formule relue à chaque usage *)
-             | "pourquoi" expression [ "comme" NOM ]  (* commence par un nom *)
+             | "toujours" NOM "=" valeurs [ justification ]    (* formule relue à chaque usage *)
+             | "pourquoi" expression [ "en" ( "clair" | "données" ) ] [ "comme" NOM ]   (* commence par un nom *)
              | "exige" expression [ "," expression ]      (* message facultatif *)
              | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
              | "constante" NOM [ ":" expression ] "=" valeurs
@@ -47,6 +49,8 @@ simple       = expression
              | ( "retourner" | "renvoyer" ) [ valeurs ]                (* dans une fonction *)
              | "arrêter" | "continuer"                (* dans une boucle *)
              | importer | depuis | importer_de ;
+
+justification = "parce" "que" expression ;     (* expérimental : un texte, ou un dictionnaire *)
 
 operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
              | "&" | "|" | "^" | "<<" | ">>" ;

@@ -140,7 +140,14 @@ fn relire(module: &Rc<Module>, fichier: &Path, imports: bool) -> Result<(), Stri
     let mut programme = crate::analyser(&source.texte).map_err(montrer)?;
     crate::portee::resoudre(&mut programme, &source, &mut module.globales.borrow_mut());
     let lignes: Vec<&str> = source.texte.lines().collect();
-    programme.retain(|i| match &i.action {
+    // Une justification ne change pas ce qu'une instruction définit.
+    fn nue(action: &Action) -> &Action {
+        match action {
+            Action::Justifier(corps, _) => corps.first().map_or(action, |i| &i.action),
+            _ => action,
+        }
+    }
+    programme.retain(|i| match nue(&i.action) {
         Action::Importer(_) | Action::Depuis(..) => true,
         _ if imports => false,
         Action::Fonction(..) | Action::Classe(..) | Action::Toujours(..) => true,

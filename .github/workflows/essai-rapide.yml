@@ -38,3 +38,18 @@ jobs:
       # Ces machines ont Node, PHP, Ruby, Java et PowerShell.
       - if: matrix.partie == 'langages'
         run: cargo build && bash outils/essayer_langages.sh "$PWD/target/debug/feron"
+
+  # Pour essayer une branche sur sa machine sans rien compiler.
+  programme:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo build --release --bin feron
+      - uses: actions/upload-artifact@v7
+        with:
+          name: feron-windows
+          path: feron/target/release/feron.exe

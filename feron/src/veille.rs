@@ -109,7 +109,11 @@ impl<'a> Veille<'a> {
     fn action(&mut self, action: &Action, e: Etendue) {
         match action {
             Action::Expression(x) | Action::Retourner(Some(x)) => self.lire(x),
-            Action::Pourquoi(x, nom) => {
+            Action::Justifier(corps, x) => {
+                self.lire(x);
+                self.bloc(corps);
+            }
+            Action::Pourquoi(x, _, nom) => {
                 // Ce que change une question est annulé : rien à signaler.
                 if let Some(nom) = nom {
                     self.ecrire(nom, None, x.etendue);

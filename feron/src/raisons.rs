@@ -8,7 +8,12 @@
 //! boucle n'accumule pas toute son histoire, et la mémoire se libère sans
 //! épuiser la pile.
 
-use crate::ast::{Adresse, Argument, Definition, Expression, Noeud, Sorte, Source, Variable};
+mod clair;
+mod motif;
+
+use crate::ast::{
+    Adresse, Argument, Definition, Expression, Facon, Noeud, Sorte, Source, Variable,
+};
 use crate::erreurs::Etendue;
 use crate::eval::{Evaluateur, Flux};
 use crate::internes::Methode;
@@ -20,6 +25,9 @@ use std::collections::HashMap;
 use std::fmt::Write;
 use std::ops::Range;
 use std::rc::{Rc, Weak};
+
+pub(crate) use motif::Motif;
+use motif::MASQUE;
 
 /// Étapes gardées derrière une valeur.
 const PROFONDEUR: usize = 40;
@@ -68,6 +76,8 @@ pub(crate) struct Raison {
     profondeur: usize,
     /// Vrai si la suite de l'histoire n'a pas été gardée.
     coupee: bool,
+    /// Ce que le programme a écrit après `parce que`.
+    motif: Option<Rc<Motif>>,
 }
 
 /// Valeur lue par un calcul.
@@ -148,6 +158,8 @@ pub(crate) struct Histoires {
     globales: HashMap<*const Module, Vec<Option<Rc<Raison>>>>,
     cases: HashMap<*const (), Suivie>,
     collections: HashMap<*const (), Histoire>,
+    /// Justifications des formules, et leur définition, qui retient l'adresse.
+    motifs: HashMap<*const Definition, (Rc<Definition>, Rc<Motif>)>,
     /// Taille à partir de laquelle chercher ce qui a disparu.
     menage: usize,
 }
@@ -173,6 +185,8 @@ pub(crate) struct Suivi {
     retour: Option<Rc<Raison>>,
     /// Raison à donner à la prochaine variable écrite.
     imposee: Option<Rc<Raison>>,
+    /// Justification de l'instruction en cours.
+    motif: Option<Rc<Motif>>,
     /// Vrai dans une compréhension : ses lectures comptent toutes.
     cumule: bool,
     /// Ses variables, et les parts qui n'ont pas été gardées.
@@ -189,6 +203,7 @@ pub(crate) struct Appelant {
     cumule: bool,
     internes: Vec<Rc<str>>,
     omises: usize,
+    motif: Option<Rc<Motif>>,
 }
 
 fn sans_endroit() -> Etendue {
@@ -393,6 +408,11 @@ impl Histoires {
         *self = Self::default();
     }
 
+    fn motif(&self, d: &Definition) -> Option<Rc<Motif>> {
+        let (_, motif) = self.motifs.get(&std::ptr::from_ref(d))?;
+        Some(motif.clone())
+    }
+
     pub(crate) fn case(&self, case: &Case) -> Option<Rc<Raison>> {
         self.cases
             .get(&Rc::as_ptr(case).cast())
@@ -523,11 +543,44 @@ impl Raison {
             condition: None,
             profondeur: 1,
             coupee: true,
+            motif: self.motif.clone(),
         })
     }
 }
 
+impl Raison {
+    fn secrete(&self) -> bool {
+        self.motif.as_ref().is_some_and(|m| m.secret)
+    }
+
+    /// Vrai si ce calcul a lu une valeur secrète.
+    fn touche_un_secret(&self) -> bool {
+        let passages = self.passages.iter().flat_map(|p| p.iter());
+        self.liens
+            .iter()
+            .chain(&self.depart)
+            .chain(passages)
+            .any(|l| l.raison.as_ref().is_some_and(|r| r.secrete()))
+    }
+}
+
 impl Lien {
+    fn est_secret(&self) -> bool {
+        self.raison.as_ref().is_some_and(|r| r.secrete())
+    }
+
+    /// La valeur, sauf si le programme la dit secrète. Une collection qui a
+    /// reçu une telle valeur ne montre pas ce qu'elle contient.
+    fn montree(&self) -> String {
+        match (&self.raison, &self.valeur) {
+            (Some(r), _) if r.secrete() => MASQUE.into(),
+            (Some(r), Apercu::Resume(_)) if r.touche_un_secret() => {
+                format!("une valeur qui contient {MASQUE}")
+            }
+            _ => self.valeur.texte(),
+        }
+    }
+
     /// Borne la profondeur de l'histoire et la renvoie.
     fn borner(&mut self) -> usize {
         borner(&mut self.raison)
@@ -556,6 +609,7 @@ impl Suivi {
             retour: None,
             toutes: false,
             imposee: None,
+            motif: None,
             cumule: false,
             internes: Vec::new(),
             omises: 0,
@@ -627,6 +681,7 @@ impl Suivi {
             condition,
             profondeur: profondeur + 1,
             coupee: false,
+            motif: None,
         }
     }
 
@@ -636,7 +691,9 @@ impl Suivi {
             return raison.clone();
         }
         let copie = std::mem::take(&mut self.copie);
-        if let (true, Some(Some(raison))) = (copie, self.lectures.last().map(|l| &l.raison)) {
+        if let (true, Some(Some(raison)), None) =
+            (copie, self.lectures.last().map(|l| &l.raison), &self.motif)
+        {
             return raison.clone();
         }
         let cause = match self.ecrite {
@@ -657,7 +714,10 @@ impl Suivi {
         if reprise.is_some() {
             liens.retain(|l| &*l.nom != nom);
         }
-        let raison = self.raison(cause, self.ici, liens);
+        let raison = Raison {
+            motif: self.motif.clone(),
+            ..self.raison(cause, self.ici, liens)
+        };
         Rc::new(match reprise {
             Some(a) => raison.reprendre(a, nom),
             None => raison,
@@ -691,6 +751,7 @@ impl Raison {
             condition: self.condition.clone(),
             profondeur: self.profondeur,
             coupee: false,
+            motif: self.motif.clone(),
         };
         raison.reprendre(avant, nom.as_deref().unwrap_or_default())
     }
@@ -1187,6 +1248,7 @@ impl Evaluateur {
             cumule: std::mem::replace(&mut s.cumule, comprehension),
             internes: std::mem::take(&mut s.internes),
             omises: std::mem::take(&mut s.omises),
+            motif: s.motif.take(),
         };
         if comprehension {
             s.internes.clone_from(&d.locales);
@@ -1256,12 +1318,20 @@ impl Evaluateur {
         s.ici = appelant.ici;
         s.conditions = appelant.conditions;
         s.cumule = appelant.cumule;
+        s.motif = appelant.motif;
         s.imposee = None;
         s.arguments.clear();
         s.toutes = false;
         s.locales.truncate(base);
         if !matches!(flux, Ok(Flux::Retour(_))) {
             s.retour = None;
+        }
+        // Une formule justifiée transmet sa justification à son résultat.
+        if d.justification.is_some() {
+            let motif = self.monde.histoires.borrow().motif(d);
+            if let (Some(raison), Some(_)) = (s.retour.as_mut().and_then(Rc::get_mut), &motif) {
+                raison.motif = motif;
+            }
         }
         if comprehension {
             // Une variable de la compréhension s'explique par ce qu'elle
@@ -1300,25 +1370,59 @@ impl Evaluateur {
         Ok(v)
     }
 
+    /// La justification de l'instruction qui va s'exécuter.
+    pub(crate) fn annoncer_motif(&mut self, motif: Rc<Motif>) {
+        if let Some(s) = &mut self.suivi {
+            s.motif = Some(motif);
+        }
+    }
+
+    pub(crate) fn oublier_motif(&mut self) {
+        if let Some(s) = &mut self.suivi {
+            s.motif = None;
+        }
+    }
+
+    /// La justification d'une formule, qui vaut pour chacune de ses lectures.
+    pub(crate) fn retenir_motif(&mut self, d: &Rc<Definition>, motif: Rc<Motif>) {
+        if self.suivi.is_some() {
+            let mut histoires = self.monde.histoires.borrow_mut();
+            histoires.motifs.insert(Rc::as_ptr(d), (d.clone(), motif));
+        }
+    }
+
     /// `pourquoi x`
     #[cold]
     #[inline(never)]
-    pub(crate) fn pourquoi(&mut self, e: &Expression, etendue: Etendue) -> Resultat<()> {
-        let texte = self.raison_ecrite(e, etendue)?;
+    pub(crate) fn pourquoi(
+        &mut self,
+        e: &Expression,
+        facon: Facon,
+        etendue: Etendue,
+    ) -> Resultat<()> {
+        let reponse = self.reponse(e, facon, etendue)?;
+        let texte = match (facon, &reponse) {
+            (Facon::Donnees, _) => self.json(&reponse, Some(2), etendue)?,
+            _ => self.en_texte(&reponse, etendue)?,
+        };
         self.ecrire(&(texte + "\n"), etendue)
     }
 
-    /// La réponse à `pourquoi x`, sans la fin de sa dernière ligne.
+    /// La réponse à `pourquoi x` : un texte, sans la fin de sa dernière ligne,
+    /// ou un dictionnaire.
     #[cold]
     #[inline(never)]
-    pub(crate) fn raison_ecrite(&mut self, e: &Expression, etendue: Etendue) -> Resultat<String> {
+    pub(crate) fn reponse(
+        &mut self,
+        e: &Expression,
+        facon: Facon,
+        etendue: Etendue,
+    ) -> Resultat<Valeur> {
         let source = self.source_suivie();
         let ligne = extrait(&source, etendue.ligne);
         let ecrit = ligne.strip_prefix("pourquoi").unwrap_or(&ligne);
         let ecrit = question(ecrit);
-        let mut texte = self.raconter(e, etendue, source, &ecrit)?;
-        texte.truncate(texte.trim_end().len());
-        Ok(texte)
+        self.raconter(e, facon, etendue, source, &ecrit)
     }
 
     /// La réponse à un `pourquoi` posé au débogueur, pendant un arrêt dans
@@ -1336,12 +1440,12 @@ impl Evaluateur {
         // pas encore.
         s.lectures.clear();
         let avant = std::mem::replace(&mut s.source, source.clone());
-        let texte = self.raconter(e, sans_endroit(), source.clone(), ecrit);
+        let reponse = self.raconter(e, Facon::Technique, sans_endroit(), source.clone(), ecrit);
         if let Some(s) = &mut self.suivi {
             s.source = avant;
             s.lectures.clear();
         }
-        texte
+        Ok(self.en_texte(&reponse?, sans_endroit())? + "\n")
     }
 
     /// Dit d'où vient la valeur de `e`, que le programme écrit `ecrit`. Une
@@ -1349,14 +1453,17 @@ impl Evaluateur {
     fn raconter(
         &mut self,
         e: &Expression,
+        facon: Facon,
         etendue: Etendue,
         source: Rc<Source>,
         ecrit: &str,
-    ) -> Resultat<String> {
+    ) -> Resultat<Valeur> {
         let monde = self.monde.clone();
         let hasard = monde.hasard.get();
         let avant = monde.question.replace(true);
-        let reponse = self.sans_trace(e.etendue, |ev| ev.raconter_ici(e, etendue, source, ecrit));
+        let reponse = self.sans_trace(e.etendue, |ev| {
+            ev.raconter_ici(e, facon, etendue, source, ecrit)
+        });
         monde.question.set(avant);
         monde.hasard.set(hasard);
         reponse?
@@ -1365,10 +1472,11 @@ impl Evaluateur {
     fn raconter_ici(
         &mut self,
         e: &Expression,
+        facon: Facon,
         etendue: Etendue,
         source: Rc<Source>,
         ecrit: &str,
-    ) -> Resultat<String> {
+    ) -> Resultat<Valeur> {
         let v = self.evaluer(e)?;
         // Les changements d'une collection sont montrés à part, dans l'ordre.
         let propre = match &e.noeud {
@@ -1376,7 +1484,7 @@ impl Evaluateur {
             _ => None,
         };
         let Some(s) = &mut self.suivi else {
-            return Ok(String::new());
+            return Ok(Valeur::texte(""));
         };
         let mut liens = std::mem::take(&mut s.lectures);
         let appel = matches!(e.noeud, Noeud::Appel(..) | Noeud::Methode(..));
@@ -1411,6 +1519,11 @@ impl Evaluateur {
             }
         };
         racine.raison = propre.or(racine.raison);
+        // Le calcul écrit après `pourquoi` n'a pas à se citer lui-même.
+        let question = racine
+            .raison
+            .as_ref()
+            .is_some_and(|raison| raison.etendue == etendue && Rc::ptr_eq(&raison.source, &source));
         let programme = self.monde.programme.get().and_then(|p| p.file_name());
         let mut dessin = Dessin {
             source,
@@ -1420,23 +1533,21 @@ impl Evaluateur {
             vues: Vec::new(),
             chemin: Vec::new(),
         };
-        let _ = write!(
-            dessin.texte,
-            "{} vaut {}",
-            racine.nom,
-            racine.valeur.texte()
-        );
-        if let Some(raison) = &racine.raison {
-            // Le calcul écrit après `pourquoi` n'a pas à se citer lui-même.
-            if raison.etendue != etendue || !Rc::ptr_eq(&raison.source, &dessin.source) {
-                dessin.origine(raison);
-            }
+        match facon {
+            Facon::Technique => {}
+            Facon::Claire => return Ok(Valeur::texte(clair::en_clair(&dessin, &racine, question))),
+            Facon::Donnees => return clair::en_donnees(&racine, question, e.etendue),
+        }
+        let _ = write!(dessin.texte, "{} vaut {}", racine.nom, racine.montree());
+        if let (false, Some(raison)) = (question, &racine.raison) {
+            dessin.origine(raison);
         }
         dessin.texte.push('\n');
         // Une collection a pu changer depuis qu'elle est dans la variable.
         let histoire = adresse(&v).and_then(|(a, _)| self.monde.histoires.borrow().histoire(a));
         dessin.racine(racine.raison.as_ref(), histoire.as_ref());
-        Ok(dessin.texte)
+        dessin.texte.truncate(dessin.texte.trim_end().len());
+        Ok(Valeur::texte(dessin.texte))
     }
 }
 
@@ -1494,7 +1605,30 @@ fn question(ecrit: &str) -> String {
         Some((avant, nom)) if nom.trim().chars().all(|c| c.is_alphanumeric() || c == '_') => avant,
         _ => ecrit,
     };
+    let question = question.trim();
+    let question = ["clair", "données"]
+        .iter()
+        .find_map(|f| question.strip_suffix(f)?.trim_end().strip_suffix(" en"))
+        .unwrap_or(question);
     question.trim().to_string()
+}
+
+/// L'instruction sans ce qui suit `parce que`.
+fn sans_motif(code: &str) -> &str {
+    let mut texte = None;
+    let mut echappe = false;
+    for (i, c) in code.char_indices() {
+        match (texte, c) {
+            _ if echappe => echappe = false,
+            (Some(_), '\\') => echappe = true,
+            (Some(fin), _) if c == fin => texte = None,
+            (Some(_), _) => {}
+            (None, '"' | '\'') => texte = Some(c),
+            (None, ' ') if code[i..].starts_with(" parce que ") => return code[..i].trim_end(),
+            _ => {}
+        }
+    }
+    code
 }
 
 fn adresse_du_parametre(d: &Definition, rang: usize) -> Adresse {
@@ -1541,6 +1675,8 @@ impl Dessin {
     fn origine(&mut self, r: &Raison) {
         let endroit = self.endroit(r);
         let code = extrait(&r.source, r.etendue.ligne);
+        // Une valeur secrète est souvent écrite dans son instruction.
+        let code = if r.secrete() { "" } else { sans_motif(&code) };
         let nature = match r.cause {
             Cause::Calcul | Cause::Ecrite => String::new(),
             Cause::Donnee => "valeur donnée".into(),
@@ -1549,7 +1685,7 @@ impl Dessin {
             Cause::Echec => "erreur survenue".into(),
             Cause::Condition(_) => return,
         };
-        let place = match (r.cause, &*endroit, &*code) {
+        let place = match (r.cause, &*endroit, code) {
             (Cause::Ecrite, e, _) if !e.is_empty() => e.into(),
             (_, "", code) => code.into(),
             (_, e, "") => e.into(),
@@ -1562,6 +1698,9 @@ impl Dessin {
         }
         if r.fois > 1 {
             let _ = write!(self.texte, " ({} fois)", r.fois);
+        }
+        if let Some(motif) = r.motif.as_ref().and_then(|m| m.texte()) {
+            let _ = write!(self.texte, ", parce que « {motif} »");
         }
     }
 
@@ -1666,7 +1805,7 @@ impl Dessin {
             self.texte.push_str(&lien.valeur.texte());
             return None;
         }
-        let _ = write!(self.texte, "{} valait {}", lien.nom, lien.valeur.texte());
+        let _ = write!(self.texte, "{} valait {}", lien.nom, lien.montree());
         if let Some(r) = &lien.raison {
             self.origine(r);
         }

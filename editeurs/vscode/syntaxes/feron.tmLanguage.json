@@ -143,6 +143,14 @@
       }
     },
     {
+      "name": "keyword.control.feron",
+      "match": "(?<![\\p{L}\\p{N}_])parce\\s+que(?![\\p{L}\\p{N}_])"
+    },
+    {
+      "name": "keyword.control.feron",
+      "match": "(?<![\\p{L}\\p{N}_])en\\s+(?:clair|données)(?=\\s*(?:comme\\s|#|$))"
+    },
+    {
       "name": "entity.name.function.decorator.feron",
       "match": "^\\s*@[\\p{L}_][\\p{L}\\p{N}_]*(?:\\.[\\p{L}_][\\p{L}\\p{N}_]*)*"
     },

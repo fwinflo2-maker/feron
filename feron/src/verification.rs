@@ -1298,7 +1298,11 @@ impl<'a> Parcours<'_, 'a> {
     fn action(&mut self, action: &'a Action, e: Etendue) {
         match action {
             Action::Expression(x) | Action::Retourner(Some(x)) => self.expression(x),
-            Action::Pourquoi(x, v) => {
+            Action::Justifier(corps, x) => {
+                self.expression(x);
+                self.bloc(corps);
+            }
+            Action::Pourquoi(x, _, v) => {
                 self.expression(x);
                 if let Some(v) = v {
                     self.montrer(Vu::Ecrite(v, Origine::Autre));
@@ -1471,7 +1475,8 @@ impl<'a> Parcours<'_, 'a> {
 
     fn definition(&mut self, d: &'a Definition) {
         self.montrer(Vu::Definie(d));
-        for e in d.decorateurs.iter().chain(&d.retour) {
+        let autour = d.decorateurs.iter().chain(&d.retour);
+        for e in autour.chain(&d.justification) {
             self.expression(e);
         }
         for parametre in &d.parametres {

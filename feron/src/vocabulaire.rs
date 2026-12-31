@@ -122,7 +122,7 @@ use Nature::{Reserve, Souple};
 use Statut::{Experimental, Stable};
 
 #[rustfmt::skip]
-pub const TERMES: [Terme; 67] = [
+pub const TERMES: [Terme; 70] = [
     terme("si", Reserve, Condition, Stable, "si condition:", "Exécute le bloc si la condition est vraie.", "if"),
     terme("sinon si", Reserve, Condition, Stable, "sinon si condition:", "Essaie une autre condition.", "else if"),
     terme("sinon", Reserve, Condition, Stable, "sinon:", "Exécute le bloc dans les autres cas.", "else"),
@@ -163,6 +163,9 @@ pub const TERMES: [Terme; 67] = [
     terme("modifie", Souple, Valeur, Experimental, "modifie compteur", "Au début d'une fonction : change la variable du dehors.", "global, nonlocal"),
     terme("toujours", Souple, Valeur, Stable, "toujours total = prix * quantité", "Formule relue à chaque usage : la valeur reste à jour.", "calcul réactif"),
     terme("pourquoi", Souple, Garantie, Stable, "pourquoi total", "Montre d'où vient une valeur.", "propre à Feron"),
+    terme("parce que", Souple, Garantie, Experimental, "prime = 50 parce que \"rendement\"", "Justifie une valeur ou une formule ; « pourquoi » répète la justification.", "propre à Feron"),
+    terme("en clair", Souple, Garantie, Experimental, "pourquoi net en clair", "La composition d'un résultat et ses justifications.", "propre à Feron"),
+    terme("en données", Souple, Garantie, Experimental, "pourquoi net en données comme trace", "La même histoire, dans un dictionnaire.", "propre à Feron"),
     terme("exige", Souple, Garantie, Stable, "exige montant > 0, \"message\"", "Condition à remplir pour continuer.", "précondition"),
     terme("garantit", Souple, Garantie, Stable, "garantit résultat >= 0", "Condition que le résultat d'une fonction remplit.", "postcondition"),
     terme("avec", Souple, Ressource, Stable, "avec ressource comme nom:", "Ouvre une ressource et la referme à la fin du bloc.", "with, using"),

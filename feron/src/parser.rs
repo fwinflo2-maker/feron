@@ -5,7 +5,7 @@
 use crate::annotations::{facultative, Signature, Type};
 use crate::ast::{
     nom_de_depart, nom_de_modification, Action, Argument, Arguments, Bloc, Choix, Cible, Contrat,
-    Declaration, Definition, DefinitionClasse, Essai, Expression, Garantie, GenreMembre,
+    Declaration, Definition, DefinitionClasse, Essai, Expression, Facon, Garantie, GenreMembre,
     Importation, Instruction, Morceau, NatureClasse, Noeud, OpBinaire, OpComparaison, OpUnaire,
     Parametre, Place, Sauf, Sorte, Variable, Visibilite,
 };
@@ -408,15 +408,17 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Nom(_)) if self.est_debut("pourquoi") => {
                 self.pos += 1;
                 let question = self.expression(TOUT)?;
+                let facon = self.facon()?;
                 if !self.est_mot(MotCle::Comme) {
-                    return Ok(Action::Pourquoi(question, None));
+                    return Ok(Action::Pourquoi(question, facon, None));
                 }
                 self.pos += 1;
                 let nom = self.nom(
                     "nom attendu après « comme »",
                     "écrivez : pourquoi total comme raison",
                 )?;
-                Ok(Action::Pourquoi(question, Some(Variable::nouvelle(&nom))))
+                let nom = Variable::nouvelle(&nom);
+                Ok(Action::Pourquoi(question, facon, Some(nom)))
             }
             Some(TypeJeton::Nom(_)) if self.est_contrat() => self.contrat(),
             Some(TypeJeton::Nom(_)) if self.est_debut("supprimer") => {
@@ -429,7 +431,59 @@ impl<'a> Parser<'a> {
                     }
                 }
             }
-            _ => self.affectation(),
+            _ => {
+                let ici = self.etendue();
+                let action = self.affectation()?;
+                self.justifier(action, ici)
+            }
+        }
+    }
+
+    /// `en clair` ou `en données`, après la question de `pourquoi`.
+    fn facon(&mut self) -> Result<Facon, Erreur> {
+        if !matches!(self.genre(), Some(TypeJeton::Nom(n)) if n == "en") {
+            return Ok(Facon::Technique);
+        }
+        let facon = match self.plus_loin(1) {
+            Some(TypeJeton::Nom(n)) if n == "clair" => Facon::Claire,
+            Some(TypeJeton::Nom(n)) if n == "données" => Facon::Donnees,
+            _ => {
+                return Err(self
+                    .erreur("« clair » ou « données » attendu après « en »")
+                    .avec_aide("écrivez : pourquoi total en clair"))
+            }
+        };
+        self.pos += 2;
+        Ok(facon)
+    }
+
+    /// La valeur qui suit `parce que`, si ces deux mots sont là.
+    fn justification(&mut self) -> Result<Option<Expression>, Erreur> {
+        let mot = |rang: usize, attendu: &str| matches!(self.plus_loin(rang), Some(TypeJeton::Nom(n)) if n == attendu);
+        if !(mot(0, "parce") && mot(1, "que")) {
+            return Ok(None);
+        }
+        self.pos += 2;
+        self.expression(TOUT).map(Some)
+    }
+
+    /// Une affectation, avec sa justification si elle en a une.
+    fn justifier(&mut self, action: Action, ici: Etendue) -> Result<Action, Erreur> {
+        let mot = self.etendue();
+        let Some(justification) = self.justification()? else {
+            return Ok(action);
+        };
+        match action {
+            Action::Affectation(..) | Action::Modifier(..) | Action::Annotation(_, _, Some(_)) => {
+                let corps = vec![Instruction::nouvelle(action, ici)];
+                Ok(Action::Justifier(corps, justification))
+            }
+            _ => Err(Erreur::nouvelle(
+                Genre::Syntaxe,
+                "« parce que » justifie une valeur que l'on range",
+                mot,
+            )
+            .avec_aide("écrivez : prime = 50000 parce que \"prime de rendement\"")),
         }
     }
 
@@ -504,14 +558,13 @@ impl<'a> Parser<'a> {
         }
         let formule = self.valeurs();
         self.objet = objet;
+        let formule = formule?;
         let mut definition = Definition {
             nom: nom.clone(),
+            justification: self.justification()?,
             sorte: Sorte::Formule,
             simple: true,
-            corps: vec![Instruction::nouvelle(
-                Action::Retourner(Some(formule?)),
-                ici,
-            )],
+            corps: vec![Instruction::nouvelle(Action::Retourner(Some(formule)), ici)],
             ..Definition::default()
         };
         if !membre {

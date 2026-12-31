@@ -1024,6 +1024,18 @@ impl Evaluateur {
         }
     }
 
+    /// La valeur en JSON, avec un retrait de tant d'espaces s'il est donné.
+    pub(crate) fn json(
+        &mut self,
+        v: &Valeur,
+        retrait: Option<usize>,
+        e: Etendue,
+    ) -> Resultat<String> {
+        let mut sortie = String::new();
+        self.ecrire_json(&mut sortie, v, retrait, 0, e)?;
+        Ok(sortie)
+    }
+
     fn ecrire_json(
         &mut self,
         sortie: &mut String,
