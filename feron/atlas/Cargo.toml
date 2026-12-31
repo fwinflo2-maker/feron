@@ -1,0 +1,11 @@
+[package]
+name = "atlas"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Le cadre web de Feron et son moteur : pages par fichiers, composants vivants, sans Node."
+repository = "https://github.com/fwinflo2-maker/atlas"
+license = "MIT"
+publish = false
+
+# Aucune dépendance : le moteur ne s'appuie que sur la bibliothèque standard.

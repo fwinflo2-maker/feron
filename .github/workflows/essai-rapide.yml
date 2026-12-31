@@ -26,6 +26,8 @@ jobs:
       - if: matrix.partie == 'regles'
         run: cargo fmt --all --check
       - if: matrix.partie == 'regles'
+        run: bash outils/prendre_atlas.sh --vérifier
+      - if: matrix.partie == 'regles'
         run: cargo clippy --workspace --all-targets --features https -- -D warnings
         env:
           PYO3_BUILD_EXTENSION_MODULE: 1

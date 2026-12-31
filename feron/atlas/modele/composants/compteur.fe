@@ -1,0 +1,23 @@
+# Un composant vivant : il change sans recharger la page, et sans JavaScript à écrire.
+depuis atlas importer Vivant, bloc, bouton, portion
+
+
+classe Compteur hérite de Vivant:
+    événements = ["plus", "moins"]
+
+    fonction __créer__(soi):
+        soi.nombre = 0
+
+    fonction plus(soi):
+        soi.nombre += 1
+
+    fonction moins(soi):
+        soi.nombre -= 1
+
+    fonction rendu(soi):
+        retourner bloc(
+            bouton("−", clic="moins", étiquette="Un de moins"),
+            portion(soi.nombre, classe="nombre"),
+            bouton("+", clic="plus", étiquette="Un de plus"),
+            classe="compteur",
+        )

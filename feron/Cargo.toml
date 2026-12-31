@@ -21,7 +21,7 @@ https = ["dep:feron-https"]
 [dependencies]
 # Parties du projet. Le noyau ne connaît ni l'une ni l'autre : la commande les
 # branche.
-atlas = { git = "https://github.com/fwinflo2-maker/atlas", branch = "main", optional = true }
+atlas = { path = "atlas", optional = true }
 feron-ecran = { path = "ecran", optional = true }
 feron-https = { path = "https", optional = true }
 

@@ -1,0 +1,5 @@
+depuis atlas importer Page, lien, paragraphe, titre1
+
+
+fonction page(demande):
+    retourner Page([titre1("Cette page n'existe pas."), paragraphe(lien("Revenir à l'accueil", "/"))], titre="Introuvable")

@@ -1,0 +1,13 @@
+depuis atlas importer Page, code, paragraphe, titre1
+depuis composants.compteur importer Compteur
+
+
+fonction page(demande):
+    retourner Page(
+        [
+            titre1("Votre site est en route."),
+            paragraphe("Changez ", code("pages/page.fe"), " et enregistrez : cette page suit."),
+            Compteur(),
+        ],
+        titre="Accueil",
+    )

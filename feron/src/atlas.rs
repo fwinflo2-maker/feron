@@ -1,5 +1,6 @@
 //! Feron pour Atlas, son cadre web, qui a son propre dépôt :
 //! <https://github.com/fwinflo2-maker/atlas>.
+//! `atlas/` en est une copie, prise par `outils/prendre_atlas.sh`.
 //!
 //! Atlas tient le réseau et décide des pages. Ici, un interpréteur se prête à
 //! chacun de ses ouvriers, et les fonctions natives du module `atlas`.

@@ -1,0 +1,9 @@
+# Le dossier [nom] prend ce qui est écrit dans l'adresse : /bonjour/Awa
+depuis atlas importer Page, titre1
+
+# Faite une fois, puis servie telle quelle pendant une minute.
+garder = 60
+
+
+fonction page(demande, nom):
+    retourner Page(titre1(f"Bonjour {nom} !"), titre=nom)

@@ -1,0 +1,10 @@
+# Le cadre entoure toutes les pages du dossier et de ses sous-dossiers.
+depuis atlas importer entête, lien, navigation, pied, principal
+
+
+fonction cadre(demande, contenu):
+    retourner [
+        entête(navigation(lien("MON_SITE", "/"), lien("Bonjour", "/bonjour/Feron"))),
+        principal(contenu),
+        pied("Fait avec Feron et Atlas."),
+    ]
