@@ -13,6 +13,33 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.15.0, décembre 2026</h2>
+      <p>
+        <code>pourquoi</code>, <code>toujours</code> et <code>tout ou rien</code> passent du calcul au métier.
+      </p>
+      <ul>
+        <li>
+          <code>parce que</code> justifie une valeur : motif, règle, auteur, date. <code>pourquoi net en clair</code> le redit à la
+          personne concernée, <code>en données</code> à un autre programme. Expérimental.
+        </li>
+        <li>
+          <code>toujours</code> ne refait que les formules dont une donnée a changé, et montre le cycle d'une formule qui dépend
+          d'elle-même.
+        </li>
+        <li>
+          <code>tout ou rien</code> annule aussi dans SQLite, PostgreSQL, MariaDB et MySQL, avec la bibliothèque <code>base</code> 0.2.
+        </li>
+        <li>
+          La bibliothèque <code>envois</code> : un paiement ou un message part une fois les données validées.
+        </li>
+        <li>
+          Les modules transactions et explications : attendre la validation, compenser, comparer deux résultats.
+        </li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-15">version 0.15 en détail</Link> montre comment s'en servir.
+      </p>
+
       <h2>Feron 0.14.0, décembre 2026</h2>
       <p>Atlas, un éditeur sur trois systèmes, six langages de plus, et une syntaxe gelée.</p>
       <ul>

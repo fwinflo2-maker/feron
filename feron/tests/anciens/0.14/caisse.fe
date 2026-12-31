@@ -1,0 +1,27 @@
+# Une petite caisse : stock, ventes et erreurs rattrapées.
+
+stock = {"cahier": 10, "stylo": 3}
+prix = {"cahier": 500, "stylo": 150}
+
+fonction vendre(article, quantité):
+    si article dans stock:
+        reste = stock[article] - quantité
+        si reste < 0:
+            échouer("il ne reste que " + texte(stock[article]) + " " + article)
+        stock[article] = reste
+        retourner prix[article] * quantité
+    échouer("article inconnu : " + article)
+
+ventes = [("cahier", 4), ("stylo", 5), ("gomme", 1), ("stylo", 2)]
+total = 0
+
+pour article, quantité dans ventes:
+    essayer:
+        montant = vendre(article, quantité)
+        total = total + montant
+        afficher("vendu :", quantité, article, "pour", montant)
+    sauf comme erreur:
+        afficher("refusé :", erreur)
+
+afficher("total :", total)
+afficher("stock :", stock)

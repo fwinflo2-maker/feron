@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 31 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.14.0.
+qui contient le travail. La dernière à télécharger est la 0.15.0.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -37,7 +37,7 @@ qui contient le travail. La dernière à télécharger est la 0.14.0.
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.13.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.14.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
 | Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
@@ -57,7 +57,7 @@ qui contient le travail. La dernière à télécharger est la 0.14.0.
 | Fichiers en octets | réalisé | `tests/fournis.rs` | 0.6.0 | | |
 | Fichiers COBOL | expérimental | `src/cobol.rs`, `tests/cobol.rs` | 0.6.0 ; `REDEFINES` : 0.8.0 | de vrais fichiers d'ordinateurs IBM | un fichier réel, sans données privées |
 | **3. Innovation** | | | | | |
-| `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs` | 0.4.0 | entrer dans la syntaxe gelée | syntaxe stable |
+| `pourquoi`, `toujours`, `tout ou rien` | terminé pour leur périmètre | `tests/vivant.rs`, `tests/piliers.rs`, `bases.yml` | 0.4.0 ; justifications, mémoire des formules et bases : 0.15.0 | emplois par d'autres personnes | |
 | Contrats | en cours, expérimental | `tests/outils.rs`, FER-0001 | 0.5.0 | conditions qui modifient, retours extérieurs | |
 | Types écrits | en cours, expérimental | `src/types.rs` | 0.5.0 | fonctions asynchrones | |
 | Enregistrer et rejouer | en cours, expérimental | `src/rejeu.rs` | 0.5.0 | fichiers lus, Python | |
@@ -165,6 +165,11 @@ Feron IDE : dans le dessin, un élément reste où la souris le lâche, et le pr
 Syntaxe gelée, Atlas et ses scènes 3D, Feron IDE sur la base ouverte de VS Code, bibliothèques de JavaScript, Java,
 PHP, Ruby, C# et C, types des éléments d'une collection, appels de fonction plus rapides, banc sous macOS et
 comparaison sur des factures.
+
+### Fait dans la 0.15.0
+
+Justifications (`parce que`), réponses en clair et en données, formules qui ne refont que le nécessaire, `tout ou rien`
+avec SQLite, PostgreSQL, MariaDB et MySQL, envois après validation. [Le guide](PILIERS.md).
 
 ### Ensuite
 

@@ -148,6 +148,9 @@ export const GENERATIONS: Generation[] = [
       { texte: "Les types des éléments d'une liste ou d'un dictionnaire, contrôlés avant l'exécution, ajouts compris", version: "0.14.0", lien: "/docs/version-0-14" },
       { texte: "Des appels de fonction deux fois plus rapides que dans la 0.5.0", version: "0.14.0", lien: "/docs/mesures" },
       { texte: "Des scènes 3D pour le web, décrites en Feron", version: "0.14.0", lien: "/atlas" },
+      { texte: "`parce que` : un résultat porte sa justification, son auteur et sa règle", version: "0.15.0", lien: "/docs/pourquoi" },
+      { texte: "`toujours` ne refait que les formules dont une donnée a changé", version: "0.15.0", lien: "/docs/pourquoi" },
+      { texte: "`tout ou rien` jusque dans SQLite, PostgreSQL, MariaDB et MySQL", version: "0.15.0", lien: "/docs/pourquoi" },
     ],
     developpement: [],
     avenir: [
@@ -208,7 +211,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "Mise en forme, tests et serveur de langage sont publiés", etat: "rempli", constat: "Depuis la 0.5.0." },
       { texte: "L'extension s'installe et sert chaque jour dans VS Code", etat: "partie", constat: "Installée et essayée dans VS Code 1.151, sous Windows, Linux et macOS : 17 essais. Publiée en préversion. Pas encore employée chaque jour par d'autres." },
       { texte: "Un débogueur suit un programme en plusieurs fichiers", etat: "rempli", constat: "Il s'arrête aussi dans les modules. Essayé sur trois applications du dépôt et dans VS Code." },
-      { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Une seule application les emploie, dans le dépôt de Feron." },
+      { texte: "Les bibliothèques officielles servent dans trois programmes d'auteurs différents", etat: "manque", constat: "Seules des applications du dépôt de Feron les emploient." },
       { texte: "Les règles pour contribuer et proposer une évolution sont publiques", etat: "rempli", constat: "Elles sont dans le dépôt." },
       { texte: "Des projets utiles sont maintenus par d'autres que l'auteur du langage", etat: "manque", constat: "Aucun connu à ce jour." },
     ],
@@ -285,6 +288,15 @@ const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/$
 
 /** Une ligne par version publiée. Les 0.1.0 et 0.2.0 n'ont pas d'étiquette : aucun lien vers leur code. */
 export const VERSIONS: { version: string; generations: string; apport: string; tests?: { titre: string; href: string }[] }[] = [
+  {
+    version: "0.15.0",
+    generations: "Innovation",
+    apport: "Des résultats justifiés avec `parce que`, des formules qui ne refont que le nécessaire, des blocs protégés jusque dans la base de données",
+    tests: [
+      { titre: "les trois instructions", href: preuve("0.15.0", "feron/tests/piliers.rs") },
+      { titre: "les bases de données", href: preuve("0.15.0", "bibliotheques/tests/test_bases.fe") },
+    ],
+  },
   {
     version: "0.14.0",
     generations: "Les cinq",

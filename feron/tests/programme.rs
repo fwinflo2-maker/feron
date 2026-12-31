@@ -106,6 +106,7 @@ fn les_programmes_des_anciennes_versions_marchent_encore() {
     assert_eq!(comparer("tests/anciens/0.11"), 13);
     assert_eq!(comparer("tests/anciens/0.12"), 13);
     assert_eq!(comparer("tests/anciens/0.13"), 13);
+    assert_eq!(comparer("tests/anciens/0.14"), 13);
 }
 
 #[test]

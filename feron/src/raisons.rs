@@ -1800,7 +1800,7 @@ impl Dessin {
                 let _ = match r.touche_un_secret() {
                     true => write!(
                         self.texte,
-                        "car{quand} une condition sur une valeur {MASQUE} l'a voulu"
+                        "car{quand} une condition sur une valeur masquée l'a voulu"
                     ),
                     false => write!(self.texte, "car{quand} « {code} » est {verdict}"),
                 };

@@ -101,7 +101,7 @@ salaire vaut (masqué), ligne 1, parce que « contrat »
 Tranche : C
 
 Conditions
-  une condition sur une valeur (masqué), ligne 3
+  une condition sur une valeur masquée, ligne 3
 
 Justifications
   Tranche : barème de 2026

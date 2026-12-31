@@ -1,0 +1,27 @@
+{
+  "systeme": "Linux",
+  "essais": 5,
+  "resultats": {
+    "Trois totaux lus cinquante fois": {
+      "nouveau": 160.5,
+      "à la main": 75.7,
+      "complet": 7215.5,
+      "ancien": 7254.3
+    },
+    "Deux cents totaux, un seul change": {
+      "nouveau": 14.1,
+      "à la main": 447.0,
+      "complet": 456.3,
+      "ancien": 457.7
+    },
+    "Une donnée change à chaque lecture": {
+      "nouveau": 92.1,
+      "complet": 91.9,
+      "ancien": 92.7
+    },
+    "Blocs protégés sur 50 000 articles": {
+      "nouveau": 11.5,
+      "ancien": 1801.8
+    }
+  }
+}

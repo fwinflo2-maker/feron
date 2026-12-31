@@ -10,6 +10,7 @@ import { Console } from "@/components/Console";
 import { Couverture } from "@/components/Couverture";
 import { Emplois } from "@/components/Emplois";
 import { Etabli } from "@/components/Etabli";
+import { Graphe } from "@/components/Graphe";
 import { Lecture } from "@/components/Lecture";
 import { Machine } from "@/components/Machine";
 import { Recit } from "@/components/Recit";
@@ -24,7 +25,7 @@ import { Telecharger } from "@/components/Telecharger";
 import { Toujours } from "@/components/Toujours";
 import { ToutOuRien } from "@/components/ToutOuRien";
 import { Trajectoires } from "@/components/Trajectoires";
-import { bulletin, COMMANDE, commande, PAIE, paie, remise, SALAIRE, suivi } from "@/lib/capacites";
+import { bulletin, COMMANDE, commande, paie, PAIE, PANIER, panier, remise, SALAIRE, suivi } from "@/lib/capacites";
 import { COUVERTURE } from "@/lib/couverture";
 import { DESSINS, source } from "@/lib/dessins";
 import { EMPLOIS } from "@/lib/emplois";
@@ -348,6 +349,7 @@ export default async function Accueil() {
               <p>Une règle écrite une fois reste vraie.</p>
             </header>
             <Toujours depart={await repondre(suivi(COMMANDE))} />
+            <Graphe depart={await repondre(panier(PANIER))} />
           </article>
           <article className="acte" id="instruction-tout-ou-rien">
             <header>

@@ -1,0 +1,30 @@
+depuis parallèle importer appliquer
+importer math
+importer json
+fonction fib(n):
+    retourner n si n < 2 sinon fib(n - 1) + fib(n - 2)
+afficher(appliquer(fib, [10, 15, 20], cœurs=2))
+# Une liste passée chez Python part dans une tâche comme les autres.
+notes = [3, 1, 2]
+importer random
+random.Random(1).shuffle(notes)
+données = json.loads('{"a": [1, 2], "b": {"c": "é"}}')
+afficher(somme(appliquer(fonction(n): n * 2, notes)))
+afficher(appliquer(fonction(d): (d["a"][1], d["b"]["c"]), [données]))
+fonction racine(n):
+    retourner math.sqrt(n)
+essayer:
+    appliquer(racine, [4])
+sauf comme e:
+    afficher(type(e), e)
+essayer:
+    appliquer(fonction(m): 1, [math])
+sauf comme e:
+    afficher(type(e), e)
+fonction tard(n):
+    importer math
+    retourner math.sqrt(n)
+essayer:
+    appliquer(tard, [4])
+sauf comme e:
+    afficher(type(e), e)

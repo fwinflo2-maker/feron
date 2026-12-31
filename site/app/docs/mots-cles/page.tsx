@@ -32,7 +32,9 @@ export default function MotsCles() {
 
       <p className="note">
         Depuis la 0.14, à titre expérimental : <code>énumération</code>, <code>selon</code>, <code>cas</code> et <code>à défaut</code>.
-        Ils sont expliqués dans <Link href="/docs/version-0-14">la version 0.14 en détail</Link>.
+        Ils sont expliqués dans <Link href="/docs/version-0-14">la version 0.14 en détail</Link>. Depuis la 0.15 :{" "}
+        <code>parce que</code>, et <code>en clair</code> ou <code>en données</code> après <code>pourquoi</code>, expliqués dans{" "}
+        <Link href="/docs/pourquoi">Expliquer, suivre, annuler</Link>.
       </p>
 
       <h2>Les mots réservés</h2>

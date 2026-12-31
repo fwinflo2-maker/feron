@@ -58,7 +58,7 @@ def main():
             sys.exit(f"{sujet} : les réponses diffèrent {reponses}")
         resultats[sujet] = {n: round(median(t), 1) for n, t in temps.items()}
     noms = ["à la main", "complet", "ancien", "nouveau"]
-    print("| Programme | Recalcul à la main | Formules refaites | Version d'avant | Cette version |")
+    print("| Programme | Écrit sans `toujours` | Formules refaites | Version d'avant | Cette version |")
     print("| --- | --- | --- | --- | --- |")
     for sujet, r in resultats.items():
         print(f"| {sujet} | " + " | ".join(f"{r[n]:.0f} ms" if n in r else "" for n in noms) + " |")

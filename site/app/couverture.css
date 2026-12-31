@@ -137,3 +137,29 @@
 @keyframes net-change { from { transform: translateY(-.35em); opacity: 0; } }
 @keyframes refus-tombe { from { transform: scale(1.12) rotate(-2deg); opacity: 0; } }
 @media (max-width: 900px) { .ensemble, .trio { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- toujours : qui lit quoi ---------- */
+.graphe { margin: clamp(48px, 6vw, 80px) 0 0; }
+.graphe-plan { position: relative; height: clamp(300px, 32vw, 400px); }
+.graphe-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graphe-plan path { fill: none; stroke: #35507d; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.graphe-plan path[data-absent] { opacity: .3; }
+.graphe-plan path[data-vif] { stroke: var(--braise-vive); stroke-width: 3; }
+.graphe-plan > button, .graphe-plan > div { position: absolute; display: grid; justify-items: center; min-width: 116px; padding: 12px 18px; transform: translate(-50%, -50%); background: #0d1b38; color: #fff; text-align: center; font: 600 14.5px/1.3 var(--titres); transition: border-color .3s; }
+.graphe-donnee { border: 1.5px solid #6f87ad; border-radius: 14px; cursor: pointer; }
+.graphe-donnee:hover { background: #17305c; }
+.graphe-formule { border: 1.5px solid #35507d; border-radius: 40px; }
+.graphe-plan [data-vif] { border-color: var(--braise-vive); }
+.graphe-plan strong { font: 800 1.75rem/1.15 var(--titres); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.graphe-plan small { font: 600 13px/1.4 var(--titres); color: #9fd8ec; }
+.graphe figcaption { margin-top: 24px; font: 600 1.1rem/1.45 var(--titres); color: #fff; }
+@media (prefers-reduced-motion: no-preference) {
+  .graphe-plan path[data-vif] { stroke-dasharray: 1; animation: graphe-lit .55s ease-out; }
+  .graphe-formule[data-vif] strong { animation: rougeoyer .9s; }
+}
+@keyframes graphe-lit { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@media (max-width: 700px) {
+  .graphe-plan { height: 340px; }
+  .graphe-plan > button, .graphe-plan > div { min-width: 0; padding: 8px 9px; font-size: 13px; }
+  .graphe-plan strong { font-size: 1.2rem; }
+}

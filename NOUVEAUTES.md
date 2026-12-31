@@ -3,7 +3,7 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## En développement
+## 0.15.0, décembre 2026
 
 `pourquoi`, `toujours` et `tout ou rien` vont plus loin : [guide, garanties et limites](docs/PILIERS.md).
 Les programmes de la 0.14.0 marchent tels quels.

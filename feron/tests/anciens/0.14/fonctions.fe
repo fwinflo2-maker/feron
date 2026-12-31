@@ -1,0 +1,31 @@
+# Récursivité, fonctions données en paramètre et fonctions qui se souviennent.
+
+fonction fibonacci(n):
+    si n < 2:
+        retourner n
+    retourner fibonacci(n - 1) + fibonacci(n - 2)
+
+afficher(fibonacci(20))
+
+fonction appliquer(f, liste):
+    résultat = []
+    pour x dans liste:
+        résultat.ajouter(f(x))
+    retourner résultat
+
+fonction multiplicateur(facteur):
+    fonction multiplier(x):
+        retourner x * facteur
+    retourner multiplier
+
+afficher(appliquer(multiplicateur(3), [1, 2, 3]))
+afficher(appliquer(longueur, ["un", "deux", "trois"]))
+
+# Compter les mots d'un texte.
+fonction compter_mots(phrase):
+    compte = {}
+    pour mot dans phrase.minuscules().séparer():
+        compte[mot] = compte.obtenir(mot, 0) + 1
+    retourner compte
+
+afficher(compter_mots("Le feu et le fer et le vent"))

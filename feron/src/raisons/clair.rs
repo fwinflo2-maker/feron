@@ -232,7 +232,7 @@ fn conditions(liens: &[&Lien], dessin: &Dessin) -> Vec<String> {
             let endroit = dessin.endroit(c);
             // Son résultat en dirait trop sur la valeur masquée.
             let mut ligne = match c.touche_un_secret() {
-                true => format!("une condition sur une valeur {MASQUE}"),
+                true => "une condition sur une valeur masquée".to_string(),
                 false => format!("« {} » est {verdict}", ecrite.trim_end_matches(':')),
             };
             if !endroit.is_empty() {

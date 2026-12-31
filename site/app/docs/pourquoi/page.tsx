@@ -201,7 +201,7 @@ pourquoi solde`}</Essai>
       <Mesures
         releve={linux.resultats}
         colonnes={[
-          ["à la main", "Tout recalculé à la main"],
+          ["à la main", "Écrit sans `toujours`"],
           ["complet", "Formules toujours refaites"],
           ["nouveau", "Avec la mémoire de `toujours`"],
         ]}

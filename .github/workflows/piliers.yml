@@ -39,7 +39,7 @@ jobs:
         run: |
           mkdir avant
           if [ "$RUNNER_OS" = Windows ]; then
-            gh release download "$AVANT" -p "feron-${AVANT#v}-windows-x64.zip" -O avant.zip && unzip -q avant.zip -d avant
+            gh release download "$AVANT" -p "feron-${AVANT#v}-windows-x64.zip" -O avant.zip && python -m zipfile -e avant.zip avant
           else
             gh release download "$AVANT" -p "feron-${AVANT#v}-linux-x64.tar.gz" -O - | tar -xz -C avant
           fi

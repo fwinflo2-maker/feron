@@ -71,3 +71,16 @@ sauf ErreurContrat comme refus:
     afficher("Refusé :", refus)
 
 pourquoi net en clair`;
+
+export type Panier = { prix: number; taux: number; port: number };
+export const PANIER: Panier = { prix: 14, taux: 20, port: 8 };
+/** Quatre formules qui se lisent entre elles. Le port n'est lu que sous 100. */
+export const panier = ({ prix, taux, port }: Panier) => `prix = ${prix}
+taux = ${taux}
+port = ${port}
+toujours articles = prix * 6
+toujours taxe = articles * taux // 100
+toujours livraison = port si articles < 100 sinon 0
+toujours total = articles + taxe + livraison
+
+afficher(articles, taxe, livraison, total)`;

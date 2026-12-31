@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   description: "Les cinq générations de Feron : ce qui sert déjà, ce qui s'écrit, ce qui viendra, et les critères pour le vérifier.",
 };
 
+const CRITERES = GENERATIONS.flatMap((g) => g.criteres);
+const REMPLIS = CRITERES.filter((c) => c.etat === "rempli").length;
+
 const Marque = ({ de }: { de: Statut }) => (
   <span className="statut" data-statut={de}>
     {STATUTS[de].nom}
@@ -98,6 +101,22 @@ export default function FeuilleDeRoute() {
           </ul>
         </section>
       ))}
+
+      <h2 id="participer">Ceux qui vous attendent</h2>
+      <p>
+        {REMPLIS} critères sur {CRITERES.length} sont remplis. La plupart des autres demandent un regard que l'auteur de Feron ne peut pas
+        donner lui-même : le vôtre.
+      </p>
+      <ul>
+        <li>
+          <a href={`${DEPOT}/issues/new?template=mesures.yml`}>Refaites les mesures</a> chez vous : une commande, trois minutes environ,
+          et vos chiffres, même s'ils sont moins bons.
+        </li>
+        <li>
+          <a href={`${DEPOT}/issues/new?template=projet.yml`}>Montrez ce que vous construisez</a> avec Feron, une de ses bibliothèques ou
+          son extension.
+        </li>
+      </ul>
 
       <h2>D'une génération à l'autre</h2>
       <p>
