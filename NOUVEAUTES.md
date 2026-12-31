@@ -5,7 +5,17 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Le langage n'a pas changé. Des programmes en réseau ou à paquets peuvent le remarquer :
+Les programmes de la 0.13.0 marchent tels quels. Ces ajouts répondent aux plaintes les plus
+fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils sont expérimentaux.
+
+- `énumération Statut:` décrit une liste fermée de valeurs. Un membre inconnu est une erreur.
+- `selon statut:` et `cas A, B:` choisissent un bloc. Une valeur qu'aucun cas n'attend est une
+  erreur, et `feron verifier` nomme les membres oubliés.
+- `remise à défaut 0` remplace `rien`, et seulement `rien` : `0`, `""` et `faux` sont gardés.
+- `feron verifier` avertit d'un `rattraper:` qui cache toute erreur, et d'une fonction gardée dans une
+  boucle qui lira la dernière valeur.
+
+Des programmes en réseau ou à paquets peuvent le remarquer :
 
 - Module `réseau` : le corps d'une réponse doit avancer. Il dispose de 10 fois le `délai`, plus une
   seconde par Kio reçu.

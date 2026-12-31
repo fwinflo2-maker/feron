@@ -18,6 +18,7 @@ mod copie;
 mod debogueur;
 pub mod dialogue;
 mod dico;
+mod enumerations;
 pub mod erreurs;
 pub mod essais;
 pub mod eval;

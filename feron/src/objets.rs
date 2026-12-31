@@ -5,7 +5,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, situe, Donnees, Evaluateur};
 use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
-use crate::modele::Modele;
+use crate::modele::{est_enumeration, Modele};
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
 use crate::valeurs::{Classe, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
@@ -457,7 +457,7 @@ impl Evaluateur {
         if let Some(m) = &modele {
             m.controler(&membres, &ancetres, e)?;
         }
-        Ok(Valeur::Classe(Rc::new(Classe {
+        let classe = Rc::new(Classe {
             fournie: false,
             modele,
             nom: nom.clone(),
@@ -467,7 +467,11 @@ impl Evaluateur {
             membres: RefCell::new(membres),
             annotations,
             ailleurs: OnceCell::new(),
-        })))
+        });
+        if est_enumeration(&classe) {
+            self.creer_les_membres(&classe, e)?;
+        }
+        Ok(Valeur::Classe(classe))
     }
 
     /// Crée un objet : `Compte("Awa", 100)`.
@@ -514,6 +518,8 @@ impl Evaluateur {
             return self.methode_de(v, "copy", Donnees::default(), e);
         }
         Ok(match v {
+            // Un membre d'énumération n'existe qu'une fois.
+            Valeur::Objet(o) if est_enumeration(&o.classe) => v.clone(),
             Valeur::Objet(o) => {
                 let attributs = o.attributs.borrow().clone();
                 self.monde.objet(&o.classe, attributs)

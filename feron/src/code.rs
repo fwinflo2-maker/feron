@@ -751,7 +751,7 @@ impl Traducteur {
                     vers,
                 });
             }
-            Noeud::Binaire(op, a, b) => {
+            Noeud::Binaire(op, a, b) if *op != OpBinaire::ADefaut => {
                 let [a, b] = self.operandes([a, b])?;
                 let e = self.endroit(place);
                 self.calcul(*op, a, b, vers);
@@ -1144,6 +1144,7 @@ impl Traducteur {
                 let e = self.endroit(valeur.etendue);
                 self.gagner(Op::Recolter { a, e });
             }
+            Action::Choix(c) => self.bloc(&c.corps)?,
             _ => self.laisser(i)?,
         }
         self.prochain = marque;

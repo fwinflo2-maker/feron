@@ -33,11 +33,12 @@ const ADJECTIFS: [&str; 18] = [
     "asynchrone",
 ];
 /// Mots liés à ceux qui les entourent.
-const SUITES: [&[&str]; 8] = [
+const SUITES: [&[&str]; 9] = [
     &["tout", "ou", "rien"],
     &["tant", "que"],
     &["sinon", "si"],
     &["pas", "dans"],
+    &["à", "défaut"],
     &["est", "un"],
     &["est", "une"],
     &["hérite", "de"],
@@ -233,7 +234,11 @@ fn est_du_langage(l: &[char], mots: &[(usize, usize, String)], rang: usize) -> b
     match vocabulaire::chercher(mot) {
         Some(t) if t.nature == Nature::Reserve => true,
         Some(_) => {
-            premier && (suivi || suivante == Some(':') || suivante == Some('(') && mot != "fiche")
+            premier
+                && (suivi
+                    || suivante == Some(':')
+                    || suivante == Some('(')
+                        && !matches!(mot.as_str(), "fiche" | "énumération" | "selon" | "cas"))
         }
         None => false,
     }

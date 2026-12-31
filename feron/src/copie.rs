@@ -21,7 +21,7 @@ use crate::eval::{Evaluateur, Resultat};
 use crate::exact::Exact;
 use crate::grand::Grand;
 use crate::internes::Interne;
-use crate::modele::{CopieModele, Marques, Modele};
+use crate::modele::{est_enumeration, CopieModele, Marques, Modele};
 use crate::monde::{Module, Monde};
 use crate::operations::cle;
 use crate::ramasseur::relie;
@@ -825,12 +825,16 @@ impl<'a> Arrivee<'a> {
             }
             pile.pop();
             let fait = self.construire(element, e)?;
-            if element.est_definition() {
+            // Un membre d'énumération n'existe qu'une fois : il revient tel quel.
+            let membre =
+                matches!(&fait, Fait::Valeur(Valeur::Objet(o)) if est_enumeration(&o.classe));
+            if membre || element.est_definition() {
                 if let Fait::Valeur(v) = &fait {
                     let adresse: *const () = match v {
                         Valeur::Fonction(f) | Valeur::Formule(f) => Rc::as_ptr(f).cast(),
                         Valeur::Classe(c) => Rc::as_ptr(c).cast(),
                         Valeur::Module(m) => Rc::as_ptr(m).cast(),
+                        Valeur::Objet(o) => Rc::as_ptr(o).cast(),
                         _ => std::ptr::null(),
                     };
                     self.origines.insert(adresse, place);

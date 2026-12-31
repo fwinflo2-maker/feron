@@ -12,7 +12,7 @@ use crate::ast::{
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
-use crate::modele::Modele;
+use crate::modele::{garder_les_membres, membres_d_enumeration, Modele};
 use crate::monde::{Module, Monde, Nommee, Pont};
 use crate::objets::formule_fixe;
 use crate::operations::{cle, ecrire_entier, MELANGE};
@@ -345,6 +345,8 @@ impl Evaluateur {
             Action::Exiger(c) => self.exiger(c)?,
             Action::Emprunter(variables) => self.emprunter(variables, i.etendue)?,
             Action::Garantir(g) => return self.garantir(g, i.etendue),
+            Action::Choix(c) => return self.bloc(&c.corps),
+            Action::SansCas(sujet) => return Err(self.sans_cas(sujet)),
             autre => self.definir(autre, i.etendue)?,
         }
         Ok(Flux::Suite)
@@ -364,6 +366,32 @@ impl Evaluateur {
             }
         }
         Ok(flux)
+    }
+
+    /// Aucun cas ne convient, et le programme n'a pas dit quoi faire.
+    #[cold]
+    #[inline(never)]
+    fn sans_cas(&mut self, sujet: &Expression) -> Box<Erreur> {
+        let valeur = match self
+            .evaluer(sujet)
+            .and_then(|v| Ok(self.representation(&v)?))
+        {
+            Ok(texte) => texte,
+            Err(erreur) => return erreur,
+        };
+        let court: String = valeur.chars().take(60).collect();
+        let suite = if court.len() < valeur.len() {
+            "..."
+        } else {
+            ""
+        };
+        Erreur::nouvelle(
+            Genre::Valeur,
+            format!("aucun cas de « selon » ne convient à {court}{suite}"),
+            sujet.etendue,
+        )
+        .avec_aide("ajoutez ce cas, ou « sinon: » pour tous les autres")
+        .into()
     }
 
     fn exiger(&mut self, c: &Contrat) -> Resultat<()> {
@@ -492,6 +520,7 @@ impl Evaluateur {
                     // Les objets existants suivent leur classe.
                     (Some(place), Valeur::Classe(neuve)) => {
                         place.membres.swap(&neuve.membres);
+                        garder_les_membres(&place, &neuve);
                         Valeur::Classe(place)
                     }
                     (_, classe) => classe,
@@ -801,6 +830,9 @@ impl Evaluateur {
 
     /// Valeurs successives d'une collection.
     pub(crate) fn parcours(&mut self, v: Valeur, qui: &str, e: Etendue) -> Resultat<Parcours> {
+        if let Some(membres) = membres_d_enumeration(&v) {
+            return Ok(Parcours::Liste(membres, 0, self.pont()));
+        }
         if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
             let iterateur = situe(pont.iterer(x), e)?;
             return Ok(Parcours::Externe(pont, iterateur));
@@ -1252,6 +1284,14 @@ impl Evaluateur {
                     Ok(gauche)
                 } else {
                     self.evaluer(b)
+                }
+            }
+            Noeud::Binaire(OpBinaire::ADefaut, a, b) => {
+                let gauche = self.evaluer(a)?;
+                if gauche.est_rien() {
+                    self.evaluer(b)
+                } else {
+                    Ok(gauche)
                 }
             }
             Noeud::Binaire(op, a, b) => {

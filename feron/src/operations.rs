@@ -9,6 +9,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{situe, Donnees, Evaluateur};
 use crate::exact::{Exact, Faute};
 use crate::grand::{self, Grand};
+use crate::modele::membres_d_enumeration;
 use crate::ramasseur::relie;
 use crate::valeurs::{
     ecrire, egal, ordre, Cle, Forme, Intervalle, Resultat, Secours, Valeur, ELEMENTS_MAX, TEXTE_MAX,
@@ -87,7 +88,7 @@ fn speciale(op: OpBinaire) -> (&'static str, &'static str) {
         OuExclusif => ("__xor__", "__rxor__"),
         DecalerGauche => ("__lshift__", "__rlshift__"),
         DecalerDroite => ("__rshift__", "__rrshift__"),
-        Et | Ou => ("", ""),
+        Et | Ou | ADefaut => ("", ""),
     }
 }
 
@@ -581,6 +582,9 @@ impl Evaluateur {
         v: &Valeur,
         e: Etendue,
     ) -> Resultat<bool> {
+        if let Some(membres) = membres_d_enumeration(collection) {
+            return self.contient(&Valeur::Liste(membres), v, e);
+        }
         match (collection, v) {
             (Valeur::Liste(_) | Valeur::Tuple(_), _) => {
                 let mut parcours = self.parcours(collection.clone(), "pour", e)?;
@@ -1179,7 +1183,7 @@ fn entiers(op: OpBinaire, a: i64, b: i64, e: Etendue) -> Result<Valeur, Erreur> 
             .ok()
             .and_then(|n| 2_i64.checked_pow(n))
             .and_then(|n| a.checked_mul(n)),
-        Matrices | Et | Ou => return Err(sans_nombre(op, e)),
+        Matrices | Et | Ou | ADefaut => return Err(sans_nombre(op, e)),
     };
     match resultat {
         Some(n) => Ok(Entier(n)),
@@ -1241,7 +1245,7 @@ fn grands(op: OpBinaire, a: &Grand, b: &Grand, e: Etendue) -> Result<Valeur, Err
         DecalerGauche | DecalerDroite if b.est_negatif() => return Err(decalage_negatif(e)),
         DecalerGauche => a.a_gauche(b),
         DecalerDroite => Ok(a.a_droite(b)),
-        Matrices | Et | Ou => return Err(sans_nombre(op, e)),
+        Matrices | Et | Ou | ADefaut => return Err(sans_nombre(op, e)),
     };
     calcul.map(Grand::en_valeur).map_err(|_| trop_grand(e))
 }

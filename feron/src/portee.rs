@@ -245,6 +245,8 @@ fn bloc(instructions: &mut [Instruction], voir: &mut dyn FnMut(Visite)) {
                     bloc(corps, voir);
                 }
             }
+            Action::Choix(c) => bloc(&mut c.corps, voir),
+            Action::SansCas(sujet) => expression(sujet, voir),
             Action::TantQue(condition, corps) => {
                 expression(condition, voir);
                 bloc(corps, voir);
@@ -602,6 +604,8 @@ fn hauteur(instructions: &Bloc) -> usize {
                 .chain(sinon.iter().map(hauteur))
                 .max()
                 .unwrap_or(0),
+            Action::Choix(c) => hauteur(&c.corps),
+            Action::SansCas(sujet) => sujet.hauteur,
             Action::TantQue(c, corps) => c.hauteur.max(hauteur(corps)),
             Action::Pour(c, e, corps) => cible(c).max(e.hauteur).max(hauteur(corps)),
             Action::Retourner(Some(e)) | Action::Pourquoi(e, _) => e.hauteur,

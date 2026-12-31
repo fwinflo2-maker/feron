@@ -122,10 +122,12 @@ use Nature::{Reserve, Souple};
 use Statut::{Experimental, Stable};
 
 #[rustfmt::skip]
-pub const TERMES: [Terme; 63] = [
+pub const TERMES: [Terme; 67] = [
     terme("si", Reserve, Condition, Stable, "si condition:", "Exécute le bloc si la condition est vraie.", "if"),
     terme("sinon si", Reserve, Condition, Stable, "sinon si condition:", "Essaie une autre condition.", "else if"),
     terme("sinon", Reserve, Condition, Stable, "sinon:", "Exécute le bloc dans les autres cas.", "else"),
+    terme("selon", Souple, Condition, Experimental, "selon valeur:", "Choisit un bloc d'après une valeur ; sans cas qui convienne, c'est une erreur.", "switch, match"),
+    terme("cas", Souple, Condition, Experimental, "cas A, B:", "Un choix de « selon » : une ou plusieurs valeurs, ou un type avec « un ».", "case"),
     terme("pour", Reserve, Boucle, Stable, "pour x dans liste:", "Répète le bloc pour chaque élément.", "for"),
     terme("chaque", Souple, Boucle, Experimental, "pour chaque x dans liste:", "Facultatif après « pour » : la phrase se lit entière.", "for each"),
     terme("dans", Reserve, Boucle, Stable, "x dans liste", "Vrai si l'élément s'y trouve ; introduit la collection d'une boucle.", "in"),
@@ -148,6 +150,7 @@ pub const TERMES: [Terme; 63] = [
     terme("vrai", Reserve, Valeur, Stable, "vrai", "La valeur logique vraie.", "true"),
     terme("faux", Reserve, Valeur, Stable, "faux", "La valeur logique fausse.", "false"),
     terme("rien", Reserve, Valeur, Stable, "rien", "L'absence de valeur ; seul dans un bloc, il ne fait rien.", "null"),
+    terme("à défaut", Souple, Valeur, Experimental, "x à défaut 0", "La valeur de gauche, ou celle de droite si la gauche vaut rien.", "??, coalesce"),
     terme("et", Reserve, Logique, Stable, "a et b", "Vrai si les deux le sont.", "and"),
     terme("ou", Reserve, Logique, Stable, "a ou b", "Vrai si l'un des deux l'est.", "or"),
     terme("non", Reserve, Logique, Stable, "non a", "Vrai si la suite est fausse.", "not"),
@@ -167,6 +170,7 @@ pub const TERMES: [Terme; 63] = [
     terme("attendre", Souple, Attente, Stable, "attendre tâche", "Attend le résultat d'une tâche.", "await"),
     terme("classe", Souple, Objet, Stable, "classe Livre:", "Définit une classe d'objets.", "class"),
     terme("fiche", Souple, Objet, Experimental, "fiche Client:", "Des champs avec leur type, leurs règles et leurs valeurs calculées (prototype).", "record, dataclass"),
+    terme("énumération", Souple, Objet, Experimental, "énumération Statut:", "Une liste fermée de valeurs, une par ligne.", "enum"),
     terme("interface", Souple, Objet, Experimental, "interface Empruntable:", "Liste ce qu'une classe doit savoir faire.", "interface, protocole"),
     terme("hérite de", Souple, Objet, Experimental, "classe Roman hérite de Livre:", "Reprend les membres d'une autre classe.", "extends"),
     terme("respecte", Souple, Objet, Experimental, "classe Livre respecte Empruntable:", "Promet les méthodes d'une ou plusieurs interfaces.", "implements"),

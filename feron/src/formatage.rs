@@ -393,6 +393,10 @@ impl<'a> Page<'a> {
             | TypeJeton::Texte(_)
             | TypeJeton::Format(_)
             | TypeJeton::Symbole(")" | "]" | "}" | "...") => true,
+            // `x à défaut -1` : le second mot attend une valeur.
+            TypeJeton::Nom(n) if n == "défaut" => {
+                i == 0 || !matches!(&self.d.jetons[i - 1].genre, TypeJeton::Nom(a) if a == "à")
+            }
             TypeJeton::Nom(n) => !(est_souple(n) && self.ouvre_une_ligne(i)),
             TypeJeton::Mot(m) => {
                 matches!(m, MotCle::Vrai | MotCle::Faux | MotCle::Rien)
