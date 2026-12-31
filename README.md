@@ -109,7 +109,33 @@ total vaut 130, ligne 5 : total = total - 10
    └─ quantité valait 4, ligne 2
 ```
 
-Les règles et les limites de chacun sont dans les [choix de conception](feron/docs/GRAMMAIRE.md).
+Une valeur peut aussi porter sa raison, pour la personne qui demandera des comptes :
+
+```python
+base = 300000 parce que {"motif": "contrat du 3 janvier", "unité": "FCFA"}
+prime = 50000 parce que "prime de rendement"
+avance = 30000
+net = base + prime - avance
+pourquoi net en clair
+```
+
+```text
+Net : 320 000 FCFA
+
+Composition
+  Base : 300 000 FCFA
+  Prime : + 50 000 FCFA
+  Avance : - 30 000 FCFA
+
+Justifications
+  Base : contrat du 3 janvier
+  Prime : prime de rendement
+
+Sans justification
+  Avance, ligne 3
+```
+
+`tout ou rien` suit aussi les transactions de SQLite, PostgreSQL, MariaDB et MySQL. Les règles, les garanties, les limites et les mesures sont dans [le guide des trois instructions](docs/PILIERS.md).
 
 ## Avec les bibliothèques Python
 

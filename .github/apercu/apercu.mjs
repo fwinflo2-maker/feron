@@ -51,6 +51,8 @@ const SECTIONS = {
   toujours: "#instruction-toujours",
   technologie: "#technologie",
   "tout-ou-rien": "#instruction-tout-ou-rien",
+  ensemble: "#instruction-ensemble",
+  trio: ".trio",
   comparaison: "#comparaison",
   emplois: "#capacites",
   console: ".atelier-vif",
@@ -108,6 +110,28 @@ await Promise.all(
     await curseur(".face-a-face", "montant", 600);
     await texte(".lecture-essai strong", "60");
     await page.waitForSelector(".lecture-regle li:nth-child(2)[data-vive]");
+  });
+  await essai("bulletin : une avance trop grande est refusée, le net ne bouge pas", async () => {
+    await page.locator(".bulletin").scrollIntoViewIfNeeded();
+    await curseur(".ensemble", "avance", 200000);
+    await texte(".bulletin-refus", "Avance refusée");
+    await texte(".bulletin-net strong", "350");
+    await photo("bulletin-refus");
+    await curseur(".ensemble", "avance", 50000);
+    await page.waitForSelector(".bulletin-refus", { state: "detached" });
+    await texte(".bulletin-net strong", "300");
+  });
+  await essai("graphe : le port ne refait que deux formules, puis aucune au-delà de 100", async () => {
+    await page.locator(".graphe").scrollIntoViewIfNeeded();
+    const donnee = (nom) => page.locator(".graphe-donnee", { hasText: nom });
+    await donnee("port").click();
+    await texte(".graphe figcaption", "2 formules se refont, 2 gardent");
+    await photo("graphe-port");
+    for (let i = 0; i < 3; i++) await donnee("prix").click();
+    await texte(".graphe figcaption", "toutes");
+    await texte(".graphe-formule", "102");
+    await donnee("port").click();
+    await texte(".graphe figcaption", "rien ne se refait");
   });
   await essai("pourquoi : la remontée se joue puis suit les curseurs", async () => {
     await page.locator(".remontee").scrollIntoViewIfNeeded();
@@ -294,7 +318,7 @@ await Promise.all(
   verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
   await page.context().close();
 }
-for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-14", "/docs/atlas", "/docs/autres-langages", "/docs/ide", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-14", "/docs/version-0-15", "/docs/pourquoi", "/docs/atlas", "/docs/autres-langages", "/docs/ide", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
   const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
   verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
   await debordement(page, chemin);

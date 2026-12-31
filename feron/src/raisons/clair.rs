@@ -4,9 +4,7 @@
 //! le résultat, et ce qui a été écrit après `parce que`. Ce que personne n'a
 //! justifié est annoncé. La seconde donne la même histoire à un programme.
 
-use super::{
-    enfants, nommer, sans_motif, Apercu, Cause, Dessin, Enfant, Lien, Motif, Raison, MASQUE,
-};
+use super::{enfants, nommer, sans_motif, Apercu, Cause, Dessin, Enfant, Lien, Motif, Raison};
 use crate::ast::{Action, Expression, Noeud, OpBinaire, OpUnaire};
 use crate::erreurs::Etendue;
 use crate::operations::cle;
