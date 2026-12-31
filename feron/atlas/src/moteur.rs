@@ -31,7 +31,12 @@ const PAGES_MAX: usize = 10_000;
 const PAGES_OCTETS_MAX: usize = 256 * 1024 * 1024;
 const PILE_CONNEXION: usize = 256 * 1024;
 
-pub const CLIENT: &str = include_str!("../cadre/client.js");
+/// Ce que le navigateur charge : le client dans chaque page, les scènes 3D
+/// seulement là où il y en a une.
+pub const SCRIPTS: [(&str, &str); 2] = [
+    ("client.js", include_str!("../cadre/client.js")),
+    ("scene.js", include_str!("../cadre/scene.js")),
+];
 
 /// Un verrou ne protège ici que des données simples : un fil tombé ne les a
 /// pas laissées à moitié écrites.
@@ -194,18 +199,17 @@ impl Moteur {
         let sans_corps = recue.methode == "HEAD";
         let lecture = sans_corps || recue.methode == "GET";
         if lecture {
-            match recue.chemin.as_str() {
-                "/_atlas/client.js" => {
-                    let mut r = Reponse::simple(200, "text/javascript; charset=utf-8", CLIENT);
+            if let Some(demande) = recue.chemin.strip_prefix("/_atlas/") {
+                if let Some((_, script)) = SCRIPTS.iter().find(|(nom, _)| *nom == demande) {
+                    let mut r = Reponse::simple(200, "text/javascript; charset=utf-8", script);
                     r.entetes[1].1 = duree_de(&recue, self.atelier).into();
                     return rendre(flux, &r, sans_corps, ferme);
                 }
-                "/_atlas/version" if self.atelier => {
+                if demande == "version" && self.atelier {
                     let version = format!("{:x}", self.version());
                     let r = Reponse::simple(200, "text/plain", &version);
                     return rendre(flux, &r, sans_corps, ferme);
                 }
-                _ => {}
             }
             if let Some(fichier) = self.fichier_public(&recue.chemin) {
                 return self.rendre_fichier(flux, &recue, &fichier, ferme);

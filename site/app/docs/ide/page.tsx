@@ -5,7 +5,7 @@ import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
   title: "Feron IDE",
-  description: "Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme Feron, sous Windows.",
+  description: "Feron IDE en deux éditions : sur la base ouverte de VS Code sous trois systèmes, et une édition légère qui dessine les interfaces.",
 };
 
 export default function Ide() {
@@ -13,12 +13,24 @@ export default function Ide() {
     <>
       <h1>Feron IDE</h1>
       <p className="chapo">Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme Feron.</p>
-      <p className="note">
-        <strong>Expérimental, sous Windows.</strong> Il a <Link href="/telecharger#feron-ide">son propre installateur</Link>,
-        avec Feron et Python dedans. Il est aussi compris dans l'installateur de Feron.
+      <p>
+        Il existe en deux éditions, qui peuvent vivre côte à côte. Les deux contiennent Feron et Python, et sont encore expérimentales.{" "}
+        <Link href="/telecharger#feron-ide">Télécharger Feron IDE</Link>.
       </p>
+      <Tableau
+        titres={["", "Feron IDE", "Feron IDE léger"]}
+        lignes={[
+          ["Pour", "Travailler toute la journée sur un projet", "Dessiner une interface, écrire un programme"],
+          ["Systèmes", "Windows, macOS, Linux", "Windows"],
+          ["Bâti sur", "La base ouverte de VS Code", "Rust et Feron UI"],
+          ["Extensions", "Toutes celles d'Open VSX", "Les siennes, et les thèmes et extraits d'Open VSX"],
+          ["Mode dessin", "Ouvre l'édition légère, sous Windows", "Compris"],
+          ["Taille", "Plusieurs centaines de Mo", "Une vingtaine de Mo à télécharger"],
+        ]}
+      />
 
       <h2>Dessiner une interface</h2>
+      <p>Avec l'édition légère, sous Windows.</p>
       <figure className="capture">
         <img src="/ecran/ide-dessin.png" width={1280} height={800} alt="Feron IDE : à gauche les éléments à poser et la structure de la page, au milieu le programme, à droite la page dessinée et les réglages du bouton choisi, entouré de poignées." />
         <figcaption>Le code et le dessin côte à côte. Chaque geste dans l'un change l'autre.</figcaption>
@@ -68,7 +80,28 @@ export default function Ide() {
         <Link href="/docs/concepteur">le concepteur</Link>, qui ne fait que dessiner.
       </p>
 
-      <h2>Écrire et relire</h2>
+      <h2>Travailler dans Feron IDE</h2>
+      <figure className="capture">
+        <img src="/ecran/ide-vscode-programme.webp" width={1600} height={601} alt="Feron IDE : un programme de boutique au centre, les fichiers du projet à gauche, et le terminal où le résultat s'affiche." />
+        <figcaption>Un programme et son résultat, dans le terminal.</figcaption>
+      </figure>
+      <ul>
+        <li>L'accueil crée un programme, un projet ou un site <Link href="/docs/atlas">Atlas</Link>.</li>
+        <li>Un programme Feron s'exécute, se débogue et se vérifie sans rien régler : l'extension du langage est déjà là.</li>
+        <li>« Voir le site Atlas à côté du code » montre le site pendant qu'on l'écrit.</li>
+        <li>
+          Le panneau Extensions cherche et installe depuis <a href="https://open-vsx.org">Open VSX</a> : langages, thèmes, Git, bases de
+          données, assistants. Celui de Microsoft est réservé à ses propres produits ; la plupart des extensions connues sont sur les
+          deux.
+        </li>
+      </ul>
+      <figure className="capture">
+        <img src="/ecran/ide-vscode-magasin.webp" width={1600} height={601} alt="Feron IDE : le panneau Extensions montre des thèmes d'Open VSX, à côté de l'accueil." />
+        <figcaption>Le magasin d'extensions.</figcaption>
+      </figure>
+      <p>Windows et macOS demandent une confirmation à la première ouverture : les installateurs ne sont pas encore signés.</p>
+
+      <h2>L'édition légère, en détail</h2>
       <p>
         Le terminal, les versions du projet, les menus, plusieurs curseurs et le renommage dans tout le projet arrivent avec la{" "}
         <Link href="/docs/version-0-8">0.8.0</Link>. Le repli des blocs, les branches et le renommage des membres, avec la{" "}
@@ -76,7 +109,8 @@ export default function Ide() {
         <Link href="/docs/version-0-10">0.10.0</Link>. Les blocs repliés gardés d'une séance à l'autre, avec la{" "}
         <Link href="/docs/version-0-11">0.11.0</Link>. La suite proposée pendant la frappe, avec la{" "}
         <Link href="/docs/version-0-12">0.12.0</Link>. Le placement libre à la souris, avec la{" "}
-        <Link href="/docs/version-0-13">0.13.0</Link>.
+        <Link href="/docs/version-0-13">0.13.0</Link>. Les thèmes et les extraits d'Open VSX, avec la{" "}
+        <Link href="/docs/version-0-14">0.14.0</Link>.
       </p>
       <figure className="capture">
         <img src="/ecran/ide-versions.webp" width={1280} height={800} alt="Feron IDE : à gauche la liste des fichiers changés, à droite un programme avec une ligne retirée en rouge et deux lignes ajoutées en vert." />
@@ -184,7 +218,7 @@ feron ide essai.fe`}</Code>
         ]}
       />
 
-      <h2>Limites</h2>
+      <h2>Limites de l'édition légère</h2>
       <ul>
         <li>Windows seulement.</li>
         <li>Réunir deux branches Git, ou en supprimer une, se fait dans le terminal.</li>

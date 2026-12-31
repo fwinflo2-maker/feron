@@ -14,6 +14,7 @@ import "./menu-forge.css";
 // Chaque résultat est celui que Feron donne réellement pour la ligne.
 const LIENS = [
   { href: "/decouvrir", titre: "Découvrir", code: 'afficher("Je lis, donc je comprends.")', reponse: "Je lis, donc je comprends." },
+  { href: "/atlas", titre: "Atlas", code: "feron atlas nouveau mon-site", reponse: "Des pages, et de la 3D", terminal: true },
   { href: "/technologie", titre: "Technologie", code: 'type(3 / 2)', reponse: '"décimal"' },
   { href: "/construire", titre: "Construire", code: '["fer"] + ["feu"]', reponse: '["fer", "feu"]' },
   { href: "/telecharger", titre: "Télécharger", code: "feron nouveau mon-projet", reponse: "Windows, Linux, macOS", terminal: true },

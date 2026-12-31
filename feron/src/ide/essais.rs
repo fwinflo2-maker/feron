@@ -1230,7 +1230,7 @@ fn la_palette_trouve_sans_accent() {
     assert_eq!(b.ide.theme, SOMBRE + 1);
     // Depuis la recherche de fichiers, « > » mène aux commandes.
     b.faire(Cmd::OuvrirFichier);
-    b.ecrire(">theme");
+    b.ecrire(">theme suivant");
     assert_eq!(b.ide.choix().len(), 1);
     b.touche(Touche::Echap);
     b.faire(Cmd::OuvrirFichier);

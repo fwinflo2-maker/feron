@@ -6,32 +6,39 @@ import { AileVivante } from "@/components/AileVivante";
 import { Bibliotheques } from "@/components/Bibliotheques";
 import { Braises } from "@/components/Braises";
 import { Console } from "@/components/Console";
+import { Couverture } from "@/components/Couverture";
 import { Emplois } from "@/components/Emplois";
 import { Etabli } from "@/components/Etabli";
 import { Lecture } from "@/components/Lecture";
 import { Machine } from "@/components/Machine";
-import { Portes } from "@/components/Portes";
 import { Recit } from "@/components/Recit";
 import { Mots, Nom } from "@/components/Titre";
 import { Traits } from "@/components/Traits";
 import { Signe } from "@/components/Logo";
 import { Moteur } from "@/components/Moteur";
 import { Remontee } from "@/components/Remontee";
+import { Scene3D } from "@/components/Scene3D";
+import { SitesAtlas } from "@/components/SitesAtlas";
 import { Telecharger } from "@/components/Telecharger";
 import { Toujours } from "@/components/Toujours";
 import { ToutOuRien } from "@/components/ToutOuRien";
 import { Trajectoires } from "@/components/Trajectoires";
 import { COMMANDE, PAIE, commande, paie, remise, suivi } from "@/lib/capacites";
+import { COUVERTURE } from "@/lib/couverture";
 import { DESSINS, source } from "@/lib/dessins";
 import { EMPLOIS } from "@/lib/emplois";
 import { NOMBRE_EXEMPLES } from "@/lib/exemples";
 import { executerIci } from "@/lib/feron-construction";
+import { GENERATIONS } from "@/lib/generations";
 import { tracer } from "@/lib/moteur";
+import { HEURES } from "@/lib/scenes";
 import { DEPOT, TELECHARGEMENT, VERSION } from "@/lib/site";
 import { LECONS } from "@/lib/visite";
 import { Tableau } from "./docs/_tableau";
 import "./accueil.css";
 import "./immersif.css";
+import "./couverture.css";
+import "./atlas.css";
 
 // Chaque réponse affichée sur cette page est produite par Feron pendant la
 // construction du site ; une réponse inattendue arrête la construction.
@@ -100,15 +107,31 @@ const BESOINS = [
 
 const CHAPITRES = [
   { id: "decouvrir", nom: "Découvrir" },
-  { id: "philosophie", nom: "Identité" },
-  { id: "architecture", nom: "Fonctionnement" },
+  { id: "couverture", nom: "Ce que Feron couvre" },
+  { id: "atlas", nom: "Atlas" },
+  { id: "ide", nom: "Feron IDE" },
+  { id: "instructions", nom: "Le langage" },
   { id: "essayer", nom: "Essayer" },
-  { id: "instructions", nom: "Capacités" },
-  { id: "technologie", nom: "Technologie" },
-  { id: "capacites", nom: "Applications" },
-  { id: "avenir", nom: "Avenir" },
+  { id: "applications", nom: "Applications" },
+  { id: "bibliotheques", nom: "Bibliothèques" },
+  { id: "architecture", nom: "Fonctionnement" },
+  { id: "avenir", nom: "Avancement" },
   { id: "commencer", nom: "Commencer" },
 ];
+
+// Une bibliothèque connue par langage, avec la ligne qui l'importe.
+const SEPT = [
+  ["Python", "importer numpy"],
+  ["JavaScript", "importer lodash depuis javascript"],
+  ["Java", "importer ArrayList depuis java.util"],
+  ["PHP", "importer Carbon depuis php.Carbon"],
+  ["Ruby", "importer JSON depuis ruby"],
+  ["C#", "importer StringBuilder depuis csharp.System.Text"],
+  ["C", "importer sqlite3 depuis c"],
+];
+
+const CRITERES = GENERATIONS.flatMap((g) => g.criteres);
+const REMPLIS = CRITERES.filter((c) => c.etat === "rempli").length;
 
 const INSTRUCTIONS = ["total = 3 * (4 + 1)", "admis = 14 >= 10 et non faux", 'phrase = "Fer" + "on" * 3'];
 
@@ -172,6 +195,9 @@ export default async function Accueil() {
       essais: await Promise.all(e.essais.map(async (x) => ({ ...x, sortie: await repondre(x.code) }))),
     })),
   );
+  const reponses = Object.fromEntries(
+    await Promise.all(COUVERTURE.filter((c) => c.ici).map(async (c) => [c.id, await repondre(c.code)] as const)),
+  );
   const trajets = await Promise.all(INSTRUCTIONS.map((i) => tracer(i, executerIci)));
   const poids = Math.round(statSync(join(process.cwd(), "public/feron.wasm")).size / 1024);
 
@@ -189,15 +215,15 @@ export default async function Accueil() {
             <Nom />
             <h1>
               <span className="h1-regle">
-                <Mots texte="Écrivez la règle en français." />
+                <Mots texte="Écrivez en français." />
               </span>{" "}
               <span className="h1-preuve">
-                <Mots texte="Feron montre son calcul." rang={5} />
+                <Mots texte="Calculez, dessinez, publiez." rang={3} />
               </span>
             </h1>
             <p>
-              Un programme Feron explique ses montants, tient ses règles et ne laisse rien à moitié fait. Son moteur est écrit
-              en Rust, et il tourne déjà dans cette page.
+              Un langage qui explique ses résultats, un cadre web avec de la 3D, un éditeur complet et les bibliothèques de sept
+              langages. Son moteur, écrit en Rust, tourne déjà dans cette page.
             </p>
             <div className="actions">
               <Link className="bouton" data-aimant="" href="/console">
@@ -211,69 +237,87 @@ export default async function Accueil() {
               </Link>
             </div>
             <p className="hero-batir">
-              À construire avec lui : <Link href="/construire">des programmes</Link>, <Link href="#applications">des applications</Link>,{" "}
-              <Link href="/docs/metier">de la gestion</Link>, <Link href="#bibliotheques">des sites et des graphiques</Link>.
+              Nouveau dans la {VERSION} : <Link href="/atlas">Atlas et ses sites en 3D</Link>, <Link href="#ide">Feron IDE</Link>,{" "}
+              <Link href="/docs/autres-langages">les autres langages</Link>. <Link href="/docs/version-0-14">Tout voir</Link>
             </p>
           </div>
         </div>
         <Etabli ouvrages={ouvrages} />
       </section>
 
-      <section className="section philosophie" id="philosophie">
-        <div className="large">
-          <div className="philo-tete">
-            <h2 data-revele="titre">Un calcul que l'on peut relire, puis défendre.</h2>
-            <p>
-              Un montant finit toujours par être discuté. La personne qui connaît la règle n'est pas toujours celle qui
-              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
-              suivies s'éclairent ensemble.
-            </p>
-          </div>
-          <Traits />
-          <Lecture depart={await repondre(remise("école", 240))} />
+      <section className="couverture" id="couverture">
+        <div className="large couv-tete">
+          <h2 data-revele="titre">Ce n'est que le commencement.</h2>
+          <p>Et voici déjà ce que Feron couvre : six chapitres, du premier calcul au site en ligne. Chaque réponse est vraie.</p>
+        </div>
+        <Couverture reponses={reponses} />
+      </section>
+
+      <section className="atlas-accueil" id="atlas">
+        <Scene3D id="quartier" alt="Une maquette de quartier en 3D : quatre immeubles, des arbres et une lagune." depart={2} choix={HEURES}>
+          <h2>Avec Atlas, vos pages prennent du relief.</h2>
+        </Scene3D>
+        <div className="large atlas-suite">
+          <p>
+            Cette maquette est un site écrit en Feron, avec Atlas, son cadre web. Changez l'heure, tirez pour tourner. Les six autres
+            sont à ouvrir ici : une radio qui se démonte, le système solaire, une boutique, une réservation, un festival, un tableau
+            de bord.
+          </p>
+          <SitesAtlas />
           <p className="suite-liens">
-            <Link href="/pourquoi">Pourquoi un langage de plus</Link>
-            <Link href="/docs/comparaison">Feron et les autres langages</Link>
+            <Link href="/atlas">Découvrir Atlas</Link>
+            <Link href="/docs/atlas">Créer son premier site</Link>
           </p>
         </div>
       </section>
 
-      <section className="section architecture" id="architecture">
+      <section className="section atelier-ide" id="ide">
         <div className="large">
-          <div className="archi-tete">
-            <h2 data-revele="titre">Suivez une instruction dans le moteur.</h2>
+          <div className="ide-tete">
+            <h2 data-revele="titre">Dessinez la fenêtre. Le programme s'écrit.</h2>
             <p>
-              Feron a son propre interpréteur, écrit en Rust. Il lit, vérifie et exécute chaque ligne. Voici le trajet réel de
-              l'une d'elles.
+              Dans Feron IDE, on pose un bouton à la souris et on choisit ce qu'il fait. Le code, à côté, reste du Feron ordinaire :
+              on le relit, on le change, le dessin suit.
             </p>
           </div>
-          <Moteur trajets={trajets} />
-
-        </div>
-      </section>
-
-      <section className="atelier-vif" id="essayer">
-        <div className="large">
-          <div className="atelier-tete">
-            <h2>
-              <span>Écrivez.</span> <span>Exécutez.</span> <span>Créez.</span>
-            </h2>
-            <p>
-              Voici la vraie console de Feron. L'interpréteur tourne dans votre navigateur et votre code ne quitte pas
-              votre appareil. Pour commencer, remplacez 10 par 14, puis exécutez : Chantal change de camp.
-            </p>
+          <div className="ide-scene">
+            <Image
+              className="ide-dessin"
+              src="/ecran/ide-libre.png"
+              alt="Le mode dessin de Feron IDE : une fiche « Nouveau client », le bouton Enregistrer choisi, et les actions proposées pour lui."
+              width={1280}
+              height={800}
+              sizes="(max-width: 1000px) 92vw, 66vw"
+            />
+            <Image
+              className="ide-magasin"
+              src="/ecran/ide-vscode-magasin.webp"
+              alt="Feron IDE et son magasin d'extensions, ouvert à côté de l'accueil « Qu'allez-vous créer ? »."
+              width={1600}
+              height={601}
+              sizes="(max-width: 1000px) 92vw, 56vw"
+            />
           </div>
-          <Console lignes={11} />
-          <p className="atelier-note">
-            Les fichiers et les bibliothèques externes demandent la version à installer.{" "}
-            <Link href="/console">Ouvrir la console en pleine page</Link>
+          <div className="ide-editions">
+            <div>
+              <h3>Feron IDE</h3>
+              <p>
+                Bâti sur la base ouverte de VS Code, sous Windows, macOS et Linux. Extensions d'Open VSX, terminal, débogueur, Git, et
+                l'aperçu d'un site Atlas à côté du code. Feron, Python et Atlas sont dedans.
+              </p>
+            </div>
+            <div>
+              <h3>Feron IDE léger</h3>
+              <p>
+                Écrit en Rust, pour Windows, il se télécharge en une vingtaine de mégaoctets. C'est lui qui porte le mode dessin. Il
+                reçoit les thèmes et les extraits de code d'Open VSX.
+              </p>
+            </div>
+          </div>
+          <p className="suite-liens">
+            <Link href="/docs/ide">Découvrir les deux éditions</Link>
+            <Link href="/telecharger#feron-ide">Télécharger Feron IDE</Link>
           </p>
-        </div>
-        <div className="ouverture-in" id="dessiner">
-          <h3>
-            <span>Changez un nombre.</span> <span>Le dessin suit.</span>
-          </h3>
-          <Braises depart={premier} />
         </div>
       </section>
 
@@ -319,92 +363,47 @@ export default async function Accueil() {
         </div>
       </section>
 
-      <section className="section comparer" id="comparaison">
+      <section className="section philosophie" id="philosophie">
         <div className="large">
           <div className="philo-tete">
-            <h2 data-revele="titre">Ailleurs, on l'écrit. En Feron, on le demande.</h2>
+            <h2 data-revele="titre">Un calcul que l'on peut relire, puis défendre.</h2>
             <p>
-              Expliquer un montant, tenir une règle, annuler une opération : beaucoup de programmes de gestion en ont besoin.
-              Feron en a fait des mots du langage.
+              Un montant finit toujours par être discuté. La personne qui connaît la règle n'est pas toujours celle qui
+              programme. Dans Feron, elles lisent le même texte. Changez le client ou le montant : la phrase et les lignes
+              suivies s'éclairent ensemble.
             </p>
           </div>
-          <Tableau titres={["Ce que vous voulez", "Avec Feron", "Avec un autre langage"]} lignes={BESOINS} />
-          <div className="comparer-suite">
-            <p>
-              Feron a ses propres bibliothèques : dates, fichiers, réseau, interfaces avec Feron UI. Vos paquets NumPy ou
-              pandas s'importent aussi.
-            </p>
-            <div className="actions">
-              <Link className="bouton" href="/console">
-                Essayer maintenant
-              </Link>
-              <Link className="bouton contour sur-blanc" href={TELECHARGEMENT}>
-                Télécharger Feron
-              </Link>
-            </div>
-          </div>
+          <Traits />
+          <Lecture depart={await repondre(remise("école", 240))} />
           <p className="suite-liens">
-            <Link href="/docs/comparaison">Le même programme en trois langages</Link>
-            <Link href="/docs/depuis-python">Venir de Python</Link>
+            <Link href="/pourquoi">Pourquoi un langage de plus</Link>
+            <Link href="/docs/comparaison">Feron et les autres langages</Link>
           </p>
         </div>
       </section>
 
-      <section className="section technologie" id="technologie">
+      <section className="atelier-vif" id="essayer">
         <div className="large">
-          <div className="archi-tete">
-            <h2 data-revele="titre">Cinq étages, un seul moteur.</h2>
+          <div className="atelier-tete">
+            <h2>
+              <span>Écrivez.</span> <span>Exécutez.</span> <span>Créez.</span>
+            </h2>
             <p>
-              Chaque nom ci-dessous est un fichier de l'interpréteur, écrit en Rust. Rien n'est schématisé pour la
-              présentation : le code est public.
+              Voici la vraie console de Feron. L'interpréteur tourne dans votre navigateur et votre code ne quitte pas
+              votre appareil. Pour commencer, remplacez 10 par 14, puis exécutez : Chantal change de camp.
             </p>
           </div>
-          <Machine />
-
-          <div className="mondes">
-            <h3>Un seul moteur, deux endroits.</h3>
-            <div className="monde">
-              <h4>Votre ordinateur</h4>
-              <div className="monde-dedans">
-                <p className="noyau">
-                  <strong>Noyau Rust</strong>
-                  Sans bibliothèque externe ni code « unsafe ».
-                </p>
-                <p className="option">
-                  <strong>Python, si le programme le demande</strong>
-                  Pour une bibliothèque externe, <code>ouvrir</code> ou <code>attendre</code>. Sinon, il ne démarre pas.
-                </p>
-              </div>
-              <p>La commande feron lit vos fichiers et vos modules.</p>
-            </div>
-            <div className="monde">
-              <h4>Votre navigateur</h4>
-              <div className="monde-dedans">
-                <p className="noyau">
-                  <strong>Le même noyau Rust</strong>
-                  Compilé en WebAssembly : {poids} Ko.
-                </p>
-              </div>
-              <p>Sans installation, sans serveur, sans Python. Votre code reste chez vous.</p>
-            </div>
-            <ul>
-              <li>90 000 programmes tirés au hasard à chaque série de tests, pour vérifier qu'aucun ne le fait planter.</li>
-              <li>
-                Des tests sur Windows, Linux et macOS à chaque changement publié. <a href={DEPOT}>Vérifier dans le code</a>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </section>
-
-      <section className="section capacites" id="capacites">
-        <div className="large">
-          <h2 data-revele="titre">Ils avaient une question. Le programme répond.</h2>
-          <Emplois emplois={emplois} />
-          <p className="suite-liens">
-            <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
-            <Link href="/construire">Créer, vérifier et partager un projet</Link>
+          <Console lignes={11} />
+          <p className="atelier-note">
+            Les fichiers et les bibliothèques externes demandent la version à installer.{" "}
+            <Link href="/console">Ouvrir la console en pleine page</Link>
           </p>
+        </div>
+        <div className="ouverture-in" id="dessiner">
+          <h3>
+            <span>Changez un nombre.</span> <span>Le dessin suit.</span>
+          </h3>
+          <Braises depart={premier} />
         </div>
       </section>
 
@@ -456,17 +455,129 @@ export default async function Accueil() {
       <section className="section marine" id="bibliotheques">
         <div className="large">
           <div className="eco-tete">
-            <h2 data-revele="titre">Un graphique, une IA, un site web. En français.</h2>
+            <h2 data-revele="titre">Sept langages apportent leurs bibliothèques.</h2>
             <p>
-              Feron a ses propres modules, et sait aussi employer les grandes bibliothèques Python, comprises dans le
-              téléchargement. Voici le programme, et ce qu'il produit vraiment.
+              Feron a ses propres modules, en français. Quand il en faut plus, il importe une bibliothèque d'un autre langage, toujours
+              avec la même écriture. Pour Python, tout est dans le téléchargement.
             </p>
           </div>
+          <ul className="sept" data-revele="">
+            {SEPT.map(([langage, ligne]) => (
+              <li key={langage}>
+                <strong>{langage}</strong>
+                <code>{ligne}</code>
+              </li>
+            ))}
+          </ul>
           <Bibliotheques />
           <p className="suite-liens">
+            <Link href="/docs/autres-langages">Importer depuis un autre langage</Link>
             <Link href="/docs/bibliotheques-approuvees">Trouver la bibliothèque qu'il vous faut</Link>
             <Link href="/docs/bibliotheque">Les modules de Feron</Link>
           </p>
+        </div>
+      </section>
+
+      <section className="section capacites" id="capacites">
+        <div className="large">
+          <h2 data-revele="titre">Ils avaient une question. Le programme répond.</h2>
+          <Emplois emplois={emplois} />
+          <p className="suite-liens">
+            <Link href="/exemples">Parcourir les {NOMBRE_EXEMPLES} exemples</Link>
+            <Link href="/construire">Créer, vérifier et partager un projet</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="section comparer" id="comparaison">
+        <div className="large">
+          <div className="philo-tete">
+            <h2 data-revele="titre">Ailleurs, on l'écrit. En Feron, on le demande.</h2>
+            <p>
+              Expliquer un montant, tenir une règle, annuler une opération : beaucoup de programmes de gestion en ont besoin.
+              Feron en a fait des mots du langage.
+            </p>
+          </div>
+          <Tableau titres={["Ce que vous voulez", "Avec Feron", "Avec un autre langage"]} lignes={BESOINS} />
+          <div className="comparer-suite">
+            <p>
+              Feron a ses propres bibliothèques : dates, fichiers, réseau, interfaces avec Feron UI. Vos paquets NumPy ou
+              pandas s'importent aussi.
+            </p>
+            <div className="actions">
+              <Link className="bouton" href="/console">
+                Essayer maintenant
+              </Link>
+              <Link className="bouton contour sur-blanc" href={TELECHARGEMENT}>
+                Télécharger Feron
+              </Link>
+            </div>
+          </div>
+          <p className="suite-liens">
+            <Link href="/docs/comparaison">Le même programme en trois langages</Link>
+            <Link href="/docs/depuis-python">Venir de Python</Link>
+          </p>
+        </div>
+      </section>
+
+      <section className="section architecture" id="architecture">
+        <div className="large">
+          <div className="archi-tete">
+            <h2 data-revele="titre">Suivez une instruction dans le moteur.</h2>
+            <p>
+              Feron a son propre interpréteur, écrit en Rust. Il lit, vérifie et exécute chaque ligne. Voici le trajet réel de
+              l'une d'elles.
+            </p>
+          </div>
+          <Moteur trajets={trajets} />
+
+        </div>
+      </section>
+
+      <section className="section technologie" id="technologie">
+        <div className="large">
+          <div className="archi-tete">
+            <h2 data-revele="titre">Cinq étages, un seul moteur.</h2>
+            <p>
+              Chaque nom ci-dessous est un fichier de l'interpréteur, écrit en Rust. Rien n'est schématisé pour la
+              présentation : le code est public.
+            </p>
+          </div>
+          <Machine />
+
+          <div className="mondes">
+            <h3>Un seul moteur, deux endroits.</h3>
+            <div className="monde">
+              <h4>Votre ordinateur</h4>
+              <div className="monde-dedans">
+                <p className="noyau">
+                  <strong>Noyau Rust</strong>
+                  Sans bibliothèque externe ni code « unsafe ».
+                </p>
+                <p className="option">
+                  <strong>Python, si le programme le demande</strong>
+                  Pour une bibliothèque externe, <code>ouvrir</code> ou <code>attendre</code>. Sinon, il ne démarre pas.
+                </p>
+              </div>
+              <p>La commande feron lit vos fichiers et vos modules.</p>
+            </div>
+            <div className="monde">
+              <h4>Votre navigateur</h4>
+              <div className="monde-dedans">
+                <p className="noyau">
+                  <strong>Le même noyau Rust</strong>
+                  Compilé en WebAssembly : {poids} Ko.
+                </p>
+              </div>
+              <p>Sans installation, sans serveur, sans Python. Votre code reste chez vous.</p>
+            </div>
+            <ul>
+              <li>90 000 programmes tirés au hasard à chaque série de tests, pour vérifier qu'aucun ne le fait planter.</li>
+              <li>
+                Des tests sur Windows, Linux et macOS à chaque changement publié. <a href={DEPOT}>Vérifier dans le code</a>
+              </li>
+            </ul>
+          </div>
         </div>
       </section>
 
@@ -493,14 +604,18 @@ export default async function Accueil() {
 
       <section className="avenir" id="avenir">
         <div className="large">
-          <div className="avenir-tete">
-            <h2 data-revele="titre">Ce n'est que le commencement.</h2>
-            <p>
-              Cinq générations de travail avancent en même temps. Chaque point est une réalisation
-              publiée, chaque carré un critère à remplir. Choisissez une trajectoire.
-            </p>
+          <div className="avenir-tete couv-bilan">
+            <h3>
+              {REMPLIS} <small>critères sur {CRITERES.length}</small>
+            </h3>
+            <div>
+              <h2 data-revele="titre">Où en est la promesse.</h2>
+              <p>
+                Cinq générations de travail, et pour chacune des critères écrits à l'avance. Un point est une réalisation publiée, un
+                carré un critère. Ceux qui restent demandent d'autres personnes que son auteur, ou la version 1.
+              </p>
+            </div>
           </div>
-          <Portes />
           <Trajectoires />
           <p className="suite-liens">
             <Link href="/docs/feuille-de-route">La feuille de route complète</Link>
@@ -515,9 +630,8 @@ export default async function Accueil() {
           <div id="installer">
             <h2>Emportez la forge chez vous.</h2>
             <p>
-              Gratuit, sous licence MIT. Rien d'autre à installer, et n'importe quel éditeur de texte convient. La{" "}
-              <Link href="/docs/version-0-13">{VERSION}</Link> laisse poser les éléments d'une fenêtre où vous voulez, à la souris, dans{" "}
-              <Link href="/docs/ide">Feron IDE</Link>.
+              Gratuit, sous licence MIT. La <Link href="/docs/version-0-14">{VERSION}</Link> réunit le langage, Atlas et les
+              outils. Rien d'autre à installer pour commencer.
             </p>
             <Telecharger />
             <p className="suite-liens">

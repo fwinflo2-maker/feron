@@ -199,8 +199,11 @@ pub fn commander(arguments: &[&str], hote: Hote) -> i32 {
 
 fn ecrire_le_client() -> i32 {
     let dossier = Path::new("sortie/_atlas");
-    let ecrit = std::fs::create_dir_all(dossier)
-        .and_then(|()| std::fs::write(dossier.join("client.js"), moteur::CLIENT));
+    let ecrit = std::fs::create_dir_all(dossier).and_then(|()| {
+        moteur::SCRIPTS
+            .iter()
+            .try_for_each(|(nom, script)| std::fs::write(dossier.join(nom), script))
+    });
     match ecrit {
         Ok(()) => SUCCES,
         Err(cause) => signaler(&format!("Erreur de fichier : {cause}")),

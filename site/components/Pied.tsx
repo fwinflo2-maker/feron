@@ -31,10 +31,12 @@ const COLONNES: { besoin: string; liens: Lien[] }[] = [
   {
     besoin: "Construire",
     liens: [
+      { href: "/atlas", titre: "Atlas, sites web et 3D" },
+      { href: "/docs/ide", titre: "Feron IDE" },
       { href: "/construire", titre: "Projets et outils" },
       { href: "/telecharger", titre: "Télécharger Feron" },
       { href: "/console", titre: "Console" },
-      ...docs("projets", "commandes", "python"),
+      ...docs("projets", "commandes", "python", "autres-langages"),
     ],
   },
   {

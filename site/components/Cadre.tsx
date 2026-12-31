@@ -9,6 +9,7 @@ import { MenuForge } from "./MenuForge";
 
 const LIENS = [
   { href: "/decouvrir", titre: "Découvrir", univers: /^\/(decouvrir|pourquoi|visite|exemples)/ },
+  { href: "/atlas", titre: "Atlas", univers: /^\/atlas/ },
   { href: "/technologie", titre: "Technologie", univers: /^\/(technologie|atelier)/ },
   { href: "/construire", titre: "Construire", univers: /^\/construire/ },
   { href: "/docs", titre: "Documentation", univers: /^\/docs/ },

@@ -11,7 +11,8 @@ const fautes = [];
 const notes = [];
 const verifier = (vrai, texte) => (vrai ? notes.push(`bon  ${texte}`) : fautes.push(texte));
 
-const navigateur = await chromium.launch();
+// WebGL sans carte graphique, pour les scènes 3D.
+const navigateur = await chromium.launch({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
 
 async function ouvrir(options, chemin = "/") {
   const contexte = await navigateur.newContext({ locale: "fr-FR", ...options });
@@ -42,6 +43,9 @@ async function debordement(page, nom) {
 
 const SECTIONS = {
   ouverture: ".hero",
+  couverture: "#couverture",
+  atlas: "#atlas",
+  ide: "#ide",
   lecture: "#philosophie",
   pourquoi: "#instruction-pourquoi",
   toujours: "#instruction-toujours",
@@ -201,9 +205,36 @@ await Promise.all(
       await bloc.locator(".emploi").screenshot({ path: `${DOSSIER}vif-metier-${nom.split(" ")[0]}.png` });
     }
   });
-  await essai("avenir : une porte ouvre sa trajectoire", async () => {
-    await page.locator('.portes [data-id="innovation"] a').click();
-    await page.waitForSelector('.trajet[data-choisi] .trajet-nom:has-text("Innovation")');
+  await essai("couverture : chaque chapitre remplace le précédent", async () => {
+    const place = await page.locator(".couv").evaluate((e) => ({ haut: e.getBoundingClientRect().top + scrollY, long: e.offsetHeight - innerHeight }));
+    for (let i = 0; i < 6; i++) {
+      await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), place.haut + place.long * ((i + 0.55) / 6));
+      await page.waitForTimeout(700);
+      await photo(`couverture-${i + 1}`);
+      const vu = await page.evaluate(() => [...document.querySelectorAll(".couv-dit")].map((e) => Number(getComputedStyle(e).opacity) > 0.9));
+      if (vu.filter(Boolean).length !== 1 || !vu[i]) throw new Error(`chapitre ${i + 1} : ${vu}`);
+    }
+    await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), place.haut + place.long * (3 / 6));
+    await page.waitForTimeout(500);
+    await photo("couverture-passage");
+  });
+  await essai("atlas : la maquette change d'heure, les volets s'ouvrent", async () => {
+    await page.locator("#atlas .relief").scrollIntoViewIfNeeded();
+    await page.waitForSelector("#atlas .relief[data-vif] atlas-scene", { timeout: 20000 });
+    await page.waitForTimeout(2500);
+    await photo("atlas-soir");
+    await page.locator("#atlas .relief-choix button", { hasText: "21 h" }).click();
+    await page.waitForTimeout(4000);
+    await photo("atlas-nuit");
+    await page.locator(".volets li").nth(3).hover();
+    await page.waitForSelector(".volets li:nth-child(4)[data-ouvert]");
+    await page.waitForTimeout(1200);
+    await photo("atlas-volets");
+  });
+  await essai("ide : les deux fenêtres se posent", async () => {
+    await page.locator(".ide-scene").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 60, behavior: "instant" }));
+    await page.waitForTimeout(900);
+    await photo("ide");
   });
   await essai("téléchargement : sept fichiers proposés", async () => {
     if ((await page.locator(".systeme li a[download]").count()) !== 7) throw new Error("il n'y a pas sept fichiers");
@@ -219,6 +250,43 @@ await Promise.all(
   await page.context().close();
 }
 
+// 2 bis. La page d'Atlas, avec ses scènes et ses sites qui se superposent.
+{
+  const page = await ouvrir({ viewport: { width: 1440, height: 900 } }, "/atlas");
+  await page.waitForSelector(".atlas-ciel .relief[data-vif]", { timeout: 20000 });
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: `${DOSSIER}vif-page-atlas-ciel.png` });
+  await page.locator(".atlas-ciel .relief-choix button", { hasText: "Saturne" }).click();
+  await page.waitForTimeout(4000);
+  await page.screenshot({ path: `${DOSSIER}vif-page-atlas-saturne.png` });
+  for (const nom of ["radio", "quartier"]) {
+    await page.locator(`.atlas-${nom}`).evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY, behavior: "instant" }));
+    await page.waitForSelector(`.atlas-${nom} .relief[data-vif]`, { timeout: 20000 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: `${DOSSIER}vif-page-atlas-${nom}.png` });
+  }
+  const pile = await page.locator(".pile-sites").evaluate((e) => e.getBoundingClientRect().top + scrollY);
+  for (const i of [0, 0.6, 1, 2, 3]) {
+    await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), pile + i * 900);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `${DOSSIER}vif-page-atlas-site-${i}.png` });
+  }
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  for (const v of violations) fautes.push(`/atlas accessibilité ${v.id} : ${v.nodes.slice(0, 5).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
+  await page.context().close();
+  const mobile = await ouvrir({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }, "/atlas");
+  await mobile.waitForSelector(".atlas-ciel .relief[data-vif]", { timeout: 20000 });
+  await mobile.waitForTimeout(1500);
+  await mobile.screenshot({ path: `${DOSSIER}390-atlas.png` });
+  for (const nom of ["radio", "quartier"]) {
+    await mobile.locator(`.atlas-${nom}`).scrollIntoViewIfNeeded();
+    await mobile.waitForTimeout(2500);
+    await mobile.locator(`.atlas-${nom}`).screenshot({ path: `${DOSSIER}390-atlas-${nom}.png` });
+  }
+  await debordement(mobile, "390/atlas");
+  await mobile.context().close();
+}
+
 // 3. Sans script, la page dit déjà tout ; les autres pages tiennent toujours.
 {
   const page = await ouvrir({ viewport: { width: 1440, height: 900 }, javaScriptEnabled: false });
@@ -226,7 +294,7 @@ await Promise.all(
   verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
   await page.context().close();
 }
-for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-12", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-14", "/docs/atlas", "/docs/autres-langages", "/docs/ide", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
   const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
   verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
   await debordement(page, chemin);

@@ -37,8 +37,8 @@ export default function FeuilleDeRoute() {
     <>
       <h1>Feuille de route</h1>
       <p className="chapo">
-        Cinq générations, du langage stable à la comparaison avec les langages établis. Plusieurs avancent ensemble, aucune
-        n'est terminée et aucune date n'est promise.
+        Cinq générations, du langage stable à la comparaison avec les langages établis. Elles avancent ensemble, chacune avec
+        des critères écrits d'avance. Aucune date n'est promise.
       </p>
 
       <h2>Où en est Feron</h2>

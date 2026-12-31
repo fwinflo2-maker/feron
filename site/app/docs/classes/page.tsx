@@ -200,11 +200,9 @@ pour titre dans b:
       <h3>La liste</h3>
       <Tableau titres={["Méthode", "Appelée par"]} lignes={SPECIALES.map(([feron, , role]) => [feron, role])} />
       <p>
-        Quelques opérations n'ont pas encore de nom français : <code>__le__</code> pour <code>{"<="}</code>,{" "}
-        <code>__pow__</code> pour <code>**</code>. Les équivalents anglais sont dans{" "}
-        <Link href="/docs/depuis-python">Venir de Python</Link>.{" "}
-        <code>__inférieur__</code> suffit pour <code>{"<"}</code>, <code>{">"}</code> et les tris, mais pas pour{" "}
-        <code>{"<="}</code>.
+        Les équivalents anglais sont dans <Link href="/docs/depuis-python">Venir de Python</Link>. <code>__inférieur__</code> suffit
+        pour <code>{"<"}</code>, <code>{">"}</code> et les tris, mais pas pour <code>{"<="}</code> : écrivez aussi{" "}
+        <code>__inférieur_égal__</code>.
       </p>
 
       <p>

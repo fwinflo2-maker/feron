@@ -30,6 +30,11 @@ export default function MotsCles() {
         <code>rattraper</code>. Elle est dans <Link href="/docs/version-0-5">la version 0.5 en détail</Link>. Les deux marchent.
       </p>
 
+      <p className="note">
+        Depuis la 0.14, à titre expérimental : <code>énumération</code>, <code>selon</code>, <code>cas</code> et <code>à défaut</code>.
+        Ils sont expliqués dans <Link href="/docs/version-0-14">la version 0.14 en détail</Link>.
+      </p>
+
       <h2>Les mots réservés</h2>
       <p>Ils ne peuvent pas servir de nom à une variable ou à une fonction :</p>
       <Code langue="texte">{`si        sinon      sinon si   pour       dans       tant que   arrêter

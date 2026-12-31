@@ -199,6 +199,59 @@ fonction formulaire(but, *enfants, **attributs):
     retourner balise("form", *enfants, action=but, méthode="get", **attributs)
 
 
+# --- Scènes 3D ---
+
+
+# Les réglages d'une forme, et leur nom court dans la page.
+RÉGLAGES_3D = {"place": "p", "tourne": "r", "taille": "s", "couleur": "c", "seconde": "d", "motif": "m", "éclat": "e", "brillance": "b", "opacité": "o", "tours": "t", "flotte": "f", "halo": "h", "clé": "k"}
+
+
+fonction forme(genre, mesures, réglages):
+    écrite = {} si genre == rien sinon {"n": genre, "v": mesures}
+    pour nom, valeur dans réglages.éléments():
+        si nom pas dans RÉGLAGES_3D:
+            échouer(ErreurValeur(f"une forme 3D n'a pas de réglage « {nom} » ; il y a {', '.joindre(liste(RÉGLAGES_3D))}"))
+        écrite[RÉGLAGES_3D[nom]] = valeur
+    retourner écrite
+
+
+# Les mesures d'une forme ; sa place est celle de son centre, et y monte.
+fonction boîte(largeur, hauteur, profondeur, arrondi=0, **réglages):
+    retourner forme("boite", [largeur, hauteur, profondeur, arrondi], réglages)
+
+
+fonction sphère(rayon, **réglages):
+    retourner forme("sphere", [rayon], réglages)
+
+
+# `sommet` est le rayon du haut : 0 donne un cône.
+fonction cylindre(rayon, hauteur, sommet=rien, **réglages):
+    retourner forme("cylindre", [rayon, hauteur, rayon si sommet == rien sinon sommet], réglages)
+
+
+fonction anneau(rayon, épaisseur, **réglages):
+    retourner forme("anneau", [rayon, épaisseur], réglages)
+
+
+# Un vase, une bouteille : les points (rayon, hauteur) du contour, de bas en haut.
+fonction tournage(contour, **réglages):
+    retourner forme("tournage", [liste(p) pour p dans contour], réglages)
+
+
+# Des formes qui bougent ensemble.
+fonction groupe(*formes, **réglages):
+    écrite = forme(rien, rien, réglages)
+    écrite["g"] = liste(formes)
+    retourner écrite
+
+
+# scène("Une balle rouge", sphère(1, couleur="#e5432d"), distance=8)
+# `description` est lue à qui ne voit pas la scène ; `secours` se montre sans WebGL.
+fonction scène(description, *formes, angle=30, élévation=25, distance=10, cible=(0, 0, 0), soleil=(4, 7, 5), jour="#ffffff", force=1, ciel="#ffffff", ambiance=0.45, tourne=0, étoiles=0, secours=rien, **attributs):
+    décrite = {"angle": angle, "hauteur": élévation, "distance": distance, "cible": cible, "soleil": soleil, "jour": jour, "force": force, "ciel": ciel, "ambiance": ambiance, "tourne": tourne, "etoiles": étoiles, "formes": liste(formes)}
+    retourner balise("atlas-scene", secours, data_scene=données.écrire_json(décrite), role="group", étiquette=description, **attributs)
+
+
 # --- Ce qu'une page renvoie ---
 
 

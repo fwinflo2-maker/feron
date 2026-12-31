@@ -55,14 +55,9 @@ virement("Awa", vers="Boris", montant=5000)`}</Essai>
 afficher(prix_final(20000))
 afficher(prix_final(20000, 10))
 afficher(prix_final(20000, livraison=0))`}</Essai>
-      <h3>Le piège de la liste par défaut</h3>
+      <h3>Une liste par défaut</h3>
       <p>
-        En développement, pour la prochaine version : une liste, un dictionnaire ou un appel par défaut sera refait à
-        chaque appel, et ce piège disparaîtra. Ce qui suit décrit la version que vous téléchargez.
-      </p>
-      <p>
-        La valeur par défaut est calculée une seule fois, à la définition. Une liste par défaut est donc la même à
-        chaque appel :
+        Une liste, un dictionnaire ou un appel donné par défaut est refait à chaque appel. Chacun reçoit donc une liste neuve :
       </p>
       <Essai>{`fonction ranger(objet, boîte=[]):
     boîte.ajouter(objet)
@@ -71,16 +66,17 @@ afficher(prix_final(20000, livraison=0))`}</Essai>
 afficher(ranger("clé"))
 afficher(ranger("stylo"))`}</Essai>
       <p>
-        Pour obtenir une liste neuve, prenez <code>rien</code> par défaut et créez la liste dans la fonction.
+        Pour garder la même d'un appel à l'autre, rangez-la dans une variable et donnez cette variable par défaut :
       </p>
-      <Essai>{`fonction ranger(objet, boîte=rien):
-    si boîte == rien:
-        boîte = []
+      <Essai>{`tiroir = []
+
+fonction ranger(objet, boîte=tiroir):
     boîte.ajouter(objet)
     retourner boîte
 
 afficher(ranger("clé"))
 afficher(ranger("stylo"))`}</Essai>
+      <p>Jusqu'à la 0.13.0, une liste par défaut était partagée entre les appels.</p>
 
       <h2>Un nombre libre d'arguments</h2>
       <p>

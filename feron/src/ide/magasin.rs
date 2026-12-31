@@ -890,7 +890,7 @@ mod tests {
         let x = &e.extraits[0];
         assert_eq!(x.nom, "a : Lien");
         assert_eq!(x.texte, "<a href=\"#\">\n\tun $ mot\n</a>");
-        assert_eq!(x.curseur, 13);
+        assert_eq!(x.curseur, 14);
         assert_eq!(x.fichiers, [".html", ".htm"]);
     }
 

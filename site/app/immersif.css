@@ -187,25 +187,6 @@
   .constellation [data-vif] path { animation: tracer-courbe .8s ease-out backwards; }
 }
 
-/* ---------- 9. L'avenir : cinq portes ---------- */
-.portes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: clamp(48px, 6vw, 88px); padding: 0; list-style: none; }
-.portes li { --teinte: var(--ciel); }
-.portes li[data-statut="encours"] { --teinte: var(--braise-vive); }
-.portes li[data-statut="recherche"] { --teinte: #d5e4f5; }
-.portes a { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; height: 100%; padding: 24px 20px 20px; overflow: hidden; border: 1px solid #27406b; border-radius: 96px 18px 18px 18px; background-color: #0c1c3c; color: #fff; text-decoration: none; transition: transform .35s cubic-bezier(.2, .8, .2, 1), border-color .35s; }
-.avenir .portes a { color: #fff; }
-.portes a:hover, .portes a:focus-visible { transform: translateY(-8px); border-color: var(--teinte); }
-.portes [data-id="consolidation"] a { background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgb(255 154 77 / .07) 22px 23px); }
-.portes [data-id="autonomie"] a { background-image: radial-gradient(rgb(66 168 203 / .2) 1px, transparent 1.5px); background-size: 18px 18px; }
-.portes [data-id="innovation"] a { background-image: repeating-linear-gradient(58deg, transparent 0 20px, rgb(66 168 203 / .1) 20px 21px); }
-.portes [data-id="ecosysteme"] a { background-image: repeating-radial-gradient(circle at 100% 0, transparent 0 24px, rgb(255 154 77 / .08) 24px 25px); }
-.portes [data-id="competition"] a { background-image: repeating-linear-gradient(90deg, transparent 0 16px, rgb(213 228 245 / .07) 16px 17px); }
-.portes svg { width: 62px; height: 72px; margin-bottom: 8px; fill: none; stroke: var(--teinte); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
-.porte-rang { font: 500 12.5px var(--mono); color: #a9bdd8; }
-.portes h3 { font-weight: 800; font-size: 1.25rem; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; }
-.avenir .portes p { font-size: 14px; line-height: 1.55; }
-.porte-criteres { margin-top: auto; padding-top: 12px; border-top: 1px solid #27406b; align-self: stretch; font: 600 13px/1.5 var(--titres); color: var(--teinte); }
-
 /* Les leçons : un chemin. */
 .lecons li { position: relative; border-top: 0; }
 .lecons li::before { content: ""; position: absolute; left: 15px; top: 0; bottom: 0; width: 2px; background: #cfdbe8; }
@@ -227,7 +208,6 @@
 
 /* ---------- Écrans plus petits ---------- */
 @media (max-width: 1100px) {
-  .portes { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .plaque { grid-template-columns: minmax(0, 1fr); --retrait: 8px; }
   .commencer-in { grid-template-columns: minmax(0, 1fr); }
 }
@@ -245,10 +225,6 @@
   .traits li:nth-child(even) a { padding-left: 20px; padding-right: 0; }
   .plaque ul { grid-template-columns: minmax(0, 1fr); }
   .constellation { display: none; }
-}
-@media (max-width: 760px) {
-  .portes { grid-template-columns: minmax(0, 1fr); }
-  .portes a { border-radius: 64px 18px 18px 18px; }
 }
 @media (max-width: 600px) {
   .traits { grid-template-columns: minmax(0, 1fr); }

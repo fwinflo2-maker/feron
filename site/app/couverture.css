@@ -1,0 +1,112 @@
+/* Ce que Feron couvre, et la vitrine d'Atlas. Le mouvement suit le défilement
+   ou le pointeur, jamais une horloge ; sans lui, tout reste lisible. */
+
+/* ---------- La scène ---------- */
+.couv { margin-top: clamp(56px, 7vw, 110px); }
+.couv-mots, .couv-fil { display: none; }
+.couv-pas { width: var(--large); margin-inline: auto; display: grid; gap: 28px; padding-block: 44px; border-top: 1px solid #223a63; }
+.couv-dit h3 { font-weight: 750; font-size: clamp(1.5rem, 2.5vw, 2.3rem); line-height: 1.12; letter-spacing: -.03em; color: #d3e0f0; }
+.couv-dit h3 span { display: block; margin-bottom: .1em; font-weight: 850; font-size: clamp(2.8rem, 5.6vw, 5.4rem); line-height: .95; letter-spacing: -.055em; color: transparent; background: linear-gradient(100deg, #fff 20%, #a5dcf0 60%, var(--braise-vive)); background-clip: text; -webkit-background-clip: text; padding-bottom: .1em; }
+.couverture .couv-dit p { margin-top: 18px; max-width: 34em; font-size: 1.06rem; }
+.couv-dit pre { margin-top: 24px; padding: 18px 20px; white-space: pre-wrap; overflow-wrap: anywhere; border-left: 3px solid var(--braise-vive); background: rgb(17 34 65 / .75); font-size: 13.5px; line-height: 1.75; color-scheme: dark; }
+.couv-fait { min-width: 0; }
+.couv-fait img { width: 100%; height: auto; border-radius: 14px; box-shadow: 0 40px 90px rgb(2 8 22 / .65); }
+.couv-fait figcaption { margin-top: 14px; font-size: 14px; color: #a9bdd8; }
+.couv-reponse { padding: clamp(24px, 3vw, 48px); white-space: pre-wrap; border-radius: 14px; background: linear-gradient(150deg, var(--marine-2), #0f2146); font: 600 clamp(.95rem, 1.35vw, 1.3rem)/1.8 var(--mono); color: #e6eef8; color-scheme: dark; box-shadow: 0 40px 90px rgb(2 8 22 / .65); }
+.couv-pas[data-id="compter"] .couv-reponse, .couv-pas[data-id="relier"] .couv-reponse { font-size: clamp(1.2rem, 2.2vw, 2.2rem); }
+.couv-langages { display: flex; flex-wrap: wrap; gap: 6px 26px; margin-top: 24px; padding: 0; list-style: none; font: 750 clamp(1.2rem, 2vw, 1.9rem)/1.3 var(--titres); letter-spacing: -.02em; }
+.couv-langages li:nth-child(3n + 1) { color: var(--braise-vive); }
+.couv-langages li:nth-child(3n + 2) { color: #7fd0ec; }
+
+@supports (animation-timeline: view()) {
+  @media (min-width: 1001px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .couv { --part: calc(100% / var(--n)); height: calc(var(--n) * 105svh); view-timeline: --couv; }
+    .couv-scene { position: sticky; top: 0; height: 100svh; overflow: clip; }
+    .couv-pas { position: absolute; inset: 0 0 74px; width: var(--large); margin-inline: auto; padding-block: 0; border: 0; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 4.5vw, 84px); align-items: center; pointer-events: none; }
+    .couv-pas > *, .couv-fil li::before, .couv-mots { animation-timeline: --couv; animation-fill-mode: both; animation-timing-function: linear; }
+    /* Le texte vient d'en bas et repart vers le haut ; l'image se dévoile en biais,
+       comme l'aile du logo, par-dessus la précédente. */
+    .couv-dit { animation-name: couv-dit; animation-range: contain calc(var(--k) * var(--part)) contain calc((var(--k) + 1) * var(--part)); }
+    .couv-fait { animation-name: couv-fait; animation-range: contain calc(var(--k) * var(--part)) contain calc((var(--k) + 1.2) * var(--part)); }
+    .couv-pas:first-of-type .couv-dit { animation-name: couv-dit-premier; }
+    .couv-pas:first-of-type .couv-fait { animation-name: couv-fait-premier; }
+    .couv-pas:nth-last-of-type(1) .couv-dit { animation-name: couv-dit-dernier; }
+    .couv-pas:nth-last-of-type(1) .couv-fait { animation-name: couv-fait-dernier; }
+    .couv-fait img { max-height: 70svh; object-fit: cover; object-position: left top; }
+    .couv-reponse { max-height: 66svh; }
+    .couv-dit pre { max-height: 38svh; }
+
+    .couv-mots { position: absolute; left: 0; bottom: 6svh; display: flex; gap: .35em; width: max-content; font: 900 clamp(9rem, 24vw, 26rem)/1 var(--titres); letter-spacing: -.06em; color: transparent; -webkit-text-stroke: 1.5px rgb(125 200 230 / .13); white-space: nowrap; pointer-events: none; animation-name: couv-mots; animation-range: contain 0% contain 100%; }
+    .couv-fil { position: absolute; inset: auto 0 26px; width: var(--large); margin-inline: auto; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 14px; padding: 0; list-style: none; font: 650 13.5px/1.4 var(--titres); color: #a9bdd8; }
+    .couv-fil li { position: relative; padding-top: 12px; border-top: 2px solid #27406b; }
+    .couv-fil li::before { content: ""; position: absolute; left: 0; right: 0; top: -2px; height: 2px; background: linear-gradient(90deg, var(--ciel), var(--braise-vive)); transform-origin: left; animation-name: couv-fil; animation-range: contain calc(var(--k) * var(--part)) contain calc((var(--k) + 1) * var(--part)); }
+  }
+}
+@keyframes couv-dit { 0% { opacity: 0; transform: translateY(70px); } 24%, 78% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: translateY(-60px); } }
+@keyframes couv-dit-premier { 0%, 78% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; transform: translateY(-60px); } }
+@keyframes couv-dit-dernier { 0% { opacity: 0; transform: translateY(70px); } 24%, 100% { opacity: 1; transform: none; } }
+@keyframes couv-fait {
+  0% { clip-path: polygon(0 -10%, 0 -10%, -30% 130%, -30% 130%); transform: scale(1.06); }
+  26% { clip-path: polygon(0 -10%, 145% -10%, 115% 130%, -30% 130%); transform: none; }
+  84% { clip-path: polygon(0 -10%, 145% -10%, 115% 130%, -30% 130%); transform: none; opacity: 1; }
+  100% { clip-path: polygon(145% -10%, 145% -10%, 115% 130%, 115% 130%); transform: scale(.96); opacity: 1; }
+}
+@keyframes couv-fait-premier {
+  0%, 84% { clip-path: polygon(0 -10%, 145% -10%, 115% 130%, -30% 130%); transform: none; }
+  100% { clip-path: polygon(145% -10%, 145% -10%, 115% 130%, 115% 130%); transform: scale(.96); }
+}
+@keyframes couv-fait-dernier {
+  0% { clip-path: polygon(0 -10%, 0 -10%, -30% 130%, -30% 130%); transform: scale(1.06); }
+  26%, 100% { clip-path: polygon(0 -10%, 145% -10%, 115% 130%, -30% 130%); transform: none; }
+}
+@keyframes couv-mots { to { transform: translateX(calc(-100% + 100vw)); } }
+@keyframes couv-fil { from { transform: scaleX(0); } }
+
+.couverture { --focus: var(--ciel); padding-block: clamp(72px, 9vw, 140px); background: var(--nuit); color: #fff; overflow: clip; }
+.couverture p { color: #d3e0f0; }
+.hero { background: linear-gradient(var(--marine) calc(100% - 88px), var(--nuit) 0); }
+.accueil .couv-tete h2 { font-size: clamp(2rem, 8.4vw, 7.6rem); line-height: .96; letter-spacing: -.05em; }
+.couv-tete p { margin-top: 28px; max-width: 36em; font-size: 1.12rem; }
+@media (max-width: 1000px) { .couv-pas { display: block; } .couv-fait { margin: 28px 0 0; } }
+
+/* ---------- Feron IDE : le dessin d'abord, l'atelier par-dessus ---------- */
+.atelier-ide { overflow: clip; background: var(--voile); }
+.ide-tete { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px clamp(32px, 6vw, 96px); align-items: end; }
+.accueil .ide-tete h2 { font-size: clamp(2.3rem, 5.4vw, 5rem); line-height: 1; letter-spacing: -.045em; }
+.ide-tete p { font-size: 1.08rem; color: var(--texte); }
+.ide-scene { position: relative; margin-top: clamp(40px, 5vw, 72px); padding-bottom: clamp(60px, 11vw, 170px); view-timeline: --ide; }
+.ide-scene img { border-radius: 14px; box-shadow: 0 44px 90px -30px rgb(7 17 38 / .6); }
+.ide-dessin { width: 70%; }
+.ide-magasin { position: absolute; right: 0; bottom: 0; width: 60%; }
+@supports (animation-timeline: view()) {
+  @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+    .ide-dessin { animation: ide-gauche linear both; animation-timeline: --ide; animation-range: entry 0% contain 30%; }
+    .ide-magasin { animation: ide-droite linear both; animation-timeline: --ide; animation-range: entry 45% contain 65%; }
+  }
+}
+@keyframes ide-gauche { from { transform: translateX(-9%) rotate(-3deg) scale(.94); } }
+@keyframes ide-droite { from { transform: translate(38%, 16%) rotate(6deg); opacity: 0; } }
+.ide-editions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px clamp(32px, 6vw, 96px); margin-top: clamp(40px, 5vw, 72px); }
+.ide-editions h3 { font-weight: 800; font-size: clamp(1.4rem, 2.2vw, 1.9rem); letter-spacing: -.03em; }
+.ide-editions p { margin-top: 10px; color: var(--texte); }
+.atelier-ide .suite-liens { margin-top: 32px; }
+
+/* ---------- Sept langages ---------- */
+.sept { margin: 0 0 clamp(48px, 6vw, 88px); padding: 0; list-style: none; }
+.sept li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 4px 24px; align-items: baseline; padding-block: 12px; border-top: 1px solid #2b4470; }
+.sept strong { font: 850 clamp(1.9rem, 4.4vw, 3.9rem)/1.05 var(--titres); letter-spacing: -.05em; }
+.sept code { font-size: clamp(.92rem, 1.5vw, 1.3rem); color: #9fd8ec; overflow-wrap: anywhere; }
+.sept li:nth-child(odd) strong { color: #fff; }
+.sept li:nth-child(even) strong { color: var(--braise-vive); }
+
+/* ---------- Le compte des critères ---------- */
+.couv-bilan { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px clamp(36px, 6vw, 104px); align-items: end; }
+.avenir .couv-bilan h3 { font: 900 clamp(7rem, 19vw, 18rem)/.78 var(--titres); letter-spacing: -.07em; color: transparent; background: linear-gradient(170deg, #fff 30%, #a5dcf0 60%, var(--braise-vive) 95%); background-clip: text; -webkit-background-clip: text; padding-right: .08em; }
+.couv-bilan h3 small { display: block; margin-top: 26px; font-size: clamp(1rem, 1.6vw, 1.4rem); font-weight: 650; line-height: 1.3; letter-spacing: -.01em; color: #c3d6ec; }
+.accueil .avenir-tete.couv-bilan h2 { font-size: clamp(2.1rem, 4.4vw, 4rem); line-height: 1.02; }
+@media (max-width: 900px) {
+  .ide-tete, .ide-editions, .couv-bilan { grid-template-columns: minmax(0, 1fr); }
+  .ide-scene { padding-bottom: 0; }
+  .ide-dessin, .ide-magasin { position: static; width: 100%; }
+  .ide-magasin { margin-top: 20px; }
+}

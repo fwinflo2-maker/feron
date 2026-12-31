@@ -13,6 +13,43 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.14.0, décembre 2026</h2>
+      <p>Atlas, un éditeur sur trois systèmes, six langages de plus, et une syntaxe gelée.</p>
+      <ul>
+        <li>
+          <Link href="/docs/atlas">Atlas</Link>, le cadre web de Feron : pages par fichiers, composants vivants, scènes en 3D, moteur en
+          Rust.
+        </li>
+        <li>
+          <Link href="/docs/ide">Feron IDE</Link> sur la base ouverte de VS Code, sous Windows, macOS et Linux. L'édition légère garde le
+          mode dessin.
+        </li>
+        <li>
+          <Link href="/docs/autres-langages">Les bibliothèques</Link> de JavaScript, Java, PHP, Ruby, C# et C.
+        </li>
+        <li>
+          <code>énumération</code>, <code>selon</code>, <code>à défaut</code>, et l'étoile pour ranger ou recopier une collection.
+          Expérimental.
+        </li>
+        <li>
+          <code>feron verifier --types</code> contrôle les éléments des listes et des dictionnaires.
+        </li>
+        <li>
+          Une valeur de départ comme <code>l=[]</code> est refaite à chaque appel : relisez les fonctions qui comptaient sur son partage.
+        </li>
+        <li>
+          Module <Link href="/docs/reseau">réseau</Link> : un corps de réponse doit avancer, dans 10 fois le <code>délai</code> plus une
+          seconde par Kio reçu. Un service qui a 64 demandes en attente répond <code>503</code> aux suivantes.
+        </li>
+        <li>
+          <code>feron paquet</code> refuse les noms réservés par Windows. <code>feron verifier</code> et les éditeurs ne lancent plus le
+          Python d'un projet reçu d'ailleurs.
+        </li>
+      </ul>
+      <p>
+        La <Link href="/docs/version-0-14">version 0.14 en détail</Link> montre comment s'en servir.
+      </p>
+
       <h2>Feron 0.13.0, décembre 2026</h2>
       <p>Dans Feron IDE, posez les éléments où vous voulez. Le langage n'a pas changé.</p>
       <ul>

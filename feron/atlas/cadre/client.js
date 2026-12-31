@@ -61,6 +61,16 @@
     }
   }
 
+  // Les scènes 3D ont leur propre script, chargé à la première scène.
+  let scenes = false;
+  function preparerScenes() {
+    if (scenes || !document.querySelector("atlas-scene")) return;
+    scenes = true;
+    const s = document.createElement("script");
+    s.src = new URL("scene.js", script.src);
+    document.head.append(s);
+  }
+
   const lire = (html) => new DOMParser().parseFromString(html, "text/html");
 
   function montrer(html) {
@@ -75,6 +85,7 @@
     }
     for (const n of tetes.values()) n.remove();
     fondre(document.body, neuf.body);
+    preparerScenes();
     document.dispatchEvent(new CustomEvent("atlas:page"));
   }
 
@@ -211,8 +222,10 @@
         // Le site a changé depuis que la page est ouverte.
         if (reponse.status === 409) return location.reload();
         const texte = await reponse.text();
-        if (reponse.ok) fondre(vivant, lire(texte).body.firstElementChild);
-        else if (atelier && reponse.status === 500) montrer(texte);
+        if (reponse.ok) {
+          fondre(vivant, lire(texte).body.firstElementChild);
+          preparerScenes();
+        } else if (atelier && reponse.status === 500) montrer(texte);
         else console.error(`Atlas : ${texte}`);
       } catch (cause) {
         console.error("Atlas : le site ne répond pas", cause);
@@ -244,6 +257,8 @@
     return true;
   }
   document.addEventListener("input", (e) => evenement(e, "saisie"));
+
+  preparerScenes();
 
   // --- Atelier : la page suit les fichiers ---
 
