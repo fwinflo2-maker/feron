@@ -1,7 +1,0 @@
-# Réglages du site. Tous sont facultatifs.
-nom = "MON_SITE"
-description = "Un site écrit en Feron."
-langue = "fr"
-
-# L'adresse publique, quand le site en a une :
-# adresse = "https://exemple.org"

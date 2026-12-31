@@ -112,7 +112,7 @@ essayer:
 sauf ErreurAttribut:
     afficher("absente")
 "#,
-        "5 aé 1.5\n1208925819614629174706176 inf\n{\"nom\": \"Awa\", \"age\": 3, \"tags\": [\"é\", rien, vrai]}\nb.txt\navant\ndepuis JavaScript\naprès\nAwa : 120 vrai 120\n7 vrai\n[1, \"deux\"]\n[10, 20]\narrivé\nrefus JavaScript signale RangeError : hors limites\nl'erreur de Feron revient\nabsente\n",
+        "5 aé 1.5\n1208925819614629174706176 inf\n{\"nom\": \"Awa\", \"age\": 3, \"tags\": [\"é\", rien, vrai]}\nb.txt\navant\ndepuis JavaScript\naprès\nAwa : 120 vrai 120\n7 vrai\n[1, \"deux\"]\n[10, 20]\narrivé\nrefus RangeError : hors limites\nl'erreur de Feron revient\nabsente\n",
     );
 }
 
@@ -160,7 +160,7 @@ afficher(ages["Awa"], dictionnaire(ages), "Awa" dans ages)
 afficher(Math.max(3, 4), Math.sqrt(16), Math.PI > 3)
 afficher(Integer.parseInt("42"), Integer.MAX_VALUE)
 afficher(StringBuilder("é").append(1).append("x"))
-afficher(BigInteger("2").pow(80))
+afficher(BigInteger("2") ** 80)
 liste = ArrayList([3, 1, 2])
 liste.sort(fonction(a, b): b - a)
 afficher(liste)
@@ -220,7 +220,7 @@ essayer:
 sauf ErreurLangage comme e:
     afficher(texte(e))
 "#,
-        "ABC bés\n20 3 Awa 18\n[\"thé\", \"pain\", \"sel\"]\n[\"sel\", \"pain\", \"thé\"]\nZoé 0\nPHP signale DomainException : cassé\n",
+        "ABC bés\n20 3 Awa 18\n[\"thé\", \"pain\", \"sel\"]\n[\"sel\", \"pain\", \"thé\"]\nZoé 0\nDomainException : cassé\n",
     );
 }
 

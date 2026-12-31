@@ -239,12 +239,11 @@ Le nom à importer est parfois différent :
   feron installer beautifulsoup4       importer bs4
 
 Celles des autres langages ont leur origine devant leur nom :
-  feron installer npm:lodash                   importer lodash depuis javascript
-  feron installer composer:nesbot/carbon       importer Carbon depuis php.Carbon
-  feron installer gem:kramdown                 importer Kramdown depuis ruby
-  feron installer maven:groupe:nom:version     importer Classe depuis java.groupe
-  feron installer nuget:Newtonsoft.Json        importer JsonConvert depuis
-                                               csharp.Newtonsoft.Json
+  feron installer npm:lodash           importer lodash depuis javascript
+  feron installer composer:nesbot/carbon   importer Carbon depuis php.Carbon
+  feron installer gem:kramdown         importer Kramdown depuis ruby
+  feron installer maven:groupe:nom:version
+  feron installer nuget:Newtonsoft.Json
 Leur nom est noté dans langages.txt. Le langage doit être sur l'ordinateur.
 
 Une bibliothèque peut manquer pour votre version de Python ou votre système :

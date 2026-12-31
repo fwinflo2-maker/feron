@@ -193,8 +193,14 @@ module Feron
         o, nom, valeurs, nommes = v
         if o.equal?(LANGAGE) || o.is_a?(Biblio) || (nom =~ /\A[A-Z]/ && !o.respond_to?(nom))
           appeler(attribut(o, nom), valeurs, nommes)
-        elsif o.respond_to?(nom) then envoi(o, nom, valeurs, nommes)
-        else raise FeronRefus.new('attribut', "un objet #{genre(o)} de Ruby n'a pas « #{nom} »")
+        else
+          # Un objet peut répondre à une méthode sans l'annoncer.
+          begin
+            envoi(o, nom, valeurs, nommes)
+          rescue NoMethodError => e
+            raise unless e.name.to_s == nom && e.receiver.equal?(o)
+            raise FeronRefus.new('attribut', "un objet #{genre(o)} de Ruby n'a pas « #{nom} »")
+          end
         end
       when 'element' then v[0][v[1]]
       when 'changer_element' then v[0][v[1]] = v[2]; nil

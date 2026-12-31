@@ -8,6 +8,9 @@ license = "MIT"
 publish = false
 
 [features]
+default = ["atlas"]
+# Le cadre web : `feron atlas` et le module du même nom.
+atlas = ["dep:atlas"]
 # Moteur graphique du module `écran`, expérimental : éteint par défaut, et
 # compris dans les archives Windows, le seul système où il ouvre une fenêtre.
 bureau = ["dep:feron-ecran"]
@@ -18,6 +21,7 @@ https = ["dep:feron-https"]
 [dependencies]
 # Parties du projet. Le noyau ne connaît ni l'une ni l'autre : la commande les
 # branche.
+atlas = { git = "https://github.com/fwinflo2-maker/atlas", branch = "main", optional = true }
 feron-ecran = { path = "ecran", optional = true }
 feron-https = { path = "https", optional = true }
 

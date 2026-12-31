@@ -679,7 +679,7 @@ impl Evaluateur {
                 Dans => b.contains(a.as_str()),
             }));
         }
-        if let Some(pont) = self.pont_de(&[&a, &b]) {
+        if let Some(pont) = self.pont_de(&[a, b]) {
             // « x == rien » demande si x est rien, même pour un tableau.
             if matches!(op, Egal | Different) && (a.est_rien() || b.est_rien()) {
                 return Ok(Booleen(op == Different));

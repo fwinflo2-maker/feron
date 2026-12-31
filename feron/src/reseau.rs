@@ -333,7 +333,7 @@ pub(crate) fn coder(texte: &str, gardes: &[u8]) -> String {
 }
 
 /// L'inverse. Ce qui ne donne pas de l'UTF-8 est remplacé par « � ».
-pub(crate) fn decoder(ecrit: &str, plus: bool) -> String {
+fn decoder(ecrit: &str, plus: bool) -> String {
     let octets = ecrit.as_bytes();
     let chiffre = |rang: usize| octets.get(rang).and_then(|c| (*c as char).to_digit(16));
     let (mut lus, mut i) = (Vec::with_capacity(octets.len()), 0);
@@ -383,13 +383,13 @@ fn texte_du_corps(octets: Vec<u8>, entetes: &Entetes) -> Option<String> {
     }
 }
 
-pub(crate) fn entete<'a>(entetes: &'a Entetes, nom: &str) -> Option<&'a str> {
+fn entete<'a>(entetes: &'a Entetes, nom: &str) -> Option<&'a str> {
     let trouve = entetes.iter().find(|(n, _)| n == nom);
     trouve.map(|(_, v)| v.as_str())
 }
 
 /// Vérifie les entêtes d'un programme et met leurs noms en minuscules.
-pub(crate) fn verifier(entetes: Entetes) -> Issue<Entetes> {
+fn verifier(entetes: Entetes) -> Issue<Entetes> {
     let mut faits: Entetes = Vec::with_capacity(entetes.len());
     for (nom, contenu) in entetes {
         let nom = nom.to_ascii_lowercase();
@@ -1100,12 +1100,10 @@ pub(crate) struct Recue {
     pub entetes: Entetes,
     pub corps: Option<String>,
     pub origine: String,
-    /// HTTP/1.0 : la connexion ne sert qu'une fois.
-    pub ancienne: bool,
 }
 
 /// Une demande que le programme n'a pas à voir : code à répondre.
-pub(crate) struct Refusee(pub u16);
+struct Refusee(u16);
 
 impl From<io::Error> for Refusee {
     fn from(cause: io::Error) -> Self {
@@ -1257,7 +1255,7 @@ impl Correspondant {
     }
 }
 
-pub(crate) fn lire_demande(
+fn lire_demande(
     liaison: &mut BufReader<TcpStream>,
     delai: Duration,
     maximum: u64,
@@ -1309,17 +1307,15 @@ pub(crate) fn lire_demande(
         corps: texte_du_corps(octets, &entetes),
         entetes,
         origine: String::new(),
-        ancienne: version == "HTTP/1.0",
     })
 }
 
-pub(crate) fn raison(code: u16) -> &'static str {
+fn raison(code: u16) -> &'static str {
     match code {
         200 => "OK",
         201 => "Created",
         202 => "Accepted",
         204 => "No Content",
-        206 => "Partial Content",
         301 => "Moved Permanently",
         302 => "Found",
         303 => "See Other",
@@ -1335,12 +1331,10 @@ pub(crate) fn raison(code: u16) -> &'static str {
         409 => "Conflict",
         413 => "Content Too Large",
         415 => "Unsupported Media Type",
-        416 => "Range Not Satisfiable",
         422 => "Unprocessable Content",
         429 => "Too Many Requests",
         500 => "Internal Server Error",
         503 => "Service Unavailable",
-        504 => "Gateway Timeout",
         _ => "",
     }
 }

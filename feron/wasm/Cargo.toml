@@ -9,4 +9,4 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-feron = { path = ".." }
+feron = { path = "..", default-features = false }

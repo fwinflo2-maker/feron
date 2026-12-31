@@ -128,8 +128,9 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
         }
         Some("atlas") => {
             let suite: Vec<&str> = arguments[1..].iter().map(String::as_str).collect();
-            let faire = |racine: &Path| contexte(&["atlas".to_string()], Some(racine));
-            feron::atlas::commander(&suite, feron::atlas::Fabrique::Seul(&faire))
+            let ici = || contexte(&["atlas".to_string()], Some(Path::new(".")));
+            let faire = || feron::atlas::ouvrier(ici());
+            feron::atlas::commander(&suite, feron::atlas::Fabrique::Seul(&faire), &ici)
         }
         // Lancé par `feron tester`.
         Some("--essai") => {

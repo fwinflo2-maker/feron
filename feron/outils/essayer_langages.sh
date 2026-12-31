@@ -30,7 +30,7 @@ F
 diff - <(tr -d '\r' < sortie.txt) <<'F'
 [[1, 2], [3, 4], [5]]
 21
-Fri Jan 01 2027
+2027-01-01
 <h1 id="bonjour">Bonjour</h1>
 ["a",1]
 ["a",1]

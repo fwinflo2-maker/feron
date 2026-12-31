@@ -29,7 +29,7 @@ use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 17] = [
+const MODULES: &[(&str, &str)] = &[
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -46,7 +46,8 @@ const MODULES: [(&str, &str); 17] = [
     ("parallèle", include_str!("fournis/parallèle.fe")),
     ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
-    ("atlas", include_str!("fournis/atlas.fe")),
+    #[cfg(feature = "atlas")]
+    ("atlas", ::atlas::MODULE),
 ];
 
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
@@ -411,6 +412,7 @@ impl Evaluateur {
             return self.native_reseau(f, arguments, e);
         }
         if f.nom().starts_with("atlas.") {
+            #[cfg(feature = "atlas")]
             return self.native_atlas(f, arguments, e);
         }
         match f {

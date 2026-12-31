@@ -214,6 +214,7 @@ pub struct Hote {
     /// Fonctions de Feron connues de l'hôte, par leur rang.
     pretees: RefCell<Vec<Valeur>>,
     /// Erreurs de Feron qui traversent l'hôte pour revenir telles quelles.
+    #[allow(clippy::vec_box, reason = "une erreur circule toujours dans sa boîte")]
     erreurs: RefCell<Vec<Box<Erreur>>>,
     /// Demandes en cours, les unes dans les autres.
     niveau: Cell<usize>,

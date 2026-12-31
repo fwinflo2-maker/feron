@@ -122,14 +122,17 @@ fn commander(arguments: &[&str]) -> i32 {
             std::env::set_var("FERON_TYPES", "1");
             commander(suite)
         }
+        #[cfg(feature = "atlas")]
         ["atlas", suite @ ..] => {
             if let Some(projet) = feron::atlas::projet_python(suite) {
                 if let Some(code) = dans_python(&projet, arguments) {
                     return code;
                 }
             }
-            let fabrique = feron::atlas::Fabrique::Fils(|racine| contexte(Some(racine), &[]));
-            feron::atlas::commander(suite, fabrique)
+            let fabrique = feron::atlas::Fabrique::Fils(|| {
+                feron::atlas::ouvrier(contexte(Some(Path::new(".")), &[]))
+            });
+            feron::atlas::commander(suite, fabrique, &|| contexte(Some(Path::new(".")), &[]))
         }
         ["nouveau", nom] => projet::nouveau(nom),
         ["installer", paquets @ ..] => projet::installer(paquets),
