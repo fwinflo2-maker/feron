@@ -75,8 +75,8 @@ export default function Questions() {
       </p>
       <h3>Qu'est-ce qui manque par rapport à Python ?</h3>
       <p>
-        Surtout les générateurs et <code>match</code>. La liste complète, avec une solution pour chaque
-        cas, est dans <Link href="/docs/depuis-python">Venir de Python</Link>.
+        Surtout les générateurs. L'équivalent de <code>match</code>, <code>selon</code>, est écrit et arrive dans la
+        prochaine version. La liste complète, avec une solution pour chaque cas, est dans <Link href="/docs/depuis-python">Venir de Python</Link>.
       </p>
       <h3>Y a-t-il une extension pour mon éditeur ?</h3>
       <p>

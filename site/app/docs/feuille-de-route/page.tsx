@@ -172,8 +172,9 @@ export default function FeuilleDeRoute() {
 
       <h3>Hors de la version 1</h3>
       <p>
-        La version 1 ne contiendra ni compilation native, ni débogueur graphique, ni
-        parallélisme, ni application mobile. Les outils pour éditeurs avancent à part, sans la retenir : leur ordre est dans{" "}
+        La version 1 ne contiendra ni compilation native, ni application mobile. Le calcul sur plusieurs cœurs, Feron UI et
+        les autres fonctions expérimentales sont livrés, mais la promesse de compatibilité ne les couvre pas encore. Les
+        outils pour éditeurs avancent à part, sans la retenir : leur ordre est dans{" "}
         <Link href="/construire#outils">Construire</Link>.
       </p>
     </>

@@ -28,7 +28,7 @@ const CRITERES = [
   ["Portabilité", "Systèmes où les tests passent", "Windows, Linux, macOS et navigateur"],
   ["Lisibilité", "Temps pour comprendre un programme inconnu", "À mesurer avec des lecteurs"],
   ["Productivité", "Temps pour écrire un programme juste", "À mesurer avec des utilisateurs"],
-  ["Maintenance", "Programmes anciens qui fonctionnent encore", "Commence à la version 1"],
+  ["Maintenance", "Programmes anciens qui fonctionnent encore", "Ceux livrés depuis la 0.3.0, relancés tels quels à chaque vérification"],
   ["Tâches simultanées", "Gain obtenu avec plusieurs cœurs", "Possible depuis la 0.6.0, à titre expérimental ; pas encore dans le relevé"],
   ["Écosystème", "Bibliothèques propres à Feron utilisées par d'autres", "Aucune aujourd'hui"],
 ];
@@ -57,8 +57,9 @@ export default function Vision() {
       <h2>La question qui nous guide</h2>
       <p>
         Qu'est-ce que Feron pourrait faire mieux, plus vite, plus simplement ou plus sûrement que les solutions existantes ?
-        Tant qu'une réponse n'est pas mesurée, elle reste une intention. Aujourd'hui, Feron n'a dépassé aucun des langages
-        ci-dessous.
+        Tant qu'une réponse n'est pas mesurée, elle reste une intention. Les{" "}
+        <Link href="/docs/mesures">mesures</Link> le montrent déjà devant Python sur onze programmes de vingt-six, démarrage
+        compris ; les autres points se prouveront de la même façon.
       </p>
 
       <h2>Ce que les autres nous apprennent</h2>

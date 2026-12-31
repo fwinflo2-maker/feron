@@ -62,7 +62,12 @@ export const GENERATIONS: Generation[] = [
       { texte: "De grands entiers, jusqu'à environ 301 000 chiffres : le résultat d'un calcul ne dépend plus de la présence de Python", version: "0.7.0", lien: "/docs/version-0-7" },
       { texte: "Vingt-six programmes comparés à Python, avec leur code et les résultats bruts, à froid et à chaud", version: "0.13.0", lien: "/docs/mesures" },
     ],
-    developpement: [],
+    developpement: [
+      { texte: "`énumération` et `selon` : une liste fermée de valeurs, et un choix qui signale les cas oubliés" },
+      { texte: "`x à défaut y`, qui remplace seulement `rien`" },
+      { texte: "`premier, *reste = liste`, `[*a, *b]` et `{**réglages, \"taille\": 12}`" },
+      { texte: "Des noms français pour les opérateurs `<=`, `>`, `>=`, `//`, `%` et `**` d'une classe" },
+    ],
     avenir: [
       { texte: "Quatre points du langage à décider, puis le gel de la syntaxe" },
       { texte: "Des programmes anciens venus d'autres personnes, pas seulement ceux du dépôt" },
@@ -79,7 +84,7 @@ export const GENERATIONS: Generation[] = [
       { texte: "La documentation dit la même chose que le langage", etat: "partie", constat: "Les exemples sont exécutés à chaque vérification ; le texte est relu à la main." },
       { texte: "L'installation réussit partout, sans avertissement", etat: "partie", constat: "Windows, Linux et macOS ont leurs fichiers ; les signatures manquent." },
       { texte: "Chacun peut vérifier une version publiée", etat: "rempli", constat: "Sommes de contrôle et liste des composants accompagnent chaque version depuis la 0.5.0." },
-      { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public ; un seul ordinateur a été mesuré, sous Windows." },
+      { texte: "Les mesures se refont ailleurs", etat: "partie", constat: "Le script est public et tourne sur deux machines de GitHub, sous Linux et sous Windows. Personne d'autre ne l'a encore refait." },
       { texte: "Les limites connues sont écrites", etat: "rempli", constat: "Voir « Venir de Python » et « Échanges et limites »." },
     ],
   },
@@ -267,7 +272,7 @@ export const COMPATIBILITE = {
 export const EXIGENCES = [
   ["Fiabilité et sûreté", "Code « unsafe » interdit dans le noyau, tailles et profondeurs limitées, 90 000 programmes tirés au hasard", "Signer les paquets ; libérer un cercle qui passe par Python"],
   ["Portabilité", "Tests sur Windows, Linux et macOS ; le même moteur dans le navigateur", "Signer les programmes"],
-  ["Qualité et reproductibilité", "Fabrication automatique, exemples du site exécutés, mesures publiées avec leurs données", "Mesurer ailleurs que sous Windows"],
+  ["Qualité et reproductibilité", "Fabrication automatique, exemples du site exécutés, mesures publiées avec leurs données", "Mesurer aussi sous macOS"],
 ];
 
 const preuve = (version: string, chemin: string) => `${DEPOT}/blob/v${version}/${chemin}`;

@@ -1112,6 +1112,8 @@ impl Evaluateur {
                 }
                 Ok(())
             }
+            // Le parser refuse déjà `*a += 1`.
+            Cible::Reste(cible) => self.modifier(cible, op, valeur, e),
             Cible::Plusieurs(_, place) => Err(Erreur::nouvelle(
                 Genre::Type,
                 format!("« {op}= » modifie une seule variable à la fois"),

@@ -17,7 +17,7 @@ const CHOIX = [
   ["Booléens", "`vrai + 1` est une erreur, `vrai == 1` est faux"],
   ["Décimaux", "Jamais d'infini : le calcul signale une erreur"],
   ["Accents", "Obligatoires dans les mots du langage"],
-  ["Portée", "Une fonction lit les variables qui l'entourent, sans pouvoir les remplacer"],
+  ["Portée", "Une fonction lit les variables qui l'entourent ; pour en remplacer une, elle écrit `modifie`"],
   ["Import", "Chaque nom est écrit ; `depuis m importer *` est refusé"],
   ["`position`", "Donne `rien` si la valeur est absente"],
   ["Arrondi", "`arrondir(2.5)` vaut 3"],
@@ -69,8 +69,8 @@ export default function Grammaire() {
         affichage est limité à 512 Kio.
       </p>
       <p>
-        Une limite connue : deux collections qui se contiennent l'une l'autre gardent leur mémoire jusqu'à la fin du
-        programme.
+        Deux collections qui se contiennent l'une l'autre sont retrouvées et libérées pendant l'exécution. Seul un cercle
+        qui passe par un objet Python garde sa mémoire jusqu'à la fin du programme.
       </p>
     </>
   );
