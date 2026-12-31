@@ -1030,14 +1030,14 @@ impl Evaluateur {
             drop(finies);
         }
         let place = finie.definition.hauteur + PLACE_APPEL;
-        self.quitter(&mut cadre, place, fin, depart)
+        self.rendre_la_main(&mut cadre, place, fin, depart)
     }
 
     /// La part de [`Evaluateur::revenir`] qui vaut pour tous les appels. Les
     /// places de la fonction finie se vident jusqu'à `fin` : ses places de
     /// travail le sont déjà si elle s'est terminée sans erreur.
     #[inline(always)]
-    fn quitter(
+    fn rendre_la_main(
         &mut self,
         cadre: &mut Cadre,
         place: usize,
@@ -1661,7 +1661,7 @@ impl Evaluateur {
                             if boucles.len() > cadre.boucles as usize {
                                 boucles.truncate(cadre.boucles as usize);
                             }
-                            let appelant = self.quitter(cadre, code.place, fin, origine);
+                            let appelant = self.rendre_la_main(cadre, code.place, fin, origine);
                             pile.oublier();
                             *active = appelant;
                             self.poser_entier(code_de(active, depart), haut, vers, n)?;
