@@ -37,8 +37,8 @@ export const AXES: Axe[] = [
     nom: "Performance",
     etat: "developpement",
     present:
-      "Feron démarre plus vite que Python et passe devant sur une longue boucle. Les appels de fonction, les textes et les grandes quantités d'objets restent à améliorer. Chaque programme de mesure est publié avec son résultat, favorable ou non.",
-    suite: [{ etat: "developpement", texte: "Refaire le relevé à chaque version, puis l'étendre à macOS." }],
+      "Feron démarre plus vite que Python. Depuis la 0.5.0, les boucles vont sept fois plus vite et les appels de fonction presque trois. Les objets et les matrices restent à améliorer. Chaque programme de mesure est publié avec son résultat, favorable ou non.",
+    suite: [{ etat: "operationnel", texte: "Un relevé à chaque version, sous Linux, Windows et macOS." }, { etat: "etude", texte: "Accélérer les objets et les matrices." }],
     lien: { href: "/docs/mesures", titre: "Voir les mesures" },
   },
   {
@@ -65,8 +65,7 @@ export const AXES: Axe[] = [
     present:
       "Les types sont vérifiés pendant l'exécution, sans conversion cachée : un texte et un nombre ne s'additionnent pas, un booléen n'est pas un nombre. Un type écrit dans le programme informe le lecteur ; `feron verifier --types` le contrôle, à titre expérimental.",
     suite: [
-      { etat: "developpement", texte: "Contrôler les types écrits avant l'exécution, sans obliger à tout annoter. `feron verifier --types` le fait pour les cas certains." },
-      { etat: "etude", texte: "Contrôler aussi le contenu des listes et des dictionnaires." },
+      { etat: "developpement", texte: "Contrôler les types écrits avant l'exécution, contenu des listes et des dictionnaires compris, sans obliger à tout annoter. `feron verifier --types` le fait pour les cas certains." },
     ],
     lien: { href: "/docs/expressions", titre: "Les valeurs et leurs types" },
   },
@@ -106,6 +105,28 @@ export const AXES: Axe[] = [
     lien: { href: "/docs/bibliotheque", titre: "Les modules de Feron" },
   },
   {
+    id: "web",
+    nom: "Web",
+    etat: "developpement",
+    present:
+      "Atlas, un cadre web et son moteur, écrits en Rust et en Feron : pages par fichiers, composants vivants, formulaires, sessions, pages gardées et scènes 3D. Il est compris dans Feron depuis la 0.14.0, et ses essais tournent sous trois systèmes.",
+    suite: [
+      { etat: "etude", texte: "Les fichiers envoyés par un formulaire, les WebSockets, HTTPS sans serveur devant et les modèles 3D glTF." },
+    ],
+    lien: { href: "/atlas", titre: "Voir Atlas" },
+  },
+  {
+    id: "langages",
+    nom: "Autres langages",
+    etat: "developpement",
+    present:
+      "Un programme importe les bibliothèques de Python, JavaScript, Java, PHP, Ruby, C# et C avec la même écriture. Chaque langage tourne dans son propre programme, lancé au premier import.",
+    suite: [
+      { etat: "etude", texte: "Prendre aussi les dépendances d'une bibliothèque Maven ou NuGet." },
+    ],
+    lien: { href: "/docs/autres-langages", titre: "Importer depuis un autre langage" },
+  },
+  {
     id: "ecosysteme",
     nom: "Écosystème de développement",
     etat: "developpement",
@@ -132,7 +153,8 @@ export const OUTILS: Outil[] = [
   { nom: "Autocomplétion", etat: "operationnel", present: "Mots, noms du projet, membres d'un module ou d'un objet ; dans Feron IDE et dans VS Code" },
   { nom: "Mise en forme automatique", etat: "operationnel", present: "`feron formater`, depuis la 0.5.0" },
   { nom: "Lancement des tests", etat: "operationnel", present: "`feron tester`, depuis la 0.5.0" },
-  { nom: "Feron IDE", etat: "operationnel", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre ; sous Windows seulement" },
+  { nom: "Feron IDE", etat: "operationnel", present: "Écrire, dessiner, exécuter, déboguer et garder ses versions dans une fenêtre. Une édition complète sous Windows, macOS et Linux ; une édition légère sous Windows, qui dessine" },
+  { nom: "Sites web", etat: "developpement", present: "`feron atlas` crée, montre pendant l'écriture, essaie et sert un site" },
   { nom: "Débogueur", etat: "operationnel", present: "Points d'arrêt, pas à pas et variables, dans Feron IDE et dans VS Code ; essayé sur des applications en plusieurs fichiers" },
 ];
 

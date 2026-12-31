@@ -15,6 +15,7 @@ const SANS_PYTHON = [
   "`pourquoi`, `toujours` et `tout ou rien`",
   "Fichiers, JSON, CSV, dates, hasard et maths",
   "La console, `feron verifier`, `feron deboguer`, `feron formater` et `feron tester`",
+  "Atlas, ses pages et ses scènes 3D",
   "`feron nouveau` et `feron paquet`",
 ];
 const AVEC_PYTHON = [
@@ -22,7 +23,7 @@ const AVEC_PYTHON = [
   "La fonction `ouvrir`, pour les images et les très grands fichiers",
   "`asynchrone` et `attendre`",
   
-  "`feron installer`, qui passe par pip",
+  "`feron installer`, pour une bibliothèque Python",
 ];
 
 const code = (texte: string) => texte.split("`").map((m, i) => (i % 2 ? <code key={i}>{m}</code> : m));
@@ -33,7 +34,7 @@ export default function Technologie() {
       <div className="cadre">
         <h1>Technologie</h1>
         <p className="chapeau">
-          Feron exécute vos programmes avec son propre moteur, écrit en Rust. Voici ses neuf axes de travail, chacun avec son
+          Feron exécute vos programmes avec son propre moteur, écrit en Rust. Voici ses onze axes de travail, chacun avec son
           état réel.
         </p>
 

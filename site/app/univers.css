@@ -76,3 +76,11 @@
   .outils td:last-child { flex-basis: 100%; }
   .outils td code { white-space: normal; }
 }
+
+.autour { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 40px clamp(28px, 5vw, 72px); margin-top: 28px; padding: 0; list-style: none; }
+.autour a { display: block; color: var(--marine); }
+.autour img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; object-position: left top; border-radius: 14px; box-shadow: 0 26px 48px -28px rgb(7 17 38 / .55); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.autour a:hover img, .autour a:focus-visible img { transform: translateY(-6px) rotate(-.8deg); }
+.autour strong { display: block; margin-top: 18px; font: 700 1.25rem/1.3 var(--titres); letter-spacing: -.02em; }
+.autour p { margin-top: 8px; color: var(--texte); }
+@media (prefers-reduced-motion: reduce) { .autour img { transition: none; } }

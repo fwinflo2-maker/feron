@@ -27,6 +27,24 @@ const GESTES = [
     lien: { href: "/docs/paquets", titre: "Partager un paquet" },
   },
   {
+    titre: "Publier un site",
+    texte: "Avec Atlas, la page suit le code pendant que vous l'écrivez.",
+    commande: "feron atlas nouveau mon-site\ncd mon-site\nferon atlas développer",
+    lien: { href: "/docs/atlas", titre: "Créer un site avec Atlas" },
+  },
+  {
+    titre: "Emprunter",
+    texte: "Une bibliothèque de JavaScript, Java, PHP, Ruby ou C#, avec la même commande.",
+    commande: "feron installer npm:lodash",
+    lien: { href: "/docs/autres-langages", titre: "Les autres langages" },
+  },
+  {
+    titre: "Écrire et dessiner",
+    texte: "Feron IDE, sous Windows, macOS et Linux. L'édition légère dessine les fenêtres.",
+    commande: "feron ide mon-projet",
+    lien: { href: "/docs/ide", titre: "Feron IDE" },
+  },
+  {
     titre: "Vérifier",
     texte: "Les erreurs de tout le dossier, sans rien exécuter.",
     commande: "feron verifier",
