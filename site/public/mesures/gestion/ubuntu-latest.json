@@ -1,0 +1,22 @@
+{
+  "systeme": "Linux",
+  "python": "3.13.18",
+  "factures": 5000,
+  "lignes": 20000,
+  "essais": 15,
+  "resultats": {
+    "Feron, `exact`": {
+      "mediane": 37.4,
+      "faux": 0
+    },
+    "Python, `float`": {
+      "mediane": 53.7,
+      "faux": 310
+    },
+    "Python, `decimal`": {
+      "mediane": 61.4,
+      "faux": 0
+    }
+  },
+  "prix_cites": 4
+}

@@ -236,14 +236,14 @@ export const GENERATIONS: Generation[] = [
       { texte: "L'aide apportée par les messages d'erreur, mesurée avec des débutants" },
       { texte: "Java, Go, C++ et Rust, comparés à part : ils compilent, Feron non" },
     ],
-    difficultes: "Sur 26 programmes mesurés le 30 décembre 2026 par GitHub Actions sous Linux, à froid, Feron passe devant Python 3.13 pour 11 programmes, Python pour 8, et les deux se valent pour 7. À chaud, sans le démarrage, Python passe devant pour 14 programmes sur 25. Python garde l'avantage sur les appels de fonction, les objets, les matrices, les listes et la lecture de fichier.",
+    difficultes: "Sur 26 programmes mesurés le 31 décembre 2026 par GitHub Actions sous Linux, à froid, Feron passe devant Python 3.13 pour 12 programmes, Python pour 8, et les deux se valent pour 6. À chaud, sans le démarrage, Python passe devant pour 14 programmes sur 25. Python garde l'avantage sur les appels de fonction, les objets, les matrices, les listes et la lecture de fichier.",
     criteres: [
       { texte: "Les programmes, le script et les résultats bruts sont publics", etat: "rempli", constat: "Pour les vingt-six programmes du banc, avec leur code dans le dépôt." },
       { texte: "Les résultats défavorables sont publiés", etat: "rempli", constat: "Ils sont dans le même tableau que les autres." },
       { texte: "Le relevé couvre trois systèmes et plusieurs ordinateurs", etat: "rempli", constat: "Trois machines GitHub Actions : Linux, Windows et macOS." },
       { texte: "Chaque version est mesurée de la même façon", etat: "rempli", constat: "Le banc tourne à chaque envoi sur une branche de développement et sur chaque étiquette de version publiée. Les chiffres de chaque version sont joints à sa page de version." },
       { texte: "Un domaine précis est comparé sur des programmes réels", etat: "rempli", constat: "La facturation : temps, justesse au centime et explication d'un montant, contre deux versions en Python." },
-      { texte: "Dans un domaine au moins, les chiffres justifient de choisir Feron, et une autre personne les a retrouvés", etat: "partie", constat: "GESTION" },
+      { texte: "Dans un domaine au moins, les chiffres justifient de choisir Feron, et une autre personne les a retrouvés", etat: "partie", constat: "Sur 5 000 factures, Feron n'en a aucune fausse et va plus vite que les deux versions en Python, sous trois systèmes. Personne d'autre ne l'a encore refait." },
     ],
   },
 ];
