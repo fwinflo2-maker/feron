@@ -204,7 +204,7 @@ export function Pied() {
             <Signe clair />
             <span>
               <strong>Forgé par Winamou Florent</strong>
-              <span>Ingénieur en génie logiciel · NEXUS TECHNOLOGIES · 2026</span>
+              <span>Ingénieur en génie logiciel · 2026</span>
             </span>
           </p>
           <p className="pied-marques">

@@ -485,7 +485,7 @@ export default async function Accueil() {
             <Image src="/winamou-florent.webp" alt="Portrait de Winamou Florent" width={800} height={890} sizes="112px" />
             <div>
               <h3>Winamou Florent</h3>
-              <p>Ingénieur en génie logiciel, NEXUS TECHNOLOGIES</p>
+              <p>Ingénieur en génie logiciel</p>
             </div>
           </figcaption>
         </figure>

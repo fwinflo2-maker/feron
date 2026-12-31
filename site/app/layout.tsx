@@ -20,7 +20,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "./" },
   authors: [{ name: "Winamou Florent" }],
   creator: "Winamou Florent",
-  publisher: "NEXUS TECHNOLOGIES",
   openGraph: { type: "website", locale: "fr_FR", siteName: "Feron", description: DESCRIPTION },
   twitter: { card: "summary_large_image" },
 };

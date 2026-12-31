@@ -154,7 +154,7 @@ pourquoi valeur`}</Essai>
         Feron vient du latin « ferō », porter. Dans le logo, l'aile du F porte une flamme, celle du fer que l'on forge.
       </p>
       <p>
-        Le langage a été créé par Winamou Florent, ingénieur en génie logiciel, NEXUS TECHNOLOGIES. Son code source est
+        Le langage a été créé par Winamou Florent, ingénieur en génie logiciel. Son code source est
         ouvert, sous licence MIT, dans le <a href={DEPOT}>dépôt GitHub</a>.
       </p>
     </>
