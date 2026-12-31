@@ -1,0 +1,29 @@
+— Nettoyer et changer la casse
+Le marché ouvre à 8 h, le Café ferme à 22 h.
+LE MARCHÉ OUVRE À 8 H, LE CAFÉ FERME À 22 H.
+le marché ouvre à 8 h, le café ferme à 22 h.
+— Chercher
+vrai 26 3
+vrai vrai
+— Découper et rassembler
+["riz", "huile", "savon"]
+riz, huile, savon
+["un", "deux", "trois"]
+marché 2 h. .h 22
+— Remplacer
+Le marché ouvre à 8 heures, le Café ferme à 22 heures.
+Le marché ouvre à N h, le Café ferme à N h.
+— Accents et ordre alphabétique
+Epicerie Zoe, a Cotonou
+vrai
+["abri", "eau", "École", "écu", "zèbre"]
+— Motifs
+["8", "22"]
+rien
+— Mettre en forme
+|Riz     |      650.00|
+|Huile   |   12,500.50|
+25.6% 00042 ff 007
+— Convertir
+43 5.0 3.0
+refusé : « quarante » n'est pas un nombre entier

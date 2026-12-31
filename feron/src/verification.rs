@@ -938,6 +938,7 @@ impl<'a> Projet<'a> {
             fourni: &fourni,
             retour: &retour,
         };
+        types.ajouts(&[], programme, erreurs);
         parcourir(programme, &mut |vu, garde| match vu {
             Vu::Definie(d) => types.definition(d, erreurs),
             Vu::Annotee(v, t, x) => types.annotation(&v.nom, t, x, erreurs),

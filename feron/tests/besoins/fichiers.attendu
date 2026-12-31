@@ -1,0 +1,20 @@
+— Écrire, ajouter, relire
+["riz", "huile", "savon"]
+vrai 16
+— Ligne à ligne
+1 riz
+2 huile
+3 savon
+— JSON et CSV
+[650, 1200]
+Riz, 5 kg 3250
+Savon 300
+— Dossiers
+["archives", "courses.txt", "ventes.csv"]
+["awa.json", "courses-lundi.txt", "courses.txt", "ventes.csv"]
+— Chemins
+bilan.txt .txt bilan.csv
+— Une erreur se rattrape
+ce fichier n'existe pas
+— Tout effacer
+faux

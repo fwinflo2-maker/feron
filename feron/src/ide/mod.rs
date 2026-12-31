@@ -132,7 +132,7 @@ pub enum Cmd {
     Quitter,
 }
 
-pub const COMMANDES: [(Cmd, &str, &str); 66] = [
+pub const COMMANDES: [(Cmd, &str, &str); 68] = [
     (Cmd::NouveauFichier, "Nouveau fichier", "ctrl+n"),
     (
         Cmd::NouveauDessin,

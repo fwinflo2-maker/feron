@@ -6,8 +6,8 @@
 //! connu sans exécuter le programme. Le reste ne donne aucun message.
 
 use crate::ast::{
-    Action, Argument, Arguments, Bloc, Definition, Expression, Noeud, OpBinaire, OpUnaire, Place,
-    Sorte, Variable,
+    Action, Argument, Arguments, Bloc, Cible, Definition, Expression, Noeud, OpBinaire, OpUnaire,
+    Parametre, Place, Sorte, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 
@@ -212,6 +212,7 @@ impl Types<'_, '_> {
     }
 
     pub fn definition(&self, d: &Definition, erreurs: &mut Vec<Erreur>) {
+        self.ajouts(&d.parametres, &d.corps, erreurs);
         for p in &d.parametres {
             if let (Some(annotation), Some(defaut)) = (&p.annotation, p.ecrite()) {
                 let Some(e) = self.ecart(annotation, defaut) else {
@@ -236,32 +237,144 @@ impl Types<'_, '_> {
     /// Compare chaque `retourner` du corps au type annoncé.
     fn retours(&self, nom: &str, annotation: &Expression, corps: &Bloc, e: &mut Vec<Erreur>) {
         for instruction in corps {
-            match &instruction.action {
-                Action::Retourner(Some(valeur)) => {
-                    if let Some(x) = self.ecart(annotation, valeur) {
-                        let place = if x.element { " dans son résultat" } else { "" };
-                        let message =
-                            format!("{nom}() annonce {}{place} et renvoie {}", x.attendu, x.recu);
-                        e.push(faute(message, x.ou));
-                    }
+            if let Action::Retourner(Some(valeur)) = &instruction.action {
+                if let Some(x) = self.ecart(annotation, valeur) {
+                    let place = if x.element { " dans son résultat" } else { "" };
+                    let message =
+                        format!("{nom}() annonce {}{place} et renvoie {}", x.attendu, x.recu);
+                    e.push(faute(message, x.ou));
                 }
-                Action::Si(branches, sinon) => {
-                    let blocs = branches.iter().map(|(_, b)| b).chain(sinon);
-                    blocs.for_each(|b| self.retours(nom, annotation, b, e));
-                }
-                Action::TantQue(_, b) | Action::Pour(_, _, b) | Action::Avec(_, b) => {
-                    self.retours(nom, annotation, b, e);
-                }
-                Action::Choix(c) => self.retours(nom, annotation, &c.corps, e),
-                Action::Garantir(g) => self.retours(nom, annotation, &g.corps, e),
-                Action::Essayer(essai) => {
-                    let blocs = std::iter::once(&essai.corps)
-                        .chain(essai.saufs.iter().map(|s| &s.corps))
-                        .chain(&essai.finalement);
-                    blocs.for_each(|b| self.retours(nom, annotation, b, e));
-                }
-                _ => {}
             }
+            for bloc in blocs(&instruction.action) {
+                self.retours(nom, annotation, bloc, e);
+            }
+        }
+    }
+
+    /// Ce qu'un bloc ajoute plus loin aux collections qu'il annonce :
+    /// `notes.ajouter("dix")` pour `notes: liste[entier]`. Un nom rangé
+    /// ailleurs qu'à son annonce n'est plus certain : il est laissé de côté.
+    pub fn ajouts(&self, parametres: &[Parametre], corps: &Bloc, erreurs: &mut Vec<Erreur>) {
+        let mut annonces: Vec<(&str, Option<&Expression>)> = parametres
+            .iter()
+            .filter(|p| p.place == Place::Normale)
+            .map(|p| (&*p.nom, p.annotation.as_ref()))
+            .collect();
+        relever(corps, &mut annonces);
+        let connu = |v: &Variable| {
+            let mut trouves = annonces.iter().filter(|a| *a.0 == *v.nom);
+            match (trouves.next(), trouves.next()) {
+                (Some((_, Some(t))), None) => Some(*t),
+                _ => None,
+            }
+        };
+        self.verifier_les_ajouts(corps, &connu, erreurs);
+    }
+
+    fn verifier_les_ajouts<'e>(
+        &self,
+        corps: &Bloc,
+        connu: &dyn Fn(&Variable) -> Option<&'e Expression>,
+        erreurs: &mut Vec<Erreur>,
+    ) {
+        for instruction in corps {
+            let ajout = match &instruction.action {
+                Action::Expression(e) => ajoute(e).map(|(v, x)| (v, None, x)),
+                Action::Affectation(Cible::Element(o, rang), x) => match &o.noeud {
+                    Noeud::Nom(v) if !matches!(rang.noeud, Noeud::Tranche(_)) => {
+                        Some((v, Some(rang), x))
+                    }
+                    _ => None,
+                },
+                _ => None,
+            };
+            if let Some((v, rang, x)) = ajout {
+                if let Some(e) = connu(v).and_then(|t| self.ecart_d_ajout(t, rang, x)) {
+                    let message = format!(
+                        "« {} » reçoit {} là où {} est annoncé",
+                        v.nom, e.recu, e.attendu
+                    );
+                    erreurs.push(faute(message, e.ou));
+                }
+            }
+            for bloc in blocs(&instruction.action) {
+                self.verifier_les_ajouts(bloc, connu, erreurs);
+            }
+        }
+    }
+
+    /// Le même contrôle pour un élément rangé dans une collection annoncée.
+    fn ecart_d_ajout(
+        &self,
+        annotation: &Expression,
+        rang: Option<&Expression>,
+        valeur: &Expression,
+    ) -> Option<Ecart> {
+        let Noeud::Element(base, dedans) = &annotation.noeud else {
+            return None;
+        };
+        match (self.ecrit(base)?, &dedans.noeud, rang) {
+            ("liste", _, _) => self.ecart(dedans, valeur),
+            ("dictionnaire", Noeud::Tuple(types), Some(rang)) => match types.as_slice() {
+                [cle, element] => self
+                    .ecart(cle, rang)
+                    .or_else(|| self.ecart(element, valeur)),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+}
+
+/// `nom.ajouter(valeur)`.
+fn ajoute(e: &Expression) -> Option<(&Variable, &Expression)> {
+    let Noeud::Methode(objet, methode, _, arguments) = &e.noeud else {
+        return None;
+    };
+    match (&objet.noeud, &**methode, arguments.valeurs.as_slice()) {
+        (Noeud::Nom(v), "ajouter", [Argument::Simple(x)]) => Some((v, x)),
+        _ => None,
+    }
+}
+
+/// Les blocs d'une instruction, sans ceux des fonctions et des classes.
+fn blocs(action: &Action) -> Vec<&Bloc> {
+    match action {
+        Action::Si(branches, sinon) => branches.iter().map(|(_, b)| b).chain(sinon).collect(),
+        Action::TantQue(_, b) | Action::Pour(_, _, b) | Action::Avec(_, b) => vec![b],
+        Action::Choix(c) => vec![&c.corps],
+        Action::Garantir(g) => vec![&g.corps],
+        Action::Essayer(essai) => std::iter::once(&essai.corps)
+            .chain(essai.saufs.iter().map(|s| &s.corps))
+            .chain(&essai.finalement)
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// Chaque endroit d'un bloc qui donne une valeur à un nom, avec son type écrit.
+fn relever<'a>(corps: &'a Bloc, noms: &mut Vec<(&'a str, Option<&'a Expression>)>) {
+    fn cible<'a>(c: &'a Cible, noms: &mut Vec<(&'a str, Option<&'a Expression>)>) {
+        match c {
+            Cible::Nom(v) => noms.push((&v.nom, None)),
+            Cible::Plusieurs(cs, _) => cs.iter().for_each(|c| cible(c, noms)),
+            Cible::Reste(c) => cible(c, noms),
+            Cible::Element(..) | Cible::Attribut(..) => {}
+        }
+    }
+    for instruction in corps {
+        match &instruction.action {
+            Action::Annotation(v, t, _) => noms.push((&v.nom, Some(t))),
+            Action::Affectation(c, _) | Action::Pour(c, _, _) => cible(c, noms),
+            Action::Avec(ressources, _) => {
+                let cibles = ressources.iter().filter_map(|(_, c)| c.as_ref());
+                cibles.for_each(|c| cible(c, noms));
+            }
+            Action::Emprunter(vs) => noms.extend(vs.iter().map(|v| (&*v.nom, None))),
+            _ => {}
+        }
+        for bloc in blocs(&instruction.action) {
+            relever(bloc, noms);
         }
     }
 }

@@ -392,6 +392,44 @@ fn types_des_elements() {
     assert!(!erreur.contains("annonc"), "{erreur}");
 }
 
+/// Ce qu'on ajoute plus loin à une collection annoncée est comparé aussi.
+#[test]
+fn types_des_ajouts() {
+    let ici = dossier(
+        "types_ajouts",
+        &[
+            (
+                "faux.fe",
+                "notes: liste[entier] = [1]\nâges: dictionnaire[texte, entier] = {}\n\n\n\
+                 fonction f(noms: liste[texte]):\n    pour i dans intervalle(3):\n        \
+                 noms.ajouter(i * 2 si faux sinon 4)\n        noms.ajouter(5)\n\n\n\
+                 notes.ajouter(\"dix\")\nsi vrai:\n    notes[0] = \"un\"\nâges[\"Awa\"] = \"douze\"\n\
+                 âges[3] = 12\nf([])\n",
+            ),
+            (
+                "juste.fe",
+                "notes: liste[décimal] = [1]\nnotes.ajouter(2)\nnotes[0] = 2.5\nnotes[0:1] = [3, 4]\n\
+                 autre: liste[entier] = []\nautre = [\"a\"]\nautre.ajouter(\"b\")\n\
+                 pile: Inconnue = 3\npile.ajouter(\"b\")\n\n\n\
+                 fonction f(notes):\n    notes.ajouter(\"libre\")\n\n\nf([])\n",
+            ),
+        ],
+    );
+    let (code, _, erreur) = feron(&ici, &["verifier", "--types", "faux.fe"]);
+    assert_eq!(code, 1);
+    for extrait in [
+        "« noms » reçoit entier là où texte est annoncé",
+        "« notes » reçoit texte là où entier est annoncé",
+        "« âges » reçoit texte là où entier est annoncé",
+        "« âges » reçoit entier là où texte est annoncé",
+        "5 erreurs",
+    ] {
+        assert!(erreur.contains(extrait), "{extrait}\n{erreur}");
+    }
+    let (_, _, erreur) = feron(&ici, &["verifier", "--types", "juste.fe"]);
+    assert!(!erreur.contains("annonc"), "{erreur}");
+}
+
 /// Plusieurs paquets dans un même dépôt, dont l'un a besoin de l'autre.
 #[test]
 fn paquets_d_un_meme_depot() {

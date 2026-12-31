@@ -1,0 +1,46 @@
+# Ce qu'un programme de tous les jours demande aux textes, sans Python.
+depuis motifs importer chercher, remplacer, tous
+depuis textes importer clé_de_tri, sans_accents, se_ressemblent
+
+phrase = "  Le marché ouvre à 8 h, le Café ferme à 22 h.  "
+
+afficher("— Nettoyer et changer la casse")
+propre = phrase.nettoyer()
+afficher(propre)
+afficher(propre.majuscules())
+afficher(propre.minuscules())
+
+afficher("— Chercher")
+afficher("marché" dans propre, propre.position("Café"), propre.compter("h"))
+afficher(propre.commence_par("Le"), propre.finit_par("."))
+
+afficher("— Découper et rassembler")
+afficher("riz;huile;savon".séparer(";"))
+afficher(", ".joindre(["riz", "huile", "savon"]))
+afficher("un\ndeux\ntrois".séparer("\n"))
+afficher(propre[3:9], propre[-4:], propre[::-1][:5])
+
+afficher("— Remplacer")
+afficher(propre.remplacer(" h", " heures"))
+afficher(remplacer("[0-9]+", propre, "N"))
+
+afficher("— Accents et ordre alphabétique")
+afficher(sans_accents("Épicerie Zoé, à Cotonou"))
+afficher(se_ressemblent("École", " ecole "))
+afficher(trier(["zèbre", "École", "eau", "abri", "écu"], clé=clé_de_tri))
+
+afficher("— Motifs")
+afficher([p.texte pour p dans tous("[0-9]+", propre)])
+afficher(chercher("[0-9]+", "aucun chiffre"))
+
+afficher("— Mettre en forme")
+pour nom, prix dans [("Riz", 650), ("Huile", 12500.5)]:
+    afficher(f"|{nom:<8}|{prix:>12,.2f}|")
+afficher(f"{0.256:.1%} {42:05} {255:x} {7:03}")
+
+afficher("— Convertir")
+afficher(entier("42") + 1, décimal("2.5") * 2, texte(3.0))
+essayer:
+    entier("quarante")
+rattraper ErreurValeur comme e:
+    afficher("refusé :", e)

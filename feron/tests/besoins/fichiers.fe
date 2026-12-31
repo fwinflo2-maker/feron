@@ -1,0 +1,52 @@
+# Ce qu'un programme de tous les jours demande aux fichiers, sans Python.
+importer chemins, données, fichiers
+
+dossier = "essai-des-fichiers"
+fichiers.créer_dossier(dossier)
+
+afficher("— Écrire, ajouter, relire")
+liste = chemins.joindre(dossier, "courses.txt")
+fichiers.écrire(liste, "riz\nhuile\n")
+fichiers.ajouter(liste, "savon\n")
+afficher(fichiers.lignes(liste))
+afficher(fichiers.existe(liste), fichiers.taille(liste))
+
+afficher("— Ligne à ligne")
+pour numéro, ligne dans énumérer(fichiers.lignes(liste)):
+    afficher(numéro + 1, ligne)
+
+afficher("— JSON et CSV")
+fiche = chemins.joindre(dossier, "client.json")
+fichiers.écrire(fiche, données.écrire_json({"nom": "Awa", "achats": [650, 1200], "fidèle": vrai}))
+afficher(données.lire_json(fichiers.lire(fiche))["achats"])
+ventes = chemins.joindre(dossier, "ventes.csv")
+fichiers.écrire(ventes, données.écrire_csv([{"article": "Riz, 5 kg", "prix": 3250}, {"article": "Savon", "prix": 300}]))
+pour v dans données.lire_csv(fichiers.lire(ventes)):
+    afficher(v["article"], v["prix"])
+
+afficher("— Dossiers")
+fichiers.créer_dossier(chemins.joindre(dossier, "archives"))
+fichiers.copier(liste, chemins.joindre(dossier, "archives", "courses-lundi.txt"))
+fichiers.renommer(fiche, chemins.joindre(dossier, "archives", "awa.json"))
+afficher(trier(fichiers.lister(dossier)))
+afficher(trier([chemins.nom(c) pour c dans fichiers.parcourir(dossier)]))
+
+afficher("— Chemins")
+c = chemins.joindre("rapports", "2028", "bilan.txt")
+afficher(chemins.nom(c), chemins.extension(c), chemins.nom(chemins.changer_extension(c, ".csv")))
+
+afficher("— Une erreur se rattrape")
+essayer:
+    fichiers.lire(chemins.joindre(dossier, "absent.txt"))
+rattraper ErreurFichier:
+    afficher("ce fichier n'existe pas")
+
+
+afficher("— Tout effacer")
+fichiers.effacer(chemins.joindre(dossier, "archives", "awa.json"))
+fichiers.effacer(chemins.joindre(dossier, "archives", "courses-lundi.txt"))
+fichiers.effacer(liste)
+fichiers.effacer(ventes)
+fichiers.effacer(chemins.joindre(dossier, "archives"))
+fichiers.effacer(dossier)
+afficher(fichiers.existe(dossier))

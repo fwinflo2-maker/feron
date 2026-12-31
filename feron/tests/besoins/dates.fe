@@ -1,0 +1,34 @@
+# Ce qu'un programme de tous les jours demande aux dates, sans Python.
+depuis dates importer Date, Durée, Moment, bissextile, jours_du_mois, lire, lire_moment, vers_fuseau
+
+afficher("— Lire et écrire")
+livraison = lire("28/02/2028")
+afficher(livraison, livraison.en_chiffres(), livraison.en_lettres())
+afficher(lire("2028-02-28") == livraison)
+essayer:
+    lire("30/02/2028")
+rattraper ErreurValeur comme e:
+    afficher("refusé :", e)
+
+afficher("— Calculer")
+afficher(livraison.plus_jours(2), livraison.plus_jours(-60))
+afficher(Date(2028, 1, 31).plus_mois(1), livraison.plus_mois(-3))
+afficher(Date(2028, 12, 25) - livraison, livraison < Date(2028, 3, 1))
+
+afficher("— Calendrier")
+afficher(bissextile(2028), jours_du_mois(2028, 2), livraison.jour_semaine)
+ouvrés = [livraison.plus_jours(n) pour n dans intervalle(7) si livraison.plus_jours(n).jour_semaine pas dans ["samedi", "dimanche"]]
+afficher(longueur(ouvrés), ouvrés[-1])
+
+afficher("— Trier")
+échéances = [Date(2028, 5, 1), Date(2027, 12, 31), Date(2028, 1, 15)]
+pour d dans trier(échéances):
+    afficher(d.en_lettres())
+
+afficher("— Heures")
+départ = lire_moment("2028-02-28 22:45:00")
+arrivée = départ.plus(heures=3, minutes=30)
+afficher(arrivée, arrivée.en_lettres())
+trajet = arrivée - départ
+afficher(trajet, trajet.minutes, trajet.heures)
+afficher(vers_fuseau(départ, "Africa/Porto-Novo"), vers_fuseau(départ, "Asia/Tokyo"))

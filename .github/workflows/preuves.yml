@@ -54,7 +54,7 @@ jobs:
       - run: cd feron && cargo build
       - run: |
           feron="$PWD/feron/target/debug/feron"; mkdir ../projet && cd ../projet
-          printf 'depuis validation importer *\nafficher("prêt")\n' > principal.fe
+          printf 'importer journal, validation\nafficher("prêt")\n' > principal.fe
           "$feron" paquet ajouter validation
           "$feron" paquet ajouter journal
           cat paquets.txt paquets.verrou

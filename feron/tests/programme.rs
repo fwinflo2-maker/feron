@@ -68,6 +68,27 @@ fn les_exemples_donnent_le_resultat_attendu() {
     assert!(comparer("exemples") >= 7);
 }
 
+/// Ce qu'un programme de tous les jours demande aux textes, aux dates et aux
+/// fichiers, sur une machine où Python n'existe pas.
+#[test]
+fn textes_dates_et_fichiers_se_passent_de_python() {
+    let ici = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/besoins");
+    let travail = Path::new(env!("CARGO_TARGET_TMPDIR")).join("besoins");
+    let _ = fs::remove_dir_all(&travail);
+    fs::create_dir_all(&travail).unwrap();
+    for nom in ["textes", "dates", "fichiers"] {
+        let sortie = Command::new(env!("CARGO_BIN_EXE_feron"))
+            .arg(ici.join(nom).with_extension("fe"))
+            .current_dir(&travail)
+            .env("FERON_PYTHON", "python-absent")
+            .output()
+            .unwrap();
+        assert!(sortie.status.success(), "{}", texte(&sortie.stderr));
+        let attendu = fs::read(ici.join(nom).with_extension("attendu")).unwrap();
+        assert_eq!(texte(&sortie.stdout), texte(&attendu), "{nom}");
+    }
+}
+
 /// Les programmes livrés avec les versions publiées, tels qu'ils étaient :
 /// ces fichiers ne se corrigent pas, c'est le langage qui doit les accepter.
 /// Ceux qui se servent de Python passent par `outils/essayer.py`.
