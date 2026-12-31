@@ -200,7 +200,33 @@ Limite atteinte : le calcul de « a » ne finit pas
 
 ### Mesures
 
-Mesures en cours.
+Relevé du 31 décembre 2026, sur les machines de GitHub. Les réponses des versions comparées sont identiques.
+
+Linux, médiane de cinq essais, du lancement à la fin :
+
+| Programme | Écrit sans `toujours` | Feron 0.14.0 | Feron 0.15.0 |
+| --- | --- | --- | --- |
+| Trois totaux lus cinquante fois | 54 ms | 5 357 ms | 115 ms |
+| Deux cents totaux, un seul change | 324 ms | 334 ms | 12 ms |
+| Une donnée change à chaque lecture |  | 67 ms | 67 ms |
+| Blocs protégés sur 50 000 articles |  | 1 289 ms | 10 ms |
+
+Windows, médiane de cinq essais, du lancement à la fin :
+
+| Programme | Écrit sans `toujours` | Feron 0.14.0 | Feron 0.15.0 |
+| --- | --- | --- | --- |
+| Trois totaux lus cinquante fois | 99 ms | 8 829 ms | 244 ms |
+| Deux cents totaux, un seul change | 587 ms | 605 ms | 24 ms |
+| Une donnée change à chaque lecture |  | 128 ms | 127 ms |
+| Blocs protégés sur 50 000 articles |  | 3 283 ms | 21 ms |
+
+- Une formule lue souvent, ou un grand graphe dont peu change, gagne beaucoup : c'est le but.
+- Une donnée qui change avant chaque lecture ne gagne rien, et ne perd rien : la formule est refaite à chaque fois.
+- Trois totaux recalculés à la main au bon endroit restent plus rapides que trois formules. `toujours` évite d'avoir à
+  trouver ce bon endroit, et de l'oublier.
+
+[`mesurer.py`](../site/public/mesures/piliers/mesurer.py) et ses programmes refont ces mesures ;
+`feron/outils/refaire_les_mesures.py` y ajoute la comparaison sur des factures.
 
 ## `tout ou rien`
 

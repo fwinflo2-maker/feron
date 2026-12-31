@@ -1,0 +1,27 @@
+{
+  "systeme": "Windows",
+  "essais": 5,
+  "resultats": {
+    "Trois totaux lus cinquante fois": {
+      "nouveau": 243.8,
+      "à la main": 98.8,
+      "complet": 8909.7,
+      "ancien": 8828.7
+    },
+    "Deux cents totaux, un seul change": {
+      "nouveau": 24.4,
+      "à la main": 587.0,
+      "complet": 616.8,
+      "ancien": 605.3
+    },
+    "Une donnée change à chaque lecture": {
+      "nouveau": 126.8,
+      "complet": 126.3,
+      "ancien": 128.5
+    },
+    "Blocs protégés sur 50 000 articles": {
+      "nouveau": 21.4,
+      "ancien": 3283.2
+    }
+  }
+}

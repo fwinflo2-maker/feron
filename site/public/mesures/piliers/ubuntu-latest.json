@@ -3,25 +3,25 @@
   "essais": 5,
   "resultats": {
     "Trois totaux lus cinquante fois": {
-      "nouveau": 160.5,
-      "à la main": 75.7,
-      "complet": 7215.5,
-      "ancien": 7254.3
+      "nouveau": 115.2,
+      "à la main": 53.9,
+      "complet": 5350.4,
+      "ancien": 5357.3
     },
     "Deux cents totaux, un seul change": {
-      "nouveau": 14.1,
-      "à la main": 447.0,
-      "complet": 456.3,
-      "ancien": 457.7
+      "nouveau": 11.5,
+      "à la main": 323.8,
+      "complet": 338.1,
+      "ancien": 334.4
     },
     "Une donnée change à chaque lecture": {
-      "nouveau": 92.1,
-      "complet": 91.9,
-      "ancien": 92.7
+      "nouveau": 66.9,
+      "complet": 66.7,
+      "ancien": 67.1
     },
     "Blocs protégés sur 50 000 articles": {
-      "nouveau": 11.5,
-      "ancien": 1801.8
+      "nouveau": 10.1,
+      "ancien": 1288.7
     }
   }
 }

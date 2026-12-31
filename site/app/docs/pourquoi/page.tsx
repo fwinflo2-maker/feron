@@ -213,6 +213,10 @@ pourquoi solde`}</Essai>
           ["nouveau", "Feron 0.15.0"],
         ]}
       />
+      <p>
+        Une donnée qui change avant chaque lecture ne gagne rien, et ne perd rien. Trois totaux recalculés à la main au bon endroit
+        restent plus rapides : <code>toujours</code> évite d'avoir à trouver cet endroit, et de l'oublier.
+      </p>
       <h3>Sous Windows</h3>
       <Mesures
         releve={windows.resultats}
