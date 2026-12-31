@@ -1,0 +1,3 @@
+Les résultats changés exprès depuis une version publiée. Une ligne par programme :
+étiquette | programme | raison. Lu par outils/comparer_versions.py.
+

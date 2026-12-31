@@ -1,0 +1,89 @@
+# Les preuves qui demandent une version publiée ou plusieurs machines.
+name: Preuves
+
+on:
+  push:
+    branches: [main, "phase-*", "preuves-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  versions:
+    name: Comparer à la version publiée
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: La dernière version publiée, avant celle-ci
+        run: |
+          ici=v$(sed -n 's/^version = "\(.*\)"/\1/p' feron/Cargo.toml | head -1)
+          avant=$(git tag -l 'v*' --sort=-v:refname | grep -vx "$ici" | head -1)
+          # Tant que le numéro n'a pas changé, la version publiée est celle-là.
+          git merge-base --is-ancestor "$ici" HEAD 2>/dev/null && [ "$(git rev-parse "$ici^{commit}")" != "$(git rev-parse HEAD)" ] && avant=$ici
+          echo "AVANT=$avant" >> "$GITHUB_ENV"
+          for v in "$avant" v0.5.0; do
+            mkdir -p "publies/$v"
+            gh release download "$v" -p "feron-${v#v}-linux-x64.tar.gz" -O - | tar -xz -C "publies/$v" --strip-components=1
+            "publies/$v/feron" --version
+          done
+      - run: cd feron && cargo build --release
+      - run: python feron/outils/comparer_versions.py "$AVANT" "publies/$AVANT/feron" feron/target/release/feron
+      # L'objectif du code intermédiaire : trois programmes deux fois plus
+      # rapides que dans la dernière version qui ne l'avait pas, la 0.5.0.
+      - name: Code intermédiaire
+        if: ${{ !cancelled() }}
+        run: python feron/outils/comparer_vitesse.py publies/v0.5.0/feron feron/target/release/feron | tee -a "$GITHUB_STEP_SUMMARY"
+
+  projet:
+    name: Écrire un projet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cd feron && cargo build
+      - run: |
+          feron="$PWD/feron/target/debug/feron"; mkdir ../projet && cd ../projet
+          printf 'depuis validation importer *\nafficher("prêt")\n' > principal.fe
+          "$feron" paquet ajouter validation
+          "$feron" paquet ajouter journal
+          cat paquets.txt paquets.verrou
+          python3 "$GITHUB_WORKSPACE/feron/outils/empreintes.py" paquets | tee empreintes.txt
+          mkdir "$GITHUB_WORKSPACE/projet" && cp *.txt *.verrou *.fe "$GITHUB_WORKSPACE/projet/"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: projet
+          path: projet
+
+  installer:
+    name: Le même projet ailleurs (${{ matrix.systeme }})
+    needs: projet
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cd feron && cargo build
+      - uses: actions/download-artifact@v8
+        with:
+          name: projet
+          path: ailleurs
+      - run: |
+          feron="$PWD/feron/target/debug/feron"; cd ailleurs
+          "$feron" installer
+          "$feron" principal.fe
+          python "$GITHUB_WORKSPACE/feron/outils/empreintes.py" paquets > ici.txt
+          diff --strip-trailing-cr empreintes.txt ici.txt && wc -l < ici.txt
