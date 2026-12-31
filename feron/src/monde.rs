@@ -4,6 +4,7 @@
 use crate::ast::{OpBinaire, OpComparaison, OpUnaire};
 use crate::debogueur::Debogueur;
 use crate::erreurs::{Erreur, Genre};
+use crate::formules::Surveillance;
 use crate::fournis;
 use crate::internes::Interne;
 use crate::langages::{Hote, Langage};
@@ -291,6 +292,11 @@ pub struct Monde {
     pub(crate) sauvegardes: RefCell<Vec<Sauvegarde>>,
     /// Nombre de ces blocs.
     pub(crate) niveau: Cell<usize>,
+    /// Vrai si un bloc est ouvert ou si une formule est gardée : modifier une
+    /// collection demande alors plus qu'une écriture.
+    pub(crate) attention: Cell<bool>,
+    surveille: Cell<bool>,
+    pub(crate) surveillance: Surveillance,
     /// Vrai dès qu'une fonction a employé `modifie` : les variables d'un module
     /// peuvent changer hors de son propre code.
     pub(crate) emprunts: Cell<bool>,
@@ -401,6 +407,9 @@ impl Monde {
             question: Cell::new(false),
             sauvegardes: RefCell::default(),
             niveau: Cell::new(0),
+            attention: Cell::new(false),
+            surveille: Cell::new(false),
+            surveillance: Surveillance::default(),
             emprunts: Cell::new(false),
             // Le pas à pas emploie les crochets de `pourquoi`.
             observer: Cell::new(debogueur.is_some()),
@@ -411,6 +420,31 @@ impl Monde {
             programme: OnceCell::new(),
             fournies,
         })
+    }
+
+    /// Une formule est gardée : les collections préviennent désormais.
+    pub(crate) fn surveiller(&self) {
+        self.surveille.set(true);
+        self.attention.set(true);
+    }
+
+    /// Commence à compter les modifications des collections. Rend de quoi
+    /// revenir à l'état d'avant.
+    pub(crate) fn ecouter(&self) -> (bool, u64) {
+        let avant = self.attention.replace(true);
+        (avant, self.surveillance.epoque())
+    }
+
+    /// Vrai si aucune collection n'a changé depuis.
+    pub(crate) fn fin_d_ecoute(&self, (avant, epoque): (bool, u64)) -> bool {
+        self.attention.set(avant || self.surveille.get());
+        epoque == self.surveillance.epoque()
+    }
+
+    /// Ouvre ou ferme un bloc `tout ou rien`.
+    pub(crate) fn changer_niveau(&self, niveau: usize) {
+        self.niveau.set(niveau);
+        self.attention.set(niveau > 0 || self.surveille.get());
     }
 
     fn compteur(&self) -> &Cell<u64> {

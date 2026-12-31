@@ -1360,12 +1360,29 @@ impl Evaluateur {
     /// Résultat d'une variable `toujours`.
     #[cold]
     #[inline(never)]
-    pub(crate) fn calculer(&mut self, f: &Fonction, e: Etendue) -> Resultat<Valeur> {
+    pub(crate) fn calculer(&mut self, f: &Rc<Fonction>, e: Etendue) -> Resultat<Valeur> {
+        // Une explication demande de refaire le calcul.
+        if self.suivi.is_none() {
+            if let Some(v) = self.formule_gardee(f) {
+                return Ok(v);
+            }
+        }
         let marque = self.marque();
         self.oublier_arguments();
-        let v = self.appeler_formule(f, e)?;
+        // Un calcul qui change une collection se refait à chaque lecture : les
+        // modifications se comptent le temps de le faire.
+        let gardable = self.suivi.is_none() && Self::formule_lisible(f);
+        let avant = gardable.then(|| self.monde.ecouter());
+        let v = self.appeler_formule(f, e);
+        let intact = avant.is_some_and(|avant| self.monde.fin_d_ecoute(avant));
+        let v = v.map_err(|mut erreur| {
+            self.montrer_le_cycle(f, &mut erreur);
+            erreur
+        })?;
         if self.suivi.is_some() {
             self.noter_appel(f.definition.nom.to_string(), marque, &v);
+        } else if intact {
+            self.garder_formule(f, &v);
         }
         Ok(v)
     }

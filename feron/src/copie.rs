@@ -930,6 +930,7 @@ impl<'a> Arrivee<'a> {
                     module: m,
                     modele: self.modele(*modele),
                     jumelle: RefCell::default(),
+                    memoire: Default::default(),
                 });
                 match formule {
                     true => Valeur::Formule(fonction),

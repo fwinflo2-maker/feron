@@ -12,7 +12,7 @@ use feron::grand::{Grand, BITS_MAX};
 use feron::internes::Interne;
 use feron::monde::Nommee;
 use feron::valeurs::{
-    Classe, Dictionnaire, Externe, Fonction, Liste, Objet as ObjetFeron, Table, Valeur,
+    demenager, Classe, Dictionnaire, Externe, Fonction, Liste, Objet as ObjetFeron, Table, Valeur,
 };
 use pyo3::exceptions as ex;
 use pyo3::prelude::*;
@@ -318,12 +318,14 @@ fn convertir<'py>(
         Valeur::Points => py.Ellipsis().into_bound(py),
         Valeur::Liste(l) => {
             let o = PyList::empty(py).into_any();
+            demenager();
             let _ = l.1.set(externe(o.clone()));
             attentes.push(Attente::Liste(l.clone()));
             o
         }
         Valeur::Dictionnaire(d) => {
             let o = PyDict::new(py).into_any();
+            demenager();
             let _ = d.1.set(externe(o.clone()));
             attentes.push(Attente::Dictionnaire(d.clone()));
             o
@@ -346,6 +348,7 @@ fn convertir<'py>(
         Valeur::Objet(o) => {
             let classe = classe(py, &o.classe)?;
             let objet = outils(py).vide.bind(py).call1((classe,))?;
+            demenager();
             let _ = o.ailleurs.set(externe(objet.clone()));
             attentes.push(Attente::Objet(o.clone()));
             objet

@@ -544,6 +544,7 @@ impl Evaluateur {
                 let classe = match (en_place, classe) {
                     // Les objets existants suivent leur classe.
                     (Some(place), Valeur::Classe(neuve)) => {
+                        self.monde.surveillance.tout_oublier();
                         place.membres.swap(&neuve.membres);
                         garder_les_membres(&place, &neuve);
                         Valeur::Classe(place)
@@ -788,6 +789,7 @@ impl Evaluateur {
             module: self.module.clone(),
             modele: self.modele.clone(),
             jumelle: RefCell::default(),
+            memoire: Default::default(),
         })))
     }
 
@@ -805,6 +807,7 @@ impl Evaluateur {
             module: self.module.clone(),
             modele: self.modele.clone(),
             jumelle: RefCell::default(),
+            memoire: Default::default(),
         };
         let base = self.locales.len();
         self.recoltes.push(Recolte::Classe(base, Vec::new()));
@@ -1195,6 +1198,7 @@ impl Evaluateur {
                 match change {
                     Ok(()) => self.noter_changement(apres, Geste::Suite(*n)),
                     Err(refus) => {
+                        self.monde.surveillance.prevenir(Rc::as_ptr(a).cast());
                         a.0.borrow_mut().truncate(*n);
                         return Err(refus);
                     }

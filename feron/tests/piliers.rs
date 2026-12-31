@@ -261,3 +261,294 @@ fn une_annulation_defait_aussi_la_justification() {
         "solde vaut 100, ligne 1, parce que « ouverture »",
     );
 }
+
+// ----------------------------------------------- toujours, avec une mémoire
+
+/// Compte les calculs : la fonction `noter` change une liste, une formule qui
+/// l'appelle n'est donc jamais gardée. On mesure autrement, par le budget.
+fn tours(source: &str, budget: u64) -> bool {
+    let source = source.to_string();
+    let travail = move || {
+        let mut contexte = feron::Contexte::nouveau(feron::monde::Memoire::default());
+        contexte.tours_max = budget;
+        feron::Session::nouvelle(contexte)
+            .executer(&source)
+            .map(drop)
+            .map_err(|e| e.message)
+    };
+    let fil = Builder::new().stack_size(feron::PILE).spawn(travail);
+    fil.unwrap().join().unwrap().is_ok()
+}
+
+#[test]
+fn toujours_ne_refait_pas_un_calcul_inchange() {
+    let debut =
+        "l = [n pour n dans intervalle(1000)]\ntoujours total = somme([n * 2 pour n dans l])\n";
+    // Mille lectures ne coûtent qu'un calcul : elles tiennent dans un budget
+    // qui n'en permettrait que quelques-uns.
+    let lectures = "pour i dans intervalle(1000):\n    total\n";
+    assert!(tours(&format!("{debut}{lectures}"), 20_000));
+    // Une modification à chaque tour les fait tous refaire.
+    let changes = "pour i dans intervalle(1000):\n    l[0] = i\n    total\n";
+    assert!(!tours(&format!("{debut}{changes}"), 20_000));
+}
+
+#[test]
+fn toujours_ne_refait_que_la_branche_touchee() {
+    let source = "\
+a = [n pour n dans intervalle(1000)]
+b = [1, 2, 3]
+toujours grande = somme([n * 2 pour n dans a])
+toujours petite = somme([n * 2 pour n dans b])
+toujours tout = grande + petite
+pour i dans intervalle(500):
+    b[0] = i
+    tout
+";
+    assert!(tours(source, 30_000));
+}
+
+#[test]
+fn des_formules_en_chaine_ne_se_multiplient_pas() {
+    // Chacune cite deux fois la précédente : sans mémoire, 2^40 calculs.
+    let mut source = String::from("x = 1\ntoujours f0 = x + 1\n");
+    for n in 1..=40 {
+        source.push_str(&format!("toujours f{n} = f{0} + f{0}\n", n - 1));
+    }
+    source.push_str("afficher(f40)\nx = 2\nafficher(f40)\n");
+    verifier(&source, "2199023255552\n3298534883328");
+}
+
+#[test]
+fn un_grand_graphe_reste_juste() {
+    let mut source = String::from("x = [1, 2]\ntoujours g0 = somme(x)\n");
+    for n in 1..=800 {
+        source.push_str(&format!("toujours g{n} = g{} + 1\n", n - 1));
+    }
+    source.push_str("afficher(g800)\nx.ajouter(10)\nafficher(g800)\nx[0] = 5\nafficher(g800)\n");
+    verifier(&source, "803\n813\n817");
+}
+
+#[test]
+fn toujours_voit_tout_ce_qui_change() {
+    verifier(
+        r#"
+classe Compte:
+    fonction __créer__(soi):
+        soi.crédit = 500
+        soi.débits = [100]
+compte = Compte()
+toujours solde = compte.crédit - somme(compte.débits)
+afficher(solde, solde)
+compte.crédit = 600
+afficher(solde)
+compte.débits.ajouter(50)
+afficher(solde)
+compte.débits = []
+afficher(solde)
+compte = Compte()
+afficher(solde)
+
+d = {"a": {"b": [1, 2, 3]}}
+toujours profond = longueur(d["a"]["b"]) + somme(d["a"]["b"])
+afficher(profond, profond)
+d["a"]["b"][2] = 10
+afficher(profond)
+d["a"]["b"].retirer(0)
+afficher(profond)
+supprimer d["a"]["b"][0]
+afficher(profond)
+d["a"] = {"b": []}
+afficher(profond)
+
+taux = 2
+fonction appliquer(l):
+    t = 0
+    pour x dans l:
+        t += x * taux
+    retourner t
+l = [1, 2]
+toujours résultat = appliquer(l)
+afficher(résultat, résultat)
+taux = 3
+afficher(résultat)
+même = l
+même += [10]
+afficher(résultat)
+même.trier(inverse=vrai)
+même[0:1] = []
+afficher(résultat)
+fonction appliquer(l):
+    retourner -1
+afficher(résultat)
+"#,
+        "400 400\n500\n450\n600\n400\n9 9\n16\n14\n11\n0\n6 6\n9\n39\n9\n-1",
+    );
+}
+
+#[test]
+fn toujours_ne_garde_pas_ce_qu_il_ne_peut_pas_surveiller() {
+    // Le hasard, une action ou un objet qui calcule : relus à chaque fois.
+    verifier(
+        r#"
+importer hasard
+hasard.graine(4)
+toujours dé = somme([hasard.nombre(1, 1000000) pour i dans intervalle(3)])
+afficher(dé != dé)
+traces = []
+fonction noter(x):
+    traces.ajouter(x)
+    retourner longueur(traces)
+toujours actif = noter(1) + somme([0])
+actif
+actif
+afficher(actif)
+classe Compteur:
+    fonction __créer__(soi):
+        soi.n = 0
+    propriété suivant(soi):
+        soi.n += 1
+        retourner soi.n
+c = Compteur()
+toujours s = somme([c.suivant])
+afficher(s, s, s)
+fonction agrandir(l):
+    l += [1]
+    retourner longueur(l)
+données = []
+toujours taille = agrandir(données)
+afficher(taille, taille, taille)
+"#,
+        "vrai\n3\n1 2 3\n1 2 3",
+    );
+}
+
+#[test]
+fn une_erreur_n_est_jamais_gardee() {
+    verifier(
+        "l = []\ntoujours moyenne = somme(l) / longueur(l)\npour i dans intervalle(2):\n    essayer:\n        moyenne\n    sauf ErreurCalcul:\n        afficher(\"vide\")\nl.ajouter(4)\nafficher(moyenne)\nl.retirer()\nessayer:\n    moyenne\nsauf ErreurCalcul:\n    afficher(\"vide\")",
+        "vide\nvide\n4.0\nvide",
+    );
+}
+
+#[test]
+fn un_cycle_se_montre() {
+    let (_, resultat) =
+        executer("toujours a = b + 1\ntoujours b = c * 2\ntoujours c = longueur([a])\nafficher(a)");
+    let (genre, message, aide, _) = resultat.unwrap_err();
+    assert_eq!(genre, Genre::Limite, "{message}");
+    let aide = aide.unwrap();
+    assert!(aide.contains(" → "), "{aide}");
+    for nom in ["a", "b", "c"] {
+        assert!(aide.contains(nom), "{aide}");
+    }
+    // Un cycle rompu avant la lecture n'en est plus un.
+    verifier(
+        "toujours a = b + 1\ntoujours b = a + 1\ntoujours b = 4\nafficher(a)",
+        "5",
+    );
+}
+
+/// Des changements tirés au hasard : une formule gardée vaut toujours ce que
+/// donne le même calcul refait à la main.
+#[test]
+fn une_formule_vaut_le_calcul_refait() {
+    const GESTES: [&str; 14] = [
+        "l.ajouter(@)",
+        "l.insérer(0, @)",
+        "si l: l.retirer()",
+        "l.inverser()",
+        "si l: l[0] = @",
+        "l = [@, @]",
+        "l += [@]",
+        "m = l",
+        "m.ajouter(@)",
+        "d[\"a\"] = l",
+        "d[\"a\"] = [@]",
+        "d[\"a\"].ajouter(@)",
+        "o.x = @",
+        "x = @",
+    ];
+    let mut graine: u64 = 0x9E37_79B9_7F4A_7C15;
+    let mut tirer = |n: usize| {
+        graine ^= graine << 13;
+        graine ^= graine >> 7;
+        graine ^= graine << 17;
+        (graine >> 8) as usize % n
+    };
+    for _ in 0..600 {
+        let mut s = String::from(
+            "classe O:\n    x = 0\no = O()\nl = [1]\nm = l\nd = {\"a\": [2]}\nx = 1\nfonction f(l, k): somme([e * k pour e dans l])\ntoujours t = f(l, x) + somme(d[\"a\"]) + o.x\ntoujours u = t * 2 + longueur(m)\nfonction juste():\n    vrai_t = f(l, x) + somme(d[\"a\"]) + o.x\n    exige t == vrai_t\n    exige u == vrai_t * 2 + longueur(m)\n",
+        );
+        s = s.replace(
+            "fonction f(l, k): somme([e * k pour e dans l])",
+            "fonction f(l, k):\n    retourner somme([e * k pour e dans l])",
+        );
+        for _ in 0..12 {
+            let geste = GESTES[tirer(GESTES.len())].replace('@', &tirer(5).to_string());
+            let geste = match geste.split_once(": ") {
+                Some((si, suite)) => format!("{si}:\n    {suite}"),
+                None => geste,
+            };
+            match tirer(4) {
+                0 => s.push_str(&format!(
+                    "essayer:\n    tout ou rien:\n        {}\n        juste()\n        échouer(\"non\")\nsauf ErreurContrat comme e:\n    échouer(e)\nsauf:\n    rien\n",
+                    geste.replace('\n', "\n        ")
+                )),
+                _ => s.push_str(&format!("{geste}\n")),
+            }
+            for _ in 0..tirer(3) {
+                s.push_str("juste()\n");
+            }
+        }
+        s.push_str("juste()\n");
+        let (_, resultat) = executer(&s);
+        assert!(resultat.is_ok(), "{resultat:?}\n{s}");
+    }
+}
+
+// ------------------------------------------------------- les trois ensemble
+
+#[test]
+fn les_trois_ensemble() {
+    verifier(
+        r#"
+classe Compte:
+    fonction __créer__(soi):
+        soi.crédit = 500000 parce que "dépôt d'ouverture"
+        soi.débit = 0
+compte = Compte()
+toujours solde = compte.crédit - compte.débit parce que "règle du solde"
+
+fonction retirer(montant):
+    tout ou rien:
+        compte.débit += montant parce que f"retrait de {montant}"
+        afficher("pendant :", solde)
+        exige solde >= 0, "Solde insuffisant"
+
+retirer(100000)
+afficher("validé :", solde)
+essayer:
+    retirer(900000)
+sauf comme e:
+    afficher(e)
+afficher("annulé :", solde)
+pourquoi solde en clair
+"#,
+        "pendant : 400000
+validé : 400000
+pendant : -500000
+Solde insuffisant
+annulé : 400000
+Solde : 400 000
+
+Composition
+  Compte.crédit : 500 000
+  Compte.débit : - 100 000
+
+Justifications
+  Solde : règle du solde
+  Compte.crédit : dépôt d'ouverture
+  Compte.débit : retrait de 100000",
+    );
+}

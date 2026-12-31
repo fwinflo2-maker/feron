@@ -902,6 +902,7 @@ impl Evaluateur {
             module: cadre.module.clone(),
             modele: cadre.modele.clone(),
             jumelle: RefCell::default(),
+            memoire: Default::default(),
         }));
         let ici = Etendue::nouvelle(1, 1, 1);
         d.occupe.set(true);

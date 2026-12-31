@@ -28,6 +28,7 @@ pub mod exact;
 mod fiches;
 pub mod format;
 pub mod formatage;
+mod formules;
 pub mod fournis;
 pub mod grand;
 pub mod internes;

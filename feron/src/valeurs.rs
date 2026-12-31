@@ -18,6 +18,7 @@ use std::cell::{OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Taille maximale, en octets, d'un texte produit par un calcul.
 pub const TEXTE_MAX: usize = 16 * 1024 * 1024;
@@ -89,6 +90,19 @@ pub struct Etranger(pub Box<dyn Externe>);
 /// toutes dans une liste Python, et Feron s'en sert à travers elle.
 pub type Ailleurs = OnceCell<Valeur>;
 
+/// Valeurs parties chez Python depuis le lancement.
+static DEMENAGEMENTS: AtomicU64 = AtomicU64::new(0);
+
+/// À appeler quand une valeur déménage : Python la changera désormais sans que
+/// Feron le voie.
+pub fn demenager() {
+    DEMENAGEMENTS.fetch_add(1, Ordering::Relaxed);
+}
+
+pub(crate) fn demenagements() -> u64 {
+    DEMENAGEMENTS.load(Ordering::Relaxed)
+}
+
 /// Variable partagée entre une fonction et celles qu'elle contient.
 pub type Case = Rc<RefCell<Option<Valeur>>>;
 
@@ -108,6 +122,8 @@ pub struct Fonction {
     pub(crate) modele: Option<Rc<Modele>>,
     /// Fonction Python équivalente, créée quand une bibliothèque la reçoit.
     pub jumelle: RefCell<Option<Valeur>>,
+    /// Dernier résultat d'une formule `toujours`.
+    pub(crate) memoire: crate::formules::Memoire,
 }
 
 /// Noms et valeurs, dans leur ordre d'arrivée. Un objet a peu d'attributs :

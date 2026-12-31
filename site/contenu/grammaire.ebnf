@@ -36,12 +36,14 @@ instruction  = simple NOUVELLE_LIGNE
              | enumeration ;
 
 simple       = expression
-             | cibles "=" valeurs [ justification ]
-             | cible operation "=" valeurs [ justification ]   (* sans espace : += *)
-             | NOM ":" expression [ "=" valeurs [ justification ] ]   (* type indicatif *)
+             | cibles "=" valeurs
+             | cible operation "=" valeurs            (* sans espace : += *)
+             | NOM ":" expression [ "=" valeurs ]     (* type indicatif *)
              | "supprimer" cible { "," cible }
-             | "toujours" NOM "=" valeurs [ justification ]    (* formule relue à chaque usage *)
-             | "pourquoi" expression [ "en" ( "clair" | "données" ) ] [ "comme" NOM ]   (* commence par un nom *)
+             | "toujours" NOM "=" valeurs             (* formule relue à chaque usage *)
+             | "pourquoi" expression [ "comme" NOM ]  (* commence par un nom *)
+             | justifiee justification                (* expérimental *)
+             | "pourquoi" expression "en" ( "clair" | "données" ) [ "comme" NOM ]   (* expérimental *)
              | "exige" expression [ "," expression ]      (* message facultatif *)
              | "garantit" expression [ "," expression ]   (* directement dans une fonction *)
              | "constante" NOM [ ":" expression ] "=" valeurs
@@ -50,7 +52,9 @@ simple       = expression
              | "arrêter" | "continuer"                (* dans une boucle *)
              | importer | depuis | importer_de ;
 
-justification = "parce" "que" expression ;     (* expérimental : un texte, ou un dictionnaire *)
+justifiee    = cibles "=" valeurs | cible operation "=" valeurs
+             | NOM ":" expression "=" valeurs | "toujours" NOM "=" valeurs ;
+justification = "parce" "que" expression ;     (* un texte, ou un dictionnaire *)
 
 operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
              | "&" | "|" | "^" | "<<" | ">>" ;

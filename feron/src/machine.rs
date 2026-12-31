@@ -684,7 +684,7 @@ impl Evaluateur {
         objet: Lieu,
         rang: Lieu,
     ) -> bool {
-        if self.monde.niveau.get() != 0 {
+        if self.monde.attention.get() {
             return false;
         }
         let Some(rang) = self
@@ -937,7 +937,7 @@ impl Evaluateur {
         let Valeur::Objet(o) = objet else {
             return Err(valeur);
         };
-        if self.monde.niveau.get() != 0 || !Self::ordinaire(o) {
+        if self.monde.attention.get() || !Self::ordinaire(o) {
             return Err(valeur);
         }
         // Une propriété ne reçoit pas de valeur, même si l'objet a ce nom.

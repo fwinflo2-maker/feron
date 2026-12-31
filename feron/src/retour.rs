@@ -58,9 +58,9 @@ impl Evaluateur {
         let photo = Box::new(self.photographier());
         let monde = self.monde.clone();
         monde.sauvegardes.borrow_mut().push(Sauvegarde::new());
-        monde.niveau.set(monde.niveau.get() + 1);
+        monde.changer_niveau(monde.niveau.get() + 1);
         let resultat = self.bloc(corps);
-        monde.niveau.set(monde.niveau.get() - 1);
+        monde.changer_niveau(monde.niveau.get() - 1);
         let gardes = monde.sauvegardes.borrow_mut().pop().unwrap_or_default();
         match resultat {
             Ok(flux) => {
@@ -92,9 +92,9 @@ impl Evaluateur {
     ) -> Resultat<T> {
         let monde = self.monde.clone();
         monde.sauvegardes.borrow_mut().push(Sauvegarde::new());
-        monde.niveau.set(monde.niveau.get() + 1);
+        monde.changer_niveau(monde.niveau.get() + 1);
         let resultat = travail(self);
-        monde.niveau.set(monde.niveau.get() - 1);
+        monde.changer_niveau(monde.niveau.get() - 1);
         let gardes = monde.sauvegardes.borrow_mut().pop().unwrap_or_default();
         self.tout_retablir(gardes, e)?;
         Ok(resultat)
@@ -107,6 +107,7 @@ impl Evaluateur {
             .into_iter()
             .partition(|(_, g)| matches!(g.contenu, Contenu::Python(..)));
         for (adresse, garde) in python.into_iter().chain(feron) {
+            self.monde.surveillance.prevenir(adresse);
             self.retablir(garde.contenu, e)?;
             if self.suivi.is_some() {
                 self.monde
@@ -197,10 +198,26 @@ impl Evaluateur {
     /// À appeler avant de modifier le contenu de `v`.
     #[inline]
     pub(crate) fn garder(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        if !self.monde.attention.get() {
+            return Ok(());
+        }
+        self.changer(v, e)
+    }
+
+    #[inline(never)]
+    fn changer(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        self.prevenir(v);
         if self.monde.niveau.get() == 0 {
             return Ok(());
         }
         self.garder_ou_refuser(v, e)
+    }
+
+    /// Prévient les formules gardées que `v` change.
+    fn prevenir(&self, v: &Valeur) {
+        if let Some(adresse) = adresse_de(v) {
+            self.monde.surveillance.prevenir(adresse);
+        }
     }
 
     #[cold]
@@ -232,6 +249,9 @@ impl Evaluateur {
     /// un objet Python que Feron ne sait pas copier est laissé tel quel.
     #[inline]
     pub(crate) fn garder_si_possible(&mut self, v: &Valeur, e: Etendue) -> Resultat<()> {
+        if self.monde.attention.get() {
+            self.monde.surveillance.tout_oublier();
+        }
         if self.monde.niveau.get() > 0 {
             self.garder_contenu(v, e)?;
         }
@@ -242,6 +262,9 @@ impl Evaluateur {
     /// ignore ce qu'elle en fait : leur contenu est gardé, à toute profondeur.
     #[inline]
     pub(crate) fn garder_donnees(&mut self, d: &Donnees, e: Etendue) -> Resultat<()> {
+        if self.monde.attention.get() {
+            self.monde.surveillance.tout_oublier();
+        }
         if self.monde.niveau.get() == 0 {
             return Ok(());
         }

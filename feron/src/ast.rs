@@ -300,6 +300,8 @@ pub struct Definition {
     pub numero: usize,
     /// Forme intermédiaire du corps.
     pub code: Cellule,
+    /// Ce qu'une formule qui l'emploie doit surveiller.
+    pub(crate) analyse: crate::formules::Analyse,
 }
 
 impl Definition {
