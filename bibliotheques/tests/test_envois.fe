@@ -1,0 +1,83 @@
+importer attentes
+importer base
+importer envois
+
+
+fonction créer():
+    b = base.ouvrir_base(":memory:")
+    b.exécuter("create table comptes (nom text, solde integer)")
+    b.exécuter("insert into comptes values ('Awa', 100)")
+    retourner b, envois.Boîte(b)
+
+
+fonction payer(b, boîte, montant, clé=rien):
+    tout ou rien:
+        b.exécuter("update comptes set solde = solde - ?", [montant])
+        boîte.prévoir("paiement", {"montant": montant}, clé=clé)
+        exige b.lire_une("select solde from comptes")["solde"] >= 0, "solde insuffisant"
+
+
+fonction test_un_envoi_suit_ses_données():
+    b, boîte = créer()
+    payer(b, boîte, 30)
+    attentes.échoue(fonction(): payer(b, boîte, 500), ErreurContrat)
+    reçus = []
+
+    fonction service(envoi):
+        reçus.ajouter(envoi.contenu["montant"])
+        retourner {"numéro": 7}
+    attentes.égal(boîte.envoyer(service), 1)
+    attentes.égal(boîte.envoyer(service), 0)
+    attentes.égal(reçus, [30])
+    attentes.égal([e.réponse pour e dans boîte.lire("fait")], [{"numéro": 7}])
+
+
+fonction test_une_même_clé_ne_part_qu_une_fois():
+    b, boîte = créer()
+    payer(b, boîte, 10, clé="commande-12")
+    attentes.échoue(fonction(): payer(b, boîte, 10, clé="commande-12"), base.ErreurContrainte)
+    # Le second débit est annulé avec son envoi.
+    attentes.égal(b.lire_une("select solde from comptes")["solde"], 90)
+
+
+fonction test_un_refus_se_refait_un_silence_non():
+    b, boîte = créer()
+    payer(b, boîte, 10, clé="a")
+    payer(b, boîte, 20, clé="b")
+
+    fonction service(envoi):
+        si envoi.clé == "a":
+            échouer(envois.PasEnvoyé("service fermé"))
+        échouer(ErreurFichier("pas de réponse"))
+    attentes.égal(boîte.envoyer(service), 0)
+    attentes.égal([e.clé pour e dans boîte.lire("à faire")], ["a"])
+    attentes.égal([e.clé pour e dans boîte.incertains()], ["b"])
+    # On demande au service, puis on tranche.
+    boîte.trancher("b", fait=vrai, réponse="retrouvé")
+    attentes.égal(boîte.incertains(), [])
+    attentes.échoue(fonction(): boîte.trancher("b", fait=vrai), ErreurValeur, "incertain")
+    vus = []
+    attentes.égal(boîte.envoyer(fonction(e): vus.ajouter((e.clé, e.essais))), 1)
+    attentes.égal(vus, [("a", 1)])
+
+
+fonction test_une_interruption_laisse_une_trace():
+    b, boîte = créer()
+    payer(b, boîte, 10, clé="a")
+    # Le programme s'est arrêté après avoir pris l'envoi.
+    boîte.passer("a", "à faire", "en cours")
+    attentes.égal(boîte.envoyer(fonction(e): rien), 0)
+    attentes.égal(boîte.reprendre(), 1)
+    attentes.égal([e.clé pour e dans boîte.incertains()], ["a"])
+    boîte.abandonner("a")
+    attentes.égal(boîte.incertains(), [])
+
+
+fonction test_chacun_à_sa_place():
+    b, boîte = créer()
+    attentes.échoue(fonction(): boîte.prévoir("sms", "x"), ErreurValeur, "tout ou rien")
+
+    fonction dedans():
+        tout ou rien:
+            boîte.envoyer(fonction(e): rien)
+    attentes.échoue(dedans, ErreurValeur, "hors d'un bloc")

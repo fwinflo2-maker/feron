@@ -1,0 +1,253 @@
+# Ce qui change d'une base à l'autre : la connexion, l'écriture des valeurs, la
+# fin d'une transaction et le sens des refus.
+depuis base.erreurs importer ErreurBase, ErreurConflit, ErreurContrainte, ErreurIncertaine
+
+ISOLATIONS = {"validée": "READ COMMITTED", "répétable": "REPEATABLE READ", "sérialisable": "SERIALIZABLE"}
+
+
+# Ce qu'une requête a rendu.
+classe Lignes:
+    fonction __créer__(soi, colonnes, contenu, changées, numéro):
+        soi.colonnes = colonnes
+        soi.contenu = contenu
+        soi.changées = changées
+        soi.numéro = numéro
+
+
+fonction choisir(adresse, attente, isolation):
+    si isolation != rien et isolation pas dans ISOLATIONS:
+        échouer(ErreurValeur(f"isolation inconnue : {isolation} ; choisissez {', '.joindre(ISOLATIONS.clés())}"))
+    si adresse.commence_par("postgresql://") ou adresse.commence_par("postgres://"):
+        retourner PostgreSQL(adresse, attente, isolation)
+    si adresse.commence_par("mysql://") ou adresse.commence_par("mariadb://"):
+        retourner MySQL(adresse, attente, isolation)
+    retourner SQLite(adresse, attente)
+
+
+CHIFFRES = "0123456789"
+
+
+fonction nommable(c):
+    retourner c != "" et (c == "_" ou c dans CHIFFRES ou c.majuscules() != c.minuscules())
+
+
+# Les « ? » et les « :nom » deviennent ceux du pilote, sauf dans un texte ou un
+# nom entre guillemets.
+fonction adapter(requête, nommées):
+    sortie = []
+    ouvert = ""
+    i = 0
+    tant que i < longueur(requête):
+        c = requête[i]
+        suivant = requête[i + 1:i + 2]
+        si ouvert:
+            sortie.ajouter("%%" si c == "%" sinon c)
+            si c == ouvert:
+                ouvert = ""
+        sinon si c dans "'\"`":
+            ouvert = c
+            sortie.ajouter(c)
+        sinon si c == "%":
+            sortie.ajouter("%%")
+        sinon si c == "?" et non nommées:
+            sortie.ajouter("%s")
+        sinon si c == ":" et suivant == ":":
+            sortie.ajouter("::")
+            i += 1
+        sinon si c == ":" et nommées et nommable(suivant) et suivant pas dans CHIFFRES:
+            fin = i + 1
+            tant que fin < longueur(requête) et nommable(requête[fin]):
+                fin += 1
+            sortie.ajouter(f"%({requête[i + 1:fin]})s")
+            i = fin - 1
+        sinon:
+            sortie.ajouter(c)
+        i += 1
+    retourner "".joindre(sortie)
+
+
+classe Moteur:
+    début = "BEGIN"
+    crée_en_transaction = vrai
+
+    fonction envoyer(soi, requête, valeurs):
+        essayer:
+            curseur = soi.poser_la_question(requête, valeurs)
+            colonnes = rien si curseur.description == rien sinon [c[0] pour c dans curseur.description]
+            contenu = [] si colonnes == rien sinon liste(curseur.fetchall())
+            retourner Lignes(colonnes, contenu, curseur.rowcount, soi.dernier_numéro(curseur))
+        sauf soi.refus comme e:
+            échouer(soi.traduire(e))
+
+    fonction poser_la_question(soi, requête, valeurs):
+        curseur = soi.connexion.cursor()
+        si valeurs:
+            curseur.execute(adapter(requête, type(valeurs) == "dictionnaire"), valeurs)
+        sinon:
+            curseur.execute(requête)
+        retourner curseur
+
+    fonction dernier_numéro(soi, curseur):
+        retourner curseur.lastrowid
+
+    # Valide la transaction. Si la base refuse, tout est annulé avant l'erreur.
+    fonction finir(soi):
+        si non soi.en_transaction():
+            échouer(ErreurBase("la base a déjà mis fin à la transaction : rien ne dit que tout est gardé"))
+        si soi.en_erreur():
+            soi.renoncer()
+            échouer(ErreurBase("une requête refusée a arrêté la transaction, et rien n'est gardé. Pour rattraper un refus et continuer, placez la requête dans son propre bloc « tout ou rien »"))
+        essayer:
+            soi.poser_la_question("COMMIT", [])
+        sauf soi.refus comme e:
+            # La demande est partie : sans réponse, on ne sait pas.
+            si soi.est_perdue(e):
+                échouer(ErreurIncertaine(f"la connexion s'est coupée pendant la validation : la base a peut-être tout gardé ({e}). Relisez-la avant de recommencer"))
+            soi.renoncer()
+            échouer(soi.traduire(e))
+
+    fonction renoncer(soi):
+        essayer:
+            si soi.en_transaction():
+                soi.poser_la_question("ROLLBACK", [])
+        sauf soi.refus:
+            # Une connexion perdue s'annule d'elle-même.
+            rien
+
+    fonction en_erreur(soi):
+        retourner faux
+
+    fonction fermer(soi):
+        essayer:
+            soi.connexion.close()
+        sauf soi.refus:
+            # Déjà coupée.
+            rien
+
+    fonction traduire(soi, e):
+        si soi.est_un_conflit(e):
+            retourner ErreurConflit(f"un autre programme emploie les mêmes données : {e}")
+        si est_un(e, soi.contrainte):
+            retourner ErreurContrainte(f"règle de la base non respectée : {e}")
+        retourner ErreurBase(f"la base a refusé : {e}")
+
+
+classe SQLite(Moteur):
+    # Prend le droit d'écrire dès le début : deux programmes ne se bloquent pas
+    # l'un l'autre au milieu.
+    début = "BEGIN IMMEDIATE"
+
+    fonction __créer__(soi, chemin, attente):
+        importer sqlite3
+        soi.refus = sqlite3.Error
+        soi.contrainte = sqlite3.IntegrityError
+        essayer:
+            soi.connexion = sqlite3.connect(chemin, timeout=attente, isolation_level=rien)
+        sauf sqlite3.Error comme e:
+            échouer(ErreurBase(f"impossible d'ouvrir la base « {chemin} » : {e}"))
+        # SQLite n'applique les liens entre tables que sur demande.
+        soi.envoyer("PRAGMA foreign_keys = ON", [])
+
+    fonction poser_la_question(soi, requête, valeurs):
+        retourner soi.connexion.execute(requête, valeurs)
+
+    fonction en_transaction(soi):
+        retourner soi.connexion.in_transaction
+
+    fonction est_perdue(soi, e):
+        retourner faux
+
+    fonction est_un_conflit(soi, e):
+        retourner "locked" dans texte(e) ou "busy" dans texte(e)
+
+    fonction version(soi):
+        retourner soi.envoyer("PRAGMA user_version", []).contenu[0][0]
+
+    fonction noter_version(soi, n):
+        soi.envoyer(f"PRAGMA user_version = {n}", [])
+
+
+classe PostgreSQL(Moteur):
+    fonction __créer__(soi, adresse, attente, isolation):
+        essayer:
+            importer psycopg
+        sauf ErreurImport:
+            échouer(ErreurImport("pour PostgreSQL, installez d'abord le pilote : feron installer \"psycopg[binary]\""))
+        soi.refus = psycopg.Error
+        soi.contrainte = psycopg.IntegrityError
+        essayer:
+            soi.connexion = psycopg.connect(adresse, autocommit=vrai, connect_timeout=maximum(entier(attente), 1))
+        sauf psycopg.Error comme e:
+            échouer(ErreurBase(f"impossible de joindre la base PostgreSQL : {e}"))
+        soi.envoyer(f"SET lock_timeout = '{entier(attente * 1000)}ms'", [])
+        si isolation != rien:
+            soi.envoyer(f"SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL {ISOLATIONS[isolation]}", [])
+
+    fonction dernier_numéro(soi, curseur):
+        retourner rien
+
+    # 0 : libre ; 2 : dans une transaction ; 3 : transaction en erreur.
+    fonction état(soi):
+        retourner entier(soi.connexion.info.transaction_status)
+
+    fonction en_transaction(soi):
+        retourner soi.état() dans [1, 2, 3]
+
+    fonction en_erreur(soi):
+        retourner soi.état() == 3
+
+    # Une coupure fait oublier la transaction au pilote : on la constate ici.
+    fonction finir(soi):
+        si soi.connexion.closed:
+            échouer(ErreurBase("la connexion s'est coupée avant la validation : la base a tout annulé"))
+        parent().finir()
+
+    fonction est_perdue(soi, e):
+        retourner booléen(soi.connexion.closed)
+
+    fonction est_un_conflit(soi, e):
+        retourner e.sqlstate dans ["40001", "40P01", "55P03"]
+
+    fonction version(soi):
+        soi.envoyer("CREATE TABLE IF NOT EXISTS feron_version (n integer NOT NULL)", [])
+        lignes = soi.envoyer("SELECT n FROM feron_version", []).contenu
+        retourner lignes[0][0] si lignes sinon 0
+
+    fonction noter_version(soi, n):
+        soi.envoyer("DELETE FROM feron_version", [])
+        soi.envoyer("INSERT INTO feron_version VALUES (?)", [n])
+
+
+classe MySQL(Moteur):
+    début = "START TRANSACTION"
+    crée_en_transaction = faux
+
+    fonction __créer__(soi, adresse, attente, isolation):
+        essayer:
+            importer pymysql
+        sauf ErreurImport:
+            échouer(ErreurImport("pour MariaDB et MySQL, installez d'abord le pilote : feron installer pymysql cryptography"))
+        importer urllib.parse comme adresses
+        lue = adresses.urlparse(adresse)
+        soi.refus = pymysql.err.Error
+        soi.contrainte = pymysql.err.IntegrityError
+        essayer:
+            soi.connexion = pymysql.connect(host=lue.hostname, port=lue.port ou 3306, user=adresses.unquote(lue.username ou ""), password=adresses.unquote(lue.password ou ""), database=lue.path[1:], charset="utf8mb4", autocommit=vrai, connect_timeout=maximum(entier(attente), 1))
+        sauf pymysql.err.Error comme e:
+            échouer(ErreurBase(f"impossible de joindre la base : {e}"))
+        soi.envoyer(f"SET SESSION innodb_lock_wait_timeout = {maximum(entier(attente), 1)}", [])
+        si isolation != rien:
+            soi.envoyer(f"SET SESSION TRANSACTION ISOLATION LEVEL {ISOLATIONS[isolation]}", [])
+
+    # Le serveur dit après chaque requête s'il est dans une transaction.
+    fonction en_transaction(soi):
+        retourner soi.connexion.server_status % 2 == 1
+
+    fonction numéro_du_refus(soi, e):
+        retourner e.args[0] si longueur(e.args) > 0 sinon rien
+
+    fonction est_perdue(soi, e):
+        retourner non soi.connexion.open ou soi.numéro_du_refus(e) dans [0, 2006, 2013]
+
+    fonction est_un_conflit(soi, e):
+        retourner soi.numéro_du_refus(e) dans [1205, 1213, 1020]

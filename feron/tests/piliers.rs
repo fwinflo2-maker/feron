@@ -264,8 +264,7 @@ fn une_annulation_defait_aussi_la_justification() {
 
 // ----------------------------------------------- toujours, avec une mémoire
 
-/// Compte les calculs : la fonction `noter` change une liste, une formule qui
-/// l'appelle n'est donc jamais gardée. On mesure autrement, par le budget.
+/// Vrai si le programme tient dans ce budget de tours.
 fn tours(source: &str, budget: u64) -> bool {
     let source = source.to_string();
     let travail = move || {
@@ -623,7 +622,7 @@ fonction c():
         l.ajouter(8)
         l[1] = 8
     tout ou rien:
-        l += [1, 2]
+        l.ajouter(1)
         d["n"] = l
         échouer("dedans")
     sauf:
@@ -755,7 +754,7 @@ tout ou rien:
     let (sortie, resultat) = executer(&source);
     assert_eq!(sortie, "b.commencer\n");
     let (_, message, aide, _) = resultat.unwrap_err();
-    assert_eq!(message, "connexion perdue");
+    assert_eq!(message, "ErreurIncertaine : connexion perdue");
     assert!(aide.unwrap().contains("rien n'a été compensé"));
 }
 

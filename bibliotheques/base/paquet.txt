@@ -1,3 +1,3 @@
 nom = base
-version = 0.1.0
-description = Range des données dans une base SQLite : requêtes avec valeurs à part, transactions, migrations.
+version = 0.2.0
+description = Range des données dans SQLite, PostgreSQL, MariaDB ou MySQL : valeurs à part, transactions qui suivent « tout ou rien », migrations.

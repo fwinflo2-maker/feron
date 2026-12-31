@@ -1,0 +1,3 @@
+nom = envois
+version = 0.1.0
+description = Une boîte d'envoi : un paiement, un SMS ou un e-mail part une fois les données validées, sans se perdre ni se répéter en silence.

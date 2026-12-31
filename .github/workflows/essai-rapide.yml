@@ -47,9 +47,13 @@ jobs:
         working-directory: feron
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
       - run: rustup toolchain install stable --profile minimal && rustup default stable
-      - run: cargo build --release --bin feron
+      # Avec le pont vers Python, que les bibliothèques emploient.
+      - run: python outils/assembler.py
       - uses: actions/upload-artifact@v7
         with:
           name: feron-windows
-          path: feron/target/release/feron.exe
+          path: feron/target/feron

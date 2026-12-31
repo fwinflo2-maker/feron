@@ -1371,7 +1371,8 @@ impl Evaluateur {
         self.oublier_arguments();
         // Un calcul qui change une collection se refait à chaque lecture : les
         // modifications se comptent le temps de le faire.
-        let gardable = self.suivi.is_none() && Self::formule_lisible(f);
+        let gardable =
+            self.suivi.is_none() && self.monde.formules_gardees.get() && Self::formule_lisible(f);
         let avant = gardable.then(|| self.monde.ecouter());
         let v = self.appeler_formule(f, e);
         let intact = avant.is_some_and(|avant| self.monde.fin_d_ecoute(avant));

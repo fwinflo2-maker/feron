@@ -1,53 +1,40 @@
-# Range des données dans une base SQLite, un simple fichier.
+# Range des données dans une base : SQLite, PostgreSQL, MariaDB ou MySQL.
 #
-# S'appuie sur le module `sqlite3` livré avec Python : rien d'autre à installer.
 # Les valeurs voyagent à part de la requête : `lire("... where nom = ?", [nom])`.
 # Ne collez jamais une valeur dans le texte d'une requête.
+#
+# Dans un bloc « tout ou rien », la base suit le bloc : elle valide ou annule
+# avec lui, par ses propres transactions.
 
-importer sqlite3
-
-
-# La base a refusé : requête mal écrite, contrainte, fichier occupé.
-classe ErreurBase(ErreurFichier):
-    fonction __créer__(soi, message):
-        parent().__créer__(message)
-
-
-# Une valeur contraire à une règle de la base : doublon, champ obligatoire vide.
-classe ErreurContrainte(ErreurBase):
-    fonction __créer__(soi, message):
-        parent().__créer__(message)
+importer base.moteurs comme moteurs
+importer transactions
+depuis base.erreurs importer ErreurBase, ErreurConflit, ErreurContrainte, ErreurIncertaine
 
 
-# Ouvre le fichier, créé s'il n'existe pas ; « :memory: » pour une base d'essai.
+# Ouvre une base. `adresse` : un fichier SQLite, créé s'il n'existe pas ;
+# « :memory: » pour un essai ; ou « postgresql://qui:secret@machine/base »,
+# « mariadb://... », « mysql://... ».
 # `attente` : secondes à patienter si un autre programme écrit.
-fonction ouvrir_base(chemin, attente=5):
-    retourner Base(chemin, attente)
+# `isolation` : « validée », « répétable » ou « sérialisable » ; SQLite est
+# toujours sérialisable.
+fonction ouvrir_base(adresse, attente=5, isolation=rien):
+    retourner Base(adresse, attente, isolation)
 
 
 classe Base:
-    fonction __créer__(soi, chemin, attente=5):
-        soi.chemin = chemin
+    fonction __créer__(soi, adresse, attente=5, isolation=rien):
+        soi.chemin = adresse
         soi.profondeur = 0
-        essayer:
-            soi.connexion = sqlite3.connect(chemin, timeout=attente, isolation_level=rien)
-        sauf sqlite3.Error comme e:
-            échouer(ErreurBase(f"impossible d'ouvrir la base « {chemin} » : {e}"))
-        # SQLite n'applique les liens entre tables que sur demande.
-        soi.demander("PRAGMA foreign_keys = ON", [])
+        soi.point = rien
+        soi.moteur = moteurs.choisir(adresse, attente, isolation)
 
     # Toutes les lignes, chacune en dictionnaire. `valeurs` remplace les « ? »,
     # ou les « :nom » si c'est un dictionnaire.
     fonction lire(soi, requête, valeurs=()):
-        curseur = soi.demander(requête, valeurs)
-        si curseur.description == rien:
+        lignes = soi.demander(requête, valeurs)
+        si lignes.colonnes == rien:
             échouer(ErreurBase("cette requête ne renvoie pas de lignes : utilisez exécuter"))
-        noms = [colonne[0] pour colonne dans curseur.description]
-        essayer:
-            lignes = curseur.fetchall()
-        sauf sqlite3.Error comme e:
-            échouer(traduire(e))
-        retourner [dictionnaire(associer(noms, ligne)) pour ligne dans lignes]
+        retourner [dictionnaire(associer(lignes.colonnes, ligne)) pour ligne dans lignes.contenu]
 
     # La première ligne, ou `rien`.
     fonction lire_une(soi, requête, valeurs=()):
@@ -56,31 +43,38 @@ classe Base:
 
     # Nombre de lignes changées.
     fonction exécuter(soi, requête, valeurs=()):
-        retourner maximum(soi.demander(requête, valeurs).rowcount, 0)
+        retourner maximum(soi.demander(requête, valeurs).changées, 0)
 
-    # Ajoute une ligne et renvoie son numéro.
+    # Ajoute une ligne et renvoie son numéro. Avec PostgreSQL, terminez la
+    # requête par « returning id ».
     fonction insérer(soi, requête, valeurs=()):
-        retourner soi.demander(requête, valeurs).lastrowid
+        lignes = soi.demander(requête, valeurs)
+        si lignes.colonnes != rien et lignes.contenu:
+            retourner lignes.contenu[0][0]
+        retourner lignes.numéro
 
-    # `avec b.transaction():` garde tout, ou rien si une erreur sort du bloc.
+    # `avec b.transaction():` garde tout, ou rien si une erreur sort du bloc. Seule la base
+    # est concernée ; « tout ou rien » remet aussi les variables.
     fonction transaction(soi):
         retourner Transaction(soi)
 
     # Amène la base à la dernière version. `étapes` : une liste de requêtes par
     # version. N'en modifiez jamais une ancienne : ajoutez-en une.
     fonction migrer(soi, étapes):
+        si non soi.moteur.crée_en_transaction:
+            échouer(ErreurBase("MariaDB et MySQL valident chaque création de table à part : une migration ratée ne s'annulerait pas. Faites ces requêtes une à une, avec exécuter"))
         avec soi.transaction():
-            version = soi.lire_une("PRAGMA user_version")["user_version"]
+            version = soi.moteur.version()
             si version > longueur(étapes):
                 échouer(ErreurBase(f"la base est en version {version}, plus récente que ce programme ({longueur(étapes)})"))
             pour étape dans étapes[version:]:
                 pour requête dans étape:
-                    soi.demander(requête, [])
-            soi.demander(f"PRAGMA user_version = {longueur(étapes)}", [])
+                    soi.moteur.envoyer(requête, [])
+            soi.moteur.noter_version(longueur(étapes))
         retourner longueur(étapes) - version
 
     fonction fermer(soi):
-        soi.connexion.close()
+        soi.moteur.fermer()
 
     fonction __entrer__(soi):
         retourner soi
@@ -91,10 +85,49 @@ classe Base:
     fonction demander(soi, requête, valeurs):
         si non (type(valeurs) dans ["liste", "tuple", "dictionnaire"]):
             échouer(ErreurValeur(f"les valeurs se donnent dans une liste, reçu : {type(valeurs)}"))
-        essayer:
-            retourner soi.connexion.execute(requête, valeurs)
-        sauf sqlite3.Error comme e:
-            échouer(traduire(e))
+        si transactions.en_cours():
+            transactions.participer(soi)
+        dedans = soi.moteur.en_transaction()
+        lignes = soi.moteur.envoyer(requête, valeurs)
+        si dedans et non soi.moteur.en_transaction():
+            échouer(ErreurBase("cette requête a mis fin à la transaction : ce qui précède est déjà validé. Avec MariaDB et MySQL, créer ou changer une table a cet effet"))
+        retourner lignes
+
+    # --- Ce que demande un bloc « tout ou rien » : voir le module transactions ---
+
+    fonction commencer(soi):
+        # Une transaction déjà ouverte à la main reçoit un point de sauvegarde.
+        si soi.moteur.en_transaction():
+            soi.point = "feron_bloc"
+            soi.moteur.envoyer("SAVEPOINT feron_bloc", [])
+        sinon:
+            soi.point = rien
+            soi.moteur.envoyer(soi.moteur.début, [])
+
+    fonction valider(soi):
+        si soi.point != rien:
+            soi.moteur.envoyer(f"RELEASE SAVEPOINT {soi.point}", [])
+            retourner rien
+        soi.moteur.finir()
+
+    fonction annuler(soi):
+        si soi.point != rien:
+            soi.revenir_au_point(soi.point)
+        sinon si soi.moteur.en_transaction():
+            soi.moteur.envoyer("ROLLBACK", [])
+
+    fonction poser(soi, point):
+        soi.moteur.envoyer(f"SAVEPOINT feron_bloc_{point}", [])
+
+    fonction revenir(soi, point):
+        soi.revenir_au_point(f"feron_bloc_{point}")
+
+    fonction lâcher(soi, point):
+        soi.moteur.envoyer(f"RELEASE SAVEPOINT feron_bloc_{point}", [])
+
+    fonction revenir_au_point(soi, nom):
+        soi.moteur.envoyer(f"ROLLBACK TO SAVEPOINT {nom}", [])
+        soi.moteur.envoyer(f"RELEASE SAVEPOINT {nom}", [])
 
 
 classe Transaction:
@@ -102,36 +135,29 @@ classe Transaction:
         soi.base = base
 
     fonction __entrer__(soi):
+        si transactions.en_cours():
+            transactions.participer(soi.base)
         # Une transaction dans une autre s'annule seule, sans défaire la première.
         soi.nom = f"feron_{soi.base.profondeur}"
-        soi.première = soi.base.profondeur == 0
-        soi.base.demander("BEGIN IMMEDIATE" si soi.première sinon f"SAVEPOINT {soi.nom}", [])
+        soi.première = non soi.base.moteur.en_transaction()
+        soi.base.moteur.envoyer(soi.base.moteur.début si soi.première sinon f"SAVEPOINT {soi.nom}", [])
         soi.base.profondeur += 1
         retourner soi.base
 
     fonction __sortir__(soi, genre, valeur, trace):
         soi.base.profondeur -= 1
-        si genre == rien:
-            essayer:
-                soi.base.demander("COMMIT" si soi.première sinon f"RELEASE {soi.nom}", [])
-            sauf ErreurBase comme e:
-                soi.annuler()
-                échouer(e)
-        sinon:
+        si genre != rien:
             soi.annuler()
+        sinon si soi.première:
+            soi.base.moteur.finir()
+        sinon:
+            soi.base.moteur.envoyer(f"RELEASE SAVEPOINT {soi.nom}", [])
         retourner faux
 
     fonction annuler(soi):
-        # SQLite a parfois déjà tout annulé lui-même, par exemple si le disque est plein.
-        si soi.base.connexion.in_transaction:
+        # La base a parfois déjà tout annulé elle-même, par exemple si le disque est plein.
+        si soi.base.moteur.en_transaction():
             si soi.première:
-                soi.base.demander("ROLLBACK", [])
+                soi.base.moteur.envoyer("ROLLBACK", [])
             sinon:
-                soi.base.demander(f"ROLLBACK TO {soi.nom}", [])
-                soi.base.demander(f"RELEASE {soi.nom}", [])
-
-
-fonction traduire(e):
-    si est_un(e, sqlite3.IntegrityError):
-        retourner ErreurContrainte(f"règle de la base non respectée : {e}")
-    retourner ErreurBase(f"la base a refusé : {e}")
+                soi.base.revenir_au_point(soi.nom)

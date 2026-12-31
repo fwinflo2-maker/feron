@@ -299,6 +299,9 @@ pub struct Monde {
     /// collection demande alors plus qu'une écriture.
     pub(crate) attention: Cell<bool>,
     surveille: Cell<bool>,
+    /// Faux si `FERON_FORMULES=0` : chaque lecture refait la formule, ce qui
+    /// sert à mesurer ce que la mémoire apporte.
+    pub(crate) formules_gardees: Cell<bool>,
     pub(crate) surveillance: Surveillance,
     /// Vrai dès qu'une fonction a employé `modifie` : les variables d'un module
     /// peuvent changer hors de son propre code.
@@ -413,6 +416,9 @@ impl Monde {
             niveau: Cell::new(0),
             attention: Cell::new(false),
             surveille: Cell::new(false),
+            formules_gardees: Cell::new(
+                std::env::var_os("FERON_FORMULES").is_none_or(|v| v != "0"),
+            ),
             surveillance: Surveillance::default(),
             emprunts: Cell::new(false),
             // Le pas à pas emploie les crochets de `pourquoi`.

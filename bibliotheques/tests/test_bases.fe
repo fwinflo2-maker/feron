@@ -1,0 +1,245 @@
+# La base et les blocs « tout ou rien ». Sans rien d'autre, SQLite seule est
+# essayée ; FERON_BASES donne les adresses des autres, séparées par des espaces.
+importer attentes
+importer base
+importer fichiers
+importer programme
+importer transactions
+
+DOSSIER = "essai-bases"
+
+
+fonction adresses():
+    retourner [DOSSIER + "/a.db"] + [a pour a dans programme.variable("FERON_BASES", "").séparer(" ") si a]
+
+
+# Donne à `essai` deux connexions à une même base, vide.
+fonction partout(essai, isolation=rien):
+    fichiers.créer_dossier(DOSSIER)
+    pour adresse dans adresses():
+        un = base.ouvrir_base(adresse, attente=1, isolation=isolation)
+        deux = base.ouvrir_base(adresse, attente=1, isolation=isolation)
+        essayer:
+            un.exécuter("drop table if exists comptes")
+            un.exécuter("create table comptes (nom varchar(50) primary key, solde integer not null)")
+            un.exécuter("insert into comptes values (?, ?), (?, ?)", ["Awa", 100, "Koffi", 0])
+            essai(un, deux)
+            un.exécuter("drop table comptes")
+        finalement:
+            un.fermer()
+            deux.fermer()
+
+
+fonction soldes(b):
+    retourner [l["solde"] pour l dans b.lire("select solde from comptes order by nom")]
+
+
+fonction virer(b, montant):
+    tout ou rien:
+        b.exécuter("update comptes set solde = solde - ? where nom = 'Awa'", [montant])
+        b.exécuter("update comptes set solde = solde + :m where nom = 'Koffi'", {"m": montant})
+        exige b.lire_une("select solde from comptes where nom = ?", ["Awa"])["solde"] >= 0, "solde insuffisant"
+
+
+fonction test_un_bloc_valide_ou_annule():
+    fonction essai(un, deux):
+        virer(un, 30)
+        attentes.égal(soldes(deux), [70, 30])
+        journal = []
+        essayer:
+            tout ou rien:
+                journal.ajouter("essai")
+                virer(un, 500)
+        sauf ErreurContrat:
+            rien
+        attentes.égal(journal, [])
+        attentes.égal(soldes(un), [70, 30])
+        attentes.égal(soldes(deux), [70, 30])
+    partout(essai)
+
+
+fonction test_rien_ne_se_voit_avant_la_fin():
+    fonction essai(un, deux):
+        tout ou rien:
+            un.exécuter("update comptes set solde = 1")
+            attentes.égal(soldes(deux), [100, 0])
+        attentes.égal(soldes(deux), [1, 1])
+    partout(essai)
+
+
+fonction test_un_bloc_dans_un_bloc():
+    fonction essai(un, deux):
+        tout ou rien:
+            un.exécuter("update comptes set solde = 5 where nom = 'Awa'")
+            tout ou rien:
+                un.exécuter("update comptes set solde = 9")
+                échouer("dedans")
+            sauf:
+                rien
+            tout ou rien:
+                un.exécuter("update comptes set solde = 6 where nom = 'Koffi'")
+        attentes.égal(soldes(deux), [5, 6])
+        # Le bloc intérieur a réussi, l'extérieur échoue : rien n'est gardé.
+        essayer:
+            tout ou rien:
+                tout ou rien:
+                    un.exécuter("update comptes set solde = 0")
+                échouer("dehors")
+        sauf:
+            rien
+        attentes.égal(soldes(deux), [5, 6])
+    partout(essai)
+
+
+fonction test_une_contrainte_annule():
+    fonction essai(un, deux):
+        essayer:
+            tout ou rien:
+                un.exécuter("update comptes set solde = 3")
+                un.exécuter("insert into comptes values (?, ?)", ["Awa", 1])
+            attentes.est_vrai(faux)
+        sauf base.ErreurContrainte:
+            rien
+        attentes.égal(soldes(deux), [100, 0])
+        # Rattrapée dans son propre bloc, elle laisse le reste se valider.
+        tout ou rien:
+            un.exécuter("update comptes set solde = 3")
+            tout ou rien:
+                un.exécuter("insert into comptes values (?, ?)", ["Awa", 1])
+            sauf base.ErreurContrainte:
+                rien
+        attentes.égal(soldes(deux), [3, 3])
+    partout(essai)
+
+
+fonction test_un_autre_programme_écrit():
+    fonction essai(un, deux):
+        un.moteur.envoyer(un.moteur.début, [])
+        un.moteur.envoyer("update comptes set solde = 7 where nom = 'Awa'", [])
+        essais = []
+
+        fonction aussi():
+            essais.ajouter(1)
+            tout ou rien:
+                deux.exécuter("update comptes set solde = 8 where nom = 'Awa'")
+        attentes.échoue(aussi, base.ErreurConflit, "un autre programme")
+        # Une fois l'autre parti, recommencer le bloc suffit.
+        un.moteur.envoyer("ROLLBACK", [])
+        transactions.rejouer(aussi)
+        attentes.égal(soldes(un), [8, 0])
+        attentes.égal(longueur(essais), 2)
+    partout(essai)
+
+
+fonction test_deux_bases_dans_un_bloc():
+    fonction essai(un, deux):
+        fonction ensemble():
+            tout ou rien:
+                un.exécuter("update comptes set solde = 7")
+                deux.lire("select * from comptes")
+        attentes.échoue(ensemble, ErreurValeur, "une autre base")
+        attentes.égal(soldes(un), [100, 0])
+    partout(essai)
+
+
+# Deux lectures suivies de deux écritures : la base refuse la seconde.
+fonction test_isolation_serialisable():
+    fonction essai(un, deux):
+        si non un.chemin.commence_par("postgres"):
+            retourner rien
+        un.moteur.envoyer(un.moteur.début, [])
+        avant = soldes(un)[0]
+        deux.exécuter("update comptes set solde = 40 where nom = 'Awa'")
+        essayer:
+            un.moteur.envoyer("update comptes set solde = ? where nom = 'Awa'", [avant - 10])
+            un.moteur.finir()
+            attentes.est_vrai(faux)
+        sauf base.ErreurConflit:
+            rien
+        si un.moteur.en_transaction():
+            un.moteur.envoyer("ROLLBACK", [])
+        attentes.égal(soldes(deux)[0], 40)
+    partout(essai, isolation="sérialisable")
+
+
+fonction couper(soi, numéro, postgres):
+    si postgres:
+        soi.moteur.envoyer("select pg_terminate_backend(?)", [numéro])
+    sinon:
+        soi.moteur.envoyer(f"KILL {numéro}", [])
+
+
+# La connexion est coupée au milieu, par l'autre.
+fonction test_connexion_perdue():
+    fonction essai(un, deux):
+        si un.chemin.finit_par(".db"):
+            retourner rien
+        postgres = un.chemin.commence_par("postgres")
+        numéro = un.lire_une("select pg_backend_pid() as n" si postgres sinon "select connection_id() as n")["n"]
+        l = []
+        essayer:
+            tout ou rien:
+                un.exécuter("update comptes set solde = 1")
+                l.ajouter(1)
+                deux.exécuter_pour_l_essai(numéro, postgres)
+                un.lire("select 1 as x")
+            attentes.est_vrai(faux)
+        sauf base.ErreurBase:
+            rien
+        attentes.égal(l, [])
+        attentes.égal(soldes(deux), [100, 0])
+    base.Base.exécuter_pour_l_essai = couper
+    partout(essai)
+
+
+# Coupée pendant la validation : la base a peut-être tout gardé.
+fonction test_validation_incertaine():
+    fonction essai(un, deux):
+        si un.chemin.finit_par(".db"):
+            retourner rien
+        postgres = un.chemin.commence_par("postgres")
+        numéro = un.lire_une("select pg_backend_pid() as n" si postgres sinon "select connection_id() as n")["n"]
+        compensé = []
+        essayer:
+            tout ou rien:
+                un.exécuter("update comptes set solde = 1")
+                transactions.compenser(fonction(): compensé.ajouter(1))
+                deux.exécuter_pour_l_essai(numéro, postgres)
+            attentes.est_vrai(faux)
+        sauf base.ErreurIncertaine:
+            rien
+        attentes.égal(compensé, [])
+    base.Base.exécuter_pour_l_essai = couper
+    partout(essai)
+
+
+fonction test_creer_une_table_dans_un_bloc():
+    fonction essai(un, deux):
+        essayer:
+            tout ou rien:
+                un.exécuter("update comptes set solde = 2")
+                un.exécuter("create table autre (x integer)")
+                échouer("non")
+        sauf base.ErreurBase comme e:
+            # MariaDB et MySQL valident d'eux-mêmes : Feron le dit.
+            attentes.contient(texte(e), "mis fin à la transaction")
+            un.exécuter("drop table autre")
+            retourner rien
+        sauf:
+            rien
+        attentes.égal(soldes(deux), [100, 0])
+    partout(essai)
+
+
+fonction test_les_signes_des_requetes():
+    fonction essai(un, deux):
+        lu = un.lire_une("select '50 % ? :non' as t, ? as v", ["ici"])
+        attentes.égal(lu, {"t": "50 % ? :non", "v": "ici"})
+        lu = un.lire_une("select ':a' as t, :a as v", {"a": "là"})
+        attentes.égal(lu, {"t": ":a", "v": "là"})
+    pour adresse dans adresses():
+        # PostgreSQL veut le type d'une valeur seule.
+        si non adresse.commence_par("postgres"):
+            b = base.ouvrir_base(adresse)
+            essai(b, b)
+            b.fermer()

@@ -232,14 +232,13 @@ pub(super) fn en_clair(dessin: &Dessin, racine: &Lien, question: bool) -> String
         composer(r, false, 0, &mut termes);
     }
     // L'unité du résultat est la sienne, ou celle que partagent ses termes.
-    let unites: HashSet<Option<&str>> = termes
+    let unites: HashSet<&str> = termes
         .iter()
         .filter(|t| t.retranche.is_some())
-        .filter_map(|t| motif(t.lien))
-        .map(|m| m.unite.as_deref())
+        .filter_map(|t| motif(t.lien)?.unite.as_deref())
         .collect();
     let commune = match unites.len() {
-        1 => unites.into_iter().next().flatten(),
+        1 => unites.into_iter().next(),
         _ => None,
     };
     let unite = motif(racine).and_then(|m| m.unite.as_deref()).or(commune);

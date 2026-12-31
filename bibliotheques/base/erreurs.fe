@@ -1,0 +1,15 @@
+# Les refus d'une base. ErreurConflit et ErreurIncertaine viennent du module
+# transactions, qui les traite à part.
+depuis transactions importer ErreurConflit, ErreurIncertaine
+
+
+# La base a refusé : requête mal écrite, contrainte, fichier occupé.
+classe ErreurBase(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Une valeur contraire à une règle de la base : doublon, champ obligatoire vide.
+classe ErreurContrainte(ErreurBase):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)

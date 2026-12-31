@@ -167,6 +167,11 @@ impl Session {
         evaluateur.programme(&programme)
     }
 
+    /// Refait chaque formule `toujours` à chaque lecture, sans rien garder.
+    pub fn refaire_les_formules(&self) {
+        self.monde.formules_gardees.set(false);
+    }
+
     /// Suit l'histoire de toutes les valeurs, pour répondre à un `pourquoi`
     /// qui viendrait plus tard.
     pub fn observer(&self) {

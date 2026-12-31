@@ -1,0 +1,103 @@
+# Une boîte d'envoi : un paiement, un SMS, un e-mail.
+#
+# Une base ne peut pas annuler un message parti. L'action à faire se range donc
+# dans la même transaction que les données, et ne part qu'ensuite. Chacune a
+# une clé, à donner au service pour qu'il ne la fasse pas deux fois.
+#
+# Un envoi dont la réponse n'est pas arrivée devient « incertain » : le service
+# l'a peut-être fait. Feron ne le recommence pas de lui-même.
+
+importer données
+importer time
+importer transactions
+importer uuid
+
+À_FAIRE = "à faire"
+EN_COURS = "en cours"
+FAIT = "fait"
+INCERTAIN = "incertain"
+ABANDONNÉ = "abandonné"
+
+
+# À signaler quand le service a dit non, ou n'a pas été joint : l'action n'a pas
+# eu lieu, et pourra être refaite.
+classe PasEnvoyé(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+classe Envoi:
+    fonction __créer__(soi, ligne):
+        soi.clé = ligne["cle"]
+        soi.genre = ligne["genre"]
+        soi.contenu = données.lire_json(ligne["contenu"])
+        soi.état = ligne["etat"]
+        soi.essais = ligne["essais"]
+        soi.réponse = données.lire_json(ligne["reponse"]) si ligne["reponse"] sinon rien
+
+
+classe Boîte:
+    fonction __créer__(soi, base):
+        soi.base = base
+        base.exécuter("CREATE TABLE IF NOT EXISTS feron_envois (cle varchar(190) PRIMARY KEY, genre varchar(100) NOT NULL, contenu text NOT NULL, etat varchar(20) NOT NULL, essais integer NOT NULL, reponse text, cree double precision NOT NULL)")
+
+    # Range une action. À appeler dans le bloc « tout ou rien » qui change les
+    # données : si le bloc échoue, l'action n'a jamais existé. Une clé déjà
+    # employée est refusée : la même demande reçue deux fois ne part qu'une fois.
+    fonction prévoir(soi, genre, contenu, clé=rien):
+        si non transactions.en_cours():
+            échouer(ErreurValeur("prévoir() s'emploie dans le bloc « tout ou rien » qui change les données"))
+        si clé == rien:
+            clé = texte(uuid.uuid4())
+        soi.base.insérer("INSERT INTO feron_envois (cle, genre, contenu, etat, essais, cree) VALUES (?, ?, ?, ?, 0, ?)", [clé, genre, données.écrire_json(contenu), À_FAIRE, time.time()])
+        retourner clé
+
+    # Fait partir ce qui attend. `faire(envoi)` appelle le service, avec
+    # `envoi.clé`, et renvoie sa réponse. Rend le nombre d'envois faits.
+    fonction envoyer(soi, faire, limite=100):
+        si transactions.en_cours():
+            échouer(ErreurValeur("envoyer() s'emploie hors d'un bloc « tout ou rien » : ce qui part ne s'annule pas"))
+        faits = 0
+        pour ligne dans soi.base.lire("SELECT * FROM feron_envois WHERE etat = ? ORDER BY cree, cle", [À_FAIRE])[:limite]:
+            clé = ligne["cle"]
+            # Écrit avant de partir : si le programme s'arrête ici, il le saura.
+            si soi.passer(clé, À_FAIRE, EN_COURS) == 0:
+                continuer
+            essayer:
+                réponse = faire(Envoi(ligne))
+            sauf PasEnvoyé comme e:
+                soi.passer(clé, EN_COURS, À_FAIRE, texte(e))
+                continuer
+            sauf comme e:
+                soi.passer(clé, EN_COURS, INCERTAIN, texte(e))
+                continuer
+            soi.passer(clé, EN_COURS, FAIT, réponse)
+            faits += 1
+        retourner faits
+
+    # À appeler au démarrage, quand aucun autre programme n'envoie : ce qui
+    # était en cours a été interrompu, donc incertain.
+    fonction reprendre(soi):
+        retourner soi.base.exécuter("UPDATE feron_envois SET etat = ? WHERE etat = ?", [INCERTAIN, EN_COURS])
+
+    fonction lire(soi, état):
+        retourner [Envoi(ligne) pour ligne dans soi.base.lire("SELECT * FROM feron_envois WHERE etat = ? ORDER BY cree, cle", [état])]
+
+    fonction incertains(soi):
+        retourner soi.lire(INCERTAIN)
+
+    # Réponse trouvée auprès du service pour un envoi incertain : `fait=vrai`
+    # s'il a eu lieu, `fait=faux` pour le refaire.
+    fonction trancher(soi, clé, fait, réponse=rien):
+        si soi.passer(clé, INCERTAIN, FAIT si fait sinon À_FAIRE, réponse) == 0:
+            échouer(ErreurValeur(f"aucun envoi incertain n'a la clé {clé}"))
+
+    # Renonce à un envoi qui attend encore.
+    fonction abandonner(soi, clé):
+        si soi.passer(clé, À_FAIRE, ABANDONNÉ) + soi.passer(clé, INCERTAIN, ABANDONNÉ) == 0:
+            échouer(ErreurValeur(f"aucun envoi en attente n'a la clé {clé}"))
+
+    # Change d'état, sauf si un autre programme l'a fait avant.
+    fonction passer(soi, clé, avant, après, réponse=rien):
+        plus = 1 si après == EN_COURS sinon 0
+        retourner soi.base.exécuter("UPDATE feron_envois SET etat = ?, essais = essais + ?, reponse = ? WHERE cle = ? AND etat = ?", [après, plus, rien si réponse == rien sinon données.écrire_json(réponse), clé, avant])

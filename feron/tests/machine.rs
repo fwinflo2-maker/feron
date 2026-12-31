@@ -21,6 +21,9 @@ fn issue(source: &str, arbre: bool, tours_max: u64) -> String {
         ..Contexte::nouveau(memoire.clone())
     };
     let mut session = Session::nouvelle(contexte);
+    // L'arbre refait chaque formule : pour consommer le même budget, la machine
+    // aussi. La mémoire des formules a ses essais dans piliers.rs.
+    session.refaire_les_formules();
     if arbre {
         session.observer();
     }
