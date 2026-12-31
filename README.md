@@ -274,8 +274,7 @@ Le [guide](CONTRIBUTING.md) dit par où commencer, le [code de conduite](CODE_OF
 <img src="site/public/winamou-florent.webp" alt="Portrait de Winamou Florent" width="120" align="left">
 
 **Winamou Florent**<br>
-Ingénieur en génie logiciel<br>
-NEXUS TECHNOLOGIES
+Ingénieur en génie logiciel
 
 <br clear="left">
 
