@@ -72,6 +72,10 @@
 .relief-dit h2 { position: absolute; left: calc((100% - var(--large)) / 2); top: clamp(36px, 5vw, 76px); max-width: 8em; font-weight: 850; font-size: clamp(2.4rem, 6vw, 6rem); line-height: .94; letter-spacing: -.05em; }
 .relief-dit h2 + p { position: absolute; right: calc((100% - var(--large)) / 2); top: clamp(44px, 5.4vw, 86px); width: min(20rem, 30vw); font-size: 1.05rem; line-height: 1.5; }
 .atlas-radio { --fond: #ffc2a6; --encre: #4a0f05; }
+/* La tour est à droite : le texte se range sous le titre. */
+@media (min-width: 901px) {
+  .atlas-quartier .relief-dit h2 + p { right: auto; left: calc((100% - var(--large)) / 2); top: calc(clamp(36px, 5vw, 76px) + clamp(2.4rem, 6vw, 6rem) * 1.88 + 26px); width: min(17rem, 21vw); }
+}
 .atlas-quartier { --fond: linear-gradient(#f3a27e, #fde0b8); --encre: #3a1424; }
 
 .atlas-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px clamp(32px, 6vw, 96px); align-items: center; padding-block: clamp(72px, 9vw, 140px); }
