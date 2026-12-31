@@ -20,7 +20,7 @@ rend pas meilleur en tout : la dernière partie dit ce qui manque.
 
 ## Ce que Feron ne règle pas encore
 
-- Pas de générateurs, ni de `a, *b = l`.
+- Pas de générateurs : une fonction rend une collection entière.
 - Pas de chaînage comme `a?.b` : `à défaut` agit sur une valeur, pas sur un attribut absent.
 - `selon` compare des valeurs et des classes ; il n'ouvre pas les listes ni les objets.
 - `feron verifier` ne voit un membre oublié que si tous les cas nomment la même énumération.

@@ -7,8 +7,8 @@
 use crate::annotations::{Signature, Type};
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Contrat, Definition, Essai, Expression,
-    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, Place, Sorte, Source,
-    Variable,
+    Garantie, Instruction, Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Place, Sorte,
+    Source, Variable,
 };
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::internes::{equivalent, mauvais_nombre, proche, Interne, Methode, FONCTIONS_PYTHON};
@@ -1019,6 +1019,7 @@ impl Evaluateur {
                 Ok(())
             }
             Cible::Plusieurs(cibles, e) => self.repartir(cibles, valeur, *e),
+            Cible::Reste(cible) => self.affecter(cible, valeur, e),
         }
     }
 
@@ -1047,6 +1048,7 @@ impl Evaluateur {
                     self.supprimer(cible, *e)?;
                 }
             }
+            Cible::Reste(cible) => self.supprimer(cible, e)?,
         }
         Ok(())
     }
@@ -1193,6 +1195,9 @@ impl Evaluateur {
             .into());
         }
         let mut parcours = self.parcours(valeur, "pour", e)?;
+        if let Some(rang) = cibles.iter().position(|c| matches!(c, Cible::Reste(_))) {
+            return self.repartir_le_reste(cibles, rang, parcours, e);
+        }
         let mut valeurs = Vec::with_capacity(cibles.len());
         while valeurs.len() <= cibles.len() {
             match parcours.suivant(e)? {
@@ -1221,6 +1226,57 @@ impl Evaluateur {
         }
         for (cible, valeur) in cibles.iter().zip(valeurs) {
             self.affecter(cible, valeur, e)?;
+        }
+        Ok(())
+    }
+
+    /// `a, *reste, b = valeur` : `reste`, placé à `rang`, reçoit une liste.
+    #[inline(never)]
+    fn repartir_le_reste(
+        &mut self,
+        cibles: &[Cible],
+        rang: usize,
+        mut parcours: Parcours,
+        e: Etendue,
+    ) -> Resultat<()> {
+        let mut valeurs = Vec::new();
+        self.etaler(&mut parcours, &mut valeurs, e)?;
+        let attendues = cibles.len() - 1;
+        let Some(en_trop) = valeurs.len().checked_sub(attendues) else {
+            let recu = match valeurs.len() {
+                0 => "aucune valeur".to_string(),
+                1 => "une seule valeur".to_string(),
+                n => format!("{n} valeurs"),
+            };
+            return Err(Erreur::nouvelle(
+                Genre::Valeur,
+                format!("{recu}, alors qu'il en faut au moins {attendues}"),
+                e,
+            )
+            .avec_aide("la variable précédée de « * » peut rester vide, pas les autres")
+            .into());
+        };
+        let reste = valeurs.drain(rang..rang + en_trop).collect();
+        valeurs.insert(rang, Valeur::liste(reste));
+        for (cible, valeur) in cibles.iter().zip(valeurs) {
+            self.affecter(cible, valeur, e)?;
+        }
+        Ok(())
+    }
+
+    /// Ajoute à `valeurs` toutes celles d'une collection.
+    fn etaler(
+        &mut self,
+        parcours: &mut Parcours,
+        valeurs: &mut Vec<Valeur>,
+        e: Etendue,
+    ) -> Resultat<()> {
+        while let Some(v) = parcours.suivant(e)? {
+            self.tour(e)?;
+            if valeurs.len() >= crate::valeurs::ELEMENTS_MAX {
+                return Err(crate::operations::trop_d_elements(e).into());
+            }
+            valeurs.push(v);
         }
         Ok(())
     }
@@ -1506,7 +1562,13 @@ impl Evaluateur {
     fn liste(&mut self, expressions: &[Expression]) -> Resultat<Vec<Valeur>> {
         let mut valeurs = Vec::with_capacity(expressions.len());
         for e in expressions {
-            valeurs.push(self.evaluer(e)?);
+            if let Noeud::Unaire(OpUnaire::Etaler, collection) = &e.noeud {
+                let collection = self.evaluer(collection)?;
+                let mut parcours = self.parcours(collection, "pour", e.etendue)?;
+                self.etaler(&mut parcours, &mut valeurs, e.etendue)?;
+            } else {
+                valeurs.push(self.evaluer(e)?);
+            }
         }
         Ok(valeurs)
     }
@@ -1514,23 +1576,44 @@ impl Evaluateur {
     #[inline(never)]
     fn dictionnaire(&mut self, paires: &[(Expression, Expression)]) -> Resultat<Valeur> {
         let mut dico = Dico::default();
-        for (i, (c, v)) in paires.iter().enumerate() {
+        // Présent dès qu'une clé vient de Python, qui seul sait la comparer.
+        let mut ailleurs = None;
+        for (c, v) in paires {
+            if let Noeud::Unaire(OpUnaire::Etaler, source) = &c.noeud {
+                let source = self.evaluer(source)?;
+                for (originale, valeur) in self.paires(&source, c.etendue)? {
+                    self.tour(c.etendue)?;
+                    self.ajouter_paire(&mut dico, &mut ailleurs, originale, valeur, c.etendue)?;
+                }
+                continue;
+            }
             let originale = self.evaluer(c)?;
             let valeur = self.evaluer(v)?;
-            if originale.est_ailleurs() {
-                // Python seul sait comparer cette clé.
-                let d = Valeur::dictionnaire(dico);
-                self.changer_element(&d, &originale, valeur, c.etendue)?;
-                for (c, v) in &paires[i + 1..] {
-                    let cle = self.evaluer(c)?;
-                    let valeur = self.evaluer(v)?;
-                    self.changer_element(&d, &cle, valeur, c.etendue)?;
-                }
-                return Ok(d);
-            }
-            dico.inserer(cle(&originale, c.etendue)?, originale, valeur);
+            self.ajouter_paire(&mut dico, &mut ailleurs, originale, valeur, c.etendue)?;
         }
-        Ok(Valeur::dictionnaire(dico))
+        Ok(ailleurs.unwrap_or_else(|| Valeur::dictionnaire(dico)))
+    }
+
+    #[inline]
+    fn ajouter_paire(
+        &mut self,
+        dico: &mut Dico,
+        ailleurs: &mut Option<Valeur>,
+        originale: Valeur,
+        valeur: Valeur,
+        e: Etendue,
+    ) -> Resultat<()> {
+        if ailleurs.is_none() && originale.est_ailleurs() {
+            *ailleurs = Some(Valeur::dictionnaire(std::mem::take(dico)));
+        }
+        if let Some(d) = ailleurs {
+            return self.changer_element(d, &originale, valeur, e);
+        }
+        if dico.longueur() >= crate::valeurs::ELEMENTS_MAX {
+            return Err(crate::operations::trop_d_elements(e).into());
+        }
+        dico.inserer(cle(&originale, e)?, originale, valeur);
+        Ok(())
     }
 
     #[inline(never)]

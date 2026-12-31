@@ -223,10 +223,16 @@ pub fn nom_special(nom: &str) -> &str {
         "__sortir__" => "__exit__",
         "__égal__" => "__eq__",
         "__inférieur__" => "__lt__",
+        "__inférieur_égal__" => "__le__",
+        "__supérieur__" => "__gt__",
+        "__supérieur_égal__" => "__ge__",
         "__plus__" => "__add__",
         "__moins__" => "__sub__",
         "__fois__" => "__mul__",
         "__divisé__" => "__truediv__",
+        "__divisé_entier__" => "__floordiv__",
+        "__reste__" => "__mod__",
+        "__puissance__" => "__pow__",
         "__opposé__" => "__neg__",
         autre => autre,
     }
@@ -1113,7 +1119,7 @@ impl<'a> Parser<'a> {
     /// Une affectation, ou une simple expression s'il n'y a pas de « = ».
     fn affectation(&mut self) -> Result<Action, Erreur> {
         let debut = self.etendue();
-        let premiere = self.expression(TOUT)?;
+        let premiere = self.valeur_ou_etalee(TOUT)?;
         if let Some(TypeJeton::Symbole(symbole)) = self.genre() {
             if let Some(op) = operation_affectee(symbole) {
                 self.pos += 1;
@@ -1143,26 +1149,20 @@ impl<'a> Parser<'a> {
         let virgule = self.pos;
         let mut gauche = vec![premiere];
         while self.passer(",") && !self.est_symbole("=") {
-            gauche.push(self.expression(TOUT)?);
+            gauche.push(self.valeur_ou_etalee(TOUT)?);
         }
         if !self.est_symbole("=") {
             if self.pos > virgule {
                 self.pos = virgule;
                 return Err(self.suite_inattendue());
             }
-            return Ok(Action::Expression(gauche.swap_remove(0)));
+            let seule = gauche.swap_remove(0);
+            pas_etalee(&seule)?;
+            return Ok(Action::Expression(seule));
         }
         let plusieurs = self.pos > virgule;
         self.pos += 1;
-        let mut cibles = Vec::with_capacity(gauche.len());
-        for expression in gauche {
-            cibles.push(cible(expression)?);
-        }
-        let cible = if plusieurs {
-            Cible::Plusieurs(cibles, debut)
-        } else {
-            cibles.swap_remove(0)
-        };
+        let cible = cible_ou_plusieurs(gauche, plusieurs, debut)?;
         let valeur = self.valeurs()?;
         if self.est_symbole("=") {
             return Err(self
@@ -1175,8 +1175,9 @@ impl<'a> Parser<'a> {
     /// `a` ou `a, b`, qui forme alors un tuple.
     fn valeurs(&mut self) -> Result<Expression, Erreur> {
         let etendue = self.etendue();
-        let premiere = self.expression(TOUT)?;
+        let premiere = self.valeur_ou_etalee(TOUT)?;
         if !self.est_symbole(",") {
+            pas_etalee(&premiere)?;
             return Ok(premiere);
         }
         let mut elements = vec![premiere];
@@ -1187,7 +1188,7 @@ impl<'a> Parser<'a> {
             ) {
                 break;
             }
-            elements.push(self.expression(TOUT)?);
+            elements.push(self.valeur_ou_etalee(TOUT)?);
         }
         noeud(Noeud::Tuple(elements), etendue)
     }
@@ -1337,7 +1338,7 @@ impl<'a> Parser<'a> {
         let mut plusieurs = false;
         loop {
             // Cette priorité s'arrête devant « dans ».
-            cibles.push(cible(self.expression(SOMME)?)?);
+            cibles.push(self.valeur_ou_etalee(SOMME)?);
             if !self.passer(",") {
                 break;
             }
@@ -1352,11 +1353,7 @@ impl<'a> Parser<'a> {
                 .avec_aide("une boucle s'écrit : pour x dans liste:"));
         }
         self.pos += 1;
-        Ok(if plusieurs {
-            Cible::Plusieurs(cibles, debut)
-        } else {
-            cibles.swap_remove(0)
-        })
+        cible_ou_plusieurs(cibles, plusieurs, debut)
     }
 
     fn fonction(&mut self, mut decorateurs: Vec<Expression>) -> Result<Action, Erreur> {
@@ -2070,8 +2067,9 @@ impl<'a> Parser<'a> {
             Some(TypeJeton::Symbole("[")) => {
                 self.pos += 1;
                 if !self.est_symbole("]") {
-                    let premiere = self.expression(TOUT)?;
+                    let premiere = self.valeur_ou_etalee(TOUT)?;
                     if self.est_mot(MotCle::Pour) {
+                        pas_etalee(&premiere)?;
                         let liste = self.comprehension(premiere, None, etendue)?;
                         self.fermer("]")?;
                         return Ok(liste);
@@ -2302,13 +2300,15 @@ impl<'a> Parser<'a> {
         if self.passer(")") {
             return noeud(Noeud::Tuple(Vec::new()), etendue);
         }
-        let interieur = self.expression(TOUT)?;
+        let interieur = self.valeur_ou_etalee(TOUT)?;
         if self.est_mot(MotCle::Pour) {
+            pas_etalee(&interieur)?;
             let liste = self.comprehension(interieur, None, etendue)?;
             self.fermer(")")?;
             return Ok(liste);
         }
         if !self.passer(",") {
+            pas_etalee(&interieur)?;
             self.fermer(")")?;
             return Ok(interieur);
         }
@@ -2317,11 +2317,21 @@ impl<'a> Parser<'a> {
         noeud(Noeud::Tuple(elements), etendue)
     }
 
+    /// Une valeur, ou `*collection` là où plusieurs valeurs se suivent.
+    fn valeur_ou_etalee(&mut self, minimum: u8) -> Result<Expression, Erreur> {
+        let etendue = self.etendue();
+        if !self.passer("*") {
+            return self.expression(minimum);
+        }
+        let collection = Box::new(self.expression(minimum.max(DEFAUT))?);
+        noeud(Noeud::Unaire(OpUnaire::Etaler, collection), etendue)
+    }
+
     /// Expressions séparées par des virgules, jusqu'au symbole fermant.
     fn suite(&mut self, fermant: &str) -> Result<Vec<Expression>, Erreur> {
         let mut elements = Vec::new();
         while !self.est_symbole(fermant) {
-            elements.push(self.expression(TOUT)?);
+            elements.push(self.valeur_ou_etalee(TOUT)?);
             if self.est_symbole("=") {
                 return Err(self
                     .erreur("« = » ne s'emploie pas ici")
@@ -2338,6 +2348,19 @@ impl<'a> Parser<'a> {
     fn dictionnaire(&mut self, etendue: Etendue) -> Result<Expression, Erreur> {
         let mut paires = Vec::new();
         while !self.est_symbole("}") {
+            let debut = self.etendue();
+            if self.passer("**") {
+                let source = Box::new(self.expression(DEFAUT)?);
+                let cle = noeud(Noeud::Unaire(OpUnaire::Etaler, source), debut)?;
+                paires.push((cle, noeud(Noeud::Rien, debut)?));
+                if self.est_mot(MotCle::Pour) {
+                    return Err(self.suite_inattendue());
+                }
+                if !self.passer(",") {
+                    break;
+                }
+                continue;
+            }
             let cle = self.expression(TOUT)?;
             if !self.passer(":") {
                 return Err(self
@@ -2489,10 +2512,15 @@ fn cible(e: Expression) -> Result<Cible, Erreur> {
         Noeud::Nom(v) => Ok(Cible::Nom(v)),
         Noeud::Element(objet, rang) => Ok(Cible::Element(*objet, *rang)),
         Noeud::Attribut(objet, nom) => Ok(Cible::Attribut(*objet, nom, e.etendue)),
-        Noeud::Tuple(elements) if !elements.is_empty() => Ok(Cible::Plusieurs(
-            elements.into_iter().map(cible).collect::<Result<_, _>>()?,
+        Noeud::Tuple(elements) if !elements.is_empty() => {
+            cible_ou_plusieurs(elements, true, e.etendue)
+        }
+        Noeud::Unaire(OpUnaire::Etaler, _) => Err(Erreur::nouvelle(
+            Genre::Syntaxe,
+            "« * » reçoit ce que d'autres variables laissent",
             e.etendue,
-        )),
+        )
+        .avec_aide("écrivez : premier, *reste = valeurs")),
         autre => {
             let quoi = match autre {
                 Noeud::Appel(..) | Noeud::Methode(..) => "un appel de fonction",
@@ -2507,6 +2535,52 @@ fn cible(e: Expression) -> Result<Cible, Erreur> {
             .avec_aide("à gauche de « = », écrivez un nom de variable ; pour comparer, écrivez =="))
         }
     }
+}
+
+/// `a`, ou `a, *reste, b`. Une seule étoile : deux ne sauraient pas se partager
+/// les valeurs.
+fn cible_ou_plusieurs(
+    mut gauche: Vec<Expression>,
+    plusieurs: bool,
+    debut: Etendue,
+) -> Result<Cible, Erreur> {
+    if !plusieurs {
+        return cible(gauche.swap_remove(0));
+    }
+    let mut cibles = Vec::with_capacity(gauche.len());
+    let mut etoile = false;
+    for e in gauche {
+        let etendue = e.etendue;
+        cibles.push(match e.noeud {
+            Noeud::Unaire(OpUnaire::Etaler, _) if etoile => {
+                return Err(Erreur::nouvelle(
+                    Genre::Syntaxe,
+                    "une seule variable peut recevoir le reste",
+                    etendue,
+                )
+                .avec_aide("gardez une étoile, par exemple : premier, *milieu, dernier = valeurs"))
+            }
+            Noeud::Unaire(OpUnaire::Etaler, interieur) => {
+                etoile = true;
+                Cible::Reste(Box::new(cible(*interieur)?))
+            }
+            _ => cible(e)?,
+        });
+    }
+    Ok(Cible::Plusieurs(cibles, debut))
+}
+
+/// Refuse `*l` employé seul : il lui faut une liste, un tuple ou un appel.
+fn pas_etalee(e: &Expression) -> Result<(), Erreur> {
+    if !e.est_etalee() {
+        return Ok(());
+    }
+    Err(Erreur::nouvelle(
+        Genre::Syntaxe,
+        "« * » s'emploie dans une liste, un tuple ou un appel",
+        e.etendue,
+    )
+    .avec_aide("pour copier une collection dans une liste, écrivez : [*valeurs]"))
 }
 
 /// Construit un nœud en vérifiant la hauteur de l'arbre.

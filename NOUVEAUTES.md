@@ -12,6 +12,12 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
 - `selon statut:` et `cas A, B:` choisissent un bloc. Une valeur qu'aucun cas n'attend est une
   erreur, et `feron verifier` nomme les membres oubliés.
 - `remise à défaut 0` remplace `rien`, et seulement `rien` : `0`, `""` et `faux` sont gardés.
+- `premier, *reste = liste` range dans une liste ce que les autres variables laissent. L'étoile se
+  place où l'on veut, et marche aussi dans `pour nom, *notes dans lignes:`.
+- `[*a, *b]`, `(*a, 1)` et `{**réglages, "taille": 12}` recopient une collection dans une autre.
+- Une classe répond à `<=`, `>`, `>=`, `//`, `%` et `**` avec des noms français :
+  `__inférieur_égal__`, `__supérieur__`, `__supérieur_égal__`, `__divisé_entier__`, `__reste__` et
+  `__puissance__`.
 - `feron verifier` avertit d'un `rattraper:` qui cache toute erreur, et d'une fonction gardée dans une
   boucle qui lira la dernière valeur.
 

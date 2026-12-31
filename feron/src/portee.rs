@@ -391,6 +391,7 @@ fn cible(c: &mut Cible, voir: &mut dyn FnMut(Visite)) {
         }
         Cible::Attribut(objet, ..) => expression(objet, voir),
         Cible::Plusieurs(cibles, _) => cibles.iter_mut().for_each(|c| cible(c, voir)),
+        Cible::Reste(c) => cible(c, voir),
     }
 }
 
@@ -587,6 +588,7 @@ fn hauteur(instructions: &Bloc) -> usize {
                 Cible::Element(a, b) => a.hauteur.max(b.hauteur),
                 Cible::Attribut(a, ..) => a.hauteur,
                 Cible::Plusieurs(cs, _) => 1 + cs.iter().map(h).max().unwrap_or(0),
+                Cible::Reste(c) => h(c),
             }
         }
         h(c)

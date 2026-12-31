@@ -163,6 +163,8 @@ pub enum Cible {
     Element(Expression, Expression),
     Attribut(Expression, Rc<str>, Etendue),
     Plusieurs(Vec<Cible>, Etendue),
+    /// `*reste`, dans `a, *reste` : la liste des valeurs en trop.
+    Reste(Box<Cible>),
 }
 
 #[derive(Clone)]
@@ -436,6 +438,9 @@ pub enum OpUnaire {
     Non,
     /// `~`
     Inverse,
+    /// `*l` dans une liste ou un tuple. Dans un dictionnaire, `**d` est rangé
+    /// comme une clé, avec `rien` pour valeur. Ne s'évalue jamais seul.
+    Etaler,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -479,6 +484,7 @@ impl fmt::Display for OpUnaire {
             Self::Moins => "-",
             Self::Non => "non",
             Self::Inverse => "~",
+            Self::Etaler => "*",
         })
     }
 }
@@ -521,6 +527,11 @@ impl fmt::Display for OpComparaison {
 }
 
 impl Expression {
+    /// Vrai pour `*l`, dans une liste, un tuple ou un dictionnaire.
+    pub fn est_etalee(&self) -> bool {
+        matches!(self.noeud, Noeud::Unaire(OpUnaire::Etaler, _))
+    }
+
     /// Variables que l'expression lit directement, sans doublon.
     pub fn variables<'a>(&'a self, noms: &mut Vec<&'a Variable>) {
         match &self.noeud {
@@ -707,7 +718,10 @@ impl Expression {
                 "dictionnaire".into(),
                 paires
                     .iter()
-                    .map(|(c, v)| Arbre::nouveau(":", vec![c.arbre(), v.arbre()]))
+                    .map(|(c, v)| match &c.noeud {
+                        Noeud::Unaire(OpUnaire::Etaler, d) => Arbre::nouveau("**", vec![d.arbre()]),
+                        _ => Arbre::nouveau(":", vec![c.arbre(), v.arbre()]),
+                    })
                     .collect(),
             ),
             Noeud::Comprehension(source, d) => {
@@ -748,6 +762,7 @@ impl Cible {
             Cible::Plusieurs(cibles, _) => {
                 Arbre::nouveau("tuple", cibles.iter().map(Cible::arbre).collect())
             }
+            Cible::Reste(cible) => Arbre::nouveau("*", vec![cible.arbre()]),
         }
     }
 }

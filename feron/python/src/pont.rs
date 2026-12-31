@@ -164,6 +164,7 @@ impl Pont for AccesPython {
                 OpUnaire::Moins => 1,
                 OpUnaire::Non => 2,
                 OpUnaire::Inverse => 3,
+                OpUnaire::Etaler => unreachable!("« * » étale une collection, sans calcul"),
             };
             let f = outils(py).UNAIRES.bind(py).get_item(rang)?;
             f.call1((vers_python(py, a)?,))

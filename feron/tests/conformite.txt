@@ -585,7 +585,53 @@ classe A:
         retourner "moins"
 afficher(-A())
 -- moins
-§ `__floordiv__`, `__le__`, `__radd__`
+§ | `__supérieur__` | `__gt__` |
+classe A:
+    fonction __supérieur__(soi, x):
+        retourner x == 1
+afficher(A() > 1, A() > 2, 1 < A())
+-- vrai faux vrai
+§ | `__inférieur_égal__`, `__supérieur_égal__` |
+classe A:
+    fonction __inférieur_égal__(soi, x):
+        retourner x == 1
+    fonction __supérieur_égal__(soi, x):
+        retourner x == 2
+afficher(A() <= 1, A() <= 2, A() >= 1, A() >= 2)
+-- vrai faux faux vrai
+§ | `__divisé_entier__`, `__reste__` |
+classe A:
+    fonction __divisé_entier__(soi, x):
+        retourner ("quotient", x)
+    fonction __reste__(soi, x):
+        retourner ("reste", x)
+afficher(A() // 3, A() % 4)
+-- ("quotient", 3) ("reste", 4)
+§ | `__puissance__` | `__pow__` |
+classe A:
+    fonction __puissance__(soi, x):
+        retourner ("puissance", x)
+afficher(A() ** 2)
+-- ("puissance", 2)
+§ | Affecter le reste |
+a, *reste = [1, 2, 3]
+premier, *_, dernier = (4, 5, 6, 7)
+seul, *vide = [8]
+afficher(a, reste, premier, dernier, seul, vide)
+pour nom, *notes dans [("Awa", 12, 15), ("Boris", 9)]:
+    afficher(nom, notes)
+-- 1 [2, 3] 4 7 8 []
+Awa [12, 15]
+Boris [9]
+§ | Affecter le reste |
+a, *b, *c = [1, 2]
+!! une seule variable peut recevoir le reste
+§ **Étaler**
+a = [1, 2]
+d = {"x": 1, "y": 2}
+afficher([*a, 0, *a], (*a, 3), {**d, "x": 9, "z": 3})
+-- [1, 2, 0, 1, 2] (1, 2, 3) {"x": 9, "y": 2, "z": 3}
+§ `__and__`, `__radd__`
 classe A:
     fonction __floordiv__(soi, x):
         retourner "f"
@@ -837,13 +883,9 @@ x := 1
 § L'écriture `{1, 2}` d'un ensemble
 x = {1, 2}
 !! :
-§ `a = b = 1`, `a, *b = l`
+§ `a = b = 1` : une affectation par ligne
 a = b = 1
 !! =
-§ `a = b = 1`, `a, *b = l`
-l = [1]
-x = [*l]
-!! *
 § ni `;`, ni `si x: y`
 si vrai: afficher(1)
 !! ligne

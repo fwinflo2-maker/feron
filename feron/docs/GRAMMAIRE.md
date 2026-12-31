@@ -38,6 +38,7 @@ Après un point, un mot-clé est un nom comme un autre : `regle.si`.
 | Instruction | Écriture |
 | --- | --- |
 | Affecter | `x = 1`, `a, b = b, a`, `a, (b, c) = 1, (2, 3)`, `soi.x = 1`, `l[0] = 1`, `l[1:3] = [9]` |
+| Affecter le reste | `a, *reste = l`, `premier, *_, dernier = l`, `pour nom, *notes dans lignes:` ; une seule étoile, qui reçoit une liste, vide au besoin (expérimental) |
 | Modifier | `x += 1`, et de même `-=` `*=` `/=` `//=` `%=` `**=` `@=` `&=` `\|=` `^=` `<<=` `>>=` |
 | Indiquer un type | `âge: entier = 30` ; le type n'est pas vérifié |
 | Supprimer | `supprimer x`, `supprimer d["a"], l[0], soi.x`, `supprimer l[1:3]` |
@@ -215,11 +216,15 @@ classe Chien(Animal):
 | `__sortir__` | `__exit__` | sortie du bloc `avec` ; `vrai` absorbe l'erreur |
 | `__égal__` | `__eq__` | `==` et `!=` |
 | `__inférieur__` | `__lt__` | `<`, `>`, `trier`, `minimum`, `maximum` |
+| `__supérieur__` | `__gt__` | `>` et `<`, si l'autre objet ne répond pas |
+| `__inférieur_égal__`, `__supérieur_égal__` | `__le__`, `__ge__` | `<=`, `>=` |
 | `__plus__`, `__moins__` | `__add__`, `__sub__` | `+`, `-` |
 | `__fois__`, `__divisé__` | `__mul__`, `__truediv__` | `*`, `/` |
+| `__divisé_entier__`, `__reste__` | `__floordiv__`, `__mod__` | `//`, `%` |
+| `__puissance__` | `__pow__` | `**` |
 | `__opposé__` | `__neg__` | `-x` |
 
-Les autres opérateurs utilisent le nom Python : `__floordiv__`, `__le__`, `__radd__`, etc.
+Les autres opérateurs utilisent le nom Python : `__and__`, `__radd__`, etc. Les noms Python marchent aussi pour tous les autres.
 
 `__sortir__(soi, genre, valeur, trace)` reçoit trois fois `rien` si tout s'est bien passé. Sinon
 `genre` est un texte comme `"Erreur de calcul"`, `valeur` est l'erreur et `trace` vaut `rien`.
@@ -247,6 +252,8 @@ Le bloc `finalement` s'exécute dans tous les cas, même après `retourner`, `ar
   On peut remplacer ou supprimer une tranche de liste, sans pas.
 - **Compréhensions** : `[x * 2 pour x dans l si x > 0]`, `{clé: v pour clé, v dans paires}`. Plusieurs
   `pour` et `si` se suivent. Les variables n'existent qu'à l'intérieur.
+- **Étaler** : `[*a, 0, *b]`, `(*a, 1)` et `{**d, "clé": 1}` recopient une collection dans une autre. Pour
+  une clé répétée, la dernière valeur l'emporte (expérimental).
 - **Textes** : `"…"` ou `'…'`, et `"""…"""` sur plusieurs lignes. Échappements : `\n`, `\t`, `\r`, `\\`,
   `\"`, `\'`, `\u{e9}`. Avec le préfixe `r`, `\` est un caractère ordinaire.
 - **Textes formatés** : `f"{nom} : {prix:>10,.2f}"`. Pour une accolade, doublez-la : `{{`.
@@ -432,7 +439,7 @@ Feron signale une erreur. La console du site ne peut pas importer de bibliothèq
 - `global` et `nonlocal`. Pour changer une variable du dehors, écrivez `modifie` ; un objet convient souvent mieux.
 - `assert`, `match` (voir `selon`), `:=`, et `else` après une boucle ou un `essayer`.
 - L'écriture `{1, 2}` d'un ensemble : le module `ensembles` donne `en_ensemble([1, 2])`.
-- `a = b = 1`, `a, *b = l`, `[*l]` et `{**d}`.
+- `a = b = 1` : une affectation par ligne.
 - Plusieurs instructions sur une ligne : ni `;`, ni `si x: y`.
 - La barre oblique inverse en fin de ligne, sauf entre triples guillemets.
 - L'indication de type sur un attribut : `soi.x: entier = 1`.

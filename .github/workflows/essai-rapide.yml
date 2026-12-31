@@ -1,0 +1,33 @@
+name: Essai rapide
+
+# Le langage seul, sous Linux : une première réponse en quelques minutes, avant
+# « Vérifier », qui essaie tout sur les trois systèmes.
+
+on:
+  push:
+    branches: ["essai-*"]
+
+permissions:
+  contents: read
+
+jobs:
+  langage:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        partie: [regles, essais]
+    defaults:
+      run:
+        working-directory: feron
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
+      - if: matrix.partie == 'regles'
+        run: cargo fmt --all --check
+      - if: matrix.partie == 'regles'
+        run: cargo clippy --workspace --all-targets --features https -- -D warnings
+        env:
+          PYO3_BUILD_EXTENSION_MODULE: 1
+      - if: matrix.partie == 'essais'
+        run: cargo test --no-fail-fast -p feron

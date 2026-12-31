@@ -433,6 +433,7 @@ impl<'a> Veille<'a> {
             }
             Cible::Attribut(objet, ..) => self.lire(objet),
             Cible::Plusieurs(cibles, _) => cibles.iter().for_each(|c| self.cible(c, None, e)),
+            Cible::Reste(c) => self.cible(c, None, e),
         }
     }
 
@@ -534,6 +535,7 @@ fn noms_de(cible: &Cible, noms: &mut Vec<Rc<str>>) {
     match cible {
         Cible::Nom(v) => noms.push(v.nom.clone()),
         Cible::Plusieurs(cibles, _) => cibles.iter().for_each(|c| noms_de(c, noms)),
+        Cible::Reste(c) => noms_de(c, noms),
         _ => {}
     }
 }

@@ -856,7 +856,9 @@ impl Traducteur {
                     e,
                 });
             }
-            Noeud::Liste(elements) | Noeud::Tuple(elements) => {
+            Noeud::Liste(elements) | Noeud::Tuple(elements)
+                if !elements.iter().any(Expression::est_etalee) =>
+            {
                 let nombre = court(elements.len())?;
                 let premiere = self.reserver(elements.len())?;
                 for (i, element) in elements.iter().enumerate() {

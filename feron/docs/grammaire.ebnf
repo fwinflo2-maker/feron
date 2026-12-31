@@ -48,12 +48,16 @@ simple       = expression
 operation    = "+" | "-" | "*" | "/" | "//" | "%" | "**" | "@"
              | "&" | "|" | "^" | "<<" | ">>" ;
 
-cibles       = cible { "," cible } [ "," ] ;
+cibles       = receveuse { "," receveuse } [ "," ] ;
+receveuse    = [ "*" ] cible ;                           (* expérimental ; ? une seule
+                  étoile, et au moins une virgule ? *)
 cible        = NOM
              | postfixe "." MEMBRE
              | postfixe "[" rangs "]"
              | "(" cibles ")" ;
-valeurs      = expression { "," expression } [ "," ] ;   (* avec virgule : tuple *)
+valeurs      = element { "," element } [ "," ] ;         (* avec virgule : tuple *)
+element      = expression | "*" defaut ;                 (* expérimental ; ? « * » demande
+                  une virgule ou des crochets ? *)
 
 importer     = "importer" module [ "comme" NOM ]
                { "," module [ "comme" NOM ] } ;
@@ -167,12 +171,13 @@ rang         = expression
 primaire     = litteral | NOM | "parent" "(" ")"
              | "(" expression [ suite_comp ] ")"
              | tuple | liste | dictionnaire ;
-tuple        = "(" ")" | "(" expression "," [ expression { "," expression } [ "," ] ] ")" ;
-liste        = "[" [ expression { "," expression } [ "," ] ] "]"
+tuple        = "(" ")" | "(" element "," [ element { "," element } [ "," ] ] ")" ;
+liste        = "[" [ element { "," element } [ "," ] ] "]"
              | "[" expression suite_comp "]" ;
 dictionnaire = "{" [ paire { "," paire } [ "," ] ] "}"
              | "{" paire suite_comp "}" ;
-paire        = expression ":" expression ;
+paire        = expression ":" expression | "**" defaut ; (* « ** » : expérimental,
+                  ? sans suite_comp ? *)
 suite_comp   = pour_comp { pour_comp | "si" disjonction } ;
 pour_comp    = "pour" [ "chaque" ] cibles "dans" disjonction ;
 litteral     = ENTIER | DECIMAL | TEXTE | FORMAT

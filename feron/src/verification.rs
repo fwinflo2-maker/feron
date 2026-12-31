@@ -1513,6 +1513,7 @@ impl<'a> Parcours<'_, 'a> {
                 self.expression(objet);
             }
             Cible::Plusieurs(cibles, _) => cibles.iter().for_each(|c| self.cible(c)),
+            Cible::Reste(c) => self.cible(c),
         }
     }
 
