@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 mod aide;
+mod bibliotheques_langages;
 #[cfg(feature = "bureau")]
 mod bureau;
 mod catalogue;

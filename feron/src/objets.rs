@@ -7,7 +7,7 @@ use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
 use crate::langages::{Hote, Langage};
 use crate::modele::{est_enumeration, Modele};
-use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
+use crate::monde::{dossier_des_paquets, trouver, Module, Nommee, Pont};
 use crate::valeurs::{Classe, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};

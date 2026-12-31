@@ -29,6 +29,12 @@ jobs:
           PYO3_BUILD_EXTENSION_MODULE: 1
       # Le moteur graphique lit les polices du système : essayé sous Windows seulement.
       - run: cargo test --no-fail-fast --workspace --exclude feron-python --exclude feron-ecran
+        env:
+          # Les machines Linux et Windows ont tous ces langages.
+          FERON_LANGAGES: ${{ runner.os == 'macOS' && 'presents' || 'tout' }}
+      - name: Bibliothèques des autres langages
+        if: runner.os == 'Linux'
+        run: cargo build && bash outils/essayer_langages.sh "$PWD/target/debug/feron"
       # Les essais contre de vrais sites sont dans https.yml : un site en panne
       # ne doit pas arrêter un changement.
       - name: HTTPS, sur cette machine

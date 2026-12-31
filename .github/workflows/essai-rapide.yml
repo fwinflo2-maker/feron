@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partie: [regles, essais]
+        partie: [regles, essais, langages]
     defaults:
       run:
         working-directory: feron
@@ -31,3 +31,8 @@ jobs:
           PYO3_BUILD_EXTENSION_MODULE: 1
       - if: matrix.partie == 'essais'
         run: cargo test --no-fail-fast -p feron
+        env:
+          FERON_LANGAGES: tout
+      # Ces machines ont Node, PHP, Ruby, Java et PowerShell.
+      - if: matrix.partie == 'langages'
+        run: cargo build && bash outils/essayer_langages.sh "$PWD/target/debug/feron"

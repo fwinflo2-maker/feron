@@ -1,6 +1,7 @@
 //! Commandes d'un projet : `nouveau`, `python`, et celles qui gèrent ses
 //! bibliothèques Python, dont `installer`.
 
+use crate::bibliotheques_langages as langages;
 use crate::paquets;
 use crate::python::{self, Python};
 use feron::bibliotheques;
@@ -20,6 +21,8 @@ macro_rules! dire {
 
 /// Liste des bibliothèques du projet, au format que `pip` sait lire.
 const DEPENDANCES: &str = "dependances.txt";
+/// Liste des bibliothèques écrites pour d'autres langages.
+pub const DEPENDANCES_LANGAGES: &str = "langages.txt";
 const ENVIRONNEMENT: &str = ".venv";
 
 const PRINCIPAL: &str = r#"fonction saluer(nom: texte):
@@ -52,7 +55,10 @@ pub fn nouveau(nom: &str) -> i32 {
         fs::write(dossier.join("principal.fe"), PRINCIPAL)?;
         fs::write(dossier.join(DEPENDANCES), "")?;
         fs::write(dossier.join("LISEZMOI.md"), presentation)?;
-        fs::write(dossier.join(".gitignore"), ".venv/\n__pycache__/\n")
+        fs::write(
+            dossier.join(".gitignore"),
+            ".venv/\n__pycache__/\nnode_modules/\nvendor/\nbibliotheques/\n",
+        )
     };
     if let Err(cause) = ecrire() {
         return signaler(&format!(
@@ -143,6 +149,7 @@ pub fn racine_du_projet() -> PathBuf {
     let projet = ici.ancestors().find(|d| {
         d.join(DEPENDANCES).is_file()
             || d.join(LISTE_DES_PAQUETS).is_file()
+            || d.join(DEPENDANCES_LANGAGES).is_file()
             || d.join(ENVIRONNEMENT).is_dir()
     });
     projet.unwrap_or(&ici).to_path_buf()
@@ -170,6 +177,14 @@ fn python_du_projet(racine: &Path) -> Option<PathBuf> {
 }
 
 fn desinstaller_de(racine: &Path, paquets: &[&str]) -> Result<(), String> {
+    let (autres, python) = separer(paquets);
+    if !autres.is_empty() {
+        langages::retirer(racine, &autres)?;
+        if python.is_empty() {
+            return Ok(());
+        }
+    }
+    let paquets = python.as_slice();
     let connus = lire_la_liste(racine)?;
     let Some(executable) = python_du_projet(racine) else {
         return Err("ce projet n'a aucune bibliothèque installée".into());
@@ -223,6 +238,7 @@ fn installees(executable: &Path) -> Result<Vec<(String, String)>, String> {
 }
 
 fn lister_dans(racine: &Path) -> Result<(), String> {
+    let autres = langages::lister(racine)?;
     let connus = lire_la_liste(racine)?;
     let presentes = match python_du_projet(racine) {
         Some(executable) => installees(&executable)?,
@@ -233,7 +249,7 @@ fn lister_dans(racine: &Path) -> Result<(), String> {
         .map(nom_seul)
         .filter(|n| !n.is_empty())
         .collect();
-    let mut vide = true;
+    let mut vide = !autres;
     for nom in &voulues {
         vide = false;
         match presentes.iter().find(|(n, _)| normaliser(n) == *nom) {
@@ -282,10 +298,27 @@ fn preparer_python(racine: &Path) -> Result<PathBuf, String> {
     Ok(executable)
 }
 
+/// Les bibliothèques des autres langages, comme `npm:lodash`, et celles de
+/// Python.
+fn separer<'a>(paquets: &[&'a str]) -> (Vec<&'a str>, Vec<&'a str>) {
+    paquets.iter().partition(|p| langages::demande(p).is_some())
+}
+
 fn installer_dans(racine: &Path, paquets: &[&str], dernieres: bool) -> Result<(), String> {
+    let (autres, python) = separer(paquets);
+    if !autres.is_empty() {
+        langages::installer(racine, &autres)?;
+        if python.is_empty() {
+            return Ok(());
+        }
+    }
+    let paquets = python.as_slice();
     let liste = racine.join(DEPENDANCES);
     let connus = lire_la_liste(racine)?;
-    let installes = paquets.is_empty() && paquets::installer_la_liste(racine)?;
+    let mut installes = paquets.is_empty() && paquets::installer_la_liste(racine)?;
+    if paquets.is_empty() {
+        installes |= langages::installer(racine, &[])?;
+    }
     if paquets.is_empty() && connus.trim().is_empty() {
         if installes {
             return Ok(());
