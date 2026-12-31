@@ -119,6 +119,11 @@ fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
             let contexte = contexte(&vus, ici.as_deref());
             commande::executer(contexte, source, "commande", None, true)
         }
+        Some("atlas") => {
+            let suite: Vec<&str> = arguments[1..].iter().map(String::as_str).collect();
+            let faire = |racine: &Path| contexte(&["atlas".to_string()], Some(racine));
+            feron::atlas::commander(&suite, feron::atlas::Fabrique::Seul(&faire))
+        }
         // Lancé par `feron tester`.
         Some("--essai") => {
             let argument = |rang: usize| arguments.get(rang).map_or("", String::as_str);

@@ -1,0 +1,6 @@
+# Une adresse pour les programmes : /api/heure répond en JSON.
+importer dates
+
+
+fonction GET(demande):
+    retourner {"heure": texte(dates.maintenant())}

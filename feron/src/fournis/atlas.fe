@@ -1,0 +1,902 @@
+# Atlas, le cadre web de Feron. Un fichier `pages/…/page.fe` donne une page. Le
+# moteur, en Rust, appelle `répondre` pour chaque demande.
+importer données
+importer dates
+importer fichiers
+importer programme
+depuis réseau importer coder
+
+
+# --- Écrire du HTML ---
+
+
+# Du HTML déjà sûr. Tout autre texte est écrit tel quel : ses « < » s'affichent.
+classe Html:
+    fonction __créer__(soi, contenu=""):
+        soi.contenu = contenu
+
+    fonction __texte__(soi):
+        retourner soi.contenu
+
+
+# Du HTML écrit à la main. N'y mettez jamais ce qu'un visiteur a tapé.
+fonction brut(html):
+    retourner Html(html)
+
+
+VIDES = ["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"]
+ADRESSES = ["href", "src", "action", "formaction", "poster", "cite", "data"]
+# Noms français des attributs les plus employés.
+ATTRIBUTS = {"classe": "class", "vers": "href", "genre": "type", "valeur": "value", "nom": "name", "indice": "placeholder", "obligatoire": "required", "désactivé": "disabled", "coché": "checked", "largeur": "width", "hauteur": "height", "titre": "title", "étiquette": "aria-label", "langue": "lang", "méthode": "method", "clic": "data-clic", "saisie": "data-saisie", "envoi": "data-envoi"}
+
+
+fonction en_html(valeur):
+    si valeur == rien ou type(valeur) == "booléen":
+        retourner ""
+    si est_un(valeur, Html):
+        retourner valeur.contenu
+    si est_un(valeur, Vivant):
+        retourner valeur.en_place()
+    si type(valeur) == "liste" ou type(valeur) == "tuple":
+        retourner "".joindre([en_html(v) pour v dans valeur])
+    retourner échapper(texte(valeur))
+
+
+fonction attribut(nom, valeur):
+    si valeur == rien ou valeur est faux:
+        retourner ""
+    écrit = ATTRIBUTS.obtenir(nom, nom.remplacer("_", "-"))
+    pour signe dans écrit:
+        si signe dans " \"'<>/=\n\t":
+            échouer(ErreurValeur(f"« {nom} » n'est pas un nom d'attribut"))
+    si écrit.minuscules().commence_par("on"):
+        échouer(ErreurValeur(f"« {nom} » n'est pas permis : écrivez clic=\"…\" dans un composant Vivant"))
+    si valeur est vrai:
+        retourner f" {écrit}"
+    si écrit dans ["data-clic", "data-saisie", "data-envoi"] et type(valeur) == "tuple":
+        retourner f' {écrit}="{échapper(valeur[0])}" data-arguments="{échapper(données.écrire_json(liste(valeur[1:])))}"'
+    si type(valeur) == "liste":
+        valeur = " ".joindre([texte(v) pour v dans valeur si v])
+    valeur = texte(valeur)
+    si écrit dans ADRESSES:
+        valeur = adresse_sûre(valeur)
+    retourner f' {écrit}="{échapper(valeur)}"'
+
+
+# `javascript:` dans une adresse exécuterait ce qu'un visiteur a écrit. Le
+# navigateur ignore les espaces et les signes invisibles : nous aussi.
+fonction adresse_sûre(adresse):
+    nue = "".joindre([c pour c dans adresse si c > " "]).minuscules()
+    pour danger dans ["javascript:", "vbscript:", "data:text"]:
+        si nue.commence_par(danger):
+            retourner "#"
+    retourner adresse
+
+
+# balise("p", "Bonjour", classe="grand")
+fonction balise(élément, *enfants, **attributs):
+    écrits = "".joindre([attribut(n, v) pour n, v dans attributs.éléments()])
+    si élément dans VIDES:
+        retourner Html(f"<{élément}{écrits}>")
+    retourner Html(f"<{élément}{écrits}>{en_html(enfants)}</{élément}>")
+
+
+fonction titre1(*enfants, **attributs):
+    retourner balise("h1", *enfants, **attributs)
+
+
+fonction titre2(*enfants, **attributs):
+    retourner balise("h2", *enfants, **attributs)
+
+
+fonction titre3(*enfants, **attributs):
+    retourner balise("h3", *enfants, **attributs)
+
+
+fonction paragraphe(*enfants, **attributs):
+    retourner balise("p", *enfants, **attributs)
+
+
+fonction bloc(*enfants, **attributs):
+    retourner balise("div", *enfants, **attributs)
+
+
+fonction portion(*enfants, **attributs):
+    retourner balise("span", *enfants, **attributs)
+
+
+fonction section(*enfants, **attributs):
+    retourner balise("section", *enfants, **attributs)
+
+
+fonction article(*enfants, **attributs):
+    retourner balise("article", *enfants, **attributs)
+
+
+fonction entête(*enfants, **attributs):
+    retourner balise("header", *enfants, **attributs)
+
+
+fonction principal(*enfants, **attributs):
+    retourner balise("main", *enfants, **attributs)
+
+
+fonction pied(*enfants, **attributs):
+    retourner balise("footer", *enfants, **attributs)
+
+
+fonction navigation(*enfants, **attributs):
+    retourner balise("nav", *enfants, **attributs)
+
+
+fonction fort(*enfants, **attributs):
+    retourner balise("strong", *enfants, **attributs)
+
+
+fonction code(*enfants, **attributs):
+    retourner balise("code", *enfants, **attributs)
+
+
+fonction puces(éléments, **attributs):
+    retourner balise("ul", [balise("li", é) pour é dans éléments], **attributs)
+
+
+fonction étapes(éléments, **attributs):
+    retourner balise("ol", [balise("li", é) pour é dans éléments], **attributs)
+
+
+# tableau(["Nom", "Prix"], [["Thé", 3], ["Café", 2]])
+fonction tableau(colonnes, lignes, **attributs):
+    tête = balise("thead", balise("tr", [balise("th", c, scope="col") pour c dans colonnes]))
+    corps = balise("tbody", [balise("tr", [balise("td", v) pour v dans l]) pour l dans lignes])
+    retourner balise("table", tête, corps, **attributs)
+
+
+# lien("Accueil", "/")
+fonction lien(contenu, vers, **attributs):
+    retourner balise("a", contenu, vers=vers, **attributs)
+
+
+# `description` est lue à qui ne voit pas l'image ; "" pour un décor.
+fonction image(source, description, **attributs):
+    retourner balise("img", src=source, alt=description, loading="lazy", decoding="async", **attributs) si description sinon balise("img", src=source, loading="lazy", decoding="async", role="presentation", **attributs)
+
+
+fonction bouton(*enfants, genre=rien, **attributs):
+    si genre == rien:
+        genre = "button" si "clic" dans attributs sinon "submit"
+    retourner balise("button", *enfants, genre=genre, **attributs)
+
+
+# Un champ et son étiquette. `erreur` s'affiche dessous.
+fonction champ(nom, étiquette, genre="text", valeur=rien, erreur=rien, lignes=rien, **attributs):
+    repère = f"champ-{nom}"
+    si erreur:
+        attributs["aria-invalid"] = "true"
+        attributs["aria-describedby"] = f"{repère}-erreur"
+    si lignes != rien:
+        saisi = balise("textarea", "" si valeur == rien sinon valeur, id=repère, nom=nom, rows=lignes, **attributs)
+    sinon si genre == "checkbox":
+        saisi = balise("input", id=repère, nom=nom, genre=genre, value="oui", coché=booléen(valeur), **attributs)
+    sinon:
+        saisi = balise("input", id=repère, nom=nom, genre=genre, valeur=valeur, **attributs)
+    message = balise("p", erreur, id=f"{repère}-erreur", classe="erreur", role="alert") si erreur sinon rien
+    retourner bloc(Html(f'<label for="{échapper(repère)}">{en_html(étiquette)}</label>'), saisi, message, classe="champ")
+
+
+# choisir_parmi("pays", "Pays", {"bj": "Bénin", "fr": "France"}, valeur="bj")
+fonction choisir_parmi(nom, étiquette, possibles, valeur=rien, **attributs):
+    repère = f"champ-{nom}"
+    options = [balise("option", montré, value=clé, selected=clé == valeur) pour clé, montré dans possibles.éléments()]
+    retourner bloc(Html(f'<label for="{échapper(repère)}">{en_html(étiquette)}</label>'), balise("select", options, id=repère, nom=nom, **attributs), classe="champ")
+
+
+# Le premier argument est une fonction marquée @action, ou une adresse.
+fonction formulaire(but, *enfants, **attributs):
+    si est_un(but, Action):
+        caché = balise("input", genre="hidden", nom="_action", valeur=but.nom)
+        retourner balise("form", caché, *enfants, méthode="post", **attributs)
+    retourner balise("form", *enfants, action=but, méthode="get", **attributs)
+
+
+# --- Ce qu'une page renvoie ---
+
+
+classe Page:
+    fonction __créer__(soi, contenu, titre=rien, description=rien, image=rien, code=200, tête=rien):
+        soi.contenu = contenu
+        soi.titre = titre
+        soi.description = description
+        soi.image = image
+        soi.code = code
+        # Éléments de plus pour <head>.
+        soi.tête = [] si tête == rien sinon tête
+
+
+classe Envoi:
+    fonction __créer__(soi, contenu="", code=200, genre=rien, entêtes=rien):
+        soi.contenu = contenu
+        soi.code = code
+        soi.genre = genre
+        soi.entêtes = {} si entêtes == rien sinon entêtes
+
+
+# Arrêtent la page en cours, d'où qu'on les appelle.
+classe Introuvable hérite de Erreur:
+    rien
+
+
+classe Redirection hérite de Erreur:
+    fonction __créer__(soi, vers, code):
+        soi.vers = vers
+        soi.code = code
+
+
+fonction introuvable():
+    échouer(Introuvable("cette page n'existe pas"))
+
+
+fonction rediriger(vers, code=303):
+    échouer(Redirection(vers, code))
+
+
+# --- La demande ---
+
+
+classe Demande:
+    fonction __créer__(soi, méthode, chemin, paramètres, entêtes, corps, origine):
+        soi.méthode = méthode
+        soi.chemin = chemin
+        soi.origine = origine
+        soi.corps = corps
+        soi.adresse = {}
+        pour nom, v dans paramètres:
+            soi.adresse[nom] = v
+        soi.lues = {}
+        pour nom, v dans entêtes:
+            soi.lues[nom.minuscules()] = v
+        # Nom de ce que la page a lu et qui change d'un visiteur à l'autre.
+        soi.personnel = rien
+        soi.ouverte = rien
+        soi.départ = rien
+        soi.oubliés = []
+        soi.déposés = []
+        soi.saisie = rien
+        # Libre : une garde y pose ce que la page lira.
+        soi.données = {}
+
+    # Ceux de l'adresse : /recherche?mot=feron
+    @propriété
+    fonction paramètres(soi):
+        soi.personnel = "les paramètres de l'adresse"
+        retourner soi.adresse
+
+    @propriété
+    fonction entêtes(soi):
+        soi.personnel = "les entêtes"
+        retourner soi.lues
+
+    @propriété
+    fonction cookies(soi):
+        soi.personnel = "les cookies"
+        retourner lire_cookies(soi.lues.obtenir("cookie", ""))
+
+    # Un dictionnaire gardé d'une visite à l'autre, dans un cookie signé : le
+    # visiteur peut le lire, pas le changer.
+    @propriété
+    fonction session(soi):
+        soi.personnel = "la session"
+        si soi.ouverte == rien:
+            soi.ouverte = lire_session(soi.cookies.obtenir("atlas", ""))
+            soi.départ = données.écrire_json(soi.ouverte)
+        retourner soi.ouverte
+
+    # Ce qu'un formulaire a envoyé.
+    @propriété
+    fonction champs(soi):
+        si soi.saisie == rien:
+            soi.saisie = lire_formulaire(soi.corps) si soi.corps != rien sinon {}
+        retourner soi.saisie
+
+    fonction json(soi):
+        si soi.corps == rien:
+            échouer(ErreurValeur("la demande ne contient pas de texte"))
+        retourner données.lire_json(soi.corps)
+
+    fonction déposer_cookie(soi, nom, valeur, jours=30):
+        soi.déposés.ajouter(écrire_cookie(nom, valeur, jours * 86400, soi.protégée()))
+
+    # Les pages gardées à ces adresses se referont : leur contenu a changé.
+    fonction oublier(soi, *chemins):
+        soi.oubliés += liste(chemins)
+
+    fonction protégée(soi):
+        retourner soi.lues.obtenir("x-forwarded-proto", "") == "https"
+
+
+fonction lire_formulaire(corps):
+    lus = {}
+    pour partie dans corps.séparer("&"):
+        si partie:
+            nom, _, valeur = couper(partie, "=")
+            lus[décoder(nom, vrai)] = décoder(valeur, vrai)
+    retourner lus
+
+
+fonction couper(écrit, signe):
+    parties = écrit.séparer(signe)
+    si longueur(parties) == 1:
+        retourner (écrit, "", "")
+    retourner (parties[0], signe, signe.joindre(parties[1:]))
+
+
+fonction lire_cookies(écrit):
+    lus = {}
+    pour partie dans écrit.séparer(";"):
+        nom, signe, valeur = couper(partie, "=")
+        si signe:
+            lus[nom.nettoyer()] = décoder(valeur.nettoyer(), faux)
+    retourner lus
+
+
+fonction écrire_cookie(nom, valeur, durée, protégé):
+    secret = "; Secure" si protégé sinon ""
+    retourner f"{nom}={coder(valeur)}; Path=/; HttpOnly; SameSite=Lax; Max-Age={durée}{secret}"
+
+
+SESSION_JOURS = 30
+
+
+fonction lire_session(écrite):
+    sceau, _, reste = couper(écrite, ".")
+    si non reste ou non sceau_juste(f"session\n{reste}", sceau):
+        retourner {}
+    contenu = données.lire_json(reste)
+    si contenu["jusque"] < dates.secondes():
+        retourner {}
+    retourner contenu["valeurs"]
+
+
+fonction écrire_session(valeurs):
+    contenu = données.écrire_json({"jusque": entier(dates.secondes()) + SESSION_JOURS * 86400, "valeurs": valeurs})
+    sceau = sceller(f"session\n{contenu}")
+    écrite = f"{sceau}.{contenu}"
+    si longueur(coder(écrite)) > 3900:
+        échouer(ErreurValeur("la session est trop grande pour un cookie : gardez-y un identifiant, et le reste dans vos données"))
+    retourner écrite
+
+
+# --- Actions des formulaires ---
+
+
+classe Action:
+    fonction __créer__(soi, fonction_liée):
+        soi.nom = fonction_liée.__name__
+        soi.exécuter = fonction_liée
+
+    fonction __appeler__(soi, *valeurs, **nommées):
+        retourner soi.exécuter(*valeurs, **nommées)
+
+
+# Marque une fonction qu'un formulaire de la page peut appeler. Les autres
+# restent hors d'atteinte du navigateur.
+fonction action(fonction_liée):
+    retourner Action(fonction_liée)
+
+
+# --- Composants vivants ---
+
+
+# Un élément qui réagit sans recharger la page. Ses attributs voyagent dans la
+# page, signés ; à chaque événement, le serveur le refait et rend son HTML.
+#
+#     classe Compteur hérite de Vivant:
+#         événements = ["plus"]
+#
+#         fonction __créer__(soi):
+#             soi.nombre = 0
+#
+#         fonction plus(soi):
+#             soi.nombre += 1
+#
+#         fonction rendu(soi):
+#             retourner bouton(soi.nombre, clic="plus")
+classe Vivant:
+    # Méthodes que le navigateur peut appeler, et elles seules.
+    événements = []
+
+    fonction rendu(soi):
+        échouer(ErreurValeur("un composant Vivant décrit ce qu'il montre dans rendu(soi)"))
+
+    fonction en_place(soi):
+        origine = origine_de(soi)
+        état = données.écrire_json(état_de(soi))
+        sceau = sceller(f"vivant\n{origine}\n{état}")
+        contenu = en_html(soi.rendu())
+        retourner f'<div data-vivant="{échapper(origine)}" data-etat="{échapper(état)}" data-sceau="{sceau}">{contenu}</div>'
+
+
+fonction animer(demande):
+    reçu = demande.json()
+    origine, état = reçu["vivant"], reçu["etat"]
+    si non sceau_juste(f"vivant\n{origine}\n{état}", reçu["sceau"]):
+        retourner Envoi("Ce composant vient d'une autre version du site.\n", code=409)
+    composant = refaire(origine, données.lire_json(état))
+    événement = reçu.obtenir("evenement")
+    si événement != rien:
+        si non (événement dans composant.événements):
+            retourner Envoi(f"« {événement} » n'est pas dans les événements de ce composant.\n", code=400)
+        membre(composant, événement)(*reçu.obtenir("arguments", []))
+    retourner Envoi(composant.en_place(), genre="text/html; charset=utf-8")
+
+
+# --- Valeurs communes à tous les ouvriers ---
+
+
+# Chaque ouvrier a ses propres variables. Ce qui doit être commun passe par
+# ici, le temps que le moteur tourne ; le reste va dans un fichier ou une base.
+classe Partagé:
+    fonction lire(soi, clé, défaut=rien):
+        _, contenu = lire_commun(clé)
+        retourner défaut si contenu == rien sinon données.lire_json(contenu)
+
+    fonction écrire(soi, clé, valeur):
+        soi.modifier(clé, fonction(_): valeur)
+
+    # partagé.modifier("visites", fonction(n): n + 1, 0) : aucune visite ne se
+    # perd, même si deux ouvriers comptent au même instant.
+    fonction modifier(soi, clé, changer, départ=rien):
+        tant que vrai:
+            version, contenu = lire_commun(clé)
+            nouvelle = changer(départ si contenu == rien sinon données.lire_json(contenu))
+            si écrire_commun(clé, version, données.écrire_json(nouvelle)):
+                retourner nouvelle
+
+
+partagé = Partagé()
+
+
+# --- Trouver la page d'une adresse ---
+
+
+# Une adresse du site et les fichiers qui y répondent.
+classe Route:
+    fonction __créer__(soi, dossier, présents):
+        soi.dossier = dossier
+        soi.morceaux = [m pour m dans dossier.séparer("/") si m et non m.commence_par("(")]
+        soi.page = f"{dossier}page.fe" si f"{dossier}page.fe" dans présents sinon rien
+        soi.route = f"{dossier}route.fe" si f"{dossier}route.fe" dans présents sinon rien
+        chaîne = [""]
+        pour m dans dossier.séparer("/"):
+            si m:
+                chaîne.ajouter(f"{chaîne[-1]}{m}/")
+        soi.cadres = [f"{d}cadre.fe" pour d dans chaîne si f"{d}cadre.fe" dans présents]
+        soi.gardes = [f"{d}garde.fe" pour d dans chaîne si f"{d}garde.fe" dans présents]
+
+    @propriété
+    fonction fixe(soi):
+        pour m dans soi.morceaux:
+            si m.commence_par("["):
+                retourner faux
+        retourner vrai
+
+    @propriété
+    fonction adresse(soi):
+        retourner "/" + "/".joindre(soi.morceaux)
+
+    # Un nom exact passe avant [nom], qui passe avant [...reste].
+    fonction rang(soi):
+        retourner [2 si m.commence_par("[...") sinon (1 si m.commence_par("[") sinon 0) pour m dans soi.morceaux] + [0 si soi.fixe sinon 1]
+
+    # Valeurs des morceaux variables, ou rien si l'adresse n'est pas celle-ci.
+    fonction lire(soi, morceaux):
+        valeurs = {}
+        pour i, m dans énumérer(soi.morceaux):
+            si m.commence_par("[..."):
+                si i >= longueur(morceaux):
+                    retourner rien
+                valeurs[m[4:-1]] = morceaux[i:]
+                retourner valeurs
+            si i >= longueur(morceaux):
+                retourner rien
+            si m.commence_par("["):
+                valeurs[m[1:-1]] = morceaux[i]
+            sinon si m != morceaux[i]:
+                retourner rien
+        retourner valeurs si longueur(morceaux) == longueur(soi.morceaux) sinon rien
+
+
+classe Site:
+    fonction __créer__(soi):
+        présents = parcourir("pages")
+        soi.présents = {f: vrai pour f dans présents}
+        dossiers = {}
+        pour f dans présents:
+            si f.finit_par("page.fe") ou f.finit_par("route.fe"):
+                parties = f.séparer("/")
+                si parties[-1] == "page.fe" ou parties[-1] == "route.fe":
+                    dossiers["".joindre([f"{p}/" pour p dans parties[:-1]])] = vrai
+        routes = [Route(d, soi.présents) pour d dans dossiers]
+        soi.fixes = {}
+        soi.variables = []
+        pour r dans routes:
+            si r.page != rien et r.route != rien:
+                échouer(ErreurValeur(f"« pages/{r.dossier} » contient page.fe et route.fe : une adresse n'a qu'une réponse"))
+            si r.fixe:
+                si r.adresse dans soi.fixes:
+                    échouer(ErreurValeur(f"« pages/{r.dossier} » et « pages/{soi.fixes[r.adresse].dossier} » donnent la même adresse, {r.adresse}"))
+                soi.fixes[r.adresse] = r
+            sinon:
+                soi.variables.ajouter(r)
+        soi.variables.trier(clé=fonction(r): r.rang())
+        racine = {f: vrai pour f dans parcourir(".") si f == "reglages.fe"}
+        soi.réglages = charger_page("reglages.fe") si racine sinon rien
+        soi.styles = soi.réglage("styles", ["/style.css"])
+
+    fonction réglage(soi, nom, défaut):
+        trouvé = rien si soi.réglages == rien sinon membre(soi.réglages, nom)
+        retourner défaut si trouvé == rien sinon trouvé
+
+    fonction trouver(soi, chemin):
+        si chemin dans soi.fixes:
+            retourner (soi.fixes[chemin], {})
+        morceaux = [m pour m dans chemin.séparer("/") si m]
+        pour r dans soi.variables:
+            valeurs = r.lire(morceaux)
+            si valeurs != rien:
+                retourner (r, valeurs)
+        retourner (rien, {})
+
+    fonction routes(soi):
+        retourner liste(soi.fixes.valeurs()) + soi.variables
+
+    # Une demande sans réseau, pour les essais.
+    fonction demander(soi, méthode, chemin, champs=rien, json=rien, entêtes=rien):
+        corps = rien
+        si champs != rien:
+            corps = "&".joindre([f"{coder(n)}={coder(texte(v))}" pour n, v dans champs.éléments()])
+        si json != rien:
+            corps = données.écrire_json(json)
+        chemin, _, reste = couper(chemin, "?")
+        lues = [] si entêtes == rien sinon liste(entêtes.éléments())
+        reçue = répondre(méthode, chemin, liste(lire_formulaire(reste).éléments()), lues, corps, "127.0.0.1")
+        retourner Réponse(*reçue)
+
+
+classe Réponse:
+    fonction __créer__(soi, code, entêtes, contenu, garde, oubliés):
+        soi.code = code
+        soi.entêtes = {}
+        pour nom, v dans entêtes:
+            soi.entêtes[nom] = v
+        soi.contenu = contenu
+        soi.garde = garde
+        soi.oubliés = oubliés
+
+    fonction json(soi):
+        retourner données.lire_json(soi.contenu)
+
+
+état = {"site": rien}
+
+
+fonction le_site():
+    si état["site"] == rien:
+        état["site"] = Site()
+    retourner état["site"]
+
+
+# Lit tous les fichiers du site : une faute se voit au départ.
+fonction préparer():
+    site = le_site()
+    pour f dans site.présents:
+        si f.séparer("/")[-1] dans ["page.fe", "route.fe", "cadre.fe", "garde.fe", "introuvable.fe", "erreur.fe"]:
+            charger(f)
+    pour r dans site.routes():
+        si r.page != rien:
+            exiger_fonction(r.page, "page")
+        pour c dans r.cadres:
+            exiger_fonction(c, "cadre")
+        pour g dans r.gardes:
+            exiger_fonction(g, "garde")
+
+
+fonction charger(fichier):
+    retourner charger_page(f"pages/{fichier}")
+
+
+fonction exiger_fonction(fichier, nom):
+    trouvée = membre(charger(fichier), nom)
+    si trouvée == rien:
+        échouer(ErreurValeur(f"« pages/{fichier} » doit définir la fonction {nom}"))
+    retourner trouvée
+
+
+# --- Répondre ---
+
+
+fonction répondre(méthode, chemin, paramètres, entêtes, corps, origine):
+    demande = Demande(méthode, chemin, paramètres, entêtes, corps, origine)
+    # /blog/ et /blog sont la même page.
+    si longueur(chemin) > 1 et chemin.finit_par("/"):
+        propre = chemin
+        tant que longueur(propre) > 1 et propre.finit_par("/"):
+            propre = propre[:-1]
+        # « //ailleurs » mènerait sur un autre site.
+        si non propre.commence_par("//"):
+            retourner finir(demande, Envoi(code=308, entêtes={"location": coder_chemin(propre)}), faux)
+    si méthode != "GET" et méthode != "HEAD" et "cookie" dans demande.lues et non même_site(demande):
+        retourner finir(demande, Envoi("Cette demande vient d'un autre site.\n", code=403), faux)
+    si chemin == "/_atlas/vivant":
+        si non même_site(demande):
+            retourner finir(demande, Envoi("Cette demande vient d'un autre site.\n", code=403), faux)
+        retourner finir(demande, animer(demande) si méthode == "POST" sinon Envoi(code=405), faux)
+    site = le_site()
+    route, valeurs = site.trouver(chemin)
+    essayer:
+        si route == rien:
+            introuvable()
+        rendu, garder = suivre(site, route, demande, valeurs)
+        retourner finir(demande, rendu, garder)
+    sauf Redirection comme r:
+        retourner finir(demande, Envoi(code=r.code, entêtes={"location": r.vers}), faux)
+    sauf Introuvable:
+        retourner finir(demande, page_absente(site, demande, chemin), faux)
+
+
+fonction coder_chemin(chemin):
+    retourner "/".joindre([coder(m) pour m dans chemin.séparer("/")])
+
+
+# Un formulaire posé sur un autre site ne doit pas agir au nom du visiteur.
+fonction même_site(demande):
+    provenance = demande.lues.obtenir("sec-fetch-site")
+    si provenance != rien:
+        retourner provenance dans ["same-origin", "none"]
+    origine = demande.lues.obtenir("origin")
+    si origine == rien:
+        retourner vrai
+    retourner origine.séparer("//")[-1] == demande.lues.obtenir("host", "")
+
+
+# Passe par les gardes, de la plus haute à la plus proche, puis par la page.
+fonction suivre(site, route, demande, valeurs):
+    garder = {"durée": faux}
+
+    fonction étape(rang):
+        si rang < longueur(route.gardes):
+            garde = exiger_fonction(route.gardes[rang], "garde")
+            retourner garde(demande, fonction(): étape(rang + 1))
+        si route.route != rien:
+            retourner servir_route(route, demande, valeurs)
+        rendu, garder["durée"] = servir_page(site, route, demande, valeurs)
+        retourner rendu
+
+    rendu = étape(0)
+    # Derrière une garde, une page n'est pas la même pour tous.
+    retourner (rendu, faux si route.gardes sinon garder["durée"])
+
+
+fonction servir_route(route, demande, valeurs):
+    module = charger(route.route)
+    méthodes = [m pour m dans ["GET", "POST", "PUT", "PATCH", "DELETE"] si membre(module, m) != rien]
+    voulue = "GET" si demande.méthode == "HEAD" sinon demande.méthode
+    si non (voulue dans méthodes):
+        retourner Envoi(code=204 si voulue == "OPTIONS" sinon 405, entêtes={"allow": ", ".joindre(méthodes)})
+    retourner membre(module, voulue)(demande, **valeurs)
+
+
+fonction servir_page(site, route, demande, valeurs):
+    module = charger(route.page)
+    si demande.méthode == "POST":
+        rendu = agir(route, module, demande, valeurs)
+        si est_un(rendu, Envoi):
+            retourner (rendu, faux)
+        si rendu == rien:
+            # Recharger la page n'enverra pas le formulaire une seconde fois.
+            retourner (Envoi(code=303, entêtes={"location": coder_chemin(demande.chemin)}), faux)
+        retourner (encadrer(site, route, demande, rendu, valeurs), faux)
+    si demande.méthode != "GET" et demande.méthode != "HEAD":
+        retourner (Envoi(code=405, entêtes={"allow": "GET, POST"}), faux)
+    rendu = exiger_fonction(route.page, "page")(demande, **valeurs)
+    si est_un(rendu, Envoi):
+        retourner (rendu, faux)
+    page = encadrer(site, route, demande, rendu, valeurs)
+    garder = membre(module, "garder")
+    si garder == rien:
+        garder = faux
+    si garder et demande.personnel != rien:
+        échouer(ErreurValeur(f"« pages/{route.page} » est gardée pour tous les visiteurs, mais lit {demande.personnel} : retirez « garder », ou cette lecture"))
+    retourner (page, garder)
+
+
+fonction agir(route, module, demande, valeurs):
+    voulue = demande.champs.obtenir("_action", "")
+    si voulue:
+        pour porteur dans [module] + [charger(c) pour c dans route.cadres]:
+            trouvée = membre(porteur, voulue)
+            si est_un(trouvée, Action):
+                retourner trouvée.exécuter(demande, **valeurs)
+    retourner Envoi("Cette page n'attend pas cet envoi.\n", code=405 si non voulue sinon 400)
+
+
+# Pose la page dans ses cadres, du plus proche au plus haut.
+fonction encadrer(site, route, demande, rendu, valeurs):
+    page = rendu si est_un(rendu, Page) sinon Page(rendu)
+    page.contenu = Html(en_html(page.contenu))
+    pour c dans liste(inverser(route.cadres)):
+        page.contenu = Html(en_html(exiger_fonction(c, "cadre")(demande, page.contenu)))
+    retourner page
+
+
+fonction inverser(éléments):
+    retourner éléments[::-1]
+
+
+# `introuvable.fe` le plus proche de l'adresse, dans les cadres de la racine.
+fonction page_absente(site, demande, chemin):
+    si "introuvable.fe" dans site.présents:
+        route = Route("", site.présents)
+        rendu = encadrer(site, route, demande, exiger_fonction("introuvable.fe", "page")(demande), {})
+        rendu.code = 404
+        retourner rendu
+    retourner Page([titre1("Page introuvable"), paragraphe(lien("Revenir à l'accueil", "/"))], titre="Page introuvable", code=404)
+
+
+# Appelée par le moteur quand une page a échoué. Le visiteur n'apprend pas pourquoi.
+fonction en_panne(chemin):
+    site = le_site()
+    demande = Demande("GET", chemin, [], [], rien, "")
+    rendu = Page([titre1("Une erreur est survenue"), paragraphe("Réessayez dans un instant.")], titre="Erreur")
+    si "erreur.fe" dans site.présents:
+        rendu = exiger_fonction("erreur.fe", "page")(demande)
+        rendu = rendu si est_un(rendu, Page) sinon Page(rendu)
+    rendu.code = 500
+    retourner finir(demande, rendu, faux)
+
+
+SÛRETÉ = "default-src 'self'; img-src 'self' data: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+
+
+# Ce que le moteur attend : code, entêtes, corps, durée de garde, pages à oublier.
+fonction finir(demande, rendu, garder):
+    si est_un(rendu, Html) ou est_un(rendu, Vivant):
+        rendu = Envoi(en_html(rendu), genre="text/html; charset=utf-8")
+    noms = {"x-content-type-options": "nosniff", "referrer-policy": "strict-origin-when-cross-origin"}
+    si est_un(rendu, Page):
+        site = le_site()
+        code, corps = rendu.code, document(site, demande, rendu)
+        noms["content-type"] = "text/html; charset=utf-8"
+        noms["content-security-policy"] = site.réglage("sûreté", SÛRETÉ)
+        noms["cache-control"] = "no-cache" si garder sinon "private, no-store"
+        pour nom, v dans site.réglage("entêtes", {}).éléments():
+            noms[nom.minuscules()] = texte(v)
+    sinon:
+        envoi = rendu si est_un(rendu, Envoi) sinon Envoi(rendu)
+        code, corps, genre = envoi.code, envoi.contenu, envoi.genre
+        si type(corps) != "texte":
+            corps = données.écrire_json(corps)
+            genre = "application/json; charset=utf-8" si genre == rien sinon genre
+        noms["content-type"] = "text/plain; charset=utf-8" si genre == rien sinon genre
+        noms["cache-control"] = "no-store"
+        pour nom, v dans envoi.entêtes.éléments():
+            noms[nom.minuscules()] = texte(v)
+    écrites = [(nom, v) pour nom, v dans noms.éléments()]
+    si demande.ouverte != rien et données.écrire_json(demande.ouverte) != demande.départ:
+        demande.déposés.ajouter(écrire_cookie("atlas", écrire_session(demande.ouverte), SESSION_JOURS * 86400, demande.protégée()))
+    pour c dans demande.déposés:
+        écrites.ajouter(("set-cookie", c))
+    si demande.déposés ou code != 200:
+        garder = faux
+    retourner (code, écrites, corps, garder, demande.oubliés)
+
+
+fonction document(site, demande, page):
+    nom = site.réglage("nom", rien)
+    titre = page.titre
+    si titre == rien:
+        titre = nom si nom != rien sinon "Atlas"
+    sinon si nom != rien et nom != titre:
+        titre = f"{titre} · {nom}"
+    description = page.description si page.description != rien sinon site.réglage("description", rien)
+    tête = [balise("title", titre), balise("meta", property="og:title", content=titre)]
+    si description != rien:
+        tête.ajouter(balise("meta", name="description", content=description))
+        tête.ajouter(balise("meta", property="og:description", content=description))
+    adresse = site.réglage("adresse", rien)
+    si adresse != rien:
+        complète = adresse + coder_chemin(demande.chemin)
+        tête.ajouter(balise("link", rel="canonical", href=complète))
+        tête.ajouter(balise("meta", property="og:url", content=complète))
+    si page.image != rien:
+        tête.ajouter(balise("meta", property="og:image", content=(adresse si adresse != rien et page.image.commence_par("/") sinon "") + page.image))
+    pour s dans site.styles:
+        si s.commence_par("/"):
+            version = version_publique(s[1:])
+            si version == "":
+                continuer
+            s = f"{s}?v={version}"
+        tête.ajouter(balise("link", rel="stylesheet", href=s))
+    atelier = " data-atelier" si en_atelier() sinon ""
+    langue = échapper(site.réglage("langue", "fr"))
+    retourner f'<!doctype html><html lang="{langue}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{en_html(tête)}{en_html(page.tête)}<script src="/_atlas/client.js" defer{atelier}></script></head><body>{en_html(page.contenu)}</body></html>'
+
+
+# --- Commandes ---
+
+
+fonction montrer_les_routes():
+    préparer()
+    pour r dans le_site().routes():
+        si r.route != rien:
+            module = charger(r.route)
+            quoi = ", ".joindre([m pour m dans ["GET", "POST", "PUT", "PATCH", "DELETE"] si membre(module, m) != rien])
+        sinon:
+            garder = membre(charger(r.page), "garder")
+            si non garder ou r.gardes:
+                quoi = "page, faite à chaque visite"
+            sinon si garder est vrai:
+                quoi = "page gardée"
+            sinon:
+                quoi = f"page gardée {garder} s"
+        afficher(f"{r.adresse}  {quoi}")
+
+
+# Écrit les pages gardées, pour un hébergement qui ne sert que des fichiers.
+fonction exporter(sortie):
+    préparer()
+    site = le_site()
+    écrites, laissées = 0, []
+    pour r dans site.routes():
+        garder = rien si r.page == rien sinon membre(charger(r.page), "garder")
+        si non garder ou r.gardes:
+            laissées.ajouter(r.adresse)
+            continuer
+        adresses = [r.adresse]
+        si non r.fixe:
+            chemins = membre(charger(r.page), "chemins")
+            si chemins == rien:
+                laissées.ajouter(f"{r.adresse} (il manque la fonction chemins)")
+                continuer
+            adresses = [remplir(r, valeurs) pour valeurs dans chemins()]
+        pour a dans adresses:
+            reçue = site.demander("GET", a)
+            si reçue.code != 200:
+                échouer(ErreurValeur(f"{a} répond {reçue.code} : le site n'est pas exporté"))
+            poser(sortie + (a si a != "/" sinon "") + "/index.html", reçue.contenu)
+            écrites += 1
+    si "introuvable.fe" dans site.présents:
+        poser(f"{sortie}/404.html", site.demander("GET", "/_absente").contenu)
+    pour f dans parcourir("public"):
+        créer_parents(f"{sortie}/{f}")
+        fichiers.copier(f"public/{f}", f"{sortie}/{f}")
+    s = "s" si écrites > 1 sinon ""
+    afficher(f"{écrites} page{s} dans « {sortie} »")
+    si laissées:
+        afficher("Faites à chaque visite, donc absentes : " + ", ".joindre(laissées))
+
+
+fonction remplir(route, valeurs):
+    morceaux = []
+    pour m dans route.morceaux:
+        si m.commence_par("[..."):
+            morceaux.ajouter("/".joindre([texte(v) pour v dans valeurs[m[4:-1]]]))
+        sinon si m.commence_par("["):
+            morceaux.ajouter(texte(valeurs[m[1:-1]]))
+        sinon:
+            morceaux.ajouter(m)
+    pour m dans "/".joindre(morceaux).séparer("/"):
+        si m dans ["", ".", ".."] ou "\\" dans m:
+            échouer(ErreurValeur(f"chemins() donne une adresse impossible pour {route.adresse}"))
+    retourner "/" + "/".joindre(morceaux)
+
+
+fonction créer_parents(fichier):
+    dossier = "/".joindre(fichier.séparer("/")[:-1])
+    si non fichiers.existe(dossier):
+        fichiers.créer_dossier(dossier)
+
+
+fonction poser(fichier, contenu):
+    créer_parents(fichier)
+    fichiers.écrire(fichier, contenu)

@@ -25,6 +25,13 @@ Utilisation :
   feron moderniser           remplace les anciens mots du langage (expérimental)
   feron vocabulaire          montre les mots du langage et leur sens
 
+Sites et applications web, avec Atlas (expérimental) :
+  feron atlas nouveau site   crée un site
+  feron atlas développer     le montre et le refait à chaque changement
+  feron atlas servir         le sert, sur tous les cœurs
+  feron atlas construire     écrit ses pages gardées, à poser n'importe où
+  feron atlas routes         montre ses adresses
+
 Projets et bibliothèques Python :
   feron nouveau mon-projet   crée un projet
   feron installer flask      installe une bibliothèque dans le projet
@@ -68,7 +75,28 @@ Pour en savoir plus sur une commande : feron aide installer
 Pour un mot du langage : feron aide toujours";
 
 /// Les noms d'une commande, le bon en premier, et son mode d'emploi.
-const FICHES: [(&[&str], &str); 25] = [
+const FICHES: [(&[&str], &str); 26] = [
+    (
+        &["atlas"],
+        "\
+feron atlas nouveau mon-site
+feron atlas développer [dossier] [--port 3000] [--hôte 127.0.0.1]
+feron atlas servir [dossier] [--port 3000] [--hôte 0.0.0.0] [--ouvriers 8]
+feron atlas construire [dossier]
+feron atlas routes [dossier]
+
+Atlas est le cadre web de Feron. Un fichier pages/…/page.fe donne une page,
+pages/…/route.fe une adresse qui répond en JSON ou en texte.
+
+  développer   relit les fichiers changés, montre les erreurs dans la page et
+               la recharge sans perdre ce qui y est écrit
+  servir       répond sur plusieurs cœurs et garde les pages qui le demandent
+  construire   écrit dans « sortie » les pages gardées et le dossier public,
+               pour un hébergement sans Feron
+
+Le site n'est ouvert qu'à cet ordinateur ; --hôte 0.0.0.0 l'ouvre au réseau.
+La variable PORT remplace --port, ATLAS_SECRET la clé qui signe les cookies.",
+    ),
     (
         &["programme"],
         "\

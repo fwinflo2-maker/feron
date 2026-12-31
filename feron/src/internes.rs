@@ -131,6 +131,21 @@ noms! {
         Recevoir = "réseau.recevoir",
         Repondre = "réseau.répondre",
         FermerPort = "réseau.fermer_port",
+        EchapperHtml = "atlas.échapper",
+        Sceller = "atlas.sceller",
+        SceauJuste = "atlas.sceau_juste",
+        Jeton = "atlas.jeton",
+        Parcourir = "atlas.parcourir",
+        ChargerPage = "atlas.charger_page",
+        MembreDe = "atlas.membre",
+        EtatDe = "atlas.état_de",
+        OrigineDe = "atlas.origine_de",
+        Refaire = "atlas.refaire",
+        LireCommun = "atlas.lire_commun",
+        EcrireCommun = "atlas.écrire_commun",
+        DecoderAdresse = "atlas.décoder",
+        EnAtelier = "atlas.en_atelier",
+        VersionPublique = "atlas.version_publique",
     }
 }
 
@@ -186,6 +201,10 @@ impl Interne {
             | Self::Renommer
             | Self::Nombre
             | Self::AppliquerATous
+            | Self::SceauJuste
+            | Self::MembreDe
+            | Self::Refaire
+            | Self::DecoderAdresse
             | Self::Pgcd => (2, 2),
             Self::Horloge
             | Self::Secondes
@@ -194,6 +213,8 @@ impl Interne {
             | Self::Liberer
             | Self::Systeme
             | Self::Coeurs
+            | Self::Jeton
+            | Self::EnAtelier
             | Self::DossierCourant => (0, 0),
             Self::Variable => (1, 2),
             Self::Reperer => (5, 5),
@@ -202,7 +223,7 @@ impl Interne {
             Self::Arrondir => (1, 3),
             Self::DiviserExact => (3, 4),
             Self::LireLot | Self::LireEnregistrements => (3, 3),
-            Self::Recevoir => (3, 3),
+            Self::Recevoir | Self::EcrireCommun => (3, 3),
             Self::Repondre => (4, 4),
             Self::OuvrirPort => (2, 2),
             Self::Echanger => (8, 8),

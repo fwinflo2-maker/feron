@@ -684,6 +684,8 @@ impl Chantier {
             // Une adresse ne lance pas de commande, et aucun crochet ne s'exécute.
             git.args(["-c", "protocol.ext.allow=never"]);
             git.args(["-c", "core.hooksPath=/dev/null"]);
+            // Les mêmes octets partout : sous Windows, Git changerait les fins de ligne.
+            git.args(["-c", "core.autocrlf=false", "-c", "core.eol=lf"]);
             git
         };
         let mut commande = git();

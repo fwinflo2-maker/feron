@@ -71,6 +71,8 @@ pub fn charger(travail: &Path) -> Result<Vec<Entree>, String> {
         // Comme pour les paquets : ni commande dans une adresse, ni crochet.
         git.args(["-c", "protocol.ext.allow=never"]);
         git.args(["-c", "core.hooksPath=/dev/null"]);
+        // Les mêmes octets partout : sous Windows, Git changerait les fins de ligne.
+        git.args(["-c", "core.autocrlf=false", "-c", "core.eol=lf"]);
         git.args(arguments);
         git
     };

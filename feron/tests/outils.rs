@@ -353,6 +353,45 @@ fn types_ecrits() {
     assert!(!erreur.contains("annonc"), "{erreur}");
 }
 
+/// Les éléments d'une collection écrite sur place sont comparés aussi.
+#[test]
+fn types_des_elements() {
+    let ici = dossier(
+        "types_elements",
+        &[
+            (
+                "faux.fe",
+                "fonction f(notes: liste[entier], prix: dictionnaire[texte, décimal] = {\"a\": \"b\"}) -> liste[texte]:\n    \
+                 renvoyer [\"a\", 2]\n\n\n\
+                 l: liste[entier] = [1, \"deux\"]\nt: tuple[entier, texte] = (\"a\", \"b\")\n\
+                 g: liste[liste[entier]] = [[1], [2, vrai]]\nf([1, 2.5])\nf([1], {3: 1.5})\n",
+            ),
+            (
+                "juste.fe",
+                "autres = [1]\nl: liste[décimal] = [1, 2.5, *autres]\nm: liste[entier ou rien] = [1, rien]\n\
+                 d: dictionnaire[texte, liste[entier]] = {**{}, \"a\": [], \"b\": [1]}\n\
+                 t: tuple[entier, texte] = (1, \"b\")\nv: liste[Inconnue] = [1]\n",
+            ),
+        ],
+    );
+    let (code, _, erreur) = feron(&ici, &["verifier", "--types", "faux.fe"]);
+    assert_eq!(code, 1);
+    for extrait in [
+        "« prix » contient texte par défaut, là où décimal est annoncé",
+        "f() annonce texte dans son résultat et renvoie entier",
+        "« l » contient texte là où entier est annoncé",
+        "« t » contient texte là où entier est annoncé",
+        "« g » contient booléen là où entier est annoncé",
+        "f() attend entier dans « notes » et reçoit décimal",
+        "f() attend texte dans « prix » et reçoit entier",
+        "7 erreurs",
+    ] {
+        assert!(erreur.contains(extrait), "{extrait}\n{erreur}");
+    }
+    let (_, _, erreur) = feron(&ici, &["verifier", "--types", "juste.fe"]);
+    assert!(!erreur.contains("annonc"), "{erreur}");
+}
+
 /// Plusieurs paquets dans un même dépôt, dont l'un a besoin de l'autre.
 #[test]
 fn paquets_d_un_meme_depot() {

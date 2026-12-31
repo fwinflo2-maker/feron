@@ -10,6 +10,7 @@
 pub mod adaptateur;
 mod annotations;
 pub mod ast;
+pub mod atlas;
 pub mod bibliotheques;
 mod cobol;
 pub mod code;

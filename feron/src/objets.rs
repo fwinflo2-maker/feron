@@ -796,7 +796,12 @@ impl Evaluateur {
         Ok(Some(module))
     }
 
-    fn executer_module(&mut self, module: &Rc<Module>, fichier: &Path, e: Etendue) -> Resultat<()> {
+    pub(crate) fn executer_module(
+        &mut self,
+        module: &Rc<Module>,
+        fichier: &Path,
+        e: Etendue,
+    ) -> Resultat<()> {
         let illisible = |cause: String| {
             let nom = fichier.display();
             Erreur::nouvelle(

@@ -32,6 +32,15 @@ pub(crate) struct Types<'a, 'p> {
     pub retour: Retour<'a, 'p>,
 }
 
+/// Une valeur qui ne peut pas convenir au type écrit.
+struct Ecart {
+    attendu: &'static str,
+    recu: &'static str,
+    /// La valeur fautive : un élément, quand la faute est dans une collection.
+    ou: Etendue,
+    element: bool,
+}
+
 impl Types<'_, '_> {
     /// Type écrit, s'il fait partie de ceux que Feron connaît.
     fn ecrit(&self, annotation: &Expression) -> Option<&'static str> {
@@ -110,6 +119,46 @@ impl Types<'_, '_> {
         (!accepte).then_some((attendu, recu))
     }
 
+    /// Le même contrôle, puis celui des éléments écrits sur place :
+    /// `[1, "deux"]` pour `liste[entier]`.
+    fn ecart(&self, annotation: &Expression, valeur: &Expression) -> Option<Ecart> {
+        if let Some((attendu, recu)) = self.desaccord(annotation, valeur) {
+            return Some(Ecart {
+                attendu,
+                recu,
+                ou: valeur.etendue,
+                element: false,
+            });
+        }
+        let Noeud::Element(base, dedans) = &annotation.noeud else {
+            return None;
+        };
+        let faute = match (self.ecrit(base)?, &valeur.noeud, &dedans.noeud) {
+            ("liste", Noeud::Liste(elements), _) => {
+                elements.iter().find_map(|x| self.ecart(dedans, x))
+            }
+            ("tuple", Noeud::Tuple(elements), Noeud::Tuple(types))
+                if elements.len() == types.len()
+                    && !elements.iter().any(Expression::est_etalee) =>
+            {
+                let mut couples = types.iter().zip(elements);
+                couples.find_map(|(t, x)| self.ecart(t, x))
+            }
+            ("dictionnaire", Noeud::Dictionnaire(paires), Noeud::Tuple(types)) => {
+                let [cle, element] = types.as_slice() else {
+                    return None;
+                };
+                let mut ecrites = paires.iter().filter(|(c, _)| !c.est_etalee());
+                ecrites.find_map(|(c, v)| self.ecart(cle, c).or_else(|| self.ecart(element, v)))
+            }
+            _ => None,
+        }?;
+        Some(Ecart {
+            element: true,
+            ..faute
+        })
+    }
+
     pub fn annotation(
         &self,
         nom: &str,
@@ -117,11 +166,13 @@ impl Types<'_, '_> {
         valeur: &Expression,
         erreurs: &mut Vec<Erreur>,
     ) {
-        if let Some((attendu, recu)) = self.desaccord(annotation, valeur) {
-            erreurs.push(faute(
-                format!("« {nom} » est annoncé {attendu} et reçoit {recu}"),
-                valeur.etendue,
-            ));
+        if let Some(e) = self.ecart(annotation, valeur) {
+            let (attendu, recu) = (e.attendu, e.recu);
+            let message = match e.element {
+                true => format!("« {nom} » contient {recu} là où {attendu} est annoncé"),
+                false => format!("« {nom} » est annoncé {attendu} et reçoit {recu}"),
+            };
+            erreurs.push(faute(message, e.ou));
         }
     }
 
@@ -145,33 +196,36 @@ impl Types<'_, '_> {
                 .defaut
                 .as_ref()
                 .is_some_and(|x| matches!(x.noeud, Noeud::Rien));
-            match self.desaccord(annotation, valeur) {
-                Some((_, "rien")) if facultatif => {}
-                Some((attendu, recu)) => erreurs.push(faute(
-                    format!(
-                        "{}() attend {attendu} pour « {} » et reçoit {recu}",
-                        d.nom, parametre.nom
-                    ),
-                    valeur.etendue,
-                )),
-                None => {}
+            let Some(e) = self.ecart(annotation, valeur) else {
+                continue;
+            };
+            if facultatif && !e.element && e.recu == "rien" {
+                continue;
             }
+            let place = if e.element { "dans" } else { "pour" };
+            let message = format!(
+                "{}() attend {} {place} « {} » et reçoit {}",
+                d.nom, e.attendu, parametre.nom, e.recu
+            );
+            erreurs.push(faute(message, e.ou));
         }
     }
 
     pub fn definition(&self, d: &Definition, erreurs: &mut Vec<Erreur>) {
         for p in &d.parametres {
             if let (Some(annotation), Some(defaut)) = (&p.annotation, p.ecrite()) {
-                match self.desaccord(annotation, defaut) {
-                    Some((_, "rien")) | None => {}
-                    Some((attendu, recu)) => erreurs.push(faute(
-                        format!(
-                            "« {} » est annoncé {attendu} et vaut {recu} par défaut",
-                            p.nom
-                        ),
-                        defaut.etendue,
-                    )),
-                }
+                let Some(e) = self.ecart(annotation, defaut) else {
+                    continue;
+                };
+                let (nom, attendu, recu) = (&p.nom, e.attendu, e.recu);
+                let message = match e.element {
+                    true => {
+                        format!("« {nom} » contient {recu} par défaut, là où {attendu} est annoncé")
+                    }
+                    false if recu == "rien" => continue,
+                    false => format!("« {nom} » est annoncé {attendu} et vaut {recu} par défaut"),
+                };
+                erreurs.push(faute(message, e.ou));
             }
         }
         if let (Some(annotation), Sorte::Fonction | Sorte::Asynchrone) = (&d.retour, d.sorte) {
@@ -184,9 +238,11 @@ impl Types<'_, '_> {
         for instruction in corps {
             match &instruction.action {
                 Action::Retourner(Some(valeur)) => {
-                    if let Some((attendu, recu)) = self.desaccord(annotation, valeur) {
-                        let message = format!("{nom}() annonce {attendu} et renvoie {recu}");
-                        e.push(faute(message, valeur.etendue));
+                    if let Some(x) = self.ecart(annotation, valeur) {
+                        let place = if x.element { " dans son résultat" } else { "" };
+                        let message =
+                            format!("{nom}() annonce {}{place} et renvoie {}", x.attendu, x.recu);
+                        e.push(faute(message, x.ou));
                     }
                 }
                 Action::Si(branches, sinon) => {

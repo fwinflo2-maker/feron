@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier`, `cobol`, `parallèle`, `réseau` et `écran`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `cobol`, `parallèle`, `réseau`, `écran` et `atlas`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -29,7 +29,7 @@ use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
 /// Nom de chaque module et sa partie écrite en Feron.
-const MODULES: [(&str, &str); 16] = [
+const MODULES: [(&str, &str); 17] = [
     ("fichiers", include_str!("fournis/fichiers.fe")),
     ("chemins", include_str!("fournis/chemins.fe")),
     ("textes", include_str!("fournis/textes.fe")),
@@ -46,6 +46,7 @@ const MODULES: [(&str, &str); 16] = [
     ("parallèle", include_str!("fournis/parallèle.fe")),
     ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
+    ("atlas", include_str!("fournis/atlas.fe")),
 ];
 
 /// Dossier imaginaire de ces modules : ils sont dans l'exécutable.
@@ -408,6 +409,9 @@ impl Evaluateur {
                 return Err(refus_isole("le réseau", e));
             }
             return self.native_reseau(f, arguments, e);
+        }
+        if f.nom().starts_with("atlas.") {
+            return self.native_atlas(f, arguments, e);
         }
         match f {
             Interne::Moteur => {
