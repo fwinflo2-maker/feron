@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download --pattern '*linux-x64.tar.gz' --dir feron-publie
+          gh release download --pattern 'feron-[0-9]*linux-x64.tar.gz' --dir feron-publie
           tar -xzf feron-publie/*.tar.gz -C feron-publie
           programme=$(find "$PWD/feron-publie" -type f -name feron | head -1)
           mkdir "$RUNNER_TEMP/essais"
