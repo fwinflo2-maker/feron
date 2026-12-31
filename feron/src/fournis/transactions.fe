@@ -1,0 +1,29 @@
+# Relie un bloc « tout ou rien » à ce qui n'est pas dans la mémoire.
+#
+# Les fonctions en_cours, participer, après_validation et compenser sont
+# écrites en Rust.
+
+
+# La base n'a pas répondu pendant la validation : elle a peut-être tout gardé.
+# Relisez-la avant de recommencer.
+classe ErreurIncertaine(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Un autre programme a changé les mêmes données : tout est annulé, et
+# recommencer le bloc entier a un sens.
+classe ErreurConflit(ErreurFichier):
+    fonction __créer__(soi, message):
+        parent().__créer__(message)
+
+
+# Appelle `f`, qui contient le bloc, et recommence si un conflit l'annule.
+fonction rejouer(f, essais=3):
+    exige essais >= 1
+    pour essai dans intervalle(1, essais + 1):
+        essayer:
+            retourner f()
+        sauf ErreurConflit comme e:
+            si essai == essais:
+                échouer(e)

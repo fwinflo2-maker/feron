@@ -17,6 +17,7 @@ use crate::ramasseur::Suspects;
 use crate::rechargement::Version;
 use crate::reseau::{Connexion, Ecoute, Protection};
 use crate::retour::Sauvegarde;
+use crate::transactions::Ouvert;
 use crate::valeurs::{Classe, Forme, Objet, Resultat, Table, Valeur};
 use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -290,6 +291,8 @@ pub struct Monde {
     pub(crate) question: Cell<bool>,
     /// Contenus à remettre si un bloc `tout ou rien` en cours échoue.
     pub(crate) sauvegardes: RefCell<Vec<Sauvegarde>>,
+    /// Les mêmes blocs, et ce qu'ils engagent hors de la mémoire.
+    pub(crate) blocs: RefCell<Vec<Ouvert>>,
     /// Nombre de ces blocs.
     pub(crate) niveau: Cell<usize>,
     /// Vrai si un bloc est ouvert ou si une formule est gardée : modifier une
@@ -406,6 +409,7 @@ impl Monde {
             hasard: Cell::new(contexte.graine),
             question: Cell::new(false),
             sauvegardes: RefCell::default(),
+            blocs: RefCell::default(),
             niveau: Cell::new(0),
             attention: Cell::new(false),
             surveille: Cell::new(false),

@@ -2,7 +2,8 @@
 //!
 //! Les variables de l'appel en cours sont copiées à l'entrée du bloc. Celles
 //! qu'une autre fonction peut changer le sont à son `modifie`. Une collection
-//! ou un objet n'est copié que juste avant sa première modification.
+//! ou un objet n'est copié que juste avant sa première modification ; un simple
+//! élément écrit ou ajouté ne note que de quoi le défaire.
 
 use crate::ast::{Adresse, Bloc, Variable};
 use crate::erreurs::{Erreur, Etendue, Genre};
@@ -10,7 +11,7 @@ use crate::eval::{situe, Donnees, Evaluateur, Flux};
 use crate::monde::Module;
 use crate::raisons::{Histoire, Raison};
 use crate::valeurs::{
-    Case, Classe, Dico, Dictionnaire, Forme, Liste, Objet, Resultat, Table, Valeur,
+    Case, Classe, Cle, Dico, Dictionnaire, Forme, Liste, Objet, Resultat, Table, Valeur,
 };
 use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
@@ -27,6 +28,122 @@ enum Contenu {
     Case(Case, Option<Valeur>, Option<Rc<Raison>>),
     /// Liste ou dictionnaire de Python, puis sa copie.
     Python(Valeur, Valeur),
+    /// Une collection peu changée, et comment revenir en arrière.
+    Journal(Collection, Vec<Inverse>),
+}
+
+#[derive(Clone)]
+enum Collection {
+    Liste(Rc<Liste>),
+    Dictionnaire(Rc<Dictionnaire>),
+}
+
+/// Ce qui défait un petit changement.
+enum Inverse {
+    Element(usize, Valeur),
+    /// Retire ce qui suit les premiers éléments d'une liste.
+    Longueur(usize),
+    /// Remet la valeur d'une clé.
+    Valeur(Cle, Valeur, Valeur),
+    /// Retire une clé ajoutée.
+    Ajoutee(Cle),
+}
+
+/// Au-delà de la taille de la collection et de cette marge, une copie coûte
+/// moins que le journal.
+const MARGE: usize = 16;
+
+impl Collection {
+    fn longueur(&self) -> usize {
+        match self {
+            Self::Liste(l) => l.0.borrow().len(),
+            Self::Dictionnaire(d) => d.0.borrow().longueur(),
+        }
+    }
+
+    /// Défait les changements, du dernier au premier.
+    fn defaire(&self, inverses: Vec<Inverse>) {
+        let mut retirees = Vec::new();
+        for inverse in inverses.into_iter().rev() {
+            match (self, inverse) {
+                (Self::Liste(l), Inverse::Element(rang, valeur)) => {
+                    if let Some(place) = l.0.borrow_mut().get_mut(rang) {
+                        retirees.push(std::mem::replace(place, valeur));
+                    }
+                }
+                (Self::Liste(l), Inverse::Longueur(n)) => {
+                    let mut l = l.0.borrow_mut();
+                    let n = n.min(l.len());
+                    retirees.extend(l.drain(n..));
+                }
+                (Self::Dictionnaire(d), Inverse::Valeur(cle, originale, valeur)) => {
+                    retirees.extend(d.0.borrow_mut().inserer(cle, originale, valeur));
+                }
+                (Self::Dictionnaire(d), Inverse::Ajoutee(cle)) => {
+                    retirees.extend(d.0.borrow_mut().retirer(&cle));
+                }
+                _ => {}
+            }
+        }
+        // Une valeur peut exécuter du code en disparaissant : la collection
+        // est alors déjà remise.
+        drop(retirees);
+    }
+
+    /// Le contenu d'avant, sans toucher à celui d'aujourd'hui.
+    fn avant(&self, inverses: Vec<Inverse>) -> Contenu {
+        match self {
+            Self::Liste(l) => {
+                let copie = Rc::new(Liste(l.0.clone(), Default::default()));
+                Self::Liste(copie.clone()).defaire(inverses);
+                Contenu::Liste(l.clone(), copie.0.take())
+            }
+            Self::Dictionnaire(d) => {
+                let contenu = d.0.borrow().copier();
+                let copie = Rc::new(Dictionnaire(contenu.into(), Default::default()));
+                Self::Dictionnaire(copie.clone()).defaire(inverses);
+                Contenu::Dictionnaire(d.clone(), copie.0.take())
+            }
+        }
+    }
+}
+
+impl Contenu {
+    /// Vrai si tout ce qui précède est déjà gardé.
+    fn est_entier(&self) -> bool {
+        !matches!(self, Self::Journal(..))
+    }
+
+    /// Remplace un journal par une copie du contenu d'avant.
+    fn completer(&mut self) {
+        if let Self::Journal(c, inverses) = self {
+            *self = c.clone().avant(std::mem::take(inverses));
+        }
+    }
+
+    /// Réunit ce qu'un bloc extérieur a gardé à ce qu'un bloc intérieur, venu
+    /// après, a gardé de la même valeur.
+    fn suivi_de(&mut self, interieur: Contenu) {
+        let Self::Journal(_, inverses) = self else {
+            return;
+        };
+        match interieur {
+            Self::Journal(_, suite) => inverses.extend(suite),
+            // La copie date du début du bloc intérieur : le journal la ramène
+            // au début de celui-ci.
+            Self::Liste(l, avant) => {
+                let copie = Rc::new(Liste(avant.into(), Default::default()));
+                Collection::Liste(copie.clone()).defaire(std::mem::take(inverses));
+                *self = Self::Liste(l, copie.0.take());
+            }
+            Self::Dictionnaire(d, avant) => {
+                let copie = Rc::new(Dictionnaire(avant.into(), Default::default()));
+                Collection::Dictionnaire(copie.clone()).defaire(std::mem::take(inverses));
+                *self = Self::Dictionnaire(d, copie.0.take());
+            }
+            _ => {}
+        }
+    }
 }
 
 pub(crate) struct Garde {
@@ -55,22 +172,35 @@ struct Raisons {
 impl Evaluateur {
     #[inline(never)]
     pub(crate) fn tout_ou_rien(&mut self, corps: &Bloc, e: Etendue) -> Resultat<Flux> {
+        self.ouvrir_un_bloc(e)?;
         let photo = Box::new(self.photographier());
         let monde = self.monde.clone();
         monde.sauvegardes.borrow_mut().push(Sauvegarde::new());
         monde.changer_niveau(monde.niveau.get() + 1);
         let resultat = self.bloc(corps);
+        let resultat = resultat.and_then(|flux| Ok((flux, self.valider_le_bloc(e)?)));
+        // Une compensation lit encore les variables du bloc.
+        let resultat = resultat.map_err(|mut erreur| {
+            self.annuler_le_bloc(&mut erreur, e);
+            erreur
+        });
         monde.changer_niveau(monde.niveau.get() - 1);
         let gardes = monde.sauvegardes.borrow_mut().pop().unwrap_or_default();
         match resultat {
-            Ok(flux) => {
+            Ok((flux, apres)) => {
                 // Un bloc extérieur peut encore échouer : il reprend ce que
                 // celui-ci a gardé.
                 if let Some(exterieur) = monde.sauvegardes.borrow_mut().last_mut() {
                     for (adresse, garde) in gardes {
-                        exterieur.entry(adresse).or_insert(garde);
+                        match exterieur.entry(adresse) {
+                            Entry::Vacant(place) => drop(place.insert(garde)),
+                            Entry::Occupied(mut place) => {
+                                place.get_mut().contenu.suivi_de(garde.contenu);
+                            }
+                        }
                     }
                 }
+                self.finir_le_bloc(apres, e)?;
                 Ok(flux)
             }
             Err(erreur) => {
@@ -213,6 +343,90 @@ impl Evaluateur {
         self.garder_ou_refuser(v, e)
     }
 
+    /// Comme [`Evaluateur::garder`], avant d'écrire le seul élément `rang`, ou
+    /// d'ajouter à la fin de la liste s'il n'est pas donné.
+    #[inline]
+    pub(crate) fn garder_un_peu(
+        &mut self,
+        v: &Valeur,
+        rang: Option<&Valeur>,
+        e: Etendue,
+    ) -> Resultat<()> {
+        if !self.monde.attention.get() {
+            return Ok(());
+        }
+        // Python peut changer une collection entre deux notes du journal.
+        if self.monde.niveau.get() == 0 || self.monde.pont.is_some() {
+            return self.changer(v, e);
+        }
+        match self.noter_l_inverse(v, rang) {
+            true => {
+                self.prevenir(v);
+                Ok(())
+            }
+            false => self.changer(v, e),
+        }
+    }
+
+    /// Faux si ce changement demande de garder toute la collection.
+    #[inline(never)]
+    fn noter_l_inverse(&mut self, v: &Valeur, rang: Option<&Valeur>) -> bool {
+        let (collection, inverse) = match (v, rang) {
+            (Valeur::Liste(l), None) => {
+                let n = l.0.borrow().len();
+                (Collection::Liste(l.clone()), Inverse::Longueur(n))
+            }
+            (Valeur::Liste(l), Some(Valeur::Entier(n))) => {
+                let contenu = l.0.borrow();
+                let Some(rang) = crate::operations::rang(*n, contenu.len()) else {
+                    return false;
+                };
+                let inverse = Inverse::Element(rang, contenu[rang].clone());
+                (Collection::Liste(l.clone()), inverse)
+            }
+            (Valeur::Dictionnaire(d), Some(cle)) => {
+                let Some(c) = Cle::depuis(cle) else {
+                    return false;
+                };
+                let inverse = match d.0.borrow().obtenir(&c) {
+                    Some(avant) => Inverse::Valeur(c, cle.clone(), avant.clone()),
+                    None => Inverse::Ajoutee(c),
+                };
+                (Collection::Dictionnaire(d.clone()), inverse)
+            }
+            _ => return false,
+        };
+        let Some(adresse) = adresse_de(v) else {
+            return false;
+        };
+        let mut sauvegardes = self.monde.sauvegardes.borrow_mut();
+        let Some(sauvegarde) = sauvegardes.last_mut() else {
+            return false;
+        };
+        let garde = sauvegarde.entry(adresse).or_insert_with(|| Garde {
+            contenu: Contenu::Journal(collection, Vec::new()),
+            histoire: self.monde.histoires.borrow().histoire(adresse),
+        });
+        if garde.contenu.est_entier() {
+            return true;
+        }
+        if let Contenu::Journal(collection, inverses) = &mut garde.contenu {
+            // Des ajouts qui se suivent se défont d'un coup.
+            if matches!(
+                (inverses.last(), &inverse),
+                (Some(Inverse::Longueur(_)), Inverse::Longueur(_))
+            ) {
+                return true;
+            }
+            if inverses.len() < collection.longueur() + MARGE {
+                inverses.push(inverse);
+                return true;
+            }
+        }
+        garde.contenu.completer();
+        true
+    }
+
     /// Prévient les formules gardées que `v` change.
     fn prevenir(&self, v: &Valeur) {
         if let Some(adresse) = adresse_de(v) {
@@ -319,10 +533,12 @@ impl Evaluateur {
         let Some(adresse) = adresse_de(v) else {
             return Ok(true);
         };
-        let deja = |s: &Vec<Sauvegarde>| s.last().is_some_and(|s| s.contains_key(&adresse));
-        if deja(&self.monde.sauvegardes.borrow()) {
+        let mut sauvegardes = self.monde.sauvegardes.borrow_mut();
+        if let Some(garde) = sauvegardes.last_mut().and_then(|s| s.get_mut(&adresse)) {
+            garde.contenu.completer();
             return Ok(true);
         }
+        drop(sauvegardes);
         let contenu = match (v, v.ailleurs(), self.pont_de(&[v])) {
             (_, Some(x), Some(pont))
                 if matches!(v, Valeur::Objet(_)) || situe(pont.copiable(x), e)? =>
@@ -400,6 +616,7 @@ impl Evaluateur {
                 drop(ancienne);
             }
             Contenu::Python(x, avant) => self.remplir(&x, avant, e)?,
+            Contenu::Journal(collection, inverses) => collection.defaire(inverses),
         }
         Ok(())
     }

@@ -357,7 +357,7 @@ impl Evaluateur {
             self.garder(objet, e)?;
             return situe(pont.changer_element(objet, r, Some(&valeur)), e);
         }
-        self.garder(objet, e)?;
+        self.garder_un_peu(objet, Some(r), e)?;
         if let (Valeur::Liste(l), Valeur::Tranche(bornes)) = (objet, r) {
             let mut nouvelles = Vec::new();
             let mut parcours = self.parcours(valeur, "pour", e)?;
@@ -565,7 +565,7 @@ impl Evaluateur {
             return situe(pont.binaire(op, &a, &b, true), e);
         }
         if let (OpBinaire::Plus, Valeur::Liste(l), Valeur::Liste(ajout)) = (op, &a, &b) {
-            self.garder(&a, e)?;
+            self.garder_un_peu(&a, None, e)?;
             let ajout = ajout.0.borrow().clone();
             if l.0.borrow().len() + ajout.len() > ELEMENTS_MAX {
                 return Err(trop_d_elements(e).into());

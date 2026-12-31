@@ -18,7 +18,7 @@ use std::cell::{OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{self, AtomicU64};
 
 /// Taille maximale, en octets, d'un texte produit par un calcul.
 pub const TEXTE_MAX: usize = 16 * 1024 * 1024;
@@ -96,11 +96,11 @@ static DEMENAGEMENTS: AtomicU64 = AtomicU64::new(0);
 /// À appeler quand une valeur déménage : Python la changera désormais sans que
 /// Feron le voie.
 pub fn demenager() {
-    DEMENAGEMENTS.fetch_add(1, Ordering::Relaxed);
+    DEMENAGEMENTS.fetch_add(1, atomic::Ordering::Relaxed);
 }
 
 pub(crate) fn demenagements() -> u64 {
-    DEMENAGEMENTS.load(Ordering::Relaxed)
+    DEMENAGEMENTS.load(atomic::Ordering::Relaxed)
 }
 
 /// Variable partagée entre une fonction et celles qu'elle contient.

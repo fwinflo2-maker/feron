@@ -114,6 +114,10 @@ noms! {
         SansAccents = "textes.sans_accents",
         Reperer = "motifs.repérer",
         Moteur = "écran.moteur",
+        EnTransaction = "transactions.en_cours",
+        Participer = "transactions.participer",
+        ApresValidation = "transactions.après_validation",
+        Compenser = "transactions.compenser",
         LireLot = "fichiers.lire_lot",
         LireOctets = "fichiers.lire_octets",
         EcrireOctets = "fichiers.écrire_octets",
@@ -211,6 +215,7 @@ impl Interne {
             | Self::Fraction
             | Self::Arguments
             | Self::Liberer
+            | Self::EnTransaction
             | Self::Systeme
             | Self::Coeurs
             | Self::Jeton
@@ -1195,8 +1200,12 @@ impl Evaluateur {
     ) -> Resultat<Option<Valeur>> {
         let arguments = &d.positions[..];
         self.oublier_arguments();
-        if m.modifie() {
-            self.garder(objet, e)?;
+        match m {
+            Methode::Ajouter if matches!(objet, Valeur::Liste(_)) => {
+                self.garder_un_peu(objet, None, e)?;
+            }
+            _ if m.modifie() => self.garder(objet, e)?,
+            _ => {}
         }
         if m == Methode::Trier {
             let Valeur::Liste(l) = objet else {

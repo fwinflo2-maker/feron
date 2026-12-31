@@ -552,3 +552,298 @@ Justifications
   Compte.débit : retrait de 100000",
     );
 }
+
+// ------------------------------------------------ tout ou rien, en mémoire
+
+#[test]
+fn un_bloc_ne_copie_pas_une_grande_collection() {
+    // Écrire une clé dans un dictionnaire de 20 000 entrées, 2 000 fois : la
+    // copie à chaque bloc demanderait 40 millions d'entrées.
+    let source = "\
+d = {}
+pour n dans intervalle(20000):
+    d[n] = n
+l = [n pour n dans intervalle(20000)]
+pour i dans intervalle(2000):
+    essayer:
+        tout ou rien:
+            d[i] = -1
+            d[\"neuve\"] = 1
+            l[i] = -1
+            l.ajouter(0)
+            échouer(\"non\")
+    sauf:
+        rien
+afficher(d[5], longueur(d), l[5], longueur(l), somme(l))
+";
+    let debut = std::time::Instant::now();
+    verifier(source, "5 20000 5 20000 199990000");
+    assert!(debut.elapsed().as_secs() < 20, "{:?}", debut.elapsed());
+}
+
+#[test]
+fn un_journal_se_mele_aux_copies() {
+    // Un petit changement, puis un grand ; dedans, puis dehors.
+    verifier(
+        r#"
+l = [3, 1, 2]
+d = {"a": 1, "b": 2}
+fonction essai(f):
+    essayer:
+        tout ou rien:
+            f()
+            échouer("non")
+    sauf:
+        rien
+    afficher(l, d)
+fonction a():
+    l[0] = 9
+    l.ajouter(4)
+    l.trier()
+    l[0] = 7
+    d["c"] = 3
+    d["a"] = 0
+    d.retirer("b")
+    d["b"] = 5
+essai(a)
+fonction b():
+    l.ajouter(1)
+    d["z"] = 1
+    tout ou rien:
+        l[0] = 0
+        l.inverser()
+        d["a"] = 9
+        supprimer d["z"]
+    l.ajouter(5)
+    d["z"] = 2
+essai(b)
+fonction c():
+    l.trier()
+    tout ou rien:
+        l.ajouter(8)
+        l[1] = 8
+    tout ou rien:
+        l += [1, 2]
+        d["n"] = l
+        échouer("dedans")
+    sauf:
+        afficher(l, "n" dans d)
+essai(c)
+"#,
+        "[3, 1, 2] {\"a\": 1, \"b\": 2}
+[3, 1, 2] {\"a\": 1, \"b\": 2}
+[1, 8, 3, 8] faux
+[3, 1, 2] {\"a\": 1, \"b\": 2}",
+    );
+}
+
+// --------------------------------------------- tout ou rien, hors mémoire
+
+/// Une base d'essai qui note ce qu'on lui demande.
+const BASE: &str = r#"
+importer transactions
+traces = []
+classe Base:
+    fonction __créer__(soi, nom="b", refuse=""):
+        soi.nom = nom
+        soi.refuse = refuse
+    fonction demander(soi, quoi):
+        afficher(f"{soi.nom}.{quoi}")
+        si quoi == soi.refuse:
+            échouer(ErreurFichier(f"{quoi} refusé"))
+    fonction commencer(soi):
+        soi.demander("commencer")
+    fonction valider(soi):
+        soi.demander("valider")
+    fonction annuler(soi):
+        soi.demander("annuler")
+    fonction poser(soi, n):
+        soi.demander(f"poser {n}")
+    fonction revenir(soi, n):
+        soi.demander(f"revenir {n}")
+    fonction lâcher(soi, n):
+        soi.demander(f"lâcher {n}")
+"#;
+
+#[test]
+fn une_base_valide_ou_annule_avec_le_bloc() {
+    verifier(
+        &format!(
+            "{BASE}
+b = Base()
+x = 1
+tout ou rien:
+    transactions.participer(b)
+    transactions.participer(b)
+    x = 2
+    transactions.après_validation(fonction(): afficher(\"après\", x, transactions.en_cours()))
+    afficher(\"corps\", transactions.en_cours())
+afficher(x, transactions.en_cours())
+tout ou rien:
+    transactions.participer(b)
+    x = 3
+    transactions.après_validation(fonction(): afficher(\"jamais\"))
+    échouer(\"non\")
+sauf comme e:
+    afficher(e, x)
+"
+        ),
+        "b.commencer\ncorps vrai\nb.valider\naprès 2 faux\n2 faux\nb.commencer\nb.annuler\nnon 2",
+    );
+}
+
+#[test]
+fn un_bloc_interieur_est_un_point_de_sauvegarde() {
+    verifier(
+        &format!(
+            "{BASE}
+b = Base()
+tout ou rien:
+    transactions.participer(b)
+    tout ou rien:
+        afficher(\"un\")
+    tout ou rien:
+        échouer(\"dedans\")
+    sauf:
+        afficher(\"rattrapé\")
+afficher()
+tout ou rien:
+    tout ou rien:
+        transactions.participer(b)
+    tout ou rien:
+        transactions.compenser(fonction(): afficher(\"compense\"))
+    échouer(\"dehors\")
+sauf:
+    rien
+"
+        ),
+        "b.commencer\nb.poser 1\nun\nb.lâcher 1\nb.poser 1\nb.revenir 1\nrattrapé\nb.valider\n\nb.commencer\nb.poser 1\nb.lâcher 1\nb.annuler\ncompense",
+    );
+}
+
+#[test]
+fn une_validation_refusee_remet_la_memoire() {
+    verifier(
+        &format!(
+            "{BASE}
+b = Base(\"b\", \"valider\")
+l = []
+tout ou rien:
+    transactions.participer(b)
+    l.ajouter(1)
+    transactions.compenser(fonction(): afficher(\"compense\", l))
+sauf comme e:
+    afficher(e, l)
+"
+        ),
+        "b.commencer\nb.valider\ncompense [1]\nvalider refusé []",
+    );
+}
+
+#[test]
+fn une_validation_incertaine_ne_compense_pas() {
+    let source = format!(
+        "{BASE}
+classe Perdue(Base):
+    fonction valider(soi):
+        échouer(transactions.ErreurIncertaine(\"connexion perdue\"))
+tout ou rien:
+    transactions.participer(Perdue())
+    transactions.compenser(fonction(): afficher(\"compense\"))
+"
+    );
+    let (sortie, resultat) = executer(&source);
+    assert_eq!(sortie, "b.commencer\n");
+    let (_, message, aide, _) = resultat.unwrap_err();
+    assert_eq!(message, "connexion perdue");
+    assert!(aide.unwrap().contains("rien n'a été compensé"));
+}
+
+#[test]
+fn les_compensations_remontent_le_temps() {
+    let source = format!(
+        "{BASE}
+tout ou rien:
+    transactions.compenser(fonction(): afficher(1))
+    transactions.compenser(fonction(): échouer(\"panne\"))
+    transactions.compenser(fonction(): afficher(3))
+    échouer(\"non\")
+"
+    );
+    let (sortie, resultat) = executer(&source);
+    assert_eq!(sortie, "3\n1\n");
+    let (_, message, aide, _) = resultat.unwrap_err();
+    assert_eq!(message, "non");
+    assert!(aide.unwrap().contains("une compensation a échoué : panne"));
+}
+
+#[test]
+fn une_annulation_interieure_manquee_bloque_la_suite() {
+    let source = format!(
+        "{BASE}
+b = Base(\"b\", \"revenir 1\")
+tout ou rien:
+    transactions.participer(b)
+    tout ou rien:
+        échouer(\"dedans\")
+    sauf:
+        rien
+"
+    );
+    let (sortie, resultat) = executer(&source);
+    assert_eq!(sortie, "b.commencer\nb.poser 1\nb.revenir 1\nb.annuler\n");
+    let (_, message, _, _) = resultat.unwrap_err();
+    assert!(message.contains("ne peut pas être validé"), "{message}");
+}
+
+#[test]
+fn deux_bases_ne_se_melangent_pas() {
+    verifier(
+        &format!(
+            "{BASE}
+tout ou rien:
+    transactions.participer(Base(\"un\"))
+    transactions.participer(Base(\"deux\"))
+sauf ErreurValeur comme e:
+    afficher(e)
+essayer:
+    transactions.participer(Base())
+sauf ErreurValeur comme e:
+    afficher(e)
+"
+        ),
+        "un.commencer\nun.annuler\nce bloc « tout ou rien » emploie déjà une autre base\ntransactions.participer() s'emploie dans un bloc « tout ou rien »",
+    );
+}
+
+#[test]
+fn rejouer_recommence_apres_un_conflit() {
+    verifier(
+        r#"
+importer transactions
+essais = []
+fonction virer():
+    essais.ajouter(1)
+    si longueur(essais) < 3:
+        échouer(transactions.ErreurConflit("occupé"))
+    retourner "fait"
+afficher(transactions.rejouer(virer), longueur(essais))
+essayer:
+    transactions.rejouer(fonction(): échouer(transactions.ErreurConflit("toujours")), essais=2)
+sauf transactions.ErreurConflit comme e:
+    afficher(e)
+"#,
+        "fait 3\ntoujours",
+    );
+}
+
+#[test]
+fn une_action_d_apres_qui_echoue_le_dit() {
+    let (sortie, resultat) = executer(
+        "importer transactions\nl = []\ntout ou rien:\n    l.ajouter(1)\n    transactions.après_validation(fonction(): échouer(\"panne\"))\n    transactions.après_validation(fonction(): afficher(l))\n",
+    );
+    assert_eq!(sortie, "[1]\n");
+    let (_, message, aide, _) = resultat.unwrap_err();
+    assert_eq!(message, "panne");
+    assert!(aide.unwrap().contains("le bloc est validé"));
+}

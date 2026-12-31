@@ -1,6 +1,6 @@
 //! Bibliothèque fournie avec Feron : `fichiers`, `données`, `dates`, `hasard`,
 //! `maths`, `chemins`, `textes`, `ensembles`, `attentes`, `programme`, `motifs`,
-//! `métier`, `cobol`, `parallèle`, `réseau`, `écran` et `atlas`. Aucun de ces modules n'a besoin de Python.
+//! `métier`, `cobol`, `transactions`, `parallèle`, `réseau`, `écran` et `atlas`. Aucun de ces modules n'a besoin de Python.
 //!
 //! Un module réunit des fonctions écrites en Feron, dans `fournis/`, et des
 //! fonctions écrites ici. Les secondes sont des [`Interne`] dont le nom porte
@@ -43,6 +43,7 @@ const MODULES: &[(&str, &str)] = &[
     ("motifs", include_str!("fournis/motifs.fe")),
     ("métier", include_str!("fournis/métier.fe")),
     ("cobol", include_str!("fournis/cobol.fe")),
+    ("transactions", include_str!("fournis/transactions.fe")),
     ("parallèle", include_str!("fournis/parallèle.fe")),
     ("réseau", include_str!("fournis/réseau.fe")),
     ("écran", include_str!("fournis/écran.fe")),
@@ -514,6 +515,10 @@ impl Evaluateur {
             Interne::Decomposer => texte_produit(unicode::decomposer(chaine(f, premier, e)?), e),
             Interne::SansAccents => texte_produit(unicode::sans_accents(chaine(f, premier, e)?), e),
             Interne::Liberer => Ok(Entier(self.monde.ramasser() as i64)),
+            Interne::EnTransaction => Ok(Booleen(!self.monde.blocs.borrow().is_empty())),
+            Interne::Participer | Interne::ApresValidation | Interne::Compenser => {
+                self.transaction(f, premier, e)
+            }
             Interne::AppliquerATous => self.appliquer_a_tous(premier, second, &mut nommes, e),
             Interne::Coeurs => Ok(Entier(crate::parallele::coeurs() as i64)),
             Interne::EcartFuseau => {

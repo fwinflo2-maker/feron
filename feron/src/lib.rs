@@ -54,6 +54,7 @@ pub mod reseau;
 mod retour;
 pub mod serveur;
 pub mod symboles;
+mod transactions;
 mod types;
 mod unicode;
 pub mod valeurs;
