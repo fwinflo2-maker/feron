@@ -148,8 +148,11 @@ try {
   // Le programme de VS Code sert aussi de Node pour sa propre commande.
   const options = { encoding: "utf8", timeout: Number(process.env.DELAI ?? 120) * 1000, maxBuffer: 1 << 26 };
   const extensions = ["--install-extension", join(ici, `${name}-${version}.vsix`), "--force"];
-  const commandes = { win32: "../bin/code.cmd", darwin: "../../Resources/app/bin/code" };
-  const voisine = join(code, commandes[process.platform] ?? "../bin/code");
+  // Feron IDE a la même disposition, sous son propre nom.
+  const dossiers = { darwin: "../../Resources/app/bin" };
+  const suffixe = process.platform === "win32" ? ".cmd" : "";
+  const nom = /feron.ide/i.test(code) ? "feron-ide" : "code";
+  const voisine = join(code, dossiers[process.platform] ?? "../bin", nom + suffixe);
   const commande = existsSync(voisine) ? voisine : code;
   const guillemets = (l) => l.map((a) => `"${a}"`).join(" ");
   const installe = spawnSync(guillemets([commande, ...profil, ...extensions]), { ...options, shell: true });

@@ -54,7 +54,11 @@ fn verifier(origine: &str, nom: &str) -> Result<(), String> {
 fn sans_version(demande: &str) -> &str {
     let debut = demande.find(':').map_or(0, |i| i + 1);
     match demande.starts_with("maven:") {
-        true => demande.rsplit_once(':').map_or(demande, |(nom, _)| nom),
+        // « maven:groupe:nom », que suit parfois une version.
+        true => demande
+            .match_indices(':')
+            .nth(2)
+            .map_or(demande, |(place, _)| &demande[..place]),
         // « @equipe/nom » commence par un « @ ».
         false => match demande[debut..].rfind('@') {
             Some(place) if place > 0 => &demande[..debut + place],
@@ -355,7 +359,7 @@ fn derniere_nuget(dossier: &Path, nom: &str) -> Result<String, String> {
         v.starts_with(|c: char| c.is_ascii_digit())
             && v.chars().all(|c| c.is_ascii_digit() || c == '.')
     };
-    let derniere = texte.split('"').filter(stable).next_back();
+    let derniere = texte.split('"').rfind(stable);
     derniere
         .map(String::from)
         .ok_or_else(|| format!("{nom} n'a pas de version stable sur NuGet"))

@@ -19,6 +19,7 @@ const CLASSES = [
   ["`ErreurAttribut`", "Un attribut absent d'un objet", "`objet.absent`"],
   ["`ErreurImport`", "Un module introuvable", "`importer absent`"],
   ["`ErreurFichier`", "Un fichier absent ou refusé", "`ouvrir(\"absent.txt\")`"],
+  ["`ErreurLangage`", "Une erreur venue d'une bibliothèque JavaScript, Java, PHP, Ruby ou C#", "`javascript.JSON.parse(\"{\")`"],
   ["`ErreurLimite`", "Trop d'appels imbriqués, ou une valeur trop volumineuse", "Une fonction qui s'appelle sans fin"],
   ["`ErreurPython`", "Une erreur Python qui n'entre dans aucun autre genre", "Selon la bibliothèque"],
 ];

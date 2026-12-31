@@ -1,0 +1,58 @@
+{
+  "name": "feron-ide",
+  "displayName": "Feron IDE",
+  "description": "L'accueil, les couleurs et les raccourcis de Feron IDE.",
+  "version": "1.0.0",
+  "publisher": "feron",
+  "license": "MIT",
+  "icon": "icone.png",
+  "engines": { "vscode": "^1.100.0" },
+  "main": "./extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": { "untrustedWorkspaces": { "supported": true } },
+  "contributes": {
+    "themes": [
+      { "id": "Feron nuit", "label": "Feron nuit", "uiTheme": "vs-dark", "path": "./themes/nuit.json" },
+      { "id": "Feron jour", "label": "Feron jour", "uiTheme": "vs", "path": "./themes/jour.json" }
+    ],
+    "commands": [
+      { "command": "feronIde.accueil", "title": "Accueil", "category": "Feron IDE", "icon": "$(home)" },
+      { "command": "feronIde.programme", "title": "Nouveau programme", "category": "Feron IDE", "icon": "$(new-file)" },
+      { "command": "feronIde.projet", "title": "Nouveau projet", "category": "Feron IDE" },
+      { "command": "feronIde.site", "title": "Nouveau site Atlas", "category": "Feron IDE" },
+      { "command": "feronIde.voirSite", "title": "Voir le site Atlas à côté du code", "category": "Feron IDE", "icon": "$(browser)" },
+      { "command": "feronIde.dessiner", "title": "Dessiner cette fenêtre", "category": "Feron IDE", "icon": "$(symbol-color)" },
+      { "command": "feronIde.bibliotheque", "title": "Installer une bibliothèque", "category": "Feron IDE" },
+      { "command": "feronIde.claude", "title": "Ajouter Claude Code", "category": "Feron IDE" },
+      { "command": "feronIde.francais", "title": "Passer l'interface en français", "category": "Feron IDE" }
+    ],
+    "menus": {
+      "editor/title": [
+        { "command": "feronIde.dessiner", "when": "resourceLangId == feron && isWindows", "group": "navigation@3" },
+        { "command": "feronIde.voirSite", "when": "resourceLangId == feron && feronIde.atlas", "group": "navigation@4" }
+      ],
+      "commandPalette": [
+        { "command": "feronIde.dessiner", "when": "editorLangId == feron && isWindows" },
+        { "command": "feronIde.voirSite", "when": "feronIde.atlas" }
+      ]
+    },
+    "configurationDefaults": {
+      "workbench.colorTheme": "Feron nuit",
+      "workbench.preferredDarkColorTheme": "Feron nuit",
+      "workbench.preferredLightColorTheme": "Feron jour",
+      "workbench.startupEditor": "none",
+      "workbench.tips.enabled": false,
+      "telemetry.telemetryLevel": "off",
+      "chat.disableAIFeatures": true,
+      "editor.fontLigatures": true,
+      "editor.bracketPairColorization.enabled": true,
+      "editor.guides.bracketPairs": "active",
+      "editor.smoothScrolling": true,
+      "editor.cursorSmoothCaretAnimation": "on",
+      "editor.stickyScroll.enabled": true,
+      "editor.inlineSuggest.enabled": true,
+      "files.autoSave": "onFocusChange",
+      "explorer.compactFolders": false
+    }
+  }
+}

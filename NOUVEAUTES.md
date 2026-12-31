@@ -21,6 +21,12 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
 - `feron verifier` avertit d'un `rattraper:` qui cache toute erreur, et d'une fonction gardée dans une
   boucle qui lira la dernière valeur.
 
+- **Atlas**, le cadre web : `feron atlas nouveau mon-site`. Pages par fichiers, composants vivants,
+  pages gardées, moteur en Rust, sans Node. Il a [son propre dépôt](https://github.com/fwinflo2-maker/atlas).
+- `importer lodash depuis javascript` : les bibliothèques de JavaScript, Java, PHP, Ruby, C# et C, et
+  `feron installer npm:lodash` pour les installer. [Comment faire](docs/AUTRES_LANGAGES.md).
+- `feron verifier` connaît les éléments d'une `liste[entier]` ou d'un `dictionnaire[texte, entier]`.
+
 Un seul changement touche des programmes existants, le dernier avant le gel de la syntaxe :
 
 - Une valeur de départ qui construit quelque chose, comme `l=[]` ou `quand=maintenant()`, est refaite à

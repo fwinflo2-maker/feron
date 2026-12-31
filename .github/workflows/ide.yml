@@ -1,0 +1,105 @@
+# Feron IDE, bâti sur la base ouverte de VS Code : fabriqué et essayé sur les
+# trois systèmes. « Publier » s'en sert pour une version.
+name: Feron IDE
+
+on:
+  push:
+    branches: ["essai-ide*"]
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ide:
+    name: IDE ${{ matrix.nom }}
+    runs-on: ${{ matrix.systeme }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: windows-x64, systeme: windows-latest, cible: x86_64-pc-windows-msvc, base: win32-x64 }
+          - { nom: linux-x64, systeme: ubuntu-22.04, cible: x86_64-unknown-linux-gnu, base: linux-x64 }
+          - { nom: linux-arm64, systeme: ubuntu-22.04-arm, cible: aarch64-unknown-linux-gnu, base: linux-arm64 }
+          - { nom: macos-arm64, systeme: macos-latest, cible: aarch64-apple-darwin, base: darwin-arm64 }
+          - { nom: macos-x64, systeme: macos-latest, cible: x86_64-apple-darwin, base: darwin-x64 }
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.cible }} && rustup default stable
+      - name: Feron, avec son Python
+        working-directory: feron
+        run: python outils/assembler.py --avec-python --archive ${{ matrix.nom }} --cible ${{ matrix.cible }}
+      - name: Feron IDE
+        run: |
+          (cd editeurs/ide && npm install --no-audit --no-fund --no-save)
+          node editeurs/ide/construire.mjs ${{ matrix.base }} --feron feron/target/feron --sortie feron/target/ide
+          case ${{ matrix.base }} in
+            win32*) ide="feron/target/ide/feron-ide-${{ matrix.base }}/Feron IDE.exe" ;;
+            linux*) ide="feron/target/ide/feron-ide-${{ matrix.base }}/feron-ide" ;;
+            *) dossier="feron/target/ide/Feron IDE.app/Contents"; ide="$dossier/MacOS/$(plutil -extract CFBundleExecutable raw "$dossier/Info.plist")" ;;
+          esac
+          ls -l "$ide"
+          echo "IDE=$ide" >> "$GITHUB_ENV"
+      - name: Bibliothèques d'une fenêtre
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb libgtk-3-0 libnss3 libasound2 libgbm1 libxkbfile1 libsecret-1-0
+      # macos-x64 est fabriqué sur une machine arm64.
+      - name: Essayer l'IDE
+        if: matrix.nom != 'macos-x64'
+        run: $([ "$RUNNER_OS" = Linux ] && echo 'xvfb-run -a') node editeurs/ide/essais/essayer.mjs "$IDE" images
+      - name: Essayer le langage dans l'IDE
+        if: ${{ !cancelled() && matrix.nom != 'macos-x64' }}
+        run: |
+          [ -n "$IDE" ]
+          ide="$PWD/$IDE"; [ "$RUNNER_OS" = Windows ] && ide=$(cygpath -m "$ide")
+          $([ "$RUNNER_OS" = Linux ] && echo 'xvfb-run -a') node editeurs/vscode/essais-reels.mjs "$ide"
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && matrix.nom != 'macos-x64' }}
+        with:
+          name: images-${{ matrix.nom }}
+          path: images
+      - name: Archives
+        working-directory: feron
+        run: |
+          mkdir -p target/ide-archives
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          case ${{ matrix.base }} in
+            win32*)
+              command -v iscc || choco install innosetup --no-progress -y
+              PATH="$PATH:/c/Program Files (x86)/Inno Setup 6" MSYS_NO_PATHCONV=1 iscc "/DVersion=$version" outils/installateur-ide-principal.iss
+              mv target/archives/feron-ide-$version-installateur-windows-x64.exe target/ide-archives/ ;;
+            linux*) tar -czf target/ide-archives/feron-ide-$version-${{ matrix.nom }}.tar.gz -C target/ide feron-ide-${{ matrix.base }} ;;
+            *)
+              mkdir image && mv "target/ide/Feron IDE.app" image/ && ln -s /Applications image/Applications
+              hdiutil create -volname "Feron IDE" -srcfolder image -format UDZO target/ide-archives/feron-ide-$version-${{ matrix.nom }}.dmg ;;
+          esac
+          ls -l target/ide-archives
+      - name: Essayer l'installateur
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $fichier = (Get-ChildItem feron/target/ide-archives/*.exe).FullName
+          Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          $ide = "$env:LOCALAPPDATA\Programs\FeronIDE"
+          & "$ide\bin\feron-ide.cmd" --version
+          if ($LASTEXITCODE) { exit 1 }
+          if (-not (Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Feron\Feron IDE.lnk")) { Write-Output "raccourci absent"; exit 1 }
+          Start-Process "$ide\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
+          if (Test-Path "$ide\Feron IDE.exe") { Write-Output "reste après désinstallation"; exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ide-${{ matrix.nom }}
+          path: feron/target/ide-archives/*

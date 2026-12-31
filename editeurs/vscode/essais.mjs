@@ -194,6 +194,7 @@ function editeurFactice(document) {
     }
   }
   const vscode = {
+    env: { appRoot: tmpdir() },
     Range: Simple,
     Location: Simple,
     Hover: Simple,

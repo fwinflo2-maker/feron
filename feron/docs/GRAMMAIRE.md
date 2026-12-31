@@ -237,7 +237,7 @@ un bloc `sauf`, relance l'erreur en cours.
 
 `Erreur` accepte toutes les erreurs. Les classes plus précises sont `ErreurType`, `ErreurNom`,
 `ErreurCalcul`, `ErreurAccès`, `ErreurAttribut`, `ErreurImport`, `ErreurFichier`, `ErreurValeur` et
-`ErreurLimite`, et `ErreurPython` pour une erreur venue de Python. Une classe du programme peut s'appuyer sur chacune d'elles.
+`ErreurLimite`, `ErreurPython` pour une erreur venue de Python et `ErreurLangage` pour celle d'un autre langage. Une classe du programme peut s'appuyer sur chacune d'elles.
 
 Avec `sauf … comme e`, `e` est l'objet donné à `échouer`. Pour une erreur signalée par Feron
 lui-même, comme une division par zéro, `e` est un objet de la classe correspondante, ici

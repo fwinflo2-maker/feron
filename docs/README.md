@@ -13,6 +13,8 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | [Insuffisances](INSUFFISANCES.md) | ce que l'on reproche aux langages, et ce que Feron y répond |
 | [Feron Métier](METIER.md) | nombres exacts, montants, enregistrements, traitements par lots |
 | [Feron UI](ECRAN.md) | écrire une application graphique ; architecture et limites |
+| [Atlas](ATLAS.md) | écrire un site ou une application web |
+| [Autres langages](AUTRES_LANGAGES.md) | employer une bibliothèque de JavaScript, Java, PHP, Ruby, C# ou C |
 | [Bibliothèques](BIBLIOTHEQUES.md) | choisir une bibliothèque officielle, connaître ses limites, en écrire une |
 | [Architecture](ARCHITECTURE.md) | comprendre ou modifier l'interpréteur |
 | [Garanties](GARANTIES.md) | savoir ce que Feron assure, et ce qu'il n'assure pas |

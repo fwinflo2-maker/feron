@@ -1,0 +1,14 @@
+fonction prix_final(prix, fidèle):
+    taux = 0.1
+    si fidèle:
+        taux = 0.25
+    réduction = prix * taux
+    renvoyer prix - réduction
+
+
+panier = {"Livre": 20, "Lampe": 60, "Carnet": 8}
+total = 0
+pour chaque nom, prix dans panier.éléments():
+    total += prix_final(prix, vrai)
+
+afficher(f"À payer : {total} €")

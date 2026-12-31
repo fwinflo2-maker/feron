@@ -3,6 +3,7 @@
 // réponses à l'éditeur.
 "use strict";
 const vscode = require("vscode");
+const { existsSync } = require("node:fs");
 const path = require("node:path");
 const { Serveur } = require("./protocole.js");
 
@@ -15,6 +16,14 @@ let erreurs = null;
 let pret = Promise.resolve();
 
 const reglage = (nom) => vscode.workspace.getConfiguration("feron").get(nom);
+
+/** Feron IDE livre sa propre commande : elle sert tant que rien d'autre n'est réglé. */
+function commandeFeron() {
+  const choisie = reglage("commande");
+  const livree = path.join(vscode.env.appRoot, "feron", process.platform === "win32" ? "feron.exe" : "feron");
+  return choisie === "feron" && existsSync(livree) ? livree : choisie;
+}
+
 const concerne = (d) => d.languageId === "feron" && d.uri.scheme === "file";
 const place = (p) => ({ line: p.line, character: p.character });
 const zone = (r) => new vscode.Range(r.start.line, r.start.character, r.end.line, r.end.character);
@@ -38,7 +47,7 @@ const demarrer = () => (pret = lancer());
 
 async function lancer() {
   if (!vscode.workspace.isTrusted) return;
-  const commande = reglage("commande");
+  const commande = commandeFeron();
   const nouveau = new Serveur(commande, {
     avis(methode, params) {
       if (methode !== "textDocument/publishDiagnostics" || serveur !== nouveau) return;
@@ -116,7 +125,7 @@ function dansLeTerminal(document, ...arguments_) {
     vscode.TaskScope.Workspace,
     arguments_.join(" "),
     nom,
-    new vscode.ProcessExecution(reglage("commande"), arguments_, { cwd: dossier }),
+    new vscode.ProcessExecution(commandeFeron(), arguments_, { cwd: dossier }),
   );
   tache.presentationOptions = { clear: true, focus: true };
   return vscode.tasks.executeTask(tache);
@@ -155,7 +164,7 @@ const debogueur = {
     vscode.window.showWarningMessage("Feron : ouvrez d'abord le programme à déboguer.");
     return undefined;
   },
-  createDebugAdapterDescriptor: () => new vscode.DebugAdapterExecutable(reglage("commande"), ["deboguer"]),
+  createDebugAdapterDescriptor: () => new vscode.DebugAdapterExecutable(commandeFeron(), ["deboguer"]),
 };
 
 async function deboguer() {
