@@ -4,9 +4,10 @@
 //! programme Feron du dossier, ou un logiciel déjà installé. L'IDE n'exécute
 //! rien au moment d'installer : il copie des fichiers.
 
+use super::magasin::{lire_un_extrait, lire_un_habit, Extrait};
 use super::{est_un_programme, nom_de, Commande, Dialogue, Ide, Saisie};
 use ecran::editeur::Place;
-use ecran::Moteur;
+use ecran::{Moteur, Theme};
 use feron::dialogue::{champ, champ_liste, champ_texte, comprendre};
 use feron::valeurs::Valeur;
 use std::io::{self, Write};
@@ -14,7 +15,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-const DESCRIPTION: &str = "extension.json";
+pub(super) const DESCRIPTION: &str = "extension.json";
 /// Au-delà, ce n'est sans doute pas le bon dossier.
 const FICHIERS_MAX: usize = 300;
 const POIDS_MAX: u64 = 20_000_000;
@@ -121,7 +122,7 @@ pub struct Logiciel {
     pub avertissement: String,
 }
 
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug, Default)]
 pub struct Extension {
     /// Nom de son dossier.
     pub id: String,
@@ -135,6 +136,8 @@ pub struct Extension {
     pub conversation: Option<Echange>,
     pub completion: Option<Assistant>,
     pub ordres: Vec<Ordre>,
+    pub themes: Vec<Theme>,
+    pub extraits: Vec<Extrait>,
 }
 
 impl Extension {
@@ -160,7 +163,14 @@ impl Extension {
             Some(c) => Some(lire_un_assistant(&c)?),
             None => None,
         };
-        if ordres.is_empty() && conversation.is_none() && completion.is_none() {
+        let themes = champ_liste(&v, "thèmes");
+        let themes = themes.iter().map(lire_un_habit);
+        let themes = themes.collect::<Result<Vec<_>, _>>()?;
+        let extraits = champ_liste(&v, "extraits");
+        let extraits = extraits.iter().map(lire_un_extrait);
+        let extraits = extraits.collect::<Result<Vec<_>, _>>()?;
+        let apporte = !themes.is_empty() || !extraits.is_empty();
+        if ordres.is_empty() && conversation.is_none() && completion.is_none() && !apporte {
             return Err(format!("« commandes » manque dans {DESCRIPTION}"));
         }
         let installer = champ(&v, "logiciel").map(|l| textes(&l, "installer"));
@@ -190,6 +200,8 @@ impl Extension {
             conversation,
             completion,
             ordres,
+            themes,
+            extraits,
         })
     }
 
@@ -472,7 +484,7 @@ fn relever(
 
 /// Remplit un dossier provisoire, puis lui donne son nom : une extension est
 /// entière ou absente.
-fn placer(
+pub(super) fn placer(
     id: &str,
     racine: &Path,
     remplir: impl FnOnce(&Path) -> io::Result<()>,
@@ -632,9 +644,14 @@ impl Ide {
             .filter(|e| e.manque().is_some())
             .map(|e| e.id.clone())
             .collect();
+        // Un thème garde sa place même si d'autres arrivent ou partent avant lui.
+        let porte = self.habit().nom.to_string();
         let change =
             extensions != self.extensions || refus != self.refusees || absents != self.absents;
         (self.extensions, self.refusees, self.absents) = (extensions, refus, absents);
+        if !self.porter(&porte) {
+            self.theme = super::SOMBRE;
+        }
         change
     }
 
@@ -680,10 +697,12 @@ impl Ide {
     /// Demande avant de copier une extension que l'IDE ne connaît pas.
     pub(super) fn proposer_le_dossier(&mut self, dossier: &Path) -> Result<(), String> {
         let e = Extension::lire(dossier)?;
-        let detail = format!(
-            "Ses commandes lancent : {}. Une extension peut lire et changer vos fichiers : n'installez que celles dont vous connaissez l'auteur.",
-            e.programmes()
-        );
+        let detail = match e.programmes() {
+            p if p.is_empty() => "Elle ne lance aucun programme.".into(),
+            p => format!(
+                "Ses commandes lancent : {p}. Une extension peut lire et changer vos fichiers : n'installez que celles dont vous connaissez l'auteur."
+            ),
+        };
         self.dialogue = Some(Dialogue::Promettre {
             titre: format!("Installer « {} » ?", e.nom),
             detail,

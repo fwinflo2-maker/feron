@@ -41,7 +41,7 @@ jobs:
         run: |
           target/feron/feron python
           target/feron/feron -c $'importer json, sqlite3, ssl\nafficher(json.dumps({"a": 1}))'
-      - name: Créer les installateurs Windows, Feron et Feron IDE
+      - name: Créer les installateurs Windows, Feron et Feron IDE léger
         if: runner.os == 'Windows'
         run: |
           command -v iscc || choco install innosetup --no-progress -y
@@ -58,22 +58,22 @@ jobs:
           & "$env:LOCALAPPDATA\Programs\Feron\feron.exe" python
           if ($LASTEXITCODE) { exit 1 }
           # Le lanceur de l'IDE et ses raccourcis.
-          foreach ($attendu in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Feron IDE.lnk") {
+          foreach ($attendu in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Feron IDE léger.lnk") {
             if (-not (Test-Path $attendu)) { Write-Output "absent : $attendu"; exit 1 }
           }
-      - name: Essayer l'installateur de Feron IDE
+      - name: Essayer l'installateur de Feron IDE léger
         # Après celui de Feron : les deux vivent côte à côte, et retirer l'IDE
         # laisse Feron entier.
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $fichier = (Get-ChildItem target/archives/feron-ide-*installateur*.exe).FullName
+          $fichier = (Get-ChildItem target/archives/feron-ide-leger-*installateur*.exe).FullName
           Start-Process $fichier -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
           $ide = "$env:LOCALAPPDATA\Programs\Feron IDE"
           & "$ide\feron.exe" python
           if ($LASTEXITCODE) { exit 1 }
           $menu = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
-          foreach ($attendu in "$ide\feron-ide.exe", "$menu\Feron IDE\Feron IDE.lnk") {
+          foreach ($attendu in "$ide\feron-ide.exe", "$menu\Feron IDE\Feron IDE léger.lnk") {
             if (-not (Test-Path $attendu)) { Write-Output "absent : $attendu"; exit 1 }
           }
           # La fenêtre s'ouvre et reste ouverte.
@@ -85,7 +85,7 @@ jobs:
           Get-Process feron | Where-Object { $_.Id -notin $avant } | Stop-Process -Force
           Start-Sleep 2
           Start-Process "$ide\unins000.exe" -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES' -Wait
-          foreach ($reste in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$menu\Feron IDE.lnk") {
+          foreach ($reste in "$env:LOCALAPPDATA\Programs\Feron\feron-ide.exe", "$menu\Feron IDE léger.lnk") {
             if (-not (Test-Path $reste)) { Write-Output "perdu : $reste"; exit 1 }
           }
           $ouvre = (Get-Item "HKCU:\Software\Classes\.fe").GetValue("")
@@ -94,6 +94,10 @@ jobs:
         with:
           name: ${{ matrix.nom }}
           path: feron/target/archives/*
+
+  ide:
+    name: Feron IDE
+    uses: ./.github/workflows/ide.yml
 
   mesures:
     name: Mesures
@@ -122,7 +126,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
 
   publier:
-    needs: construire
+    needs: [construire, ide]
     # Les machines macOS manquent parfois : la version sort sans attendre, et
     # relancer les fabrications manquées y ajoute leurs archives.
     if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
@@ -131,6 +135,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
+          pattern: "{windows,linux,macos,ide}-*"
           path: archives
           merge-multiple: true
       - name: Écrire l'inventaire des composants
@@ -138,7 +143,7 @@ jobs:
       - name: Créer la version, ou la compléter
         run: |
           ls -l archives
-          ls archives/feron-[0-9]*installateur-windows-x64.exe archives/feron-ide-*installateur-windows-x64.exe archives/*linux-x64*
+          ls archives/feron-[0-9]*installateur-windows-x64.exe archives/feron-ide-[0-9]*installateur-windows-x64.exe archives/feron-ide-leger-*installateur-windows-x64.exe archives/feron-[0-9]*linux-x64* archives/feron-ide-[0-9]*linux-x64*
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" archives/* --clobber
           else

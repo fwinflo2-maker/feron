@@ -2625,3 +2625,39 @@ fn une_extension_livree_se_met_a_jour() {
     assert!(!b.ide.extensions[0].a_mettre_a_jour());
     assert_eq!(b.ide.message, "L'extension est à jour");
 }
+
+#[test]
+fn une_extension_apporte_un_theme_et_des_extraits() {
+    let description = r##"{ "nom": "Nuit", "thèmes": [
+        { "nom": "Nuit claire", "couleurs": { "surface": "#202030", "mot": "#ffcc00" } } ],
+      "extraits": [
+        { "nom": "si", "texte": "si vrai:\n    afficher()", "curseur": 22, "fichiers": [".fe"] },
+        { "nom": "page", "texte": "<html>", "fichiers": [".html"] } ] }"##;
+    let mut b = Banc::avec_extensions(&[("a.fe", "fonction f():\n    \n")]);
+    let d = b.poser_une_extension("nuit", description, "");
+    extensions::copier(&d, b.ide.greffes.as_ref().unwrap()).unwrap();
+    b.ide.relire_les_extensions();
+    b.faire(Cmd::Themes);
+    b.ecrire("claire");
+    b.touche(Touche::Entree);
+    assert_eq!(b.ide.habit().nom, "Nuit claire");
+    b.ouvrir("a.fe");
+    b.placer(1, 4);
+    // Un seul extrait convient à un programme Feron.
+    b.faire(Cmd::Extraits);
+    assert_eq!(b.ide.choix().len(), 1);
+    b.touche(Touche::Entree);
+    assert_eq!(
+        b.texte(),
+        "fonction f():\n    si vrai:\n        afficher()\n"
+    );
+    b.ecrire("1");
+    assert_eq!(
+        b.texte(),
+        "fonction f():\n    si vrai:\n        afficher(1)\n"
+    );
+    // Sans l'extension, l'IDE reprend son thème de départ.
+    std::fs::remove_dir_all(b.ide.greffes.as_ref().unwrap().join("nuit")).unwrap();
+    b.ide.relire_les_extensions();
+    assert_eq!(b.ide.theme, SOMBRE);
+}

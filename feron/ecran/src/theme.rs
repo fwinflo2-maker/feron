@@ -1,10 +1,11 @@
 //! Couleurs et mesures communes à toute une interface.
 
 use crate::toile::Couleur;
+use std::borrow::Cow;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Theme {
-    pub nom: &'static str,
+    pub nom: Cow<'static, str>,
     pub fond: Couleur,
     /// Cartes et champs, posés sur le fond.
     pub surface: Couleur,
@@ -23,15 +24,18 @@ pub struct Theme {
     /// Seconde couleur, pour distinguer sans alerter.
     pub info: Couleur,
     pub rayon: f32,
+    /// Mots, chaînes, nombres, commentaires et appels d'un programme, quand le
+    /// thème leur donne d'autres couleurs que celles de l'interface.
+    pub syntaxe: Option<[Couleur; 5]>,
 }
 
 const fn c(n: u32) -> Couleur {
     Couleur::rvb(n)
 }
 
-pub const THEMES: [Theme; 4] = [
+pub static THEMES: [Theme; 4] = [
     Theme {
-        nom: "clair",
+        nom: Cow::Borrowed("clair"),
         fond: c(0xf3f5f8),
         surface: c(0xffffff),
         relief: c(0xe8edf3),
@@ -45,9 +49,10 @@ pub const THEMES: [Theme; 4] = [
         danger: c(0xb8321a),
         info: c(0x6d3fa8),
         rayon: 8.0,
+        syntaxe: None,
     },
     Theme {
-        nom: "sombre",
+        nom: Cow::Borrowed("sombre"),
         fond: c(0x071126),
         surface: c(0x101d36),
         relief: c(0x1b2b4a),
@@ -61,9 +66,10 @@ pub const THEMES: [Theme; 4] = [
         danger: c(0xff9382),
         info: c(0x7cc7f7),
         rayon: 8.0,
+        syntaxe: None,
     },
     Theme {
-        nom: "papier",
+        nom: Cow::Borrowed("papier"),
         fond: c(0xf4efe4),
         surface: c(0xfdfaf3),
         relief: c(0xebe3d2),
@@ -77,9 +83,10 @@ pub const THEMES: [Theme; 4] = [
         danger: c(0xa3231f),
         info: c(0x2d5a78),
         rayon: 3.0,
+        syntaxe: None,
     },
     Theme {
-        nom: "contraste",
+        nom: Cow::Borrowed("contraste"),
         fond: c(0x000000),
         surface: c(0x000000),
         relief: c(0x262626),
@@ -93,6 +100,7 @@ pub const THEMES: [Theme; 4] = [
         danger: c(0xffa3a3),
         info: c(0x9fdcff),
         rayon: 2.0,
+        syntaxe: None,
     },
 ];
 

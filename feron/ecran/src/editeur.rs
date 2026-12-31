@@ -1107,12 +1107,13 @@ impl Document {
 }
 
 fn encre_de(t: &crate::Theme, encre: Option<Encre>) -> crate::Couleur {
+    let propre = |n: usize, sinon| t.syntaxe.map_or(sinon, |s| s[n]);
     match encre {
-        Some(Encre::Mot) => t.accent,
-        Some(Encre::Texte) => t.succes,
-        Some(Encre::Nombre) => t.alerte,
-        Some(Encre::Commentaire) => t.discret,
-        Some(Encre::Appel) => t.info,
+        Some(Encre::Mot) => propre(0, t.accent),
+        Some(Encre::Texte) => propre(1, t.succes),
+        Some(Encre::Nombre) => propre(2, t.alerte),
+        Some(Encre::Commentaire) => propre(3, t.discret),
+        Some(Encre::Appel) => propre(4, t.info),
         Some(Encre::Faute) => t.danger,
         None => t.texte,
     }

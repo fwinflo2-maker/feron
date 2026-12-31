@@ -159,6 +159,9 @@ function accueil(contexte) {
   page = vscode.window.createWebviewPanel("feronIde.accueil", "Accueil", vscode.ViewColumn.One, { enableScripts: true });
   page.iconPath = vscode.Uri.joinPath(contexte.extensionUri, "icone.png");
   page.onDidDispose(() => (page = null));
+  // La page d'accueil de la base s'ouvre avant que nos réglages ne soient lus.
+  const autres = vscode.window.tabGroups.all.flatMap((g) => g.tabs).filter((t) => ["Welcome", "Bienvenue"].includes(t.label));
+  vscode.window.tabGroups.close(autres).then(undefined, () => {});
   const permises = new Set(["programme", "projet", "site", "bibliotheque", "claude"].map((n) => `feronIde.${n}`));
   for (const c of ["workbench.action.files.openFolder", "workbench.view.extensions", "workbench.action.openRecent"]) permises.add(c);
   page.webview.onDidReceiveMessage((m) => {
@@ -172,16 +175,16 @@ function accueil(contexte) {
 body { padding: clamp(1.5rem, 6vw, 5rem); color: var(--vscode-foreground); font: 15px/1.6 var(--vscode-font-family); }
 main { max-width: 56rem; margin: 0 auto; }
 h1 { margin: 0 0 .5rem; font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.1; letter-spacing: -.02em; font-weight: 700; }
-h1 em { color: #ff9a4d; font-style: normal; }
 p { margin: 0 0 2rem; color: var(--vscode-descriptionForeground); }
 ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1px; margin: 0; padding: 0; list-style: none; border-block: 1px solid var(--vscode-widget-border, #8884); }
-button { width: 100%; min-height: 6rem; padding: 1.1rem .75rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+li { display: grid; }
+button { display: block; align-content: start; min-height: 6rem; padding: 1.1rem .75rem 1.1rem 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 button strong { display: block; font-size: 1.05rem; }
 button span { color: var(--vscode-descriptionForeground); }
 button:hover { background: var(--vscode-list-hoverBackground); }
 button:focus-visible { outline: 2px solid var(--vscode-focusBorder); outline-offset: -2px; }
 </style></head><body><main>
-<h1>Qu'allez-vous <em>créer</em>&nbsp;?</h1><p>Écrivez en français, voyez le résultat à côté.</p>
+<h1>Qu'allez-vous créer&nbsp;?</h1><p>Écrivez en français, voyez le résultat à côté.</p>
 <ul>${[
     ["feronIde.programme", "Un programme", "Une page vide, prête à s'exécuter."],
     ["feronIde.projet", "Un projet", "Un dossier, ses essais, ses bibliothèques."],

@@ -993,9 +993,10 @@ impl Ide {
                     .nom("Arrêter la complétion pendant la frappe"),
             );
         }
-        let theme = THEMES[self.theme].nom;
+        let theme = self.habit().nom.as_ref();
         b.push(
-            bouton(theme, "thème", Msg::Faire(Cmd::Theme)).nom(format!("Changer le thème {theme}")),
+            bouton(theme, "thème", Msg::Faire(Cmd::Themes))
+                .nom(format!("Changer le thème {theme}")),
         );
         ligne(b).cle("etat").s(|s| {
             (s.espace, s.hauteur) = (12.0, Taille::Points(24.0));
@@ -1173,6 +1174,32 @@ impl Ide {
                 .nom(format!("Installer l'extension {}", e.nom))
                 .s(|s| s.hauteur = Taille::Points(26.0));
             b.push(carte(e, Some(installer), Vec::new()));
+        }
+        b.push(titre_de_partie("Open VSX"));
+        let saisie = champ(
+            "Chercher un thème ou des extraits",
+            &self.magasin.mot,
+            "dracula, html…",
+            Msg::MotMagasin,
+        );
+        let chercher = bouton("Chercher", Msg::ChercherAuMagasin);
+        b.push(
+            ligne(vec![saisie.cle("mot-magasin").grandir(), chercher])
+                .s(|s| (s.espace, s.interieur) = (6.0, [2.0, 10.0, 4.0, 10.0])),
+        );
+        if !self.magasin.message.is_empty() {
+            b.push(vide(&self.magasin.message));
+        }
+        let absente = |f: &&magasin::Fiche| self.extensions.iter().all(|i| i.id != f.extension.id);
+        for f in self.magasin.fiches.iter().filter(absente) {
+            let e = &f.extension;
+            let outil = match self.magasin.prise.as_deref() {
+                Some(id) if id == e.id => petit("En cours…"),
+                _ => bouton("Installer", Msg::PrendreAuMagasin(e.id.clone()))
+                    .nom(format!("Installer {} depuis Open VSX", e.nom))
+                    .s(|s| s.hauteur = Taille::Points(26.0)),
+            };
+            b.push(carte(e, Some(outil), Vec::new()));
         }
         defilant(b).cle("extensions")
     }
@@ -2927,6 +2954,8 @@ impl Ide {
                         "Nom d'un fichier, ou > pour une commande",
                     ),
                     Liste::Commandes => ("Toutes les commandes", "Nom d'une commande"),
+                    Liste::Themes(_) => ("Choisir un thème", "Nom d'un thème"),
+                    Liste::Extraits(_) => ("Insérer un extrait", "Nom d'un extrait"),
                 };
                 let mut c = champ(nom, ecrit, aide, Msg::Champ).cle("dialogue");
                 c.n.editeur = Some(Rc::new(Editeur {
@@ -2946,7 +2975,11 @@ impl Ide {
                                 Some(_) => icone("branche", 15.0, "info"),
                                 None => icone("plus", 15.0, "accent"),
                             }),
-                            Liste::Commandes => {}
+                            Liste::Themes(_) => dedans.push(match *n == self.theme {
+                                true => icone("valide", 15.0, "succès"),
+                                false => icone("thème", 15.0, "discret"),
+                            }),
+                            Liste::Commandes | Liste::Extraits(_) => {}
                         }
                         dedans.push(court(nom).grandir());
                         match *liste == Liste::Commandes && !detail.is_empty() {

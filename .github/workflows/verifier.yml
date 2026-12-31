@@ -46,6 +46,8 @@ jobs:
           cargo test -p feron --features bureau --test ecran
           cargo build --features bureau
           cargo test -p feron --features bureau --bin feron ide
+          # Un vrai thème, pris sur Open VSX.
+          cargo test -p feron --features bureau --bin feron un_vrai_theme -- --ignored
           feron="$PWD/target/debug/feron"
           for projet in gestion galerie concepteur; do (cd ../applications/$projet && "$feron" verifier && "$feron" tester); done
       # Pour regarder l'IDE sans l'ouvrir ; les essais ci-dessus disent s'il marche.

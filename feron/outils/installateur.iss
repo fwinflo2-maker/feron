@@ -10,7 +10,7 @@
 AppId={{7D0E6E0B-5E0C-4C1B-9C36-FE20A3F0A9D1}
 AppName=Feron
 AppVersion={#Version}
-AppPublisher=NEXUS TECHNOLOGIES
+AppPublisher=Feron
 AppPublisherURL=https://github.com/fwinflo2-maker/feron
 DefaultDirName={localappdata}\Programs\Feron
 DefaultGroupName=Feron
@@ -36,21 +36,23 @@ Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 [Tasks]
 Name: "chemin"; Description: "Pouvoir taper « feron » dans un terminal (recommandé)"
 Name: "fichiers"; Description: "Associer les fichiers .fe à Feron"
-Name: "bureau"; Description: "Mettre Feron IDE sur le bureau"; Flags: unchecked
+Name: "bureau"; Description: "Mettre Feron IDE léger sur le bureau"; Flags: unchecked
 
 [InstallDelete]
 ; Une mise à jour repart d'un Python propre. Les bibliothèques des projets
 ; sont dans leur dossier .venv, elles ne sont pas touchées.
 Type: filesandordirs; Name: "{app}\python"
+; Jusqu'à la 0.13.0, cette édition s'appelait « Feron IDE ».
+Type: files; Name: "{autoprograms}\Feron IDE.lnk"
 
 [Files]
 Source: "..\target\feron\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\..\logo\feron.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\Feron IDE"; Filename: "{app}\feron-ide.exe"; WorkingDir: "{userdocs}"; IconFilename: "{app}\feron.ico"
+Name: "{autoprograms}\Feron IDE léger"; Filename: "{app}\feron-ide.exe"; WorkingDir: "{userdocs}"; IconFilename: "{app}\feron.ico"
 Name: "{autoprograms}\Console Feron"; Filename: "{app}\feron.exe"; WorkingDir: "{userdocs}"; IconFilename: "{app}\feron.ico"
-Name: "{autodesktop}\Feron IDE"; Filename: "{app}\feron-ide.exe"; WorkingDir: "{userdocs}"; IconFilename: "{app}\feron.ico"; Tasks: bureau
+Name: "{autodesktop}\Feron IDE léger"; Filename: "{app}\feron-ide.exe"; WorkingDir: "{userdocs}"; IconFilename: "{app}\feron.ico"; Tasks: bureau
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\.fe"; ValueType: string; ValueData: "Feron.Programme"; Flags: uninsdeletevalue; Tasks: fichiers
@@ -58,11 +60,11 @@ Root: HKCU; Subkey: "Software\Classes\.feron"; ValueType: string; ValueData: "Fe
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme"; ValueType: string; ValueData: "Programme Feron"; Flags: uninsdeletekey; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme\shell\open\command"; ValueType: string; ValueData: "cmd.exe /k """"{app}\feron.exe"" ""%1"""""; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme\DefaultIcon"; ValueType: string; ValueData: "{app}\feron.ico"; Tasks: fichiers
-Root: HKCU; Subkey: "Software\Classes\Feron.Programme\shell\edit"; ValueType: string; ValueData: "Modifier avec Feron IDE"; Tasks: fichiers
+Root: HKCU; Subkey: "Software\Classes\Feron.Programme\shell\edit"; ValueType: string; ValueData: "Modifier avec Feron IDE léger"; Tasks: fichiers
 Root: HKCU; Subkey: "Software\Classes\Feron.Programme\shell\edit\command"; ValueType: string; ValueData: """{app}\feron-ide.exe"" ""%1"""; Tasks: fichiers
 
 [Run]
-Filename: "{app}\feron-ide.exe"; Description: "Ouvrir Feron IDE"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\feron-ide.exe"; Description: "Ouvrir Feron IDE léger"; Flags: postinstall nowait skipifsilent
 Filename: "{app}\feron.exe"; Description: "Ouvrir la console Feron"; Flags: postinstall nowait skipifsilent unchecked
 
 [UninstallDelete]

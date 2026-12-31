@@ -20,6 +20,7 @@ mod extensions;
 mod fichiers;
 mod git;
 mod langage;
+mod magasin;
 mod relecture;
 mod seance;
 mod service;
@@ -124,6 +125,8 @@ pub enum Cmd {
     Agrandir,
     Reduire,
     Theme,
+    Themes,
+    Extraits,
     Palette,
     Raccourcis,
     Quitter,
@@ -220,7 +223,9 @@ pub const COMMANDES: [(Cmd, &str, &str); 66] = [
     ),
     (Cmd::Agrandir, "Agrandir le texte", "ctrl+maj+g"),
     (Cmd::Reduire, "Réduire le texte", "ctrl+maj+r"),
-    (Cmd::Theme, "Changer de thème", "ctrl+maj+t"),
+    (Cmd::Theme, "Thème suivant", "ctrl+maj+t"),
+    (Cmd::Themes, "Choisir un thème", ""),
+    (Cmd::Extraits, "Insérer un extrait", ""),
     (Cmd::Palette, "Toutes les commandes", "ctrl+maj+p"),
     (Cmd::Raccourcis, "Raccourcis du clavier", "maj+f1"),
     (Cmd::Quitter, "Quitter", "ctrl+q"),
@@ -250,7 +255,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
             &[Cmd::Chercher, Cmd::ChercherProjet],
             &[Cmd::MotSuivant, Cmd::MotsPareils],
             &[Cmd::Dupliquer, Cmd::Commenter, Cmd::Formater, Cmd::Renommer],
-            &[Cmd::Completer, Cmd::Souffler],
+            &[Cmd::Completer, Cmd::Extraits, Cmd::Souffler],
         ],
     ),
     (
@@ -265,7 +270,7 @@ pub const MENUS: [(&str, &[&[Cmd]]); 5] = [
                 Cmd::Conversation,
             ],
             &[Cmd::Replier, Cmd::ToutReplier, Cmd::ToutDeplier],
-            &[Cmd::Agrandir, Cmd::Reduire, Cmd::Theme],
+            &[Cmd::Agrandir, Cmd::Reduire, Cmd::Themes],
         ],
     ),
     (
@@ -344,6 +349,9 @@ pub enum Msg {
     RemplacerTout,
     FinirRecherche,
     MotProjet,
+    MotMagasin,
+    ChercherAuMagasin,
+    PrendreAuMagasin(String),
     Trouve(usize),
     Aller(PathBuf, Place, usize),
     // Versions, avec Git.
@@ -454,6 +462,8 @@ pub enum Liste {
     Commandes,
     Fichiers(Vec<PathBuf>),
     Branches(Vec<branches::Branche>),
+    Themes(Vec<String>),
+    Extraits(Vec<magasin::Extrait>),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -721,6 +731,7 @@ pub struct Ide {
     ensuite: Option<PathBuf>,
     /// Dossier des extensions installées.
     greffes: Option<PathBuf>,
+    pub magasin: magasin::Magasin,
     pub extensions: Vec<Extension>,
     /// Dossiers qui ne sont pas des extensions, et pourquoi.
     pub refusees: Vec<String>,
@@ -810,6 +821,7 @@ impl Ide {
             commande: None,
             ensuite: None,
             greffes,
+            magasin: Default::default(),
             extensions: Vec::new(),
             refusees: Vec::new(),
             absents: Vec::new(),
@@ -901,6 +913,7 @@ impl Ide {
             || self.causerie.as_ref().is_some_and(Conversation::attend)
             || self.souffleur.travaille()
             || self.projet.flux.is_some()
+            || self.magasin.attend()
             || !self.questions.is_empty()
             || self.langage.attend()
     }
@@ -1352,6 +1365,8 @@ impl Ide {
                 }
             }
             (Msg::Neuf, Action::Validation) => self.remplacer(m),
+            (Msg::MotMagasin, Action::Changement) => self.magasin.mot = ecrit,
+            (Msg::MotMagasin, Action::Validation) => self.chercher_au_magasin(),
             (Msg::MotProjet, Action::Changement) => {
                 self.projet.mot = ecrit;
                 self.projet.trouves.clear();
@@ -1526,6 +1541,8 @@ impl Ide {
             Msg::ChercherExtension => {
                 self.dialogue = Some(dialogue_de_dossier(self.dossier.clone(), Pour::Extension))
             }
+            Msg::ChercherAuMagasin => self.chercher_au_magasin(),
+            Msg::PrendreAuMagasin(id) => self.prendre_au_magasin(&id),
             Msg::InstallerExtension(id) => self.installer_l_extension(&id),
             Msg::ActualiserExtension(id) => self.actualiser_l_extension(&id),
             Msg::InstallerLogiciel(id) => self.proposer_le_logiciel(&id),
@@ -1812,7 +1829,26 @@ impl Ide {
             Cmd::Souffler => self.basculer_le_souffleur(),
             Cmd::Agrandir => self.taille = (self.taille + 1.0).min(28.0),
             Cmd::Reduire => self.taille = (self.taille - 1.0).max(10.0),
-            Cmd::Theme => self.theme = (self.theme + 1) % THEMES.len(),
+            Cmd::Theme => self.theme = (self.theme + 1) % self.habits().count(),
+            Cmd::Themes => {
+                let noms = self.habits().map(|t| t.nom.to_string()).collect();
+                self.dialogue = Some(Dialogue::Choix {
+                    liste: Liste::Themes(noms),
+                    texte: String::new(),
+                    rang: 0,
+                });
+            }
+            Cmd::Extraits => match self.extraits_du_fichier() {
+                x if x.is_empty() => self
+                    .dire("Aucun extrait pour ce fichier. Le panneau des extensions en propose."),
+                x => {
+                    self.dialogue = Some(Dialogue::Choix {
+                        liste: Liste::Extraits(x),
+                        texte: String::new(),
+                        rang: 0,
+                    })
+                }
+            },
             Cmd::Quitter => self.demander_a_quitter(),
             _ => {}
         }
@@ -2041,6 +2077,22 @@ impl Ide {
                 }
                 toutes
             }
+            Liste::Themes(noms) => {
+                let rangees = noms.iter().enumerate();
+                rangees
+                    .map(|(i, n)| (n.clone(), String::new(), i))
+                    .filter(|l| convient(&l.0))
+                    .collect()
+            }
+            Liste::Extraits(x) => {
+                let rangees = x.iter().enumerate();
+                let debut =
+                    |x: &magasin::Extrait| x.texte.lines().next().unwrap_or("").trim().into();
+                rangees
+                    .map(|(i, x)| (x.nom.clone(), debut(x), i))
+                    .filter(|l| convient(&l.0))
+                    .collect()
+            }
             Liste::Fichiers(f) => {
                 let court = |c: &Path| {
                     c.strip_prefix(&self.dossier)
@@ -2080,6 +2132,8 @@ impl Ide {
                 };
                 match liste {
                     Liste::Fichiers(f) => drop(self.ouvrir(m, &f[*i])),
+                    Liste::Themes(_) => self.theme = *i,
+                    Liste::Extraits(x) => self.poser_un_extrait(m, &x[*i]),
                     Liste::Branches(b) => match b.get(*i) {
                         Some(b) => self.changer_de_branche(b.clone()),
                         None if texte.trim().is_empty() => self.faire(m, Cmd::NouvelleBranche),
@@ -2956,6 +3010,7 @@ impl Ide {
         change |= self.vivre_avec_le_souffleur(m);
         change |= self.vivre_avec_les_terminaux(m);
         change |= self.vivre_avec_git(m);
+        change |= self.vivre_avec_le_magasin();
         if self.commande.is_none() {
             self.deposes.retain(|(_, dure)| *dure);
         }
@@ -3039,7 +3094,7 @@ impl Ide {
 
     /// À appeler quand la nouvelle description est en place.
     pub fn appliquer(&mut self, m: &mut Moteur) {
-        m.changer_theme(THEMES[self.theme].clone());
+        m.changer_theme(self.habit().clone());
         for geste in std::mem::take(&mut self.apres) {
             match geste {
                 Apres::Aller(cle, place, longueur) => m.aller_a(&cle, place, longueur),
@@ -3072,7 +3127,7 @@ impl Ide {
         let recents = self.recents.iter();
         lignes.extend(recents.map(|r| format!("recent={}", r.display())));
         lignes.extend([
-            format!("theme={}", THEMES[self.theme].nom),
+            format!("theme={}", self.habit().nom),
             format!("taille={}", self.taille),
             format!("largeur={}", self.largeur),
             format!("largeur_conversation={}", self.largeur_causerie),
@@ -3110,8 +3165,8 @@ impl Ide {
         let lignes: Vec<(&str, &str)> =
             souvenir.lines().filter_map(|l| l.split_once('=')).collect();
         let lire = |nom: &str| lignes.iter().find(|(n, _)| *n == nom).map(|(_, v)| *v);
-        if let Some(t) = lire("theme").and_then(|n| THEMES.iter().position(|t| t.nom == n)) {
-            self.theme = t;
+        if let Some(nom) = lire("theme") {
+            self.porter(nom);
         }
         if let Some(t) = lire("taille").and_then(|t| t.parse::<f32>().ok()) {
             self.taille = t.clamp(10.0, 28.0);
@@ -3459,7 +3514,7 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
         }
         ide.vivre(m);
     })?;
-    let mut theme = usize::MAX;
+    let mut theme = None;
     let mut titre = String::new();
     let mut change = true;
     while !ide.fini {
@@ -3467,9 +3522,9 @@ pub fn commander(vise: Option<&str>) -> Result<(), String> {
             let vue = ide.vue();
             windows::montrer(h, vue, &mut Vec::new())?;
             windows::avec(h, |m| ide.appliquer(m))?;
-            if ide.theme != theme {
-                theme = ide.theme;
-                windows::changer_theme(h, THEMES[theme].clone())?;
+            if theme.as_ref() != Some(ide.habit()) {
+                windows::changer_theme(h, ide.habit().clone())?;
+                theme = Some(ide.habit().clone());
             }
             if ide.titre() != titre {
                 titre = ide.titre();

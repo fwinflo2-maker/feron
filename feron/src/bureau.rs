@@ -209,7 +209,7 @@ fn verifier_couleur(v: &Valeur, quoi: &str) -> Result<Option<String>, String> {
 fn lire_theme(v: &Valeur) -> Result<Theme, String> {
     let nom = texte(v, "le thème")?;
     Theme::trouver(&nom).cloned().ok_or_else(|| {
-        let noms: Vec<&str> = THEMES.iter().map(|t| t.nom).collect();
+        let noms: Vec<&str> = THEMES.iter().map(|t| t.nom.as_ref()).collect();
         format!(
             "le thème « {nom} » n'existe pas ; les thèmes sont : {}",
             noms.join(", ")
@@ -554,7 +554,10 @@ impl Bureau for Ecran {
         match action {
             "thèmes" => {
                 return Ok(Valeur::liste(
-                    THEMES.iter().map(|t| Valeur::texte(t.nom)).collect(),
+                    THEMES
+                        .iter()
+                        .map(|t| Valeur::texte(t.nom.as_ref()))
+                        .collect(),
                 ))
             }
             "ouvrir" => {
