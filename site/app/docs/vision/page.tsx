@@ -59,7 +59,7 @@ export default function Vision() {
         Qu'est-ce que Feron pourrait faire mieux, plus vite, plus simplement ou plus sûrement que les solutions existantes ?
         Tant qu'une réponse n'est pas mesurée, elle reste une intention. Les{" "}
         <Link href="/docs/mesures">mesures</Link> le montrent déjà devant Python sur onze programmes de vingt-six, démarrage
-        compris ; les autres points se prouveront de la même façon.
+        compris ; les autres points se prouveront de la même façon.
       </p>
 
       <h2>Ce que les autres nous apprennent</h2>

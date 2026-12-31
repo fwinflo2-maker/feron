@@ -17,7 +17,7 @@ const CHOIX = [
   ["Booléens", "`vrai + 1` est une erreur, `vrai == 1` est faux"],
   ["Décimaux", "Jamais d'infini : le calcul signale une erreur"],
   ["Accents", "Obligatoires dans les mots du langage"],
-  ["Portée", "Une fonction lit les variables qui l'entourent ; pour en remplacer une, elle écrit `modifie`"],
+  ["Portée", "Une fonction lit les variables qui l'entourent ; pour en remplacer une, elle écrit `modifie`"],
   ["Import", "Chaque nom est écrit ; `depuis m importer *` est refusé"],
   ["`position`", "Donne `rien` si la valeur est absente"],
   ["Arrondi", "`arrondir(2.5)` vaut 3"],

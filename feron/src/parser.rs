@@ -2891,7 +2891,7 @@ mod tests {
             ("[a = 1]", 1, 4, "ne s'emploie pas ici"),
             ("1, 2", 1, 2, "inattendu"),
             ("1 + non vrai", 1, 5, "parenthèses"),
-            ("* 3", 1, 1, "valeur attendue"),
+            ("* 3", 1, 1, "s'emploie dans une liste"),
             ("et 3", 1, 1, "valeur attendue"),
             ("afficher(1 2)", 1, 12, "inattendu"),
             ("afficher(,)", 1, 10, "valeur attendue"),
