@@ -69,10 +69,10 @@ export function Scene3D({
     if (!scene) {
       scene = document.createElement("atlas-scene");
       scene.setAttribute("role", "group");
-      bloc.append(scene);
     }
-    scene.setAttribute("data-scene", JSON.stringify(etat.scene));
     scene.setAttribute("aria-label", etat.dit);
+    scene.setAttribute("data-scene", JSON.stringify(etat.scene));
+    if (!scene.isConnected) bloc.append(scene);
   }, [etat]);
 
   return (

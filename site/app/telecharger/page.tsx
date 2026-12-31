@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Code } from "@/components/Code";
 import { Telecharger } from "@/components/Telecharger";
-import { DEPOT, FICHIERS, VERSION } from "@/lib/site";
+import { DEPOT, FICHIERS, FICHIERS_IDE, VERSION } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Télécharger",
   description: `Feron ${VERSION} pour Windows, macOS et Linux, avec Python compris.`,
 };
 
-const IDE = FICHIERS.find((f) => f.id === "ide")!;
+const LEGER = FICHIERS.find((f) => f.id === "ide-leger")!;
 
 export default function PageTelecharger() {
   return (
@@ -21,17 +21,25 @@ export default function PageTelecharger() {
 
         <h2 id="feron-ide">Feron IDE</h2>
         <p>
-          Une fenêtre pour écrire, dessiner, exécuter et déboguer un programme, sous Windows. Feron et Python sont dedans :
-          vous n'avez rien d'autre à installer. Il est encore expérimental.
+          L'éditeur complet, bâti sur la base ouverte de VS Code, avec les extensions d'Open VSX. Feron, Python et Atlas sont dedans.
+        </p>
+        <ul className="fichiers-ide">
+          {FICHIERS_IDE.map((f) => (
+            <li key={f.id}>
+              <a href={f.href}>
+                {f.systeme}, {f.detail}
+              </a>{" "}
+              ({f.poids} Mo)
+            </li>
+          ))}
+        </ul>
+        <h3>L'édition légère</h3>
+        <p>
+          Sous Windows, elle dessine les fenêtres à la souris et se télécharge en {LEGER.poids} Mo. L'installateur ordinaire de Feron la
+          contient aussi. <a href={LEGER.href} download={LEGER.nom}>Télécharger Feron IDE léger</a>.
         </p>
         <p>
-          <a className="bouton" href={IDE.href} download={IDE.nom}>
-            Télécharger Feron IDE
-          </a>
-        </p>
-        <p>
-          Environ {IDE.poids} Mo. L'installateur ordinaire de Feron contient aussi l'IDE : prenez celui-ci si vous voulez surtout
-          la fenêtre. Les deux peuvent vivre côte à côte. <Link href="/docs/ide">Découvrir Feron IDE</Link>.
+          Les deux éditions peuvent vivre côte à côte, et sont encore expérimentales. <Link href="/docs/ide">Laquelle choisir</Link>.
         </p>
 
         <h2>Installer</h2>
@@ -63,7 +71,7 @@ export default function PageTelecharger() {
               </tr>
             </thead>
             <tbody>
-              {FICHIERS.map((f) => (
+              {[...FICHIERS, ...FICHIERS_IDE].map((f) => (
                 <tr key={f.id}>
                   <td>{f.nom}</td>
                   <td className="empreinte">{f.sha256}</td>

@@ -4,6 +4,11 @@ Feron is a programming language whose keywords are in French, with its own
 interpreter written in Rust. The core has no dependency and forbids `unsafe`.
 Python libraries can be imported when a program needs them.
 
+New in 0.14: [Atlas](https://github.com/fwinflo2-maker/atlas), a web framework with
+live components and 3D scenes, served by a Rust engine without Node; a second edition
+of Feron IDE built on the open VS Code base; libraries from JavaScript, Java, PHP,
+Ruby, C# and C (`importer lodash depuis javascript`); and a frozen syntax.
+
 French is the language of the project: keywords, messages and documentation. This
 page is a courtesy, not a translation.
 

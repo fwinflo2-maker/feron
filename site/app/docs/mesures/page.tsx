@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Code } from "@/components/Code";
 import rapport from "@/public/mesures/resultats.json";
 import fenetres from "@/public/mesures/resultats-windows.json";
+import gestionLinux from "@/public/mesures/gestion/ubuntu-latest.json";
+import gestionMac from "@/public/mesures/gestion/macos-latest.json";
+import gestionWindows from "@/public/mesures/gestion/windows-latest.json";
 import { Tableau } from "../_tableau";
 
 export const metadata: Metadata = {
@@ -111,6 +114,12 @@ const fichier = (p: { id: string; dossier?: string }, l: { suffixe: string }) =>
   `${p.dossier ? `${p.dossier}/` : ""}${p.id}${l.suffixe}`;
 const languesDe = (p: { js?: boolean }) => LANGAGES.filter((l) => l.id !== "js" || p.js);
 
+const FACTURES = [
+  ["Linux", gestionLinux],
+  ["Windows", gestionWindows],
+  ["macOS", gestionMac],
+] as const;
+
 export default function Mesures() {
   return (
     <>
@@ -160,6 +169,30 @@ export default function Mesures() {
           nombre(r["python-3.13"].memoire ?? 0, 1),
         ])}
       />
+
+      <h2>Un vrai travail : cinq mille factures</h2>
+      <p>
+        {nombre(gestionLinux.lignes)} lignes à lire dans un fichier, un total par facture, la taxe arrondie au centime. Chaque total est
+        comparé à une référence calculée en centimes.
+      </p>
+      <Tableau
+        titres={["Programme", ...FACTURES.map(([s]) => s), "Factures fausses"]}
+        lignes={(Object.keys(gestionLinux.resultats) as (keyof typeof gestionLinux.resultats)[]).map((p) => [
+          p,
+          ...FACTURES.map(([, g]) => `${nombre(g.resultats[p].mediane)} ms`),
+          nombre(gestionLinux.resultats[p].faux),
+        ])}
+      />
+      <p>
+        Avec des nombres exacts, les deux langages sont justes. Feron les a dans le langage, et une instruction de plus,{" "}
+        <code>pourquoi</code>, remonte d'un total aux {gestionLinux.prix_cites} prix de sa facture. En Python, cette explication est à
+        écrire soi-même.
+      </p>
+      <p>
+        Pour le refaire : <a href="/mesures/gestion/comparer.py">le script</a>, <a href="/mesures/gestion/factures.fe">le programme Feron</a>,{" "}
+        <a href="/mesures/gestion/factures_decimaux.py">Python avec float</a> et{" "}
+        <a href="/mesures/gestion/factures_exact.py">Python avec decimal</a>, dans un même dossier.
+      </p>
 
       <h2>Ce que ces chiffres disent, et ne disent pas</h2>
       <ul>
@@ -285,7 +318,8 @@ export default function Mesures() {
 
       <h2>La suite</h2>
       <p>
-        Refaire ce relevé à chaque version, l'étendre à macOS, puis y ajouter des programmes plus longs. Les autres
+        Le relevé est refait à chaque version, sous Linux, Windows et macOS. Il reste à le faire refaire par d'autres personnes, puis
+        à y ajouter des programmes plus longs. Les autres
         critères, comme la lisibilité ou la qualité des erreurs, sont dans la page <Link href="/docs/vision">Vision</Link>.
       </p>
     </>

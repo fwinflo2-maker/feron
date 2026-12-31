@@ -63,7 +63,8 @@
 @keyframes couv-fil { from { transform: scaleX(0); } }
 
 .couverture { --focus: var(--ciel); padding-block: clamp(72px, 9vw, 140px); background: var(--nuit); color: #fff; overflow: clip; }
-.couverture p { color: #d3e0f0; }
+.couverture p:not(.couv-mots) { color: #d3e0f0; }
+.couv-pas[data-id="expliquer"] .couv-reponse { font-size: clamp(.82rem, 1.12vw, 1.1rem); }
 .hero { background: linear-gradient(var(--marine) calc(100% - 88px), var(--nuit) 0); }
 .accueil .couv-tete h2 { font-size: clamp(2rem, 8.4vw, 7.6rem); line-height: .96; letter-spacing: -.05em; }
 .couv-tete p { margin-top: 28px; max-width: 36em; font-size: 1.12rem; }
@@ -110,3 +111,4 @@
   .ide-dessin, .ide-magasin { position: static; width: 100%; }
   .ide-magasin { margin-top: 20px; }
 }
+@media (max-width: 600px) { .sept li { grid-template-columns: minmax(0, 1fr); } }

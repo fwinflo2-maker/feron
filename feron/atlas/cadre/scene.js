@@ -340,6 +340,8 @@ void main() {
     // --- Ce que la page demande ---
 
     lire() {
+      // Posé par un programme, l'élément reçoit parfois sa scène juste après.
+      if (!this.dataset.scene) return;
       const scene = { ...DEPART, ...JSON.parse(this.dataset.scene) };
       const premiere = !this.reglages;
       const but = {
@@ -428,7 +430,7 @@ void main() {
     // --- Dessiner ---
 
     reveiller() {
-      if (this.attente || this.perdue || !this.vue || document.hidden) return;
+      if (this.attente || this.perdue || !this.reglages || !this.vue || document.hidden) return;
       this.attente = requestAnimationFrame((t) => {
         this.attente = 0;
         const pas = Math.min((t - (this.avant ?? t)) / 1000, 0.05);

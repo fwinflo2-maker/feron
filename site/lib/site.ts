@@ -92,7 +92,7 @@ const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTE
 export const FICHIERS = [
   { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 21220027, sha256: "70b6120b3c520d8ac052df740f45082a5e296201424b3d4eaef1331ac8be3a88" },
   { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 29376262, sha256: "62a68d48fc544586343fbe0e2310e2ed7313caf70c59fbeb64cd20983d07d5ad" },
-  { id: "ide", systeme: "Windows", detail: "Feron IDE, avec Feron compris", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 21219548, sha256: "4d836b7479aa377316bef239aa9f1bf115a77c6d7981cb252a208a908ecc5c30" },
+  { id: "ide-leger", systeme: "Windows", detail: "Feron IDE léger, avec Feron compris", nom: `feron-ide-leger-${VERSION}-installateur-windows-x64.exe`, octets: 21219548, sha256: "4d836b7479aa377316bef239aa9f1bf115a77c6d7981cb252a208a908ecc5c30" },
   { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 26524554, sha256: "c3011eb89619e96dc30407c00acd6f68b28fd08c933868e9602e02ffa47f2cb9", version: VERSION_MAC_APPLE },
   { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 26438824, sha256: "b08481209c8d3a1e034f0d6b30e3f4fed2eee35bde90799e3a7da8133eb9ace6", version: VERSION_MAC_INTEL },
   { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 35410448, sha256: "1b28315ce5a99f8283a2460a4f607de2eaf45f33d4d2440fc2c005637d9cccf4" },
@@ -104,6 +104,18 @@ export const FICHIERS = [
   href: `/telechargements/${f.nom}`,
   origine: `${DEPOT}/releases/download/v${f.version ?? VERSION}/${f.nom}`,
 }));
+
+/**
+ * Feron IDE complet : quelques centaines de mégaoctets par système. GitHub sert
+ * ces fichiers, trop lourds pour être copiés à chaque construction du site.
+ */
+export const FICHIERS_IDE = [
+  { id: "ide-windows", systeme: "Windows", detail: "64 bits", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 0, sha256: "" },
+  { id: "ide-mac", systeme: "macOS", detail: "puce Apple", nom: `feron-ide-${VERSION}-macos-arm64.dmg`, octets: 0, sha256: "" },
+  { id: "ide-mac-intel", systeme: "macOS", detail: "processeur Intel", nom: `feron-ide-${VERSION}-macos-x64.dmg`, octets: 0, sha256: "" },
+  { id: "ide-linux", systeme: "Linux", detail: "64 bits", nom: `feron-ide-${VERSION}-linux-x64.tar.gz`, octets: 0, sha256: "" },
+  { id: "ide-linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-ide-${VERSION}-linux-arm64.tar.gz`, octets: 0, sha256: "" },
+].map((f) => ({ ...f, poids: Math.round(f.octets / 1e6), href: `${DEPOT}/releases/download/v${VERSION}/${f.nom}` }));
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
 export const phasesFaites = () => ["aucune", "une", "deux", "trois", "quatre"][PHASES.filter((p) => p.faite).length];
