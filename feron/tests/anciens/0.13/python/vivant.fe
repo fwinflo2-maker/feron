@@ -1,0 +1,59 @@
+# Annulation et explication quand Python détient une partie des données.
+importer json
+importer copy
+
+classe Compte:
+    fonction __créer__(soi, solde):
+        soi.solde = solde
+
+l = [1, 2]
+d = {"a": [1], "b": 2}
+c = Compte(10)
+# Python reçoit ces valeurs : leur contenu vit désormais chez lui.
+afficher(json.dumps([l, d]))
+copy.copy(c)
+
+tout ou rien:
+    l.ajouter(3)
+    l[0] = 9
+    d["a"].ajouter(5)
+    d["c"] = 1
+    supprimer d["b"]
+    c.solde = 0
+    c.neuf = 1
+    échouer("raté")
+sauf comme e:
+    afficher("annulé :", e)
+afficher(l, d, c.solde)
+
+# Ces valeurs passent chez Python pendant le bloc, après avoir changé.
+m = [1]
+p = Compte([5])
+tout ou rien:
+    m.ajouter(2)
+    p.solde.ajouter(6)
+    p.nom = "x"
+    afficher(json.dumps([m, p.solde]))
+    copy.copy(p)
+    échouer("encore")
+sauf:
+    afficher(m, p.solde)
+
+# Un objet que Feron ne sait pas copier est refusé avant d'être modifié.
+n = json.loads("{\"x\": 1}")
+importer types
+t = types.SimpleNamespace(x=1)
+tout ou rien:
+    n["x"] = 2
+    t.x = 2
+sauf comme e:
+    afficher(e)
+afficher(n["x"], t.x)
+
+# Une formule lue par Python donne sa valeur.
+toujours total = somme(l)
+afficher(json.dumps({"total": total}))
+l.ajouter(4)
+f = fonction(x): x + total
+afficher(liste(copy.copy([f(1)])))
+pourquoi total

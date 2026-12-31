@@ -1,0 +1,43 @@
+# Trois choses que Feron sait faire de lui-même : garder un résultat à jour,
+# annuler une opération ratée, et expliquer d'où vient une valeur.
+
+classe Compte:
+    fonction __créer__(soi, nom, solde):
+        soi.nom = nom
+        soi.solde = solde
+
+    fonction déposer(soi, montant):
+        soi.solde += montant
+
+    fonction retirer(soi, montant):
+        si montant > soi.solde:
+            échouer(f"solde insuffisant pour {soi.nom}")
+        soi.solde -= montant
+
+    toujours à_découvert = soi.solde < 20
+
+awa = Compte("Awa", 100)
+koffi = Compte("Koffi", 50)
+journal = []
+
+# Une formule, pas une copie : elle reste juste quand les soldes changent.
+toujours réserve = awa.solde + koffi.solde
+
+fonction transférer(de, vers, montant):
+    vers.déposer(montant)
+    journal.ajouter(f"{de.nom} vers {vers.nom} : {montant}")
+    de.retirer(montant)
+
+pour montant dans [30, 500, 60]:
+    tout ou rien:
+        transférer(awa, koffi, montant)
+        afficher("fait :", montant)
+    sauf comme erreur:
+        # L'argent déposé chez Koffi et la ligne du journal ont disparu.
+        afficher("annulé :", erreur)
+
+afficher(awa.solde, koffi.solde, réserve)
+afficher(journal)
+afficher("Awa à découvert ?", awa.à_découvert)
+
+pourquoi awa.à_découvert

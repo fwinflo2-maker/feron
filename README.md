@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.13.0-146cb1?style=flat-square" alt="Version 0.13.0"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes"><img src="https://img.shields.io/badge/version-0.14.0-146cb1?style=flat-square" alt="Version 0.14.0"></a>
   <a href="#feuille-de-route"><img src="https://img.shields.io/badge/phase-3%20sur%204-c8401a?style=flat-square" alt="Phase 3 sur 4"></a>
   <a href="feron/Cargo.toml"><img src="https://img.shields.io/badge/noyau-Rust%2C%20z%C3%A9ro%20d%C3%A9pendance-112241?style=flat-square" alt="Noyau en Rust, sans dépendance"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-42a8cb?style=flat-square" alt="Licence MIT"></a>
@@ -20,9 +20,25 @@
   <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/docs"><b>Documentation</b></a>
 </p>
 
-Feron est un langage de programmation en français, avec son propre interpréteur, écrit en Rust. Il explique d'où vient une valeur, garde une formule à jour et annule une opération ratée : trois capacités qui font partie du langage. Sa syntaxe est proche de celle de Python, et les bibliothèques Python s'importent en une ligne quand un programme en a besoin.
+Feron est un langage de programmation en français, avec son propre interpréteur, écrit en Rust. Il explique d'où vient une valeur, garde une formule à jour et annule une opération ratée. Autour de lui : un cadre web avec de la 3D, un éditeur complet, des interfaces à fenêtres, et les bibliothèques de sept langages.
 
-Le nom vient du latin « ferō », porter : un langage qui porte Rust et Python ensemble.
+| | |
+| --- | --- |
+| **[Atlas](https://sublime-lightseagreen-crow-93.hostingersite.com/atlas)** | Des sites web écrits en Feron : pages, composants vivants, scènes 3D, moteur en Rust, sans Node |
+| **[Feron IDE](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/ide)** | Deux éditions : l'une bâtie sur la base ouverte de VS Code, sous trois systèmes ; l'autre, légère, où l'on dessine ses fenêtres à la souris |
+| **[Les autres langages](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/autres-langages)** | `importer lodash depuis javascript` : Python, JavaScript, Java, PHP, Ruby, C# et C |
+| **[Feron UI](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/feron-ui)** | Des applications à fenêtres, sous Windows |
+
+<p align="center">
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/atlas"><img src="site/public/atlas/radio.webp" alt="Onde, un site fait avec Atlas : une radio corail en 3D, devant son nom écrit en très grand." width="49%"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/atlas"><img src="site/public/atlas/quartier.webp" alt="Les Filaos, un site fait avec Atlas : la maquette 3D d'un quartier au coucher du soleil." width="49%"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/atlas"><img src="site/public/atlas/orbites.webp" alt="Huit voisines, un site fait avec Atlas : le Soleil et ses huit planètes." width="49%"></a>
+  <a href="https://sublime-lightseagreen-crow-93.hostingersite.com/atlas"><img src="site/public/atlas/traversees.webp" alt="La Lagunaire, un site fait avec Atlas : les départs du jour et le plan d'un bateau." width="49%"></a>
+</p>
+
+Quatre sites écrits en Feron. [Leur code](https://github.com/fwinflo2-maker/atlas/tree/main/exemples) est public ; les entreprises sont inventées.
+
+Le nom vient du latin « ferō », porter.
 
 ## Essayer tout de suite
 
@@ -51,7 +67,7 @@ refusé : il ne reste que 3 stylo
 
 ## Ce que Feron fait de lui-même
 
-Trois besoins que Python laisse à des bibliothèques ou au débogueur font ici partie du langage.
+Trois besoins que les langages laissent d'ordinaire à des bibliothèques ou au débogueur font ici partie du sien.
 
 **`toujours`** : une variable qui reste juste, comme une cellule de tableur.
 
@@ -137,7 +153,7 @@ Les appels, les objets, les fonctions données en paramètre et les erreurs pass
 - `essayer`, `sauf`, `finalement` et `avec` ; `asynchrone` et `attendre`.
 - Listes, tuples, dictionnaires et textes formatés comme `f"{total:.2f}"`.
 
-La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte plus de quarante pages.
+La [documentation](https://sublime-lightseagreen-crow-93.hostingersite.com/docs) compte plus de cinquante pages.
 
 ## Des erreurs qui aident
 
@@ -174,7 +190,9 @@ Le dossier `target/feron` contient alors la commande et le pont vers Python, à 
 | `feron` | Ouvre la console interactive |
 | `feron programme.fe` | Exécute un fichier |
 | `feron nouveau boutique` | Crée un projet |
+| `feron atlas nouveau mon-site` | Crée un site web |
 | `feron installer flask` | Installe une bibliothèque Python dans le projet |
+| `feron installer npm:lodash` | Installe une bibliothèque JavaScript ; aussi `composer:`, `gem:`, `maven:`, `nuget:` |
 | `feron désinstaller flask` | La retire du projet |
 | `feron lister` | Montre les bibliothèques du projet et leur version |
 | `feron pip …` | Transmet la suite à `pip`, dans le projet |
@@ -211,7 +229,7 @@ Python n'est lancé que si un programme en a besoin. Le noyau n'a aucune dépend
 
 ## Feuille de route
 
-Feron avance en cinq générations : consolidation, autonomie, innovation, écosystème, compétition internationale. Aucune n'est terminée ; [leur état, leurs critères et leurs preuves](docs/FEUILLE_DE_ROUTE.md) sont publics.
+Feron avance en cinq générations : consolidation, autonomie, innovation, écosystème, compétition internationale. L'autonomie a rempli ses critères ; [leur état, leurs critères et leurs preuves](docs/FEUILLE_DE_ROUTE.md) sont publics.
 
 La première mène à la version 1. Chaque phase a un critère à remplir avant de passer à la suivante.
 
@@ -231,7 +249,8 @@ La première mène à la version 1. Chaque phase a un critère à remplir avant 
 | [`docs/`](docs/README.md) | Le projet : architecture, garanties, performances, état, feuille de route |
 | [`bibliotheques/`](bibliotheques/LISEZMOI.md) | Huit bibliothèques officielles écrites en Feron, expérimentales |
 | `applications/` | Deux applications complètes : [dépenses](applications/depenses/LISEZMOI.md), avec Feron seul, et [tâches](applications/taches/LISEZMOI.md), avec un service web |
-| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | L'extension VS Code, [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron) en préversion |
+| [`feron/atlas/`](docs/ATLAS.md) | La copie d'[Atlas](https://github.com/fwinflo2-maker/atlas), qui a son propre dépôt |
+| [`editeurs/`](editeurs/vscode/LISEZMOI.md) | Feron IDE, et l'extension VS Code, [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron) en préversion |
 | [`site/`](site) | Le site et la documentation, en Next.js |
 | [`logo/`](logo) | Le logo et la bannière |
 

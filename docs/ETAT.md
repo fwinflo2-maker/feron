@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 27 décembre 2026, pour la version 0.13.0, publiée le même jour. La
+Relevé du 31 décembre 2026, pour la version 0.14.0. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -18,7 +18,7 @@ chose d'extérieur), **non implémenté**.
 | `toujours`, `pourquoi`, `tout ou rien` | opérationnel | oui | `tout ou rien` ne couvre ni les fichiers ni Python |
 | Types progressifs | expérimental | 0.5.0 | fonctions asynchrones |
 | `fiche` : données et règles | prototype | 0.5.0 | essais avec des personnes, voir [Langue](LANGUE.md) |
-| `énumération`, `selon`, `à défaut` | expérimental | en développement | essais avec des personnes ; [pourquoi](INSUFFISANCES.md) |
+| `énumération`, `selon`, `à défaut` | expérimental | 0.14.0 | essais avec des personnes ; [pourquoi](INSUFFISANCES.md) |
 | Fichiers COBOL, module `cobol` | expérimental | 0.6.0 ; `REDEFINES` : 0.8.0 | essayer sur de vrais fichiers ; voir [Feron Métier](METIER.md) |
 | Nombre décimal exact, module `métier` | expérimental | 0.5.0 | états, piste d'audit ; voir [Feron Métier](METIER.md) |
 | Contrats | expérimental | 0.5.0 | détecter une condition qui modifie quelque chose |
@@ -39,7 +39,7 @@ chose d'extérieur), **non implémenté**.
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
-| Bibliothèques d'autres langages | expérimental | en développement | dépendances de Maven et de NuGet ; voir [Autres langages](AUTRES_LANGAGES.md) |
+| Bibliothèques d'autres langages | expérimental | 0.14.0 | dépendances de Maven et de NuGet ; voir [Autres langages](AUTRES_LANGAGES.md) |
 | Extension VS Code | expérimental | 0.8.0 | essayée dans VS Code 1.151 sous Windows, Linux et macOS (17 essais) ; la 0.5.0 reste à envoyer sur la place de marché ; pas encore employée par d'autres personnes |
 | Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |
 | Bibliothèques officielles | expérimental | 0.5.0 | employées par une seule application ; voir [Bibliothèques](BIBLIOTHEQUES.md) |

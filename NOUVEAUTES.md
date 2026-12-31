@@ -5,7 +5,12 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 ## En développement
 
-Les programmes de la 0.13.0 marchent tels quels. Ces ajouts répondent aux plaintes les plus
+Rien pour l'instant.
+
+## 0.14.0, décembre 2026
+
+La syntaxe est gelée, avec un dernier changement à relire plus bas. Atlas, une seconde édition de
+Feron IDE et six autres langages arrivent. Les ajouts à la syntaxe répondent aux plaintes les plus
 fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils sont expérimentaux.
 
 - `énumération Statut:` décrit une liste fermée de valeurs. Un membre inconnu est une erreur.
@@ -22,7 +27,7 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
   boucle qui lira la dernière valeur.
 
 - **Atlas**, le cadre web : `feron atlas nouveau mon-site`. Pages par fichiers, composants vivants,
-  pages gardées, moteur en Rust, sans Node. Il a [son propre dépôt](https://github.com/fwinflo2-maker/atlas).
+  pages gardées, scènes 3D, moteur en Rust, sans Node. Il a [son propre dépôt](https://github.com/fwinflo2-maker/atlas).
 - `importer lodash depuis javascript` : les bibliothèques de JavaScript, Java, PHP, Ruby, C# et C, et
   `feron installer npm:lodash` pour les installer. [Comment faire](docs/AUTRES_LANGAGES.md).
 - `feron verifier --types` connaît les éléments d'une `liste[entier]` ou d'un `dictionnaire[texte,
@@ -32,7 +37,8 @@ fréquentes sur les langages : [sources et choix](docs/INSUFFISANCES.md). Ils so
   L'édition légère, celle des versions précédentes, garde le mode dessin et reçoit les thèmes et les
   extraits de code d'Open VSX. [Laquelle choisir](docs/IDE.md).
 - La syntaxe est gelée : une écriture stable ne change plus. [Ce qui est figé](docs/COMPATIBILITE.md).
-- Les appels de fonctions sont plus rapides.
+- Les appels de fonctions vont 2,8 fois plus vite que dans la 0.5.0, et les boucles 7 fois, mesurés sur la
+  même machine de GitHub.
 
 Un seul changement touche des programmes existants, le dernier avant le gel de la syntaxe :
 

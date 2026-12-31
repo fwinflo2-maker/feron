@@ -1,0 +1,19 @@
+# demande : scikit-learn
+depuis sklearn.datasets importer load_iris
+depuis sklearn.model_selection importer train_test_split
+depuis sklearn.pipeline importer make_pipeline
+depuis sklearn.preprocessing importer StandardScaler, FunctionTransformer
+depuis sklearn.linear_model importer LogisticRegression
+
+fleurs = load_iris()
+x, x_test, y, y_test = train_test_split(fleurs.data, fleurs.target, random_state=0)
+
+# Une fonction Feron placée au milieu d'une chaîne scikit-learn
+fonction doubler(valeurs):
+    retourner valeurs * 2
+
+modele = make_pipeline(FunctionTransformer(doubler), StandardScaler(), LogisticRegression())
+modele.fit(x, y)
+afficher("fleurs :", fleurs.data.shape)
+afficher("réussite :", arrondir(modele.score(x_test, y_test), 2))
+afficher("espèce :", fleurs.target_names[modele.predict(x_test[:1])[0]])

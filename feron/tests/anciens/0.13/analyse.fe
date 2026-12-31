@@ -1,0 +1,44 @@
+# Analyse d'un texte : compréhensions, tranches et textes sur plusieurs lignes.
+
+TEXTE = """Le fleuve descend vers la mer.
+Le pêcheur descend vers le fleuve,
+et la mer attend le pêcheur."""
+
+fonction mots_de(ligne):
+    pour signe dans ".,;:!?":
+        ligne = ligne.remplacer(signe, "")
+    retourner ligne.minuscules().séparer()
+
+fonction compter(valeurs):
+    nombres = {}
+    pour v dans valeurs:
+        nombres[v] = nombres.obtenir(v, 0) + 1
+    retourner nombres
+
+lignes = TEXTE.séparer("\n")
+mots = [mot pour ligne dans lignes pour mot dans mots_de(ligne)]
+fréquences = compter(mots)
+
+afficher(f"{longueur(lignes)} lignes, {longueur(mots)} mots, {longueur(fréquences)} différents")
+
+# Les plus fréquents d'abord ; à égalité, l'ordre alphabétique.
+classés = trier(fréquences.éléments(), clé=fonction(p): (-p[1], p[0]))
+pour mot, nombre dans classés[:4]:
+    afficher(f"{mot:>8} {'#' * nombre} {nombre / longueur(mots):.1%}")
+
+afficher("Une seule fois :", ", ".joindre(trier([m pour m, n dans fréquences.éléments() si n == 1])))
+
+par_taille = {}
+pour mot dans fréquences:
+    par_taille[longueur(mot)] = par_taille.obtenir(longueur(mot), []) + [mot]
+afficher({taille: trier(par_taille[taille]) pour taille dans trier(par_taille)})
+
+afficher("Le plus long :", maximum(fréquences, clé=longueur))
+afficher("À l'envers :", " ".joindre(mots[::-1][:5]))
+
+fonction est_palindrome(phrase):
+    lettres = [c pour c dans phrase.minuscules() si c dans "abcdefghijklmnopqrstuvwxyz"]
+    retourner lettres == lettres[::-1]
+
+pour phrase dans ["Karine alla en Irak", "Bonjour a tous"]:
+    afficher(f"{phrase} :", "palindrome" si est_palindrome(phrase) sinon "non")

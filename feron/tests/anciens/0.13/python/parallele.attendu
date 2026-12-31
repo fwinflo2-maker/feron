@@ -1,0 +1,6 @@
+[55, 610, 6765]
+12
+[(2, "é")]
+ErreurNom « math » n'existe pas dans une tâche
+ErreurType parallèle.appliquer() ne peut pas donner un module, qui appartient à Python, à une tâche
+ErreurImport le module « math » est introuvable

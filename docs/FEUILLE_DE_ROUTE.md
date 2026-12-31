@@ -23,8 +23,8 @@ Cette page garde les preuves et l'ordre du travail.
 
 ## Matrice
 
-Relevé du 27 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.13.0, publiée le 27 décembre.
+Relevé du 31 décembre 2026. La colonne « version » donne la première version
+qui contient le travail. La dernière à télécharger est la 0.14.0.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -33,11 +33,11 @@ qui contient le travail. La dernière à télécharger est la 0.13.0, publiée l
 | Erreurs situées | terminé | `src/erreurs.rs`, `tests/langage.rs` | 0.1.0 | mesurer l'aide apportée | |
 | Vérification sans exécuter | terminé | `tests/verification.rs` | 0.4.0 | | |
 | Tests sur trois systèmes | terminé | GitHub Actions, commit `d2ab33c` | 0.4.0 | relancer à chaque version | |
-| Syntaxe stable | en cours | `docs/grammaire.ebnf` | 0.4.0 | geler ; les quatre points de la [liste](COMPATIBILITE.md) sont tranchés | |
+| Syntaxe stable | gelée | `docs/grammaire.ebnf`, `tests/gel.rs`, `tests/syntaxe-gelee.ebnf` | 0.14.0 | la tenir jusqu'à la version 1 | |
 | Vocabulaire de la 0.5 | en cours, expérimental | `src/vocabulaire.rs`, `tests/objets.rs`, `VOCABULAIRE.md` | 0.5.0 | l'essayer avec des débutants, puis geler | |
 | Modèle objet | en cours, expérimental | `src/modele.rs`, `tests/objets.rs`, trois applications | 0.5.0 | références faibles, classes génériques | |
 | Comportements spécifiés | en cours | `tests/conformite.txt` : un programme ou un essai nommé par règle de `GRAMMAIRE.md` | 0.5.0 | tenir la page complète | syntaxe stable |
-| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.12.0 | 0.5.0 | y ajouter ceux de chaque version | |
+| Non-régression entre versions | en cours | `tests/anciens` : les programmes livrés de la 0.3.0 à la 0.13.0 | 0.5.0 | y ajouter ceux de chaque version | |
 | Politique de compatibilité | partiel | `docs/PUBLICATION.md`, `tests/anciens` | 0.5.0 | des programmes venus d'autres personnes | non-régression |
 | Mémoire des programmes longs | en cours | `src/ramasseur.rs`, `tests/memoire.rs` | 0.5.0 | cercles qui passent par Python | |
 | Archives macOS | terminé | `feron-0.6.0-macos-arm64.tar.gz` et `macos-x64` dans la version publiée | 0.5.0 | refaire à chaque version ; la 0.4.0 n'en a pas | machines GitHub |
@@ -160,12 +160,18 @@ avec l'IDE se met à jour d'un clic.
 
 Feron IDE : dans le dessin, un élément reste où la souris le lâche, et le programme écrit se lit à côté.
 
+### Fait dans la 0.14.0
+
+Syntaxe gelée, Atlas et ses scènes 3D, Feron IDE sur la base ouverte de VS Code, bibliothèques de JavaScript, Java,
+PHP, Ruby, C# et C, types des éléments d'une collection, appels de fonction plus rapides, banc sous macOS et
+comparaison sur des factures.
+
 ### Ensuite
 
-1. Geler la syntaxe : la [compatibilité](COMPATIBILITE.md) est tranchée.
+1. Tenir la syntaxe gelée, corriger seulement des défauts, puis publier la version 1.
 2. Emploi de l'extension VS Code, publiée le 25 décembre 2026, sur de vrais projets.
 3. Lecteurs d'écran essayés avec des personnes qui s'en servent.
-4. Conversation et complétion de Feron IDE essayées avec le vrai Claude Code ; Feron IDE sous macOS et Linux.
+4. Conversation et complétion de Feron IDE essayées avec le vrai Claude Code.
 5. Bibliothèques officielles employées dans deux autres programmes, puis relues.
 6. Signature des programmes Windows et macOS (demande des certificats payants).
 

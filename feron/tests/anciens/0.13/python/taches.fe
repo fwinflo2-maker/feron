@@ -1,0 +1,13 @@
+# Fils, processus et bases de données
+importer sys
+depuis concurrent.futures importer ThreadPoolExecutor
+importer subprocess, time, sqlite3
+avec ThreadPoolExecutor(4) comme ex:
+    afficher(liste(ex.map(fonction(n): n * n, intervalle(6))))
+afficher(subprocess.run([sys.executable, "-c", "print('ok')"], capture_output=vrai, text=vrai).stdout.nettoyer())
+avec sqlite3.connect(":memory:") comme base:
+    base.execute("create table t(a, b)")
+    base.executemany("insert into t values (?, ?)", [(1, "un"), (2, "deux")])
+    pour a, b dans base.execute("select * from t"):
+        afficher(a, b)
+sys.exit(3)

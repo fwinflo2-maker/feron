@@ -1,0 +1,8 @@
+Erreur d'import : le module « bibliotheque_absente » est introuvable
+  --> absente.fe, ligne 2, colonne 10
+  |
+2 | importer bibliotheque_absente.truc
+  |          ^^^^^^^^^^^^^^^^^^^^
+  = python : ModuleNotFoundError: No module named 'bibliotheque_absente'
+  = aide : installez la bibliothèque qui le contient : feron installer bibliotheque_absente
+[code 1]

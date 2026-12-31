@@ -1,0 +1,7 @@
+3 4 +      -> [7.0]
+2 *        -> [14.0]
+0 /        -> [14.0]
+carré 1 +  -> [197.0]
++ +        -> [197.0]
+sept       -> [197.0]
+3 erreurs ; la dernière : impossible, « sept » n'est pas un nombre
