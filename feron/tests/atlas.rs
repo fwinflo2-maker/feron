@@ -199,7 +199,7 @@ const PAGES: &[(&str, &str)] = &[
     ),
     (
         "pages/garde/page.fe",
-        "depuis atlas importer partagé\n\ngarder = vrai\n\nfonction page(demande):\n    retourner f\"faite {partagé.modifier(\"faites\", fonction(n): n + 1, 0)} fois\"\n",
+        "depuis atlas importer partagé\n\ngarder = vrai\n\nfonction page(demande):\n    n = partagé.modifier(\"faites\", fonction(n): n + 1, 0)\n    retourner f\"faite {n} fois\"\n",
     ),
     (
         "pages/garde/oublier/route.fe",
@@ -207,7 +207,7 @@ const PAGES: &[(&str, &str)] = &[
     ),
     (
         "pages/courte/page.fe",
-        "depuis atlas importer partagé\n\ngarder = 1\n\nfonction page(demande):\n    retourner f\"faite {partagé.modifier(\"courtes\", fonction(n): n + 1, 0)} fois\"\n",
+        "depuis atlas importer partagé\n\ngarder = 1\n\nfonction page(demande):\n    n = partagé.modifier(\"courtes\", fonction(n): n + 1, 0)\n    retourner f\"faite {n} fois\"\n",
     ),
     (
         "pages/visites/route.fe",

@@ -79,6 +79,7 @@ fn lancer() -> i32 {
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
     let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+    let _ = feron::langages::PYTHON.set(|racine| python::trouver(racine).map(|p| p.executable));
     commander(&arguments)
 }
 
@@ -329,8 +330,10 @@ fn avec_options(arguments: &[&str]) -> i32 {
         ..contexte(racine, suite.as_slice())
     };
     if journal.is_some() {
-        // Le journal ne garde pas ce qui se passe dans une fenêtre.
+        // Le journal ne garde pas ce qui se passe dans une fenêtre, ni ce que
+        // répond une bibliothèque d'un autre langage.
         contexte.bureau = None;
+        contexte.langages = false;
     }
     let surveille = match journal {
         None => return commande::executer(contexte, &source, chemin, Some(fichier), false),

@@ -217,6 +217,9 @@ pub(crate) struct Depart<'a> {
 
 fn quoi(v: &Valeur) -> String {
     match v {
+        Valeur::Externe(x) if x.0.pont().is_some() => {
+            format!("{}, qui appartient à un autre langage,", v.article())
+        }
         Valeur::Externe(_) => format!("{}, qui appartient à Python,", v.article()),
         _ => v.article(),
     }

@@ -85,6 +85,13 @@ fn a_installer(module: &str) -> &str {
 #[pyfunction]
 fn lancer(py: Python<'_>, arguments: Vec<String>) -> PyResult<i32> {
     outils::charger(py)?;
+    let _ = feron::langages::PYTHON.set(|_| {
+        Python::attach(|py| {
+            let executable = py.import("sys")?.getattr("executable")?;
+            executable.extract::<std::path::PathBuf>()
+        })
+        .ok()
+    });
     let contexte = |arguments: &[String], racine: Option<&Path>| Contexte {
         racine: racine.map(Path::to_path_buf),
         pont: Some(Rc::new(pont::AccesPython {

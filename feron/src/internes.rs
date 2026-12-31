@@ -869,12 +869,21 @@ impl Evaluateur {
             .avec_aide("attendez le résultat avant le bloc, puis modifiez vos données dedans")
             .into());
         }
+        let etrangeres: Vec<&Valeur> = arguments.iter().filter(|v| v.est_ailleurs()).collect();
+        let tenant = match etrangeres.is_empty() {
+            true => None,
+            false => self.pont_de(&etrangeres),
+        };
+        let langage = tenant.as_ref().is_some_and(|pont| !pont.est_python());
+        if let Some(pont) = tenant.filter(|pont| langage && pont.accepte(f)) {
+            return situe(pont.interne(f, arguments, &nommes), e);
+        }
         if let Some(pont) = self.pont() {
             // `ouvrir` et `dictionnaire` acceptent ce que Python accepte.
             let python = match f {
                 Interne::Ouvrir | Interne::Attendre => true,
                 Interne::Dictionnaire => true,
-                _ => f.pour_python() && arguments.iter().any(Valeur::est_ailleurs),
+                _ => f.pour_python() && !langage && !etrangeres.is_empty(),
             };
             if python {
                 return situe(pont.interne(f, arguments, &nommes), e);

@@ -12,7 +12,7 @@ use crate::exact::Exact;
 use crate::grand::Grand;
 use crate::internes::Interne;
 use crate::modele::Modele;
-use crate::monde::Module;
+use crate::monde::{Module, Pont};
 use std::any::Any;
 use std::cell::{OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
@@ -74,6 +74,10 @@ pub trait Externe {
     fn adresse(&self) -> *const ();
     fn nom_type(&self) -> String;
     fn texte(&self) -> String;
+    /// Le langage qui tient cet objet ; `None` si c'est Python.
+    fn pont(&self) -> Option<Rc<dyn Pont>> {
+        None
+    }
 }
 
 pub struct Etranger(pub Box<dyn Externe>);

@@ -266,7 +266,7 @@ impl Evaluateur {
             if adresse.is_some() && !self.garder_contenu(&v, e)? {
                 continue;
             }
-            match (&v, v.ailleurs(), self.pont()) {
+            match (&v, v.ailleurs(), self.pont_de(&[&v])) {
                 (Valeur::Objet(_), Some(x), Some(pont)) => {
                     reste.push(situe(pont.attribut(x, "__dict__"), e)?);
                 }
@@ -300,7 +300,7 @@ impl Evaluateur {
         if deja(&self.monde.sauvegardes.borrow()) {
             return Ok(true);
         }
-        let contenu = match (v, v.ailleurs(), self.pont()) {
+        let contenu = match (v, v.ailleurs(), self.pont_de(&[v])) {
             (_, Some(x), Some(pont))
                 if matches!(v, Valeur::Objet(_)) || situe(pont.copiable(x), e)? =>
             {

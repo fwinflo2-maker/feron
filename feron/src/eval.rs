@@ -191,6 +191,24 @@ impl Evaluateur {
         self.monde.pont.clone()
     }
 
+    /// Le pont du langage qui tient la première de ces valeurs à ne pas être de
+    /// Feron ; `None` si toutes en sont.
+    #[inline]
+    pub(crate) fn pont_de(&self, valeurs: &[&Valeur]) -> Option<Rc<dyn Pont>> {
+        let mut trouve = false;
+        for v in valeurs {
+            match v.ailleurs() {
+                Some(Valeur::Externe(x)) => match x.0.pont() {
+                    Some(pont) => return Some(pont),
+                    None => trouve = true,
+                },
+                Some(_) => trouve = true,
+                None => {}
+            }
+        }
+        self.pont().filter(|_| trouve)
+    }
+
     /// Le pont, ou une erreur si le programme s'exécute sans Python.
     pub(crate) fn pont_requis(&self, quoi: &str, e: Etendue) -> Resultat<Rc<dyn Pont>> {
         self.pont().ok_or_else(|| {
@@ -833,7 +851,7 @@ impl Evaluateur {
         if let Some(membres) = membres_d_enumeration(&v) {
             return Ok(Parcours::Liste(membres, 0, self.pont()));
         }
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[&v])) {
             let iterateur = situe(pont.iterer(x), e)?;
             return Ok(Parcours::Externe(pont, iterateur));
         }
@@ -1502,11 +1520,9 @@ impl Evaluateur {
             Noeud::Parent(classe, objet) => {
                 let classe = self.lire(classe, e)?;
                 let objet = self.lire(objet, e)?;
-                match self.pont() {
-                    Some(pont) if classe.est_ailleurs() || objet.est_ailleurs() => {
-                        situe(pont.parent(&classe, &objet), e)
-                    }
-                    _ => Ok(Valeur::Parent(Rc::new((classe, objet)))),
+                match self.pont_de(&[&classe, &objet]) {
+                    Some(pont) => situe(pont.parent(&classe, &objet), e),
+                    None => Ok(Valeur::Parent(Rc::new((classe, objet)))),
                 }
             }
             _ => unreachable!("les autres nœuds sont traités par evaluer"),
@@ -1942,7 +1958,7 @@ impl Evaluateur {
 
     /// Appelle n'importe quelle valeur qui s'appelle.
     pub(crate) fn appeler(&mut self, f: &Valeur, mut d: Donnees, e: Etendue) -> Resultat<Valeur> {
-        if let (Some(x), Some(pont)) = (f.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (f.ailleurs(), self.pont_de(&[f])) {
             self.garder_donnees(&d, e)?;
             return situe(pont.appeler(x, &d.positions, &d.nommes), e);
         }

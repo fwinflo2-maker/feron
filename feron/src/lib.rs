@@ -30,6 +30,7 @@ pub mod formatage;
 pub mod fournis;
 pub mod grand;
 pub mod internes;
+pub mod langages;
 pub mod lexer;
 mod machine;
 mod modele;
@@ -242,6 +243,9 @@ impl Drop for Session {
             return;
         }
         self.monde.histoires.borrow_mut().vider();
+        for hote in std::mem::take(&mut *self.monde.langages.borrow_mut()).values() {
+            hote.fermer();
+        }
         let modules = std::mem::take(&mut *self.monde.modules.borrow_mut());
         for module in modules.values().chain([&self.principal]) {
             let valeurs = std::mem::take(&mut module.globales.borrow_mut().valeurs);

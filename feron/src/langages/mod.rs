@@ -24,6 +24,10 @@ use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::rc::{Rc, Weak};
+use std::sync::OnceLock;
+
+/// Python du projet, qui charge les bibliothèques C.
+pub static PYTHON: OnceLock<fn(&Path) -> Option<PathBuf>> = OnceLock::new();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Langage {
@@ -51,6 +55,15 @@ impl Langage {
         let (premier, reste) = chemin.split_once('.').unwrap_or((chemin, ""));
         let trouve = Self::TOUS.iter().find(|(_, module, _)| *module == premier);
         trouve.map(|(langage, ..)| (*langage, reste))
+    }
+
+    /// Comme [`Self::de_module`], sauf si le projet a un module Python de ce nom.
+    pub fn du_module<'c>(chemin: &'c str, racine: Option<&Path>) -> Option<(Langage, &'c str)> {
+        let trouve = Self::de_module(chemin)?;
+        let premier = chemin.split('.').next().unwrap_or(chemin);
+        let base = racine.unwrap_or(Path::new("")).join(premier);
+        let local = base.with_extension("py").is_file() || base.join("__init__.py").is_file();
+        (!local).then_some(trouve)
     }
 
     pub fn nom(self) -> &'static str {
@@ -82,7 +95,7 @@ impl Langage {
     }
 
     /// Programmes à essayer, dans l'ordre.
-    fn programmes(self, monde: &Monde) -> Vec<PathBuf> {
+    fn programmes(self, racine: &Path) -> Vec<PathBuf> {
         if let Some(choisi) = std::env::var_os(self.variable()).filter(|v| !v.is_empty()) {
             return vec![choisi.into()];
         }
@@ -104,7 +117,7 @@ impl Langage {
             }
         }
         if self == Self::C {
-            programmes.extend(monde.python.as_ref().and_then(|trouver| trouver()));
+            programmes.extend(PYTHON.get().and_then(|trouver| trouver(racine)));
         }
         programmes.extend(noms.iter().map(PathBuf::from));
         programmes
@@ -170,7 +183,9 @@ fn ecrire_hote(place: &mut Option<PathBuf>, nom: &str, texte: &str) -> std::io::
 
 /// Dossier `bibliotheques/nom` du projet qui contient `racine`.
 pub fn dossier_du_langage(racine: &Path, nom: &str) -> Option<PathBuf> {
-    let dossiers = racine.ancestors().map(|d| d.join("bibliotheques").join(nom));
+    let dossiers = racine
+        .ancestors()
+        .map(|d| d.join("bibliotheques").join(nom));
     dossiers.into_iter().find(|d| d.is_dir())
 }
 
@@ -256,7 +271,7 @@ impl Hote {
             &ici
         })
         .unwrap_or(ici);
-        let programmes = langage.programmes(monde);
+        let programmes = langage.programmes(&racine);
         let mut refus = None;
         for programme in &programmes {
             let mut dossier = None;
@@ -345,6 +360,17 @@ impl Hote {
             numero,
             genre,
         }))
+    }
+
+    /// Ferme le programme. Les fonctions prêtées retenaient leur module.
+    pub fn fermer(&self) {
+        drop(self.pretees.take());
+        if let Some(mut lien) = self.lien.take() {
+            drop(lien.entree);
+            // Une bibliothèque peut garder son programme en vie.
+            let _ = lien.enfant.kill();
+            let _ = lien.enfant.wait();
+        }
     }
 
     fn preter(&self, f: &Valeur) -> usize {
@@ -540,6 +566,7 @@ impl Hote {
         let connu = match genre.as_str() {
             "import" => Genre::Import,
             "attribut" => Genre::Attribut,
+            "acces" => Genre::Acces,
             "type" => Genre::Type,
             _ => Genre::Langage,
         };
@@ -586,6 +613,17 @@ fn en_dictionnaire(nommes: &[Nommee]) -> Resultat<Valeur> {
 }
 
 impl Pont for Hote {
+    fn est_python(&self) -> bool {
+        false
+    }
+
+    fn accepte(&self, f: Interne) -> bool {
+        matches!(
+            f,
+            Interne::Longueur | Interne::Attendre | Interne::Dictionnaire | Interne::EstUn
+        )
+    }
+
     fn preparer(&self, _: &Rc<Module>, _: Option<&Path>) -> Resultat<()> {
         Ok(())
     }
@@ -656,10 +694,7 @@ impl Pont for Hote {
         valeur: Option<&Valeur>,
     ) -> Resultat<()> {
         match valeur {
-            Some(v) => self.demander(
-                "changer_element",
-                &[objet.clone(), rang.clone(), v.clone()],
-            ),
+            Some(v) => self.demander("changer_element", &[objet.clone(), rang.clone(), v.clone()]),
             None => self.demander("retirer_element", &[objet.clone(), rang.clone()]),
         }
         .map(drop)
@@ -679,7 +714,9 @@ impl Pont for Hote {
         // aucun de ses objets.
         let egalite = matches!(op, OpComparaison::Egal | OpComparaison::Different);
         let mut essai = String::new();
-        if egalite && (coder(self, a, &mut essai, 0).is_err() || coder(self, b, &mut essai, 0).is_err()) {
+        if egalite
+            && (coder(self, a, &mut essai, 0).is_err() || coder(self, b, &mut essai, 0).is_err())
+        {
             return Ok(Valeur::Booleen(op == OpComparaison::Different));
         }
         let op = Valeur::texte(op.to_string());

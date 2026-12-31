@@ -104,13 +104,13 @@ impl Evaluateur {
         if let Some(vrai) = v.est_vrai() {
             return Ok(vrai);
         }
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[v])) {
             return situe(pont.vrai(x), e);
         }
         for nom in ["__bool__", "__len__"] {
             if let Some(resultat) = self.appeler_speciale(v, nom, &[], e) {
                 let resultat = resultat?;
-                return match (&resultat, resultat.ailleurs(), self.pont()) {
+                return match (&resultat, resultat.ailleurs(), self.pont_de(&[&resultat])) {
                     (Valeur::Booleen(_) | Valeur::Entier(_) | Valeur::Grand(_), ..) => {
                         Ok(resultat.est_vrai() == Some(true))
                     }
@@ -149,7 +149,7 @@ impl Evaluateur {
     /// Texte ou contenu d'un objet. `texte` demande la forme destinée au
     /// lecteur, celle d'afficher().
     pub(crate) fn forme(&mut self, v: &Valeur, texte: bool, e: Etendue) -> Resultat<Forme> {
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[v])) {
             return situe(pont.forme(x, texte), e);
         }
         let Valeur::Objet(o) = v else {
@@ -246,7 +246,7 @@ impl Evaluateur {
                 return Ok(t);
             }
         }
-        match self.pont() {
+        match self.pont_de(&[v]).or_else(|| self.pont()) {
             Some(pont) => situe(pont.format(v, format), e),
             None => Err(Erreur::nouvelle(
                 Genre::Valeur,
@@ -295,8 +295,11 @@ impl Evaluateur {
 
     #[inline(never)]
     pub(crate) fn element(&mut self, objet: &Valeur, r: &Valeur, e: Etendue) -> Resultat<Valeur> {
+        if let Some(pont) = self.pont_de(&[objet, r]) {
+            return situe(pont.element(objet, r), e);
+        }
         if let Some(pont) = &self.monde.pont {
-            if objet.est_ailleurs() || r.est_ailleurs() || est_type(objet) {
+            if est_type(objet) {
                 let pont = pont.clone();
                 return situe(pont.element(objet, r), e);
             }
@@ -350,7 +353,7 @@ impl Evaluateur {
         valeur: Valeur,
         e: Etendue,
     ) -> Resultat<()> {
-        if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[objet, r]) {
             self.garder(objet, e)?;
             return situe(pont.changer_element(objet, r, Some(&valeur)), e);
         }
@@ -411,7 +414,7 @@ impl Evaluateur {
         e: Etendue,
     ) -> Resultat<Range<usize>> {
         let mut rangs = 0..0;
-        if let (Some(pont), true) = (self.pont(), objet.est_ailleurs() || r.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[objet, r]) {
             self.garder(objet, e)?;
             return situe(pont.changer_element(objet, r, None), e).map(|()| rangs);
         }
@@ -449,7 +452,7 @@ impl Evaluateur {
         if op == OpUnaire::Non {
             return Ok(Booleen(!self.vrai(&v, e)?));
         }
-        if let (Some(pont), true) = (self.pont(), v.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[&v]) {
             return situe(pont.unaire(op, &v), e);
         }
         match (op, v) {
@@ -519,11 +522,10 @@ impl Evaluateur {
         b: Valeur,
         e: Etendue,
     ) -> Resultat<Valeur> {
-        if let Some(pont) = self.pont() {
-            let types = op == OpBinaire::OuBinaire && (est_type(&a) || est_type(&b));
-            if a.est_ailleurs() || b.est_ailleurs() || types {
-                return situe(pont.binaire(op, &a, &b, false), e);
-            }
+        let types = op == OpBinaire::OuBinaire && (est_type(&a) || est_type(&b));
+        let pont = self.pont_de(&[&a, &b]);
+        if let Some(pont) = pont.or_else(|| self.pont().filter(|_| types)) {
+            return situe(pont.binaire(op, &a, &b, false), e);
         }
         if matches!(a, Valeur::Grand(_)) || matches!(b, Valeur::Grand(_)) {
             if let Some(resultat) = avec_un_grand(op, &a, &b, e) {
@@ -558,7 +560,7 @@ impl Evaluateur {
         b: Valeur,
         e: Etendue,
     ) -> Resultat<Valeur> {
-        if let (Some(pont), true) = (self.pont(), a.est_ailleurs() || b.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[&a, &b]) {
             self.garder_si_possible(&a, e)?;
             return situe(pont.binaire(op, &a, &b, true), e);
         }
@@ -677,7 +679,7 @@ impl Evaluateur {
                 Dans => b.contains(a.as_str()),
             }));
         }
-        if let (Some(pont), true) = (self.pont(), a.est_ailleurs() || b.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[&a, &b]) {
             // « x == rien » demande si x est rien, même pour un tableau.
             if matches!(op, Egal | Different) && (a.est_rien() || b.est_rien()) {
                 return Ok(Booleen(op == Different));

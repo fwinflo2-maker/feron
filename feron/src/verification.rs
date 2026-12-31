@@ -14,6 +14,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::nom_inconnu;
 use crate::fournis;
 use crate::internes::{mauvais_nombre, proche, Interne};
+use crate::langages::Langage;
 use crate::monde::{
     chercher, dossier_des_paquets, est_un_programme, racine_des_tests, Contexte, Monde,
     LISTE_DES_PAQUETS, PAQUETS,
@@ -333,6 +334,7 @@ impl Fichier {
         match fournis::chemin(module) {
             _ if python => Lieu::Local,
             Some(fourni) => Lieu::Feron(Some(fourni)),
+            None if Langage::de_module(module).is_some() => Lieu::Local,
             None => Lieu::Inconnu,
         }
     }

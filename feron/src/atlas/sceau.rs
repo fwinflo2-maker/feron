@@ -27,10 +27,10 @@ pub(crate) fn sha256(message: &[u8]) -> [u8; 32] {
         complet.push(0);
     }
     complet.extend((message.len() as u64 * 8).to_be_bytes());
-    for bloc in complet.chunks_exact(64) {
+    for bloc in complet.as_chunks::<64>().0 {
         let mut w = [0u32; 64];
-        for (mot, octets) in w.iter_mut().zip(bloc.chunks_exact(4)) {
-            *mot = u32::from_be_bytes([octets[0], octets[1], octets[2], octets[3]]);
+        for (mot, octets) in w.iter_mut().zip(bloc.as_chunks::<4>().0) {
+            *mot = u32::from_be_bytes(*octets);
         }
         for i in 16..64 {
             let (a, b) = (w[i - 15], w[i - 2]);
@@ -59,8 +59,8 @@ pub(crate) fn sha256(message: &[u8]) -> [u8; 32] {
         }
     }
     let mut resultat = [0; 32];
-    for (place, mot) in resultat.chunks_exact_mut(4).zip(etat) {
-        place.copy_from_slice(&mot.to_be_bytes());
+    for (place, mot) in resultat.as_chunks_mut::<4>().0.iter_mut().zip(etat) {
+        *place = mot.to_be_bytes();
     }
     resultat
 }

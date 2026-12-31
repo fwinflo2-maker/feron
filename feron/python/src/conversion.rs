@@ -555,7 +555,9 @@ fn type_exception(py: Python<'_>, genre: Genre) -> Bound<'_, PyType> {
         Genre::Lexicale | Genre::Syntaxe => py.get_type::<ex::PySyntaxError>(),
         Genre::Interruption => py.get_type::<ex::PyKeyboardInterrupt>(),
         // Un avertissement de `verifier` n'arrive jamais ici : rien ne s'exécute.
-        Genre::Programme | Genre::Python | Genre::Avertissement => py.get_type::<ex::PyException>(),
+        Genre::Programme | Genre::Python | Genre::Langage | Genre::Avertissement => {
+            py.get_type::<ex::PyException>()
+        }
     }
 }
 

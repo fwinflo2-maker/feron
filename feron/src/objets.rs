@@ -5,6 +5,7 @@ use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{refus_isole, situe, Donnees, Evaluateur};
 use crate::fournis;
 use crate::internes::{proche, Interne, Methode};
+use crate::langages::{Hote, Langage};
 use crate::modele::{est_enumeration, Modele};
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee};
 use crate::valeurs::{Classe, Resultat, Table, Valeur};
@@ -17,7 +18,7 @@ impl Evaluateur {
     /// `objet.nom`
     #[inline(never)]
     pub(crate) fn attribut(&mut self, objet: &Valeur, nom: &str, e: Etendue) -> Resultat<Valeur> {
-        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont_de(&[objet])) {
             return situe(pont.attribut(x, nom), e);
         }
         if let Some(resultat) = self.attribut_feron(objet, nom, e) {
@@ -262,7 +263,7 @@ impl Evaluateur {
         valeur: Option<Valeur>,
         e: Etendue,
     ) -> Resultat<()> {
-        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont_de(&[objet])) {
             self.garder(objet, e)?;
             return situe(pont.changer_attribut(x, nom, valeur.as_ref()), e);
         }
@@ -342,7 +343,7 @@ impl Evaluateur {
         mut d: Donnees,
         e: Etendue,
     ) -> Resultat<Valeur> {
-        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (objet.ailleurs(), self.pont_de(&[objet])) {
             self.garder_si_possible(objet, e)?;
             self.garder_donnees(&d, e)?;
             return situe(pont.methode(x, nom, &d.positions, &d.nommes), e);
@@ -429,7 +430,8 @@ impl Evaluateur {
         }
         let membres = Table(membres);
         if feron.len() < bases.positions.len() || !bases.nommes.is_empty() {
-            let Some(pont) = self.pont() else {
+            let voulues: Vec<&Valeur> = bases.positions.iter().collect();
+            let Some(pont) = self.pont_de(&voulues).or_else(|| self.pont()) else {
                 let fautive = bases
                     .positions
                     .iter()
@@ -541,7 +543,7 @@ impl Evaluateur {
             }
             return Ok(false);
         }
-        if let (Some(pont), true) = (self.pont(), v.est_ailleurs() || types.est_ailleurs()) {
+        if let Some(pont) = self.pont_de(&[v, types]) {
             let resultat = pont.interne(Interne::EstUn, &[v.clone(), types.clone()], &[]);
             let resultat = situe(resultat, e)?;
             return self.vrai(&resultat, e);
@@ -588,13 +590,16 @@ impl Evaluateur {
                 if c.fournie {
                     return Ok(&*c.nom == "Erreur" || c.genre == Some(erreur.genre));
                 }
-                match (self.pont(), types.est_ailleurs()) {
-                    (Some(pont), true) => situe(pont.correspond(erreur, types), e),
-                    _ => Ok(false),
+                match self.pont_de(&[types]) {
+                    Some(pont) => situe(pont.correspond(erreur, types), e),
+                    None => Ok(false),
                 }
             }
             _ if types.est_ailleurs() => {
-                let pont = self.pont_requis("cette classe", e)?;
+                let pont = match self.pont_de(&[types]) {
+                    Some(pont) => pont,
+                    None => self.pont_requis("cette classe", e)?,
+                };
                 situe(pont.correspond(erreur, types), e)
             }
             autre => Err(Erreur::nouvelle(
@@ -620,7 +625,7 @@ impl Evaluateur {
                     .into(),
             };
         };
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[v])) {
             let mut erreur = pont.lever(x);
             erreur.situer(e);
             return erreur;
@@ -655,7 +660,7 @@ impl Evaluateur {
     }
 
     pub(crate) fn entrer(&mut self, v: &Valeur, e: Etendue) -> Resultat<Valeur> {
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[v])) {
             return situe(pont.entrer(x), e);
         }
         // Vérifié avant d'entrer : la ressource ouverte ne pourrait pas se fermer.
@@ -681,7 +686,7 @@ impl Evaluateur {
         erreur: Option<&Erreur>,
         e: Etendue,
     ) -> Resultat<bool> {
-        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont()) {
+        if let (Some(x), Some(pont)) = (v.ailleurs(), self.pont_de(&[v])) {
             return situe(pont.sortir(x, erreur), e);
         }
         let valeurs = match erreur {
@@ -713,6 +718,15 @@ impl Evaluateur {
             if let Some(premier) = self.module_feron(premier, e)? {
                 return Ok(premier);
             }
+        }
+        if let Some((langage, reste)) = self.langage(chemin) {
+            let hote = self.hote(langage, e)?;
+            let charge = match reste {
+                "" => None,
+                reste => Some(situe(hote.importer(reste), e)?),
+            };
+            let racine = || hote.racine().unwrap_or(Rien);
+            return Ok(charge.filter(|_| dernier).unwrap_or_else(racine));
         }
         let Some(pont) = self.pont() else {
             if self.monde.isole {
@@ -751,11 +765,44 @@ impl Evaluateur {
             erreur.genre = Genre::Import;
             return Err(erreur);
         }
+        if let Some((langage, reste)) = self.langage(chemin) {
+            return situe(self.hote(langage, e)?.depuis(reste, nom), e);
+        }
         match self.pont() {
             Some(pont) => situe(pont.depuis(chemin, nom), e),
             None if self.monde.isole => Err(refus_isole(&format!("le module « {chemin} »"), e)),
             None => Err(self.sans_module(chemin, e)),
         }
+    }
+
+    fn langage<'c>(&self, chemin: &'c str) -> Option<(Langage, &'c str)> {
+        Langage::du_module(chemin, self.monde.racine.as_deref())
+    }
+
+    /// Le programme de ce langage, lancé à son premier import.
+    fn hote(&self, langage: Langage, e: Etendue) -> Resultat<Rc<Hote>> {
+        if self.monde.isole {
+            return Err(refus_isole(
+                &format!("une bibliothèque {}", langage.nom()),
+                e,
+            ));
+        }
+        if !self.monde.langages_permis {
+            let message = format!("une bibliothèque {} ne se rejoue pas", langage.nom());
+            return Err(Erreur::nouvelle(Genre::Import, message, e)
+                .avec_aide("lancez ce programme sans --enregistrer ni --rejouer")
+                .into());
+        }
+        let connu = self.monde.langages.borrow().get(&langage).cloned();
+        if let Some(hote) = connu {
+            return Ok(hote);
+        }
+        let hote = situe(Hote::lancer(langage, &self.monde), e)?;
+        self.monde
+            .langages
+            .borrow_mut()
+            .insert(langage, hote.clone());
+        Ok(hote)
     }
 
     /// Module écrit en Feron, exécuté à son premier import.

@@ -6,6 +6,7 @@ use crate::debogueur::Debogueur;
 use crate::erreurs::{Erreur, Genre};
 use crate::fournis;
 use crate::internes::Interne;
+use crate::langages::{Hote, Langage};
 use crate::lexer::{decouper, MotCle, TypeJeton};
 use crate::parallele::Tache;
 use crate::portee::Globales;
@@ -83,6 +84,9 @@ pub struct Contexte {
     /// Vrai si les tâches de `parallèle` doivent passer l'une après l'autre,
     /// sur un seul cœur : un journal garde l'ordre dans lequel l'heure est lue.
     pub seul: bool,
+    /// Faux si les bibliothèques d'un autre langage sont refusées : un journal
+    /// ne garde pas ce qu'elles répondent.
+    pub langages: bool,
     /// Ce qui protège les connexions HTTPS. Sans lui, HTTP seul est possible.
     pub protection: Option<&'static dyn Protection>,
 }
@@ -104,6 +108,7 @@ impl Contexte {
             arguments: Vec::new(),
             bureau: None,
             seul: false,
+            langages: true,
             protection: None,
         }
     }
@@ -153,6 +158,13 @@ pub type Nommee = (Rc<str>, Valeur);
 /// au besoin. Les erreurs renvoyées n'ont pas d'endroit : l'évaluateur leur
 /// donne celui de l'instruction en cours.
 pub trait Pont {
+    fn est_python(&self) -> bool {
+        true
+    }
+    /// Vrai si ce langage exécute lui-même cette fonction sur ses objets.
+    fn accepte(&self, _: Interne) -> bool {
+        true
+    }
     /// Présente le programme à Python avant de l'exécuter.
     fn preparer(&self, principal: &Rc<Module>, fichier: Option<&Path>) -> Resultat<()>;
     /// Montre tout de suite ce qui a été écrit.
@@ -243,6 +255,9 @@ pub struct Monde {
     pub(crate) fuseaux: Fuseaux,
     pub(crate) isole: bool,
     pub(crate) seul: bool,
+    pub(crate) langages_permis: bool,
+    /// Langages déjà lancés par ce programme.
+    pub(crate) langages: RefCell<HashMap<Langage, Rc<Hote>>>,
     pub(crate) protection: Option<&'static dyn Protection>,
     /// Connexions gardées ouvertes d'une demande à l'autre.
     pub(crate) connexions: RefCell<Vec<Connexion>>,
@@ -291,7 +306,7 @@ pub struct Monde {
 }
 
 /// Classes d'erreurs fournies, à donner à `sauf` et à `échouer`.
-const ERREURS: [(&str, Option<Genre>); 12] = [
+const ERREURS: [(&str, Option<Genre>); 13] = [
     ("Erreur", None),
     ("ErreurType", Some(Genre::Type)),
     ("ErreurNom", Some(Genre::Nom)),
@@ -303,6 +318,7 @@ const ERREURS: [(&str, Option<Genre>); 12] = [
     ("ErreurValeur", Some(Genre::Valeur)),
     ("ErreurLimite", Some(Genre::Limite)),
     ("ErreurPython", Some(Genre::Python)),
+    ("ErreurLangage", Some(Genre::Langage)),
     ("ErreurContrat", Some(Genre::Contrat)),
 ];
 
@@ -366,6 +382,8 @@ impl Monde {
             bureau: contexte.bureau,
             isole: contexte.isole,
             seul: contexte.seul,
+            langages_permis: contexte.langages,
+            langages: RefCell::default(),
             protection: contexte.protection,
             fuseaux: contexte.fuseaux,
             connexions: RefCell::default(),
@@ -565,6 +583,8 @@ fn besoin(
     let Ok(jetons) = decouper(source) else {
         return false;
     };
+    // Avec une bibliothèque JavaScript, c'est elle que « attendre » attend.
+    let mut attend = false;
     let mut modules: Vec<String> = Vec::new();
     let mut probables: Vec<String> = Vec::new();
     let mut i = 0;
@@ -574,9 +594,8 @@ fn besoin(
         let apres_point = i > 1 && jetons[i - 2].genre == TypeJeton::Symbole(".");
         match &jeton.genre {
             TypeJeton::Nom(_) if apres_point => {}
-            TypeJeton::Nom(nom) if matches!(nom.as_str(), "attendre" | "asynchrone" | "ouvrir") => {
-                return true
-            }
+            TypeJeton::Nom(nom) if matches!(nom.as_str(), "asynchrone" | "ouvrir") => return true,
+            TypeJeton::Nom(nom) if nom == "attendre" => attend = true,
             TypeJeton::Mot(m @ (MotCle::Importer | MotCle::Depuis)) => loop {
                 let mut chemin = String::new();
                 while let Some(jeton) = jetons.get(i) {
@@ -656,11 +675,17 @@ fn besoin(
         }
     }
     probables.retain(|module| trouver(racine, programme, module).is_some());
+    let etranger = |module: &String| {
+        trouver(racine, programme, module).is_none() && Langage::du_module(module, racine).is_some()
+    };
+    if attend && !modules.iter().any(etranger) {
+        return true;
+    }
     modules
         .iter()
         .chain(&probables)
         .any(|module| match trouver(racine, programme, module) {
-            None => true,
+            None => Langage::du_module(module, racine).is_none(),
             Some(None) => false,
             Some(Some(fichier)) if fournis::module(&fichier).is_some() => false,
             Some(Some(fichier)) => {

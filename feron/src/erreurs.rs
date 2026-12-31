@@ -48,6 +48,8 @@ pub enum Genre {
     Programme,
     /// Exception d'une bibliothèque Python sans équivalent en Feron.
     Python,
+    /// Erreur d'une bibliothèque JavaScript, Java, PHP, Ruby, C# ou C.
+    Langage,
     /// Exécution arrêtée de l'extérieur ; `sauf` ne la rattrape pas.
     Interruption,
     Sortie,
@@ -68,6 +70,7 @@ impl fmt::Display for Genre {
             Genre::Import => "Erreur d'import",
             Genre::Fichier => "Erreur de fichier",
             Genre::Python => "Erreur Python",
+            Genre::Langage => "Erreur de langage",
             Genre::Valeur => "Erreur de valeur",
             Genre::Limite => "Limite atteinte",
             Genre::Contrat => "Contrat rompu",
