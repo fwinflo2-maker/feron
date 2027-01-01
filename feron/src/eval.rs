@@ -2164,6 +2164,10 @@ impl Evaluateur {
         if self.monde.profil.is_some() {
             return self.executer_mesuree(f, base, e);
         }
+        if let Some(valeur) = self.calculer_ici(f, base) {
+            self.locales.truncate(base);
+            return Ok(valeur);
+        }
         match self.executer_corps(f, base, e, |_| {})? {
             Flux::Retour(valeur) => Ok(valeur),
             _ => Ok(Rien),

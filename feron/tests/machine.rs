@@ -88,7 +88,7 @@ fn les_programmes_connus() {
 }
 
 /// Ce que l'entrée dans une fonction et le retour ont de particulier.
-const APPELS: [&str; 5] = [
+const APPELS: [&str; 8] = [
     // Sans fin : la même limite, le même message, la même trace.
     "fonction f(n):\n    retourner f(n + 1) + 1\nf(0)\n",
     // Une variable sans valeur ne montre pas celle d'un appel précédent.
@@ -111,6 +111,19 @@ const APPELS: [&str; 5] = [
     "fonction premier(l, n):\n    pour x dans l:\n        pour y dans l:\n            si x * y > n:\n\
      \x20               retourner (x, y)\n\
      pour n dans intervalle(6):\n    pour m dans [1, 2]:\n        afficher(n, m, premier([1, 2, 3], n))\n",
+    // Valeurs de départ et noms, dans tous les ordres, avec des textes.
+    "fonction f(a, b=\"b\", c=3, d=[]):\n    d.ajouter(a)\n    retourner (a, b, c, d)\n\
+     afficher(f(1), f(1, 2), f(1, c=\"x\"), f(1, d=[0], b=2), f(d=[], c=7, b=8, a=9))\n\
+     afficher(f(\"un\" + \"deux\", c=f(2)), f(1))\nfonction g(x, y=1):\n    retourner x / y\n\
+     essayer:\n    g(1, y=0)\nsauf comme e:\n    afficher(e)\nafficher(g(y=4, x=2))\ng(y=0, x=2)\n",
+    // Chaque erreur d'appel, et ce qui n'est pas une fonction ordinaire.
+    "fonction f(a, b=2, *r, c=3, **o):\n    retourner (a, b, r, c, o)\nfonction s(a, b):\n    retourner a - b\n\
+     classe P:\n    fonction __créer__(soi, x, y=5):\n        soi.v = (x, y)\n\
+     afficher(f(1), f(1, c=4, z=9), f(1, 2, 3, 4), s(b=1, a=3), P(1).v, P(y=1, x=2).v)\n\
+     afficher(trier([3, 1, 2], clé=fonction(x): -x), maximum([], défaut=4))\n\
+     pour e dans [fonction(): s(1, b=2, c=3), fonction(): s(1, a=2), fonction(): s(b=2), fonction(): (3)(a=1)]:\n\
+     \x20   essayer:\n        e()\n    sauf comme x:\n        afficher(type(x), x)\ns(1, d=2)\n",
+    "fonction h(a, b=2):\n    retourner a\nh()\n",
 ];
 
 /// `essayer`, les textes `f"..."`, les dictionnaires et les affectations
@@ -308,7 +321,7 @@ fn les_appels() {
 }
 
 /// Des fonctions qui ne font que des calculs, et tout ce qui peut les arrêter.
-const CALCULS: [&str; 12] = [
+const CALCULS: [&str; 13] = [
     "fonction fib(n):\n    si n < 2:\n        retourner n\n    retourner fib(n - 1) + fib(n - 2)\n\
      afficher(fib(9))\nafficher(fib(2.5), fib(vrai))\nafficher(fib(7))\nafficher(fib(\"a\"))\n",
     // Le résultat dépasse 64 bits au milieu des appels.
@@ -331,6 +344,13 @@ const CALCULS: [&str; 12] = [
      afficher(f(1))\nfonction g(n):\n    retourner n + 0.5\nafficher(f(1))\n\
      fonction h(n):\n    si n > 2:\n        retourner \"grand\"\n    retourner n\nafficher(h(1), h(3))\n\
      fonction k(n):\n    si n > 2:\n        retourner 1\nafficher(k(1), k(3))\n",
+    // Valeurs de départ et noms ; puis la même fonction avec d'autres valeurs.
+    "fonction p(a, b, c, d=2):\n    retourner a * 1000 + b * 100 + c * 10 + d\n\
+     fonction q(n):\n    t = 0\n    pour i dans intervalle(n):\n\
+     \x20       t += p(i, 3, 1) - p(1, c=i, b=4) + p(d=i, a=2, c=3, b=1) + p(i, 1, c=2, d=5)\n    retourner t\n\
+     afficher(q(3), q(5))\nafficher(p(1, 2, d=0.5, c=3), p(1, 2, 3))\n\
+     fonction p(a, c, b, d=7):\n    retourner a * 1000 + b * 100 + c * 10 + d\nafficher(q(3))\n\
+     fonction p(a, b):\n    retourner a\nafficher(q(3))\n",
     // Les deux s'appellent l'une l'autre.
     "fonction pair(n):\n    si n == 0:\n        retourner vrai\n    retourner impair(n - 1)\n\
      fonction impair(n):\n    si n == 0:\n        retourner faux\n    retourner pair(n - 1)\n\

@@ -5,7 +5,7 @@
 //! règles du langage ne sont écrites qu'une fois.
 
 use crate::ast::{Action, Definition, Instruction, Noeud, OpBinaire, OpComparaison, Sorte};
-use crate::code::{Code, Lieu, Op, GLOBALE, SANS_FORMAT};
+use crate::code::{Code, Lieu, Op, GLOBALE, NOMMES_MAX, SANS_FORMAT};
 use crate::erreurs::{Erreur, Etendue, Genre};
 use crate::eval::{
     appels_sans_fin, sommet, trop_ou_trop_peu, Donnees, Evaluateur, Flux, Parcours, PLACE_APPEL,
@@ -247,6 +247,37 @@ struct Entree {
     fin: usize,
     ailleurs: bool,
     soin: Option<Box<Soin>>,
+}
+
+/// Rang du paramètre que désigne chaque nom, et ceux que l'appel donne, un bit
+/// chacun. `None` si l'appel n'est pas juste, ou si une valeur de départ est à
+/// refaire : l'évaluateur s'en charge.
+pub(crate) fn rangs_des_noms(
+    f: &Fonction,
+    nombre: usize,
+    noms: &[Rc<str>],
+) -> Option<([usize; NOMMES_MAX], u64)> {
+    let parametres = &f.definition.parametres;
+    if nombre > parametres.len() || parametres.len() >= 64 {
+        return None;
+    }
+    let premiers = nombre - noms.len();
+    let mut donnes = (1_u64 << premiers) - 1;
+    let mut rangs = [0; NOMMES_MAX];
+    for (rang, nom) in rangs.iter_mut().zip(noms) {
+        *rang = parametres.iter().position(|p| p.nom == *nom)?;
+        if donnes >> *rang & 1 == 1 {
+            return None;
+        }
+        donnes |= 1 << *rang;
+    }
+    for (rang, parametre) in parametres.iter().enumerate().skip(premiers) {
+        let absent = donnes >> rang & 1 == 0;
+        if absent && (!matches!(f.defauts.get(rang), Some(Some(_))) || parametre.refaite()) {
+            return None;
+        }
+    }
+    Some((rangs, donnes))
 }
 
 /// Le code de la fonction en cours, ou celui du départ.
@@ -881,6 +912,52 @@ impl Evaluateur {
         (code.direct && code.hauteur <= marge).then_some(code)
     }
 
+    /// Un appel venu de l'arbre, si la fonction ne fait que des calculs. Ses
+    /// arguments sont au bout des variables, à partir de `base`.
+    #[inline]
+    pub(crate) fn calculer_ici(&mut self, f: &Fonction, base: usize) -> Option<Valeur> {
+        if self.suivi.is_some() {
+            return None;
+        }
+        let marge = self.marge();
+        let code = Self::admettre(f, marge).filter(|c| c.nombres.possible())?;
+        self.appel_en_nombres(f, code, base..self.locales.len(), marge)
+    }
+
+    /// Range les arguments d'un appel dans l'ordre des paramètres, avec les
+    /// valeurs de départ de ceux qui manquent. `None` laisse tout en place : une
+    /// valeur manque, est en trop, ou se refait à chaque appel.
+    fn completer(
+        &mut self,
+        f: &Fonction,
+        places: std::ops::Range<usize>,
+        noms: &[Rc<str>],
+    ) -> Option<std::ops::Range<usize>> {
+        let (rangs, donnees) = rangs_des_noms(f, places.len(), noms)?;
+        let debut = places.start;
+        let fin = debut + f.definition.parametres.len();
+        let premiers = places.len() - noms.len();
+        if self.locales.len() < fin {
+            self.locales.resize_with(fin, || None);
+        }
+        let rangs = &rangs[..noms.len()];
+        if rangs.iter().zip(premiers..).any(|(a, b)| *a != b) {
+            let mut valeurs: [Option<Valeur>; NOMMES_MAX] = Default::default();
+            for (valeur, rang) in valeurs.iter_mut().zip(debut + premiers..places.end) {
+                *valeur = self.locales[rang].take();
+            }
+            for (rang, valeur) in rangs.iter().zip(valeurs) {
+                self.locales[debut + rang] = valeur;
+            }
+        }
+        for (rang, defaut) in f.defauts.iter().enumerate().skip(premiers) {
+            if donnees >> rang & 1 == 0 {
+                self.locales[debut + rang].clone_from(defaut);
+            }
+        }
+        Some(debut..fin)
+    }
+
     /// Des arguments calculés, pour un appel que la machine ne fait pas.
     fn arguments_places(&mut self, places: std::ops::Range<usize>) -> Donnees {
         // Une place de plus : l'objet d'une méthode vient devant.
@@ -1143,6 +1220,23 @@ impl Evaluateur {
                 }};
             }
             let endroit = |e: u32| code.endroits[e as usize];
+            // Appelle `f`, dont les arguments sont tous en place : par l'étage
+            // des calculs si elle ne fait que cela, sinon par cette machine.
+            macro_rules! appeler_ici {
+                ($f:expr, $corps:expr, $places:expr, $vers:expr, $e:expr) => {{
+                    if $corps.nombres.possible() {
+                        let places = $places.clone();
+                        if let Some(valeur) = self.appel_en_nombres(&$f, $corps, places, marge) {
+                            self.poser(code, haut, $vers, valeur)?;
+                            continue;
+                        }
+                    }
+                    let entree = self.descendre(&$f, $corps, $places, endroit($e))?;
+                    attendre!($f, entree, entree.soin, $vers, $e);
+                    i = 0;
+                    continue 'fonction;
+                }};
+            }
             let flux = loop {
                 let op = &code.ops[i];
                 i += 1;
@@ -1443,25 +1537,24 @@ impl Evaluateur {
                         let fin = place + 1 + usize::from(nombre);
                         let f = self.locales[place].take().unwrap_or(Rien);
                         let valeur = match f {
-                            Valeur::Fonction(f)
-                                if f.definition.simple && f.definition.sorte == Sorte::Fonction =>
-                            {
+                            Valeur::Fonction(f) if f.definition.sorte == Sorte::Fonction => {
                                 let places = place + 1..fin;
+                                let simple = f.definition.simple;
                                 if let Some(corps) = Self::admettre(&f, marge) {
-                                    if corps.nombres.possible() {
-                                        let places = places.clone();
-                                        let resultat =
-                                            self.appel_en_nombres(&f, corps, places, marge);
-                                        if let Some(valeur) = resultat {
-                                            self.poser(code, haut, vers, valeur)?;
-                                            continue;
-                                        }
+                                    let places = match simple {
+                                        true => Some(places.clone()),
+                                        false => self.completer(&f, places.clone(), &[]),
+                                    };
+                                    if let Some(places) = places {
+                                        appeler_ici!(f, corps, places, vers, e);
                                     }
-                                    let endroit = endroit(e);
-                                    let entree = self.descendre(&f, corps, places, endroit)?;
-                                    attendre!(f, entree, entree.soin, vers, e);
-                                    i = 0;
-                                    continue 'fonction;
+                                }
+                                if !simple {
+                                    let positions = self.arguments_places(places);
+                                    let f = Valeur::Fonction(f);
+                                    let valeur = self.appeler(&f, positions, endroit(e))?;
+                                    self.poser(code, haut, vers, valeur)?;
+                                    continue;
                                 }
                                 // Les arguments passent là où la fonction lira ses
                                 // paramètres.
@@ -1505,6 +1598,35 @@ impl Evaluateur {
                                 self.appeler(&f, positions, endroit(e))?
                             }
                         };
+                        self.poser(code, haut, vers, valeur)?;
+                    }
+                    Op::AppelerNomme {
+                        place,
+                        nombre,
+                        noms,
+                        vers,
+                        e,
+                    } => {
+                        let place = haut + usize::from(place);
+                        let places = place + 1..place + 1 + usize::from(nombre);
+                        let noms = &code.etiquettes[usize::from(noms)];
+                        let f = self.locales[place].take().unwrap_or(Rien);
+                        let f = match f {
+                            Valeur::Fonction(f) if f.definition.sorte == Sorte::Fonction => {
+                                if let Some(corps) = Self::admettre(&f, marge) {
+                                    if let Some(places) = self.completer(&f, places.clone(), noms) {
+                                        appeler_ici!(f, corps, places, vers, e);
+                                    }
+                                }
+                                Valeur::Fonction(f)
+                            }
+                            f => f,
+                        };
+                        let mut donnees = self.arguments_places(places);
+                        let premiers = donnees.positions.len() - noms.len();
+                        let nommees = donnees.positions.split_off(premiers);
+                        donnees.nommes = noms.iter().cloned().zip(nommees).collect();
+                        let valeur = self.appeler(&f, donnees, endroit(e))?;
                         self.poser(code, haut, vers, valeur)?;
                     }
                     Op::AppelerMethode {

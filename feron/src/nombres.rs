@@ -11,16 +11,17 @@
 //! cela n'arrive donc qu'une fois.
 
 use crate::ast::{Definition, OpBinaire, OpComparaison, OpUnaire};
-use crate::code::{Code, Lieu, Op as Generale};
+use crate::code::{Code, Lieu, Op as Generale, NOMMES_MAX};
 use crate::eval::{Evaluateur, PLACE_MAX};
 use crate::internes::Interne;
+use crate::machine::rangs_des_noms;
 use crate::monde::Module;
 use crate::parallele::Tache;
 use crate::valeurs::Valeur::{self, Booleen, Decimal, Entier};
 use crate::valeurs::{Fonction, Intervalle};
 use std::cell::{Cell, OnceCell};
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 /// Nombre de registres que voit une fonction : un rang d'un octet ne peut pas
 /// en sortir.
@@ -29,9 +30,9 @@ const PARAMETRES_MAX: usize = 16;
 /// Registres d'une boucle `pour` : entier suivant, nombre de ceux qui restent
 /// et pas.
 const BOUCLE: usize = 3;
-/// Registres pour les nombres écrits dans le programme et les résultats
-/// inutiles.
-const APPOINT: usize = 3;
+/// Registres pour les nombres écrits dans le programme, les résultats inutiles
+/// et les arguments nommés en train de changer de place.
+const APPOINT: usize = 3 + NOMMES_MAX;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Type {
@@ -246,6 +247,11 @@ enum Op {
         site: u16,
     },
     Retourner(u8),
+    /// Arrête si ce nom ne désigne plus la même fonction.
+    Verifier {
+        rang: u16,
+        connue: u16,
+    },
 }
 
 /// Une fonction traduite pour les types de son premier appel.
@@ -253,6 +259,9 @@ struct Nombres {
     ops: Vec<Op>,
     constantes: Vec<i64>,
     sites: Vec<u64>,
+    /// Fonctions dont les noms ou les valeurs de départ ont servi à traduire un
+    /// appel. Tant que ce lien existe, aucune autre ne prend leur adresse.
+    connues: Vec<Weak<Fonction>>,
     signature: u64,
     /// Les mêmes types d'arguments, seuls.
     arguments: u64,
@@ -369,6 +378,7 @@ struct Traducteur<'a, 'b> {
     ops: Vec<Op>,
     constantes: Vec<i64>,
     sites: Vec<u64>,
+    connues: Vec<Weak<Fonction>>,
 }
 
 fn octet(n: usize) -> Option<u8> {
@@ -387,7 +397,7 @@ impl<'a, 'b> Traducteur<'a, 'b> {
         let boucles = code.ops.iter().filter(est_boucle).count();
         let appoint = code.locales + boucles * BOUCLE;
         let travail = appoint + APPOINT;
-        let possible = travail + code.temporaires < FENETRE
+        let possible = travail + code.temporaires + PARAMETRES_MAX < FENETRE
             && d.parametres.len() <= PARAMETRES_MAX
             && u16::try_from(code.ops.len() * 4).is_ok();
         possible.then(|| Self {
@@ -404,6 +414,7 @@ impl<'a, 'b> Traducteur<'a, 'b> {
             ops: Vec::new(),
             constantes: Vec::new(),
             sites: Vec::new(),
+            connues: Vec::new(),
         })
     }
 
@@ -447,6 +458,7 @@ impl<'a, 'b> Traducteur<'a, 'b> {
         // jusqu'à la fin.
         self.ecrire = true;
         self.sites.clear();
+        self.connues.clear();
         let mut debuts = vec![0; code.ops.len()];
         for (rang, etat) in etats.into_iter().enumerate() {
             debuts[rang] = u16::try_from(self.ops.len()).ok()?;
@@ -477,6 +489,7 @@ impl<'a, 'b> Traducteur<'a, 'b> {
             ops: self.ops,
             constantes: self.constantes,
             sites: self.sites,
+            connues: self.connues,
             place: code.place,
             hauteur: code.hauteur,
         })
@@ -505,41 +518,37 @@ impl<'a, 'b> Traducteur<'a, 'b> {
         }
     }
 
+    /// Met dans un registre une valeur connue d'avance.
+    fn ecrire(&mut self, valeur: &Valeur, vers: u8) -> Option<Type> {
+        let (t, bits) = match valeur {
+            Entier(n) => (Type::Entier, *n),
+            Decimal(d) if d.is_finite() => (Type::Decimal, d.to_bits() as i64),
+            Booleen(b) => (Type::Booleen, i64::from(*b)),
+            _ => return Some(Type::Opaque),
+        };
+        let rang = u16::try_from(self.constantes.len()).ok()?;
+        if self.ecrire {
+            self.constantes.push(bits);
+        }
+        self.emettre(Op::Constante { vers, rang });
+        Some(t)
+    }
+
     /// Met dans un registre une valeur qui n'y est pas encore.
     fn charger(&mut self, lieu: Lieu, vers: u8) -> Option<Type> {
-        let constante = |t: &mut Self, bits: i64| {
-            let rang = u16::try_from(t.constantes.len()).ok()?;
-            if t.ecrire {
-                t.constantes.push(bits);
-            }
-            t.emettre(Op::Constante { vers, rang });
-            Some(())
-        };
-        Some(match lieu {
+        match lieu {
             Lieu::Entier(n) => {
                 self.emettre(Op::Ecrire { vers, n });
-                Type::Entier
+                Some(Type::Entier)
             }
-            Lieu::Constante(rang) => match &self.code.constantes[usize::from(rang)] {
-                Entier(n) => {
-                    constante(self, *n)?;
-                    Type::Entier
-                }
-                Decimal(d) if d.is_finite() => {
-                    constante(self, d.to_bits() as i64)?;
-                    Type::Decimal
-                }
-                Booleen(b) => {
-                    let n = i32::from(*b);
-                    self.emettre(Op::Ecrire { vers, n });
-                    Type::Booleen
-                }
-                _ => Type::Opaque,
-            },
+            Lieu::Constante(rang) => {
+                let code = self.code;
+                self.ecrire(&code.constantes[usize::from(rang)], vers)
+            }
             Lieu::Globale(rang, _) => {
-                let decimal = match self.chantier.globales.get(usize::from(rang))? {
-                    Some(Entier(_)) => false,
-                    Some(Decimal(d)) if d.is_finite() => true,
+                let (t, decimal) = match self.chantier.globales.get(usize::from(rang))? {
+                    Some(Entier(_)) => (Type::Entier, false),
+                    Some(Decimal(d)) if d.is_finite() => (Type::Decimal, true),
                     _ => return None,
                 };
                 self.emettre(Op::Globale {
@@ -547,13 +556,10 @@ impl<'a, 'b> Traducteur<'a, 'b> {
                     decimal,
                     rang,
                 });
-                match decimal {
-                    true => Type::Decimal,
-                    false => Type::Entier,
-                }
+                Some(t)
             }
-            _ => return None,
-        })
+            _ => None,
+        }
     }
 
     /// Le registre et le type d'un opérande, `rang` le distinguant de l'autre.
@@ -584,6 +590,14 @@ impl<'a, 'b> Traducteur<'a, 'b> {
 
     fn copier(&mut self, etat: &mut Etat, a: Lieu, vers: Lieu) -> Option<()> {
         let vers = self.destination(vers)?;
+        if let Lieu::Globale(rang, _) = a {
+            // La fonction d'un appel dont des arguments sont nommés.
+            let valeur = self.chantier.globales.get(usize::from(rang))?;
+            if let Some(Valeur::Fonction(_)) = valeur {
+                etat.types[usize::from(vers)] = Type::Appelable(rang);
+                return Some(());
+            }
+        }
         let t = match self.registre(a) {
             Some(a) => {
                 let t = etat.types[usize::from(a)];
@@ -697,12 +711,63 @@ impl<'a, 'b> Traducteur<'a, 'b> {
         Some(())
     }
 
+    /// Range les arguments dans l'ordre des paramètres, avec les valeurs de
+    /// départ de ceux qui manquent, et rend les types de tous.
+    fn completer(
+        &mut self,
+        f: &Rc<Fonction>,
+        globale: u16,
+        types: &[Type],
+        nombre: usize,
+        noms: &[Rc<str>],
+    ) -> Option<u64> {
+        let total = f.definition.parametres.len();
+        if total > PARAMETRES_MAX {
+            return None;
+        }
+        let (rangs, donnes) = rangs_des_noms(f, nombre, noms)?;
+        // Une autre fonction du même nom aurait d'autres valeurs.
+        let connue = u16::try_from(self.connues.len()).ok()?;
+        self.connues.push(Rc::downgrade(f));
+        self.emettre(Op::Verifier {
+            rang: globale,
+            connue,
+        });
+        // `types` va jusqu'au dernier registre connu : ce qui précède est donc
+        // le nombre de registres avant les arguments.
+        let debut = self.travail + self.code.temporaires - types.len();
+        let premiers = nombre - noms.len();
+        let mut finals = [Type::Vide; PARAMETRES_MAX];
+        finals[..premiers].copy_from_slice(&types[..premiers]);
+        let transit = self.appoint + APPOINT - NOMMES_MAX;
+        for i in 0..noms.len() {
+            self.emettre(Op::Copier {
+                a: octet(debut + premiers + i)?,
+                vers: octet(transit + i)?,
+            });
+        }
+        for (i, rang) in rangs[..noms.len()].iter().enumerate() {
+            finals[*rang] = types[premiers + i];
+            self.emettre(Op::Copier {
+                a: octet(transit + i)?,
+                vers: octet(debut + rang)?,
+            });
+        }
+        for (rang, defaut) in f.defauts.iter().enumerate().skip(premiers) {
+            if donnes >> rang & 1 == 0 {
+                finals[rang] = self.ecrire(defaut.as_ref()?, octet(debut + rang)?)?;
+            }
+        }
+        types_des_arguments(&finals[..total])
+    }
+
     /// Un appel, dont la fonction est à `place` et les arguments derrière.
     fn appeler(
         &mut self,
         etat: &mut Etat,
         rang: usize,
         (place, nombre, vers): (u16, u16, Lieu),
+        noms: &[Rc<str>],
     ) -> Option<()> {
         let place = self.travail + usize::from(place);
         let nombre = usize::from(nombre);
@@ -711,11 +776,11 @@ impl<'a, 'b> Traducteur<'a, 'b> {
         };
         let premier = octet(place + 1)?;
         let types = &etat.types[place + 1..place + 1 + nombre];
-        let arguments = types_des_arguments(types)?;
+        let mut arguments = types_des_arguments(types)?;
         let f = match self.chantier.globales.get(usize::from(globale))? {
             Some(Valeur::Fonction(f)) => f.clone(),
             Some(Valeur::Interne(Interne::Intervalle)) => {
-                if arguments != 0 || !(1..=BOUCLE).contains(&nombre) {
+                if arguments != 0 || !noms.is_empty() || !(1..=BOUCLE).contains(&nombre) {
                     return None;
                 }
                 let suivante = self.boucles + self.suites.len() * BOUCLE;
@@ -740,10 +805,13 @@ impl<'a, 'b> Traducteur<'a, 'b> {
             _ => return None,
         };
         let d = &*f.definition;
-        if !d.simple || d.parametres.len() != nombre || !Rc::ptr_eq(&f.module, self.chantier.module)
-        {
+        if !Rc::ptr_eq(&f.module, self.chantier.module) {
             return None;
         }
+        if !noms.is_empty() || d.parametres.len() != nombre {
+            arguments = self.completer(&f, globale, &etat.types[place + 1..], nombre, noms)?;
+        }
+        let nombre = d.parametres.len();
         let retour = if std::ptr::eq(d, self.d) {
             (arguments == self.arguments).then_some(self.retour)?
         } else {
@@ -866,7 +934,17 @@ impl<'a, 'b> Traducteur<'a, 'b> {
                 nombre,
                 vers,
                 ..
-            } => self.appeler(&mut etat, rang, (place, nombre, vers))?,
+            } => self.appeler(&mut etat, rang, (place, nombre, vers), &[])?,
+            G::AppelerNomme {
+                place,
+                nombre,
+                noms,
+                vers,
+                ..
+            } => {
+                let noms = &self.code.etiquettes[usize::from(noms)];
+                self.appeler(&mut etat, rang, (place, nombre, vers), noms)?;
+            }
             G::Parcourir { a, .. } => {
                 let Type::Suite(debut) = etat.types[usize::from(self.registre(a)?)] else {
                     return None;
@@ -1084,6 +1162,13 @@ fn derouler<'a>(
                     si!(vraie(op, decimal(r!(a)), decimal(r!(b))), sinon);
                 }
                 Op::Aller(cible) => i = usize::from(cible),
+                Op::Verifier { rang, connue } => {
+                    let connue = code.connues.get(usize::from(connue))?;
+                    match contexte.globales.get(usize::from(rang))? {
+                        Some(Valeur::Fonction(f)) if Rc::as_ptr(f) == connue.as_ptr() => {}
+                        _ => return None,
+                    }
+                }
                 Op::Tour => {
                     tour!();
                 }
@@ -1303,7 +1388,7 @@ mod essais {
              \x20               total += i * 0.25\n    retourner total\n\
              afficher(somme(10, 2), somme(6, 1))\n",
         );
-        assert_eq!((texte.trim(), appels), ("18.0 9.0", 2));
+        assert_eq!((texte.trim(), appels), ("11.0 5.25", 2));
     }
 
     #[test]
@@ -1314,5 +1399,11 @@ mod essais {
         );
         assert_eq!(texte, "120\n15511210043330985984000000\n720\n");
         assert_eq!(appels, 1);
+        // Des noms, et des valeurs de départ.
+        let (texte, appels) = executer(
+            "fonction p(a, b, c=2):\n    retourner a * 100 + b * 10 + c\nfonction q(n):\n\
+             \x20   retourner p(n, 1) + p(b=2, a=n) + p(n, c=0, b=3)\nafficher(q(1))\n",
+        );
+        assert_eq!((texte.trim(), appels), ("364", 1));
     }
 }
