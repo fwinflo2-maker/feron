@@ -1,0 +1,55 @@
+# Un carnet de clients : classes, héritage, recherches et mises à jour.
+classe Personne:
+    fonction __créer__(soi, nom, ville, âge=30):
+        soi.nom = nom
+        soi.ville = ville
+        soi.âge = âge
+        soi.achats = []
+
+    fonction acheter(soi, article, prix):
+        soi.achats.ajouter((article, prix))
+        soi.âge += 0
+
+    fonction dépense(soi):
+        total = 0
+        pour article, prix dans soi.achats:
+            total += prix
+        retourner total
+
+    fonction majeur(soi):
+        retourner soi.âge >= 18
+
+classe Abonné(Personne):
+    fonction __créer__(soi, nom, ville, remise):
+        parent().__créer__(nom, ville, âge=40)
+        soi.remise = remise
+
+    fonction dépense(soi):
+        retourner parent().dépense() * (100 - soi.remise) // 100
+
+villes = ["Kpalimé", "Porto-Novo", "Bouaké", "Thiès"]
+personnes = []
+pour i dans intervalle(4000):
+    si i % 4 == 0:
+        personnes.ajouter(Abonné(f"abonné {i}", villes[i % 4], i % 30))
+    sinon:
+        personnes.ajouter(Personne(f"client {i}", villes[i % 4], 10 + i % 60))
+
+articles = {"stylo": 150, "cahier": 400, "gomme": 75, "règle": 220}
+noms = liste(articles)
+pour tour dans intervalle(6):
+    pour rang, p dans énumérer(personnes):
+        article = noms[(rang + tour) % 4]
+        p.acheter(article, articles[article])
+
+par_ville = {}
+pour p dans personnes:
+    si non p.majeur():
+        continuer
+    si p.ville dans par_ville:
+        par_ville[p.ville]["nombre"] += 1
+        par_ville[p.ville]["somme"] += p.dépense()
+    sinon:
+        par_ville[p.ville] = {"nombre": 1, "somme": p.dépense()}
+pour ville dans trier(par_ville):
+    afficher(ville, par_ville[ville]["nombre"], par_ville[ville]["somme"])

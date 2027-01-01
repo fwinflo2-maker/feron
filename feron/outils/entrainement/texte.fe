@@ -1,0 +1,31 @@
+# Lire un journal écrit en texte, compter, chercher, remettre en forme.
+modèles = ["INFO connexion de {}", "ALERTE mémoire basse sur {}", "ERREUR disque {} plein", "info pause"]
+journal = []
+pour i dans intervalle(9000):
+    journal.ajouter(modèles[i % 4].remplacer("{}", "poste" + texte(i % 50)) + " ;" + texte(i))
+page = "\n".joindre(journal)
+
+niveaux = {}
+postes = {}
+pour ligne dans page.séparer("\n"):
+    message, numéro = ligne.séparer(";")
+    mots = message.séparer(" ")
+    niveau = mots[0].majuscules()
+    niveaux[niveau] = niveaux.obtenir(niveau, 0) + 1
+    pour mot dans mots:
+        si mot.commence_par("poste"):
+            si mot pas dans postes:
+                postes[mot] = []
+            postes[mot].ajouter(entier(numéro))
+pour niveau, nombre dans trier(niveaux.éléments()):
+    afficher(f"{niveau:<10}{nombre:>8}")
+résumé = []
+pour nom, lignes dans postes.éléments():
+    résumé.ajouter(f"{nom}:{longueur(lignes)}:{maximum(lignes)}")
+afficher(longueur(" ".joindre(résumé)))
+
+voyelles = 0
+pour c dans page[:20000]:
+    si c dans "aeiouéè":
+        voyelles += 1
+afficher(voyelles)

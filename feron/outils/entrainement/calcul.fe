@@ -1,0 +1,42 @@
+# Des calculs d'entiers et de décimaux, avec des fonctions et des boucles.
+fonction pgcd(a, b):
+    tant que b:
+        a, b = b, a % b
+    retourner a
+
+fonction racine(x, tours=12):
+    r = x / 2 + 0.5
+    pour i dans intervalle(tours):
+        r = (r + x / r) / 2
+    retourner r
+
+fonction combinaisons(n, k):
+    si k == 0 ou k == n:
+        retourner 1
+    retourner combinaisons(n - 1, k - 1) + combinaisons(n - 1, k)
+
+fonction étapes(n):
+    nombre = 0
+    tant que n != 1:
+        si n % 2 == 0:
+            n = n // 2
+        sinon:
+            n = 3 * n + 1
+        nombre += 1
+    retourner nombre
+
+total = 0
+pour a dans intervalle(1, 150):
+    pour b dans intervalle(1, 60):
+        total += pgcd(a * 6, b * 4)
+afficher(total)
+afficher(arrondir(somme([racine(x) pour x dans intervalle(1, 4000)]), 3))
+afficher(combinaisons(16, 7))
+afficher(maximum([étapes(n) pour n dans intervalle(1, 2500)]))
+
+grille = [[(i * j) % 7 pour j dans intervalle(60)] pour i dans intervalle(60)]
+pour passe dans intervalle(8):
+    pour i dans intervalle(1, 59):
+        pour j dans intervalle(1, 59):
+            grille[i][j] = (grille[i - 1][j] + grille[i + 1][j] + grille[i][j - 1] + grille[i][j + 1]) % 11
+afficher(somme([somme(rangée) pour rangée dans grille]))

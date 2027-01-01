@@ -1,0 +1,38 @@
+# Piles, files, ensembles de clés, tris, tranches et compréhensions.
+tas = []
+graine = 7
+pour i dans intervalle(20000):
+    graine = (graine * 1103 + 12345) % 65536
+    tas.ajouter(graine)
+ordonné = trier(tas)
+inverse = trier(tas, clé=fonction(x): -x)
+afficher(ordonné[0], inverse[0], ordonné == inverse[::-1])
+
+uniques = {}
+pour x dans tas:
+    uniques[x % 5000] = vrai
+afficher(longueur(uniques), somme([c pour c dans uniques si c % 2 == 0]))
+
+pile = []
+pour x dans tas[:8000]:
+    si pile et pile[-1] > x:
+        pile.retirer()
+    sinon:
+        pile.ajouter(x)
+afficher(longueur(pile))
+
+voisins = {n: [(n * 3 + 1) % 3000, (n * 7 + 2) % 3000] pour n dans intervalle(3000)}
+distance = {0: 0}
+file = [0]
+rang = 0
+tant que rang < longueur(file):
+    n = file[rang]
+    rang += 1
+    pour v dans voisins[n]:
+        si v pas dans distance:
+            distance[v] = distance[n] + 1
+            file.ajouter(v)
+afficher(longueur(distance), maximum(distance.valeurs()))
+
+couples = [(a, b) pour a, b dans associer(ordonné[:6000], inverse[:6000]) si a < b]
+afficher(longueur(couples), somme([b - a pour a, b dans couples]))

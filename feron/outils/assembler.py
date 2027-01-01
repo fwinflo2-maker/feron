@@ -21,6 +21,8 @@ import tarfile
 import urllib.request
 from pathlib import Path
 
+from profil import optimiser
+
 RACINE = Path(__file__).resolve().parent.parent
 
 # Python déplaçable, publié par https://github.com/astral-sh/python-build-standalone
@@ -37,7 +39,7 @@ EMPREINTES = {
 VISUAL_CPP = "C:/Program Files*/Microsoft Visual Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT"
 
 
-def compiler(cible, rapide):
+def compiler(cible, rapide, profil):
     """Compile les fichiers et rend leur emplacement ; le lanceur de l'IDE n'existe que sous Windows."""
     commande = ["cargo", "build", "-p", "feron", "-p", "feron-python", "--message-format", "json-render-diagnostics"]
     if not rapide:
@@ -59,6 +61,8 @@ def compiler(cible, rapide):
     if cible and "msvc" in cible:
         # Rien d'autre à installer sur l'ordinateur qui recevra la commande.
         environnement["CARGO_ENCODED_RUSTFLAGS"] = "-Ctarget-feature=+crt-static"
+    if profil:
+        environnement = optimiser(commande, environnement)
     sortie = subprocess.run(commande, cwd=RACINE, env=environnement, stdout=subprocess.PIPE, check=True).stdout
     trouves = {}
     for ligne in sortie.splitlines():
@@ -166,8 +170,9 @@ def main():
     lecteur.add_argument("--rapide", action="store_true", help="compile sans optimiser")
     lecteur.add_argument("--avec-python", action="store_true", help="ajoute un Python prêt à l'emploi")
     lecteur.add_argument("--visual-cpp", metavar="DOSSIER", help="dossier qui contient msvcp140_1.dll")
+    lecteur.add_argument("--profil", action="store_true", help="compile en deux fois, guidé par un profil d'exécution")
     choix = lecteur.parse_args()
-    commande, pont, ide = compiler(choix.cible, choix.rapide)
+    commande, pont, ide = compiler(choix.cible, choix.rapide, choix.profil)
     dossier = RACINE / "target" / "feron"
     reunir(commande, pont, ide, dossier)
     (dossier / "LICENCES.txt").write_text(licences(choix.cible), encoding="utf-8", newline="\n")

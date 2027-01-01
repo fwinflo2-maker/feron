@@ -1,0 +1,37 @@
+# Vérifier des saisies : erreurs attendues, valeurs manquantes et fonctions.
+fonction nombre(saisie):
+    essayer:
+        retourner entier(saisie)
+    sauf ErreurValeur:
+        retourner rien
+
+fonction vérificateur(mini, maxi):
+    fonction vérifier(x):
+        si x est rien ou x < mini ou x > maxi:
+            échouer(ErreurValeur(f"hors de {mini}..{maxi}"))
+        retourner x
+    retourner vérifier
+
+saisies = ["12", "250", "abc", "", "77", "-4", "3 000", "99"]
+âge = vérificateur(0, 120)
+bons = 0
+refus = {}
+pour tour dans intervalle(1500):
+    pour saisie dans saisies:
+        essayer:
+            bons += âge(nombre(saisie))
+        sauf ErreurValeur comme e:
+            clé = texte(e)
+            refus[clé] = refus.obtenir(clé, 0) + 1
+afficher(bons, refus)
+
+fiches = []
+pour i dans intervalle(6000):
+    fiches.ajouter({"id": i, "nom": f"n{i % 300}", "note": i * 0.5, "ok": i % 3 == 0})
+moyenne = somme([f["note"] pour f dans fiches si f["ok"]]) / longueur(fiches)
+afficher(f"{moyenne:.2f}")
+groupes = {}
+pour f dans fiches:
+    groupes.obtenir(f["nom"], []).ajouter(f["id"])
+    f["note"] = f["note"] + 1
+afficher(longueur(groupes), fiches[-1])
