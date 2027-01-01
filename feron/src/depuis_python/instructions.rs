@@ -787,6 +787,11 @@ impl Traducteur<'_> {
                     return note.into_iter().chain(["arrêter".into()]).collect();
                 }
                 "continue" => return un("continuer".into()),
+                "type" if a + 2 < b && v.est_nom(a + 1) => {
+                    return un(self.bloquer(
+                        "« type X = … » n'existe pas en Feron : écrivez le type là où il sert",
+                    ));
+                }
                 "return" if a + 1 == b => return un("renvoyer".into()),
                 "return" => return un(format!("renvoyer {}", self.expr(v, a + 1, b))),
                 "raise" => return un(self.echouer(v, a + 1, b)),

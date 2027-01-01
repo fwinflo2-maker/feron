@@ -350,13 +350,14 @@ fn ce_que_feron_n_a_pas_est_nomme_et_arrete_le_programme() {
         (2, "@autre\nclass C(A, B):\n    pass\n"),
         (1, "@autre.deleter\ndef f():\n    pass\n"),
         (
-            4,
+            3,
             "try:\n    f = 1\nexcept (KeyError, StopIteration):\n    f = 2\n",
         ),
         (1, "class A(B, C):\n    pass\n"),
         (2, "a = 1\nprint(eval('a'))\n"),
         (1, "x = b'abc'\n"),
         (1, "x = 3j\n"),
+        (1, "type Nom = str\n"),
     ] {
         let t = traduction(python);
         assert!(!t.est_complete(), "{python}{}", t.texte);
