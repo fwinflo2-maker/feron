@@ -21,6 +21,9 @@ export type Module = {
   lire(position: number): number;
 };
 
+/** Ce que rend la traduction d'un programme Python ; sans `texte`, il est illisible. */
+export type Traduit = { texte?: string; remarques: { ligne: number; bloquante: boolean; message: string }[] };
+
 /** Un appel complet : le texte entre, le JSON de l'interpréteur sort. */
 export function interpreter(feron: Module, source: string): Resultat {
   feron.regler_heure(Date.now(), -new Date().getTimezoneOffset());
@@ -43,7 +46,7 @@ function arret(message: string): Resultat {
 }
 
 /** Confie le programme au fil séparé, et l'arrête s'il dure trop longtemps. */
-function confier(source: string): Promise<Resultat> {
+function confier(demande: string | { python: string }): Promise<Resultat> {
   return new Promise((resoudre, rejeter) => {
     const fil = (ouvrier ??= new Worker("/ouvrier.js"));
     let minuteur: ReturnType<typeof setTimeout> | undefined;
@@ -71,13 +74,22 @@ function confier(source: string): Promise<Resultat> {
       finir(false);
       rejeter(new Error("fil d'exécution indisponible"));
     };
-    fil.postMessage(source);
+    fil.postMessage(demande);
   });
 }
 
-/** Exécute un programme dans le navigateur, l'un après l'autre. */
-export function executer(source: string): Promise<Resultat> {
-  const suite = file.then(() => confier(source));
+function attendre(demande: string | { python: string }): Promise<Resultat> {
+  const suite = file.then(() => confier(demande));
   file = suite.catch(() => undefined);
   return suite;
+}
+
+/** Exécute un programme dans le navigateur, l'un après l'autre. */
+export const executer = (source: string): Promise<Resultat> => attendre(source);
+
+/** Traduit un programme Python en Feron, dans le navigateur lui aussi. */
+export async function traduire(python: string): Promise<Traduit> {
+  const recu: Resultat | Traduit = await attendre({ python });
+  if ("remarques" in recu) return recu;
+  return { remarques: [{ ligne: 1, bloquante: true, message: recu.erreur?.message ?? "traduction interrompue" }] };
 }

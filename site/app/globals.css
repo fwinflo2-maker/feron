@@ -598,6 +598,9 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .marge li[data-faute] { background: rgb(200 64 26 / .42); color: #fff; box-shadow: inset 3px 0 var(--braise-vive); }
 .editeur { overflow: hidden; }
 .editeur > pre, .editeur > textarea { padding-left: 56px; line-height: 27.2px; }
+.editeur.sans-marge > pre, .editeur.sans-marge > textarea { padding-left: 20px; }
+.traduire-python { display: grid; gap: 16px; }
+.traduire-python .console-note { color: #a9bdd8; font-size: 14px; }
 .console-etat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 6px 16px; border-top: 1px solid #223a63; font: 500 12.5px/1.6 var(--mono); color: #a9bdd8; }
 .console .console-etat { color: #a9bdd8; }
 .console-etat code { color: #7fd0ec; }

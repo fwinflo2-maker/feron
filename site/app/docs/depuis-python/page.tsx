@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Code } from "@/components/Code";
 import { Essai } from "@/components/Console";
 import { Traduction } from "@/components/Traduction";
+import { TraduirePython } from "@/components/TraduirePython";
 import { MOTS_CLES } from "@/lib/site";
 import { AFFICHER, CONVERTIR, COLLECTIONS, NOMBRES, TYPES, LISTES, DICTIONNAIRES, TEXTES, SPECIALES } from "../_equivalents";
 import { Tableau } from "../_tableau";
@@ -39,6 +40,7 @@ const DIFFERENCES = [
   ["Infini", "`1e308 * 10` vaut `inf`", "Erreur de calcul"],
   ["Arrondi", "`round(2.5)` vaut 2", "`arrondir(2.5)` vaut 3"],
   ["Recherche", "`l.index(x)` échoue si x manque", "`l.position(x)` donne `rien`"],
+  ["Valeur par défaut", "`def f(l=[])` garde la même liste d'un appel à l'autre", "Refaite à chaque appel, depuis la 0.14.0"],
   ["Retrait", "`l.remove(x)` enlève une valeur", "`l.retirer(rang)` enlève un rang, comme `pop`"],
   ["Énumérer, associer", "`enumerate` et `zip` calculent à la demande", "`énumérer` et `associer` donnent une liste"],
   ["Compréhension entre parenthèses", "Un générateur", "Une liste"],
@@ -77,10 +79,22 @@ export default function DepuisPython() {
 
       <Traduction />
 
+      <h2>Traduire un programme</h2>
+      <p>
+        Collez votre programme Python : il devient du Feron, avec ses commentaires et sa mise en page. Rien n'est
+        deviné. Ce que Feron n'a pas est nommé, ligne par ligne, et laissé à votre décision.
+      </p>
+      <TraduirePython />
+      <p>
+        La prochaine version de Feron le fait aussi sur votre ordinateur, avec{" "}
+        <code>feron depuis-python programme.py</code>. Là, les bibliothèques Python de votre programme restent
+        employées telles quelles.
+      </p>
+
       <h2>Les mêmes idées, d'autres mots</h2>
       <p>
-        Blocs par indentation, priorités des opérateurs, division entière, tranches, portée des variables, valeurs par
-        défaut calculées une seule fois : tout cela fonctionne comme en Python.
+        Blocs par indentation, priorités des opérateurs, division entière, tranches, portée des variables : tout cela
+        fonctionne comme en Python.
       </p>
       <Tableau titres={["Python", "Feron"]} lignes={ECRITURES} />
       <p>Les listes complètes sont à la fin de cette page.</p>

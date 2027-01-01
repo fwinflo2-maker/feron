@@ -3,7 +3,7 @@
 //! Le texte entre et sort octet par octet : aucun pointeur ne traverse la
 //! frontière, donc aucun bloc `unsafe` n'est nécessaire ici.
 //! Appels attendus : `vider`, puis `ecrire` pour chaque octet, puis `executer`
-//! qui renvoie la taille du JSON, à lire avec `lire`.
+//! ou `traduire` (du Python), qui renvoient la taille du JSON, à lire avec `lire`.
 
 use feron::ast::Arbre;
 use feron::erreurs::Erreur;
@@ -44,8 +44,17 @@ pub extern "C" fn regler_heure(ms: f64, decalage: i32) {
 
 #[no_mangle]
 pub extern "C" fn executer() -> u32 {
+    repondre(analyser)
+}
+
+#[no_mangle]
+pub extern "C" fn traduire() -> u32 {
+    repondre(depuis_python)
+}
+
+fn repondre(faire: fn(&str) -> String) -> u32 {
     let source = ENTREE.with_borrow(|e| String::from_utf8_lossy(e).into_owned());
-    let resultat = analyser(&source).into_bytes();
+    let resultat = faire(&source).into_bytes();
     let taille = resultat.len() as u32;
     SORTIE.with_borrow_mut(|s| *s = resultat);
     taille
@@ -74,6 +83,34 @@ impl io::Write for Ecran {
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
+}
+
+/// Traduit un programme Python : le programme obtenu, s'il se lit, et ce qui
+/// reste à reprendre ou à vérifier.
+pub fn depuis_python(source: &str) -> String {
+    let mut json = String::from("{");
+    let remarques = match feron::depuis_python::traduire(source) {
+        Ok(traduction) => {
+            json.push_str("\"texte\":");
+            texte(&mut json, &traduction.texte);
+            json.push(',');
+            traduction.remarques
+        }
+        Err(remarque) => vec![remarque],
+    };
+    json.push_str("\"remarques\":[");
+    for (i, r) in remarques.iter().enumerate() {
+        let virgule = if i > 0 { "," } else { "" };
+        let _ = write!(
+            json,
+            "{virgule}{{\"ligne\":{},\"bloquante\":{},\"message\":",
+            r.ligne, r.bloquante
+        );
+        texte(&mut json, &r.message);
+        json.push('}');
+    }
+    json.push_str("]}");
+    json
 }
 
 /// Exécute `source` et décrit chaque étape en JSON. Les étapes atteintes avant
@@ -186,7 +223,20 @@ fn texte(json: &mut String, s: &str) {
 
 #[cfg(test)]
 mod tests {
-    use super::analyser;
+    use super::{analyser, depuis_python};
+
+    #[test]
+    fn traduit_du_python() {
+        let json = depuis_python("for i in range(3):\n    print(round(i))\n");
+        assert!(json.starts_with(
+            r#"{"texte":"pour i dans intervalle(3):\n    afficher(arrondir(i))\n","remarques":[{"ligne":2,"bloquante":false"#
+        ), "{json}");
+        let json = depuis_python("print('a");
+        assert!(
+            json.starts_with(r#"{"remarques":[{"ligne":1,"bloquante":"#),
+            "{json}"
+        );
+    }
 
     #[test]
     fn decrit_chaque_etape() {

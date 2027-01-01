@@ -2,7 +2,8 @@
 // page. Le protocole octet par octet est décrit dans feron/wasm/src/lib.rs.
 let module;
 
-async function executer(source) {
+/** Exécute un programme Feron, ou traduit un programme Python : `{ python }`. */
+async function executer(demande) {
   module ??= fetch("/feron.wasm").then(async (reponse) => {
     if (!reponse.ok) throw new Error(`HTTP ${reponse.status}`);
     return WebAssembly.compile(await reponse.arrayBuffer());
@@ -11,9 +12,10 @@ async function executer(source) {
   const { exports: feron } = await WebAssembly.instantiate(await module);
   feron.regler_heure?.(Date.now(), -new Date().getTimezoneOffset());
   feron.vider();
-  for (const octet of new TextEncoder().encode(source)) feron.ecrire(octet);
+  const python = demande.python;
+  for (const octet of new TextEncoder().encode(python ?? demande)) feron.ecrire(octet);
   postMessage({ debut: true });
-  const json = new Uint8Array(feron.executer());
+  const json = new Uint8Array(python === undefined ? feron.executer() : feron.traduire());
   for (let i = 0; i < json.length; i++) json[i] = feron.lire(i);
   return JSON.parse(new TextDecoder().decode(json));
 }
