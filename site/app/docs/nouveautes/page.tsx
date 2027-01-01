@@ -28,6 +28,9 @@ export default function Nouveautes() {
           Dans le navigateur, une longue chaîne de formules <code>toujours</code> reçoit un message clair.
         </li>
       </ul>
+      <p>
+        La <Link href="/docs/version-0-16">version 0.16 en détail</Link> montre comment s'en servir.
+      </p>
 
       <h2>Feron 0.15.1, janvier 2027</h2>
       <p>
