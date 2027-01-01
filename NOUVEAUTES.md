@@ -7,7 +7,7 @@ L'historique jusqu'à la 0.4.0 est sur le
 
 - Une formule `toujours` qui dépend d'elle-même, une longue chaîne de formules ou un `__texte__` qui se
   rappelle débordaient la pile du navigateur. Feron répond maintenant par son message habituel. La limite
-  y est d'environ deux cents formules enchaînées. La version installée n'était pas touchée.
+  y est d'environ cent cinquante formules enchaînées. La version installée n'était pas touchée.
 
 ## 0.15.1, janvier 2027
 

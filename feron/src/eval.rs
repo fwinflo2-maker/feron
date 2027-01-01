@@ -39,7 +39,7 @@ pub(crate) const PLACE_APPEL: usize = 3;
 /// ordinaire : elles comptent davantage, pour que l'erreur vienne de Feron et
 /// non d'une pile débordée. Ailleurs, [`crate::PILE`] suffit.
 #[cfg(target_arch = "wasm32")]
-const PLACE_RELAIS: usize = 10;
+const PLACE_RELAIS: usize = 17;
 #[cfg(not(target_arch = "wasm32"))]
 const PLACE_RELAIS: usize = 0;
 

@@ -29,7 +29,7 @@ const sansFin = {
   "égalité d'objet": "classe A:\n    fonction __égal__(soi, autre):\n        retourner A() == A()\nafficher(A() == A())\n",
 };
 // Et ce qui reste raisonnable doit encore marcher.
-const permis = { "chaîne de 150 formules": [chaine(150), "151\n"] };
+const permis = { "chaîne de 120 formules": [chaine(120), "121\n"] };
 
 const fautes = [];
 const essayer = (nom, code, attendu) => {
