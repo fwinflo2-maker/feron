@@ -24,6 +24,32 @@ async function ouvrir(options, chemin = "/") {
   return page;
 }
 
+// Les captures de sites entiers : la page défile au survol, s'ouvre au clic, se
+// referme avec Échap.
+async function sitesEntiers(page, ou, photo) {
+  const cadre = page.locator(`${ou} .pages-sites button`).first();
+  await page.mouse.move(2, 400);
+  await cadre.evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 110, behavior: "instant" }));
+  await page.waitForTimeout(1500);
+  await photo("sites");
+  const place = () => cadre.locator("img").evaluate((e) => ({ y: new DOMMatrix(getComputedStyle(e).transform).m42, lue: e.complete && e.naturalWidth > 0 }));
+  const avant = await place();
+  await cadre.hover();
+  await page.waitForTimeout(3500);
+  await photo("sites-survol");
+  const apres = await place();
+  verifier(avant.lue && apres.y < avant.y - 100, `${ou} : la page défile au survol (${Math.round(apres.y - avant.y)} px)`);
+  await cadre.click();
+  await page.waitForSelector(".page-lue[open] img");
+  await page.waitForTimeout(1500);
+  await photo("page-lue");
+  const defile = await page.locator(".page-lue section").evaluate((e) => (e.scrollTo(0, 1e6), e.scrollTop));
+  await page.keyboard.press("Escape");
+  const fermee = await page.locator(".page-lue").evaluate((e) => !e.open);
+  const revenu = await cadre.evaluate((e) => e === document.activeElement);
+  verifier(defile > 1000 && fermee && revenu, `${ou} : la page s'ouvre, se lit et se referme`);
+}
+
 async function debordement(page, nom) {
   const r = await page.evaluate(() => {
     const large = document.documentElement.clientWidth;
@@ -242,7 +268,7 @@ await Promise.all(
     await page.waitForTimeout(500);
     await photo("couverture-passage");
   });
-  await essai("atlas : la maquette change d'heure, les volets s'ouvrent", async () => {
+  await essai("atlas : la maquette change d'heure, une page défile puis s'ouvre", async () => {
     await page.locator("#atlas .relief").scrollIntoViewIfNeeded();
     await page.waitForSelector("#atlas .relief[data-vif] atlas-scene", { timeout: 20000 });
     await page.waitForTimeout(2500);
@@ -250,10 +276,7 @@ await Promise.all(
     await page.locator("#atlas .relief-choix button", { hasText: "21 h" }).click();
     await page.waitForTimeout(4000);
     await photo("atlas-nuit");
-    await page.locator(".volets li").nth(3).hover();
-    await page.waitForSelector(".volets li:nth-child(4)[data-ouvert]");
-    await page.waitForTimeout(1200);
-    await photo("atlas-volets");
+    await sitesEntiers(page, "#atlas", (nom) => photo(`atlas-${nom}`));
   });
   await essai("ide : les deux fenêtres se posent", async () => {
     await page.locator(".ide-scene").evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 60, behavior: "instant" }));
@@ -289,12 +312,10 @@ await Promise.all(
     await page.waitForTimeout(3000);
     await page.screenshot({ path: `${DOSSIER}vif-page-atlas-${nom}.png` });
   }
-  const pile = await page.locator(".pile-sites").evaluate((e) => e.getBoundingClientRect().top + scrollY);
-  for (const i of [0, 0.6, 1, 2, 3]) {
-    await page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), pile + i * 900);
-    await page.waitForTimeout(700);
-    await page.screenshot({ path: `${DOSSIER}vif-page-atlas-site-${i}.png` });
-  }
+  await sitesEntiers(page, "#sites", (nom) => page.screenshot({ path: `${DOSSIER}vif-page-atlas-${nom}.png` }));
+  await page.locator("#sites li").nth(3).evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 110, behavior: "instant" }));
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${DOSSIER}vif-page-atlas-sites-suite.png` });
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   for (const v of violations) fautes.push(`/atlas accessibilité ${v.id} : ${v.nodes.slice(0, 5).map((n) => `${n.target.join(" ")} ${n.any[0]?.message ?? ""}`).join(" | ")}`);
   await page.context().close();
@@ -307,6 +328,13 @@ await Promise.all(
     await mobile.waitForTimeout(2500);
     await mobile.locator(`.atlas-${nom}`).screenshot({ path: `${DOSSIER}390-atlas-${nom}.png` });
   }
+  await mobile.locator("#sites li").nth(1).evaluate((e) => scrollTo({ top: e.getBoundingClientRect().top + scrollY - 110, behavior: "instant" }));
+  await mobile.waitForTimeout(1500);
+  await mobile.screenshot({ path: `${DOSSIER}390-atlas-sites.png` });
+  await mobile.locator("#sites li button").nth(1).click();
+  await mobile.waitForTimeout(1500);
+  await mobile.screenshot({ path: `${DOSSIER}390-atlas-page-lue.png` });
+  await mobile.keyboard.press("Escape");
   await debordement(mobile, "390/atlas");
   await mobile.context().close();
 }

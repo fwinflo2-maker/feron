@@ -13,6 +13,7 @@ import { Etabli } from "@/components/Etabli";
 import { Graphe } from "@/components/Graphe";
 import { Lecture } from "@/components/Lecture";
 import { Machine } from "@/components/Machine";
+import { PagesAtlas } from "@/components/PagesAtlas";
 import { Recit } from "@/components/Recit";
 import { Mots, Nom } from "@/components/Titre";
 import { Traits } from "@/components/Traits";
@@ -20,11 +21,11 @@ import { Signe } from "@/components/Logo";
 import { Moteur } from "@/components/Moteur";
 import { Remontee } from "@/components/Remontee";
 import { Scene3D } from "@/components/Scene3D";
-import { SitesAtlas } from "@/components/SitesAtlas";
 import { Telecharger } from "@/components/Telecharger";
 import { Toujours } from "@/components/Toujours";
 import { ToutOuRien } from "@/components/ToutOuRien";
 import { Trajectoires } from "@/components/Trajectoires";
+import { EN_RELIEF } from "@/lib/atlas";
 import { bulletin, COMMANDE, commande, paie, PAIE, PANIER, panier, remise, SALAIRE, suivi } from "@/lib/capacites";
 import { COUVERTURE } from "@/lib/couverture";
 import { DESSINS, source } from "@/lib/dessins";
@@ -261,13 +262,12 @@ export default async function Accueil() {
         </Scene3D>
         <div className="large atlas-suite">
           <p>
-            Cette maquette est un site écrit en Feron, avec Atlas, son cadre web. Changez l'heure, tirez pour tourner. Les six autres
-            sont à ouvrir ici : une radio qui se démonte, le système solaire, une boutique, une réservation, un festival, un tableau
-            de bord.
+            Cette maquette est un site écrit en Feron, avec Atlas, son cadre web. Changez l'heure, tirez pour tourner. Le voici en
+            entier, avec deux autres sites en relief. Passez sur une page pour la parcourir.
           </p>
-          <SitesAtlas />
+          <PagesAtlas sites={EN_RELIEF} />
           <p className="suite-liens">
-            <Link href="/atlas">Découvrir Atlas</Link>
+            <Link href="/atlas#sites">Voir les sept sites</Link>
             <Link href="/docs/atlas">Créer son premier site</Link>
           </p>
         </div>

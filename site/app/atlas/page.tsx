@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import Image from "next/image";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import { Code } from "@/components/Code";
+import { PagesAtlas } from "@/components/PagesAtlas";
 import { Scene3D } from "@/components/Scene3D";
-import { A_PLAT, DEPOT_ATLAS, EN_RELIEF } from "@/lib/atlas";
+import { DEPOT_ATLAS, EN_RELIEF, SITES } from "@/lib/atlas";
 import { ASTRES, HEURES, RADIO } from "@/lib/scenes";
 import "../atlas.css";
 
@@ -30,7 +29,7 @@ export default function Atlas() {
   return (
     <div className="page-atlas">
       <section className="atlas-ciel">
-        <Scene3D id="orbites" image={ORBITES_3D.image} alt={ORBITES_3D.alt} choix={ASTRES}>
+        <Scene3D id="orbites" image="/atlas/orbites.webp" alt={ORBITES_3D.alt} choix={ASTRES}>
           <h1>Atlas</h1>
           <div>
             <p>Le cadre web de Feron. Des pages, des composants vivants et des scènes 3D, écrits en français. Celle-ci tourne en vrai : tirez-la.</p>
@@ -71,7 +70,7 @@ fonction page(demande):
       </section>
 
       <section className="atlas-radio">
-        <Scene3D id="radio" image={RADIO_3D.image} alt={RADIO_3D.alt} depart={4} choix={RADIO}>
+        <Scene3D id="radio" image="/atlas/radio.webp" alt={RADIO_3D.alt} depart={4} choix={RADIO}>
           <h2>Un produit qu'on démonte.</h2>
           <p>
             Onde vend une radio qui se répare. Choisissez sa couleur, remontez-la, faites-la tourner. <a href={RADIO_3D.source}>Le code du site</a>
@@ -80,7 +79,7 @@ fonction page(demande):
       </section>
 
       <section className="atlas-quartier">
-        <Scene3D id="quartier" image={QUARTIER_3D.image} alt={QUARTIER_3D.alt} depart={2} choix={HEURES}>
+        <Scene3D id="quartier" image="/atlas/quartier.webp" alt={QUARTIER_3D.alt} depart={2} choix={HEURES}>
           <h2>Un quartier, du matin à la nuit.</h2>
           <p>
             Les Filaos fait visiter un projet avant le premier coup de pioche. À 21 h, les fenêtres s'allument. <a href={QUARTIER_3D.source}>Le code du site</a>
@@ -88,28 +87,14 @@ fonction page(demande):
         </Scene3D>
       </section>
 
-      <div className="large atlas-tete">
-        <h2>Et tout ce qu'un site doit savoir faire.</h2>
+      <section className="large atlas-sites" id="sites">
+        <h2>Sept sites, de haut en bas.</h2>
         <p>
-          Une boutique, une réservation, un festival, un tableau de bord. Ces quatre sites sont complets, et les captures viennent du
-          moteur. Les entreprises sont inventées.
+          Trois en relief, quatre à plat, tous écrits en Feron. Passez sur une page pour la parcourir, ouvrez-la pour la lire. Les
+          entreprises sont inventées, les captures viennent du moteur.
         </p>
-      </div>
-      <ul className="pile-sites">
-        {A_PLAT.map((s) => (
-          <li key={s.id} style={{ "--fond": s.fond, "--encre": s.encre } as CSSProperties}>
-            <div>
-              <p className="genre">{s.genre}</p>
-              <h3>{s.nom}</h3>
-              <p>{s.texte}</p>
-              <a href={s.source}>
-                Lire son code<span className="invisible"> : {s.nom}</span>
-              </a>
-            </div>
-            <Image src={s.image} alt={s.alt} width={1800} height={1125} sizes="(max-width: 900px) 92vw, 70vw" />
-          </li>
-        ))}
-      </ul>
+        <PagesAtlas sites={SITES} />
+      </section>
 
       <section className="atlas-moteur">
         <div className="large">

@@ -19,34 +19,62 @@
 .relief-choix button:hover { background: var(--voile); }
 .relief-choix button[aria-pressed="true"] { background: var(--marine); color: #fff; }
 
-/* ---------- Les volets d'Atlas ---------- */
-.volets { display: flex; gap: 10px; height: clamp(460px, 46vw, 760px); margin: clamp(36px, 4vw, 60px) 0 0; padding: 0; list-style: none; }
-.volets li { position: relative; flex: 1 1 0; min-width: 0; transition: flex-grow .75s cubic-bezier(.2, .8, .2, 1); }
-.volets li[data-ouvert] { flex-grow: 13; }
-.volets button { position: absolute; inset: 0 0 84px; display: block; width: 100%; padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--fond); text-align: left; }
-.volet-vue { position: absolute; inset: 0; }
-/* L'image garde sa taille : le volet s'ouvre sur elle, il ne l'étire pas. */
-.volet-vue img { position: absolute; left: 0; top: 0; width: auto; max-width: none; height: 100%; transform: translateX(-9%) scale(1.12); transform-origin: left top; transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
-.volets li[data-ouvert] .volet-vue img { width: 100%; height: 100%; object-fit: cover; object-position: left top; transform: none; }
-.volet-nom { position: absolute; left: 0; bottom: 0; display: flex; align-items: baseline; gap: 14px; padding: 14px 20px; border-radius: 0 18px 0 0; background: var(--marine); color: #fff; font-family: var(--titres); white-space: nowrap; transition: border-radius .4s; }
-.volet-nom strong { font-weight: 750; font-size: 1.1rem; letter-spacing: -.02em; }
-.volet-nom small { font-size: 14px; color: #c3d6ec; }
-.volets li:not([data-ouvert]) .volet-nom { left: 50%; bottom: 18px; translate: -50% 0; writing-mode: vertical-rl; rotate: 180deg; padding: 18px 10px; border-radius: 12px; }
-.volets li:not([data-ouvert]) .volet-nom small { display: none; }
-.volets p { position: absolute; left: 0; bottom: 0; width: min(100%, 44em); height: 68px; opacity: 0; translate: 0 10px; transition: opacity .2s; }
-.volets li[data-ouvert] p { opacity: 1; translate: 0; transition: opacity .5s .3s, translate .5s .3s; }
-.volets li:not([data-ouvert]) p { width: 600px; pointer-events: none; visibility: hidden; }
-@media (max-width: 900px) {
-  .volets { height: auto; margin-inline: calc(50% - 50vw); padding: 0 20px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 20px; }
-  .volets li, .volets li[data-ouvert] { flex: 0 0 86%; scroll-snap-align: start; }
-  .volets button { position: relative; inset: auto; aspect-ratio: 16 / 11; }
-  .volets li:not([data-ouvert]) .volet-vue img, .volet-vue img { width: 100%; height: 100%; object-fit: cover; object-position: left top; transform: none; }
-  .volets li:not([data-ouvert]) .volet-nom { left: 0; bottom: 0; translate: none; rotate: none; writing-mode: horizontal-tb; padding: 14px 20px; border-radius: 0 18px 0 0; }
-  .volets li:not([data-ouvert]) .volet-nom small { display: inline; }
-  .volets p, .volets li:not([data-ouvert]) p { position: static; width: auto; height: auto; margin-top: 14px; opacity: 1; translate: none; visibility: visible; }
+/* ---------- Les sites entiers ---------- */
+.pages-sites { --colonnes: 3; display: grid; grid-template-columns: repeat(var(--colonnes), minmax(0, 1fr)); gap: clamp(36px, 4vw, 60px) clamp(16px, 2vw, 32px); margin: clamp(36px, 4vw, 60px) 0 0; padding: 0; list-style: none; }
+/* Sept sites : trois en relief, puis quatre. */
+.atlas-sites .pages-sites { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.atlas-sites .pages-sites li { grid-column: span 3; }
+.atlas-sites .pages-sites li:nth-child(-n + 3) { grid-column: span 4; }
+.pages-sites button { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; container-type: size; padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--fond); box-shadow: 0 0 0 1px rgb(7 17 38 / .1), 0 22px 48px rgb(7 17 38 / .16); transition: box-shadow .3s; }
+.pages-sites img { display: block; width: 100%; height: auto; transition: transform 1.1s cubic-bezier(.3, .7, .2, 1); }
+.pages-sites button > span { position: absolute; right: 12px; top: 12px; padding: 10px 16px; border-radius: 10px; background: var(--marine); color: #fff; font: 650 14px/1.3 var(--titres); transition: opacity .25s, translate .25s; }
+.pages-sites li > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 16px; margin-top: 18px; }
+.pages-sites h3 { font-weight: 800; font-size: 1.4rem; line-height: 1.2; letter-spacing: -.03em; }
+.pages-sites small { grid-row: 2; font-size: 15px; color: var(--texte); }
+.pages-sites li a { grid-column: 2; grid-row: 1 / 3; padding-block: 10px; font: 650 15px/1.4 var(--titres); }
+.pages-sites li p { margin-top: 10px; font-size: 1rem; line-height: 1.5; color: var(--texte); }
+@media (hover: hover) {
+  .pages-sites button > span { opacity: 0; translate: 0 -8px; }
+  .pages-sites button:is(:hover, :focus-visible) { box-shadow: 0 0 0 1px rgb(7 17 38 / .1), 0 30px 64px rgb(7 17 38 / .28); }
+  .pages-sites button:is(:hover, :focus-visible) > span { opacity: 1; translate: 0; }
 }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  /* Assez lent pour voir passer chaque partie. */
+  .pages-sites button:is(:hover, :focus-visible) img { transform: translateY(calc(100cqh - 100%)); transition: transform 7s cubic-bezier(.35, 0, .4, 1) .15s; }
+}
+/* Au doigt, la page défile dans son cadre pendant qu'on passe devant. */
+@supports (animation-timeline: view()) {
+  @media (hover: none) and (prefers-reduced-motion: no-preference) {
+    .pages-sites button { view-timeline: --page; }
+    .pages-sites img { animation: page-passe linear both; animation-timeline: --page; animation-range: entry 90% exit 20%; }
+  }
+}
+@keyframes page-passe { to { transform: translateY(calc(100cqh - 100%)); } }
+@media (max-width: 1100px) {
+  .pages-sites { --colonnes: 2; }
+  .atlas-sites .pages-sites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .atlas-sites .pages-sites li, .atlas-sites .pages-sites li:nth-child(-n + 3) { grid-column: auto; }
+}
+@media (max-width: 700px) {
+  .pages-sites, .atlas-sites .pages-sites { grid-template-columns: minmax(0, 1fr); }
+  .pages-sites button { aspect-ratio: 4 / 5; }
+}
+
+.page-lue { --focus: var(--ciel); width: min(1152px, 96vw); max-width: none; height: 94dvh; max-height: none; margin: auto; padding: 0; border: 0; border-radius: 18px; overflow: hidden; background: var(--nuit); color: #fff; }
+.page-lue[open] { display: flex; flex-direction: column; animation: page-monte .45s cubic-bezier(.2, .8, .2, 1); }
+.page-lue::backdrop { background: rgb(4 10 24 / .8); }
+html:has(.page-lue[open]) { overflow: hidden; }
+@keyframes page-monte { from { opacity: 0; transform: translateY(40px); } }
+.page-lue > div { display: flex; align-items: center; gap: 8px 24px; padding: 10px 12px 10px 24px; font: 650 15px/1.4 var(--titres); }
+.page-lue strong { margin-right: auto; font-weight: 800; font-size: 1.2rem; letter-spacing: -.03em; }
+.page-lue a { padding-block: 10px; color: #9fd8ec; }
+.page-lue button { min-height: 44px; padding: 0 16px; border: 1px solid #3a5687; border-radius: 10px; background: none; font: inherit; color: #fff; }
+.page-lue button:hover { border-color: var(--braise-vive); }
+.page-lue section { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.page-lue section:focus-visible { outline-offset: -3px; }
+.page-lue img { display: block; width: 100%; height: auto; }
 @media (prefers-reduced-motion: reduce) {
-  .volets li, .volets li *, .volets p { transition: none; }
+  .page-lue[open] { animation: none; }
 }
 
 /* ---------- L'accueil ---------- */
@@ -79,31 +107,13 @@
 .atlas-quartier { --fond: linear-gradient(#f3a27e, #fde0b8); --encre: #3a1424; }
 
 .atlas-code { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 32px clamp(32px, 6vw, 96px); align-items: center; padding-block: clamp(72px, 9vw, 140px); }
-.page-atlas .atlas-code h2, .page-atlas .atlas-tete h2 { font-weight: 850; font-size: clamp(2.1rem, 4.4vw, 4.2rem); line-height: 1.02; letter-spacing: -.045em; }
+.page-atlas .atlas-code h2, .page-atlas .atlas-sites h2 { font-weight: 850; font-size: clamp(2.1rem, 4.4vw, 4.2rem); line-height: 1.02; letter-spacing: -.045em; }
 .atlas-code p { margin-top: 20px; max-width: 34em; color: var(--texte); }
 .atlas-code .code { margin: 0; }
 .atlas-code.inverse > :first-child { order: 1; }
 
-/* Quatre sites plein écran : chacun vient se poser sur le précédent. */
-.pile-sites { margin: 0; padding: 0; list-style: none; }
-.pile-sites li { position: sticky; top: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: clamp(28px, 4vw, 72px); align-items: center; height: 100svh; min-height: 560px; padding: 90px max(44px, calc((100% - 1520px) / 2)) 30px; border-radius: 34px 34px 0 0; background: var(--fond); color: var(--encre); overflow: clip; box-shadow: 0 -24px 60px rgb(7 17 38 / .22); }
-.pile-sites h3 { font-weight: 850; font-size: clamp(2.2rem, 4.2vw, 4.4rem); line-height: .96; letter-spacing: -.05em; }
-.pile-sites p { margin-top: 16px; font-size: 1.05rem; line-height: 1.5; }
-.pile-sites .genre { margin: 0 0 10px; font: 650 1rem/1.4 var(--titres); }
-.pile-sites a { display: inline-block; margin-top: 18px; padding-block: 8px; font: 650 1rem/1.4 var(--titres); color: inherit; }
-.pile-sites img { width: 100%; max-height: calc(100svh - 150px); object-fit: cover; object-position: left top; border-radius: 16px; box-shadow: 0 34px 80px rgb(7 17 38 / .34); }
-@supports (animation-timeline: view()) {
-  @media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
-    .pile-sites li { view-timeline: --site; }
-    .pile-sites img { animation: site-arrive linear both; animation-timeline: --site; animation-range: entry 10% entry 100%; transform-origin: 80% 100%; }
-    .pile-sites div { animation: site-dit linear both; animation-timeline: --site; animation-range: entry 45% entry 100%; }
-  }
-}
-@keyframes site-arrive { from { transform: translateY(30%) rotate(7deg) scale(.82); } }
-@keyframes site-dit { from { opacity: 0; transform: translateX(-60px); } }
-
-.atlas-tete { padding-block: clamp(72px, 9vw, 140px) clamp(40px, 5vw, 72px); }
-.atlas-tete p { margin-top: 20px; max-width: 38em; font-size: 1.1rem; color: var(--texte); }
+.atlas-sites { padding-block: clamp(72px, 9vw, 140px); }
+.atlas-sites > p { margin-top: 20px; max-width: 38em; font-size: 1.1rem; color: var(--texte); }
 .atlas-moteur { position: relative; z-index: 1; padding-block: clamp(72px, 9vw, 140px); background: var(--nuit); color: #fff; }
 .atlas-moteur h2 { font-weight: 850; font-size: clamp(2.1rem, 4.4vw, 4.2rem); line-height: 1.02; letter-spacing: -.045em; max-width: 13em; }
 .atlas-moteur p, .atlas-moteur dd { color: #c3d6ec; }
@@ -130,5 +140,4 @@
   .atlas-ciel .relief { height: max(760px, 100svh - 75px); }
   .atlas-code, .atlas-moteur dl { grid-template-columns: minmax(0, 1fr); }
   .atlas-code.inverse > :first-child { order: 0; }
-  .pile-sites li { position: static; grid-template-columns: minmax(0, 1fr); align-content: center; height: auto; min-height: 0; padding: 48px 20px; border-radius: 0; box-shadow: none; }
 }
