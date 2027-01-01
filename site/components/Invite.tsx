@@ -18,6 +18,7 @@ const MONTRES = 8;
 const CALCUL = /\d\s*[-+*/%<>=]|[("[]/;
 /** Le temps de finir un mot avant de calculer. */
 const PAUSE = 250;
+const LONGUEUR = 120;
 
 const LIEUX = preparer(
   CARTE.flatMap((c) => c.lieux).flatMap(({ href, titre, dit }) => (dit ? [{ href, page: titre, titre, texte: dit }] : [])),
@@ -64,7 +65,7 @@ export function Invite() {
   const [demande, setDemande] = useState("");
   const [parties, setParties] = useState(LIEUX);
   const [panne, setPanne] = useState(false);
-  const [choisi, setChoisi] = useState<number>();
+  const [choisi, setChoisi] = useState(0);
   const [calcul, setCalcul] = useState({ pour: "", texte: "" });
   const [cachee, setCachee] = useState(true);
 
@@ -81,7 +82,7 @@ export function Invite() {
     return () => removeEventListener("keydown", touche);
   }, []);
 
-  // L'ouverture de l'accueil et le pied de page se montrent sans elle.
+  // L'ouverture de l'accueil, les consoles et le pied de page se montrent sans elle.
   useEffect(() => {
     const vus = new Set<Element>();
     const regard = new IntersectionObserver((entrees) => {
@@ -91,7 +92,7 @@ export function Invite() {
       }
       setCachee(vus.size > 0);
     });
-    document.querySelectorAll(".accueil .hero, .pied").forEach((b) => regard.observe(b));
+    document.querySelectorAll(".accueil .hero, .console, .pied").forEach((b) => regard.observe(b));
     return () => regard.disconnect();
   }, [chemin]);
 
@@ -102,24 +103,25 @@ export function Invite() {
       executer(question).then(
         (r) => {
           const texte = r.erreur ? "" : (r.sortie.trim() || r.valeur || "").replace(/\s+/g, " ");
-          setCalcul({ pour: question, texte: texte === question ? "" : texte });
+          const montre = texte.length > LONGUEUR ? `${texte.slice(0, LONGUEUR)}…` : texte;
+          setCalcul({ pour: question, texte: texte === question ? "" : montre });
         },
-        () => {},
+        () => setCalcul({ pour: question, texte: "" }),
       );
     }, PAUSE);
     return () => clearTimeout(attente);
   }, [question]);
 
-  const trouves = chercher(parties, demande, MONTRES);
-  const reponse = calcul.pour === question ? calcul.texte : "";
-  // Un calcul a déjà sa réponse : Entrée ne quitte la page que si l'on choisit une ligne.
-  const ici = choisi ?? (reponse ? -1 : 0);
+  const calcule = calcul.pour === question;
+  const reponse = calcule ? calcul.texte : "";
+  // Ce qui se calcule ne se cherche pas ; ce qui échoue au calcul se cherche.
+  const trouves = reponse || (!calcule && CALCUL.test(question)) ? [] : chercher(parties, demande, MONTRES);
   const chaud = (href: string) => trouves.some((t) => t.href === href || t.href.startsWith(`${href}#`));
 
   const fermer = () => boite.current?.close();
   const changer = (t: string) => {
     setDemande(t);
-    setChoisi(undefined);
+    setChoisi(0);
     if (parties === LIEUX)
       charger().then(
         (tout) => {
@@ -132,38 +134,38 @@ export function Invite() {
   const aller = (href: string) => {
     fermer();
     // Sur la même page, l'adresse seule change : le navigateur fait défiler.
-    if (href.split("#")[0] === location.pathname && href.includes("#")) location.hash = href.split("#")[1];
+    if (href.split("#")[0] === location.pathname && href.includes("#")) location.assign(href);
     else routeur.push(href);
   };
   const clavier = (e: KeyboardEvent) => {
     const pas = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (pas && trouves.length) {
       e.preventDefault();
-      const suivant = ici < 0 && pas < 0 ? trouves.length - 1 : (ici + pas + trouves.length) % trouves.length;
+      const suivant = (choisi + pas + trouves.length) % trouves.length;
       setChoisi(suivant);
       liste.current?.children[suivant]?.scrollIntoView({ block: "nearest" });
-    } else if (e.key === "Enter" && trouves[ici]) {
+    } else if (e.key === "Enter" && trouves[choisi]) {
       e.preventDefault();
-      aller(trouves[ici].href);
+      aller(trouves[choisi].href);
     }
   };
 
   let etat = "Un mot trouve sa page. Un calcul reçoit sa réponse.";
-  if (panne && question) etat = "La documentation n'a pas pu être chargée. Vérifiez votre connexion ; la carte reste là.";
+  if (panne && question) etat = "La documentation n'a pas pu être chargée. Vérifiez votre connexion ; la carte reste là.";
   else if (reponse) etat = "Calculé à l'instant par Feron, dans votre navigateur.";
-  else if (trouves.length) etat = `${trouves.length} ${trouves.length > 1 ? "passages trouvés" : "passage trouvé"}. Entrée ouvre celui qui est choisi.`;
-  else if (question && parties !== LIEUX) etat = `Rien pour « ${question} ». Essayez un mot plus court, ou un seul mot.`;
+  else if (trouves.length) etat = `${trouves.length} ${trouves.length > 1 ? "passages trouvés" : "passage trouvé"}, les plus proches d'abord.`;
+  else if (question && parties !== LIEUX && (calcule || !CALCUL.test(question))) etat = `Rien pour « ${question} ». Essayez un mot plus court, ou un seul mot.`;
 
   return (
     <>
       <OuvrirInvite className={cachee ? "invite-appel cachee" : "invite-appel"}>
         <b aria-hidden="true">feron&gt;</b>
         <i aria-hidden="true" />
-        <span>Où aller ?</span>
+        <span>Où aller ?</span>
         <kbd aria-hidden="true">Ctrl K</kbd>
       </OuvrirInvite>
 
-      <dialog ref={boite} id="invite" className="invite" aria-label="Où aller ?" tabIndex={-1}>
+      <dialog ref={boite} id="invite" className="invite" aria-label="Où aller ?" tabIndex={-1}>
         <div className="invite-ligne">
           <div className="invite-champ">
             <label htmlFor="invite-demande">
@@ -175,10 +177,10 @@ export function Invite() {
               role="combobox"
               aria-expanded={trouves.length > 0}
               aria-controls="trouves"
-              aria-activedescendant={trouves[ici] ? `trouve-${ici}` : undefined}
+              aria-activedescendant={trouves.length ? `trouve-${choisi}` : undefined}
               aria-autocomplete="list"
               aria-describedby="invite-etat"
-              placeholder="Où aller ?"
+              placeholder="Où aller ?"
               maxLength={200}
               autoComplete="off"
               autoCapitalize="off"
@@ -197,7 +199,7 @@ export function Invite() {
           <p id="invite-etat" role="status">
             {etat}
           </p>
-          <div role="group" aria-label="À essayer">
+          <div role="group" aria-label="À essayer" data-cherche={question ? "" : undefined}>
             {IDEES.map((m) => (
               <button
                 key={m}
@@ -242,8 +244,8 @@ export function Invite() {
               key={r.href}
               id={`trouve-${i}`}
               role="option"
-              aria-selected={i === ici}
-              onMouseMove={() => i !== ici && setChoisi(i)}
+              aria-selected={i === choisi}
+              onMouseMove={() => i !== choisi && setChoisi(i)}
               onClick={() => aller(r.href)}
             >
               <strong>{r.titre}</strong>

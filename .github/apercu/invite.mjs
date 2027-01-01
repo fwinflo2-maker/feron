@@ -85,13 +85,14 @@ await Promise.all([
     await boite.locator("output", { hasText: "408" }).waitFor();
     await page.waitForTimeout(600);
     await photo("calcul");
+    exiger(!(await boite.locator("#trouves li").count()), "un calcul montre des passages");
     await champ.press("Enter");
     exiger(await boite.isVisible(), "Entrée quitte la page après un calcul");
     await champ.fill("atlas");
     await page.waitForTimeout(600);
     await photo("atlas");
     await champ.press("Enter");
-    await page.waitForURL("**/atlas");
+    await page.waitForURL((u) => u.pathname === "/atlas");
     exiger(!(await boite.isVisible()), "la carte reste ouverte sur la page choisie");
   }),
   essayer("petit-ecran", { viewport: { width: 1280, height: 680 } }, "/docs/textes", async ({ page, boite, champ, photo, exiger, tient }) => {
@@ -135,8 +136,10 @@ await Promise.all([
     await page.waitForTimeout(3500);
     await photo("pied");
   }),
-  essayer("sans-mouvement", { ...ECRAN, reducedMotion: "reduce" }, "/console", async ({ page, photo }) => {
+  essayer("sans-mouvement", { ...ECRAN, reducedMotion: "reduce" }, "/console", async ({ page, appel, photo, exiger }) => {
+    await page.waitForTimeout(1000);
     await photo("page");
+    exiger(!(await appel.isVisible()), "l'appel couvre la console");
     await page.keyboard.press("Control+k");
     await page.waitForTimeout(150);
     await photo("carte");

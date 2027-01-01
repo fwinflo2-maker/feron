@@ -20,7 +20,7 @@ html:has(.invite[open]) { overflow: hidden; }
 .invite-champ label { flex: none; color: var(--braise-vive); }
 .invite-champ input { flex: 1; min-width: 0; min-height: 68px; padding: 0; border: 0; outline: 0; background: none; color: #fff; font: inherit; caret-color: var(--braise-vive); }
 .invite-champ input::placeholder { color: #8fa3c2; opacity: 1; }
-.invite-champ output { flex: 0 1 auto; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffd0a6; text-shadow: 0 0 .5em rgb(255 122 40 / .85); animation: jaillir .5s cubic-bezier(.2, .9, .3, 1); }
+.invite-champ output { flex: 0 1 auto; max-width: 55%; margin: -.4em; padding: .4em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffd0a6; text-shadow: 0 0 .5em rgb(255 122 40 / .85); animation: jaillir .5s cubic-bezier(.2, .9, .3, 1); }
 @keyframes jaillir { from { opacity: 0; color: #fff3dc; transform: translateY(-.3em) scale(1.15); } }
 .invite-ligne > button, .invite-aide button { min-height: 44px; padding: 0 16px; border: 1px solid #3a5687; border-radius: 10px; background: none; font: 600 14px var(--titres); color: #fff; }
 .invite-ligne > button:hover, .invite-aide button:hover { border-color: var(--braise-vive); }
@@ -57,6 +57,7 @@ html:has(.invite[open]) { overflow: hidden; }
   /* Sur un petit écran, seuls les lieux chauds restent, et les passages remontent. */
   .carte[data-cherche] li:not(:has([data-chaud])), .carte[data-cherche] > div:not(:has([data-chaud])) { display: none; }
   .carte[data-cherche] { gap: 16px 20px; }
+  .carte[data-cherche]:not(:has([data-chaud])), .invite-aide > [data-cherche] { display: none; }
   #trouves { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
@@ -64,7 +65,8 @@ html:has(.invite[open]) { overflow: hidden; }
   .invite-ligne { gap: 12px; padding-top: 14px; }
   .invite-champ { flex-wrap: wrap; column-gap: .4em; }
   .invite-champ input { min-height: 56px; }
-  .invite-champ output { flex: 1 0 100%; max-width: 100%; padding-bottom: 10px; }
+  .invite-champ output { flex: 1 0 100%; max-width: 100%; margin-block: -.6em 0; white-space: normal; overflow-wrap: anywhere; }
+  .invite-aide button:last-child { display: none; }
 }
 @media (pointer: coarse) { .invite-appel kbd { display: none; } }
 @media print { .invite-appel { display: none; } }
