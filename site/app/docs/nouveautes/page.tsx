@@ -13,6 +13,22 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.16.0, janvier 2027</h2>
+      <ul>
+        <li>
+          <code>feron depuis-python programme.py</code> traduit un programme Python en Feron. Ce qui n'a pas
+          d'équivalent est nommé, jamais deviné. À essayer dans{" "}
+          <Link href="/docs/depuis-python">Venir de Python</Link>, sans rien installer. Expérimental.
+        </li>
+        <li>
+          <code>feron agent</code> prête les outils de Feron à un assistant de programmation : vérifier, exécuter à part,
+          demander d'où vient une valeur. Expérimental.
+        </li>
+        <li>
+          Dans le navigateur, une longue chaîne de formules <code>toujours</code> reçoit un message clair.
+        </li>
+      </ul>
+
       <h2>Feron 0.15.1, janvier 2027</h2>
       <p>
         <Link href="/docs/ide">Feron IDE</Link> est en français dès sa première ouverture, et ses menus, réglages et messages qui

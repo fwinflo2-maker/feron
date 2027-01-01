@@ -86,7 +86,7 @@ export default function DepuisPython() {
       </p>
       <TraduirePython />
       <p>
-        La prochaine version de Feron le fait aussi sur votre ordinateur, avec{" "}
+        Feron le fait aussi sur votre ordinateur, depuis la 0.16.0, avec{" "}
         <code>feron depuis-python programme.py</code>. Là, les bibliothèques Python de votre programme restent
         employées telles quelles.
       </p>

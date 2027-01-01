@@ -3,7 +3,7 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## Après la 0.15.1
+## 0.16.0, janvier 2027
 
 - `feron depuis-python programme.py` traduit un programme Python en Feron. Ce qui n'a pas d'équivalent
   n'est pas deviné : c'est laissé en commentaire et signalé. Expérimental.

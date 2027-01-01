@@ -61,7 +61,7 @@ Feron n'est pas Python traduit. Avant d'écrire un programme, notez :
 - Propre à Feron : \`toujours total = prix * quantité\` reste à jour ; \`pourquoi total\` explique une
   valeur ; \`tout ou rien:\` annule les changements d'un bloc qui échoue.
 - \`feron verifier\` relit un programme sans l'exécuter.
-- Prochaine version : \`feron depuis-python programme.py\` traduit du Python, et \`feron agent\` prête ces
+- Expérimental : \`feron depuis-python programme.py\` traduit du Python, et \`feron agent\` prête ces
   outils à un assistant par le protocole MCP. La traduction marche déjà dans la page « Venir de Python ».
 
 Un programme complet :

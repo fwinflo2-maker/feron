@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 1er janvier 2027, pour la version 0.15.1. La
+Relevé du 1er janvier 2027, pour la version 0.16.0. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -41,8 +41,8 @@ chose d'extérieur), **non implémenté**.
 | Vérification | opérationnel | oui | |
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
-| Traduction depuis Python, `feron depuis-python` | expérimental | après la 0.15.1 | générateurs, `:=`, `else` de boucle ; l'essayer sur les programmes d'autres personnes |
-| Outils pour assistants, `feron agent` | expérimental | après la 0.15.1 | mesurer ce qu'un assistant réussit avec et sans eux |
+| Traduction depuis Python, `feron depuis-python` | expérimental | 0.16.0 | générateurs, `:=` ; l'essayer sur les programmes d'autres personnes |
+| Outils pour assistants, `feron agent` | expérimental | 0.16.0 | mesurer ce qu'un assistant réussit avec et sans eux |
 | Bibliothèques d'autres langages | expérimental | 0.14.0 | dépendances de Maven et de NuGet ; voir [Autres langages](AUTRES_LANGAGES.md) |
 | Extension VS Code | expérimental | 0.8.0 | essayée dans VS Code 1.151 sous Windows, Linux et macOS (17 essais) ; la 0.5.0 reste à envoyer sur la place de marché ; pas encore employée par d'autres personnes |
 | Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |
