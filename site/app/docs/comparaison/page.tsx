@@ -227,8 +227,8 @@ console.log(stock, (total() / 100).toFixed(2));`}</Code>
         Il ne crée pas d'application pour téléphone.
       </p>
       <p>
-        Côté vitesse, il démarre plus vite que Python et passe devant sur une longue boucle ; Python garde l'avantage sur les
-        appels de fonction et les textes. Les <Link href="/docs/mesures">mesures</Link> donnent tous les chiffres.
+        Côté vitesse, sur nos programmes lancés à froid, il passe devant Python ou fait jeu égal ; à chaud, Python garde
+        l'avantage sur quelques-uns, comme les objets. Les <Link href="/docs/mesures">mesures</Link> donnent tous les chiffres.
       </p>
 
       <h2>Ce que nous n'avons pas comparé</h2>

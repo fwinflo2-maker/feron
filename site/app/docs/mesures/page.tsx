@@ -201,8 +201,14 @@ export default function Mesures() {
           {enumerer(gagne(aFroid, "feron"))}.
         </li>
         <li>
-          Python passe devant Feron pour {gagne(aFroid, "python").length} programmes sur {aFroid.length} :{" "}
-          {enumerer(gagne(aFroid, "python"))}. Ce sont les chantiers du moteur.
+          {gagne(aFroid, "python").length ? (
+            <>
+              Python passe devant Feron pour {gagne(aFroid, "python").length} programmes sur {aFroid.length} :{" "}
+              {enumerer(gagne(aFroid, "python"))}. Ce sont les chantiers du moteur.
+            </>
+          ) : (
+            <>À froid, Python ne passe devant Feron de plus de 15 % pour aucun programme.</>
+          )}
         </li>
         <li>
           Les deux se valent, à 15 % près, pour : {enumerer(egaux(aFroid))}.
