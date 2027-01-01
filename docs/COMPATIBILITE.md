@@ -1,6 +1,6 @@
 # Ce que la 1.0 figera
 
-État au 31 décembre 2026, pour la 0.15.0. La 0.14.0 a ouvert le gel de la syntaxe. Une fois la 1.0 publiée, un
+État au 1er janvier 2027, pour la 0.15.1. La 0.14.0 a ouvert le gel de la syntaxe. Une fois la 1.0 publiée, un
 programme juste doit garder son résultat dans toutes les versions 1.x : voir la
 [politique](PUBLICATION.md#politique-de-compatibilité). Cette page dit ce qui a été
 décidé avant.

@@ -3,6 +3,14 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## 0.15.1, janvier 2027
+
+- Feron IDE est en français dès sa première ouverture. Il fallait auparavant le redémarrer une fois.
+- Les menus, réglages et messages qui restaient en anglais sont traduits. Il en reste dans les panneaux
+  d'assistants de la base, éteints au départ, et dans certaines extensions.
+
+Le langage ne change pas depuis la 0.15.0.
+
 ## 0.15.0, décembre 2026
 
 `pourquoi`, `toujours` et `tout ou rien` vont plus loin : [guide, garanties et limites](docs/PILIERS.md).

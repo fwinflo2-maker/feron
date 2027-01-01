@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { mettreEnFrancais } from "./langue/langue.mjs";
 
 const ici = fileURLToPath(new URL("./", import.meta.url));
 const depot = resolve(ici, "../..");
@@ -87,16 +88,21 @@ mkdirSync(langage);
 for (const f of ["package.json", "extension.js", "protocole.js", "language-configuration.json", "syntaxes", "README.md", "CHANGELOG.md", "icone.png"]) {
   cpSync(join(ici, "../vscode", f), join(langage, f), { recursive: true });
 }
-for (const { id, version } of base.extensions) {
+/** Une extension d'Open VSX, ouverte dans `recu`. */
+function recevoir({ id, version }) {
   const [auteur, court] = id.split(".");
   const paquet = join(recu, `${id}-${version}.zip`);
   const adresse = `https://open-vsx.org/api/${auteur}/${court}/${version}/file/${id}-${version}.vsix`;
   if (!existsSync(paquet)) lancer("curl", ["-fsSL", "--retry", "3", "-o", paquet, adresse]);
-  const ouvert = join(recu, id);
+  const ouvert = join(recu, `${id}-${version}`);
   rmSync(ouvert, { recursive: true, force: true });
   extraire(paquet, ouvert);
-  cpSync(join(ouvert, "extension"), join(extensions, id.toLowerCase()), { recursive: true });
+  return join(ouvert, "extension");
 }
+const { id, version, ancienne } = base.langue;
+const pack = join(extensions, id.toLowerCase());
+cpSync(recevoir({ id, version }), pack, { recursive: true });
+mettreEnFrancais(app, pack, recevoir({ id, version: ancienne }));
 const feron = option("--feron");
 if (feron) cpSync(feron, join(app, "feron"), { recursive: true, verbatimSymlinks: true });
 cpSync(join(depot, "LICENSE"), join(app, "LICENCE-FERON.txt"));

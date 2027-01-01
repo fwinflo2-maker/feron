@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 31 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.15.0.
+qui contient le travail. La dernière à télécharger est la 0.15.1.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -170,6 +170,10 @@ comparaison sur des factures.
 
 Justifications (`parce que`), réponses en clair et en données, formules qui ne refont que le nécessaire, `tout ou rien`
 avec SQLite, PostgreSQL, MariaDB et MySQL, envois après validation. [Le guide](PILIERS.md).
+
+### Fait dans la 0.15.1
+
+Feron IDE en français dès la première ouverture, et les textes de sa base qui restaient en anglais.
 
 ### Ensuite
 

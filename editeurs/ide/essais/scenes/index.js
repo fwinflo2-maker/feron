@@ -23,6 +23,7 @@ async function photo(nom) {
 const SCENES = {
   accueil: {
     "l'IDE porte le nom de Feron": () => assert.equal(vscode.env.appName, "Feron IDE"),
+    "la première ouverture est en français": () => assert.equal(vscode.env.language, "fr"),
     "les couleurs de Feron sont en place": () =>
       assert.equal(workspace.getConfiguration("workbench").get("colorTheme"), "Feron nuit"),
     "l'extension du langage est livrée avec": () => assert.ok(extensions.getExtension("nexus-technologiescorp.feron")),

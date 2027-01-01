@@ -12,8 +12,8 @@ Il y en a deux, à choisir selon la machine et le travail. Les deux peuvent êtr
 
 ## Feron IDE
 
-Il s'installe avec Feron, Python et Atlas : rien d'autre n'est à préparer. L'interface est en français et
-les couleurs sont celles de Feron, « Feron nuit » et « Feron jour ».
+Il s'installe avec Feron, Python et Atlas : rien d'autre n'est à préparer. L'interface est en français
+dès la première ouverture (« Configurer la langue d'affichage » en propose d'autres) et les couleurs sont celles de Feron, « Feron nuit » et « Feron jour ».
 
 - L'accueil crée un programme, un projet ou un site [Atlas](ATLAS.md).
 - Un programme Feron s'exécute, se débogue et se vérifie avec [l'extension du langage](../editeurs/vscode/README.md),

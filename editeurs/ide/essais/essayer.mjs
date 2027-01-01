@@ -52,13 +52,16 @@ async function photographier(nom) {
     });
   await dire("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1.5, mobile: false });
   await pause(2000);
+  const lu = await dire("Runtime.evaluate", { expression: "document.documentElement.lang + document.body.innerHTML", returnByValue: true });
+  const texte = lu.result.value;
+  verifier(texte.startsWith("fr") && texte.includes("Explorateur"), `image « ${nom} » : l'interface est en français`);
   const { data } = await dire("Page.captureScreenshot", { format: "png" });
   writeFileSync(join(images, `${nom}.png`), Buffer.from(data, "base64"));
   liaison.close();
 }
 
 /** Ouvre l'IDE sur `dossier` et joue la scène ; chaque « photo-NOM » demande une image. */
-async function jouer(scene, dossier, langue) {
+async function jouer(scene, dossier) {
   const bilan = join(base, `bilan-${scene}.txt`);
   const lance = spawn(
     programme,
@@ -66,7 +69,6 @@ async function jouer(scene, dossier, langue) {
       ...(dossier ? [dossier] : []),
       ...profil,
       "--remote-debugging-port=9378",
-      ...(langue ? [`--locale=${langue}`] : []),
       ...(process.env.CI ? ["--no-sandbox"] : []),
       "--disable-workspace-trust",
       "--disable-updates",
@@ -97,8 +99,9 @@ async function jouer(scene, dossier, langue) {
 }
 
 try {
+  // Aucune langue n'est demandée : la première ouverture doit déjà être en français.
   await jouer("accueil", null);
-  await jouer("programme", join(ici, "projet"), "fr");
+  await jouer("programme", join(ici, "projet"));
 } finally {
   rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 }

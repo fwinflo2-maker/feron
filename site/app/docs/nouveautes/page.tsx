@@ -13,6 +13,12 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.15.1, janvier 2027</h2>
+      <p>
+        <Link href="/docs/ide">Feron IDE</Link> est en français dès sa première ouverture, et ses menus, réglages et messages qui
+        restaient en anglais sont traduits.
+      </p>
+
       <h2>Feron 0.15.0, décembre 2026</h2>
       <p>
         <code>pourquoi</code>, <code>toujours</code> et <code>tout ou rien</code> passent du calcul au métier.
