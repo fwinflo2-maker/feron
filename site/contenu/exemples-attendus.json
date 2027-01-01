@@ -677,7 +677,7 @@
   "docs/pourquoi/page.tsx n° 12": {
     "code": "toujours a = b + 1\ntoujours b = a * 2\nafficher(a)",
     "sortie": "",
-    "erreur": "Limite atteinte : le calcul de « a » ne finit pas\n  --> essai.fe, ligne 2, colonne 14\n  |\n2 | toujours b = a * 2\n  |              ^\n  = aide : une formule « toujours » ne peut pas dépendre d'elle-même : a → b → a"
+    "erreur": "Limite atteinte : le calcul de « b » ne finit pas\n  --> essai.fe, ligne 1, colonne 14\n  |\n1 | toujours a = b + 1\n  |              ^\n  = aide : une formule « toujours » ne peut pas dépendre d'elle-même : b → a → b"
   },
   "docs/textes/page.tsx n° 1": {
     "code": "afficher(\"L'aile \" + 'du \"F\"')\nafficher(\"-\" * 20)",
