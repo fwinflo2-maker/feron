@@ -1,5 +1,7 @@
 //! Petites fonctions ajoutées en tête de la traduction quand Python a une
-//! méthode que Feron n'a pas. Elles donnent exactement le même résultat.
+//! méthode que Feron n'a pas. Elles donnent le même résultat, sauf pour des
+//! caractères rares : isdigit() ne reconnaît que les chiffres de 0 à 9, et title()
+//! met « ǆ » tout en majuscules.
 
 pub struct Aide {
     python: &'static str,
