@@ -2,7 +2,7 @@ export const ADRESSE = "https://sublime-lightseagreen-crow-93.hostingersite.com"
 
 export const DEPOT = "https://github.com/fwinflo2-maker/feron";
 
-export const VERSION = "0.15.0";
+export const VERSION = "0.15.1";
 
 /** Page où télécharger Feron. */
 export const TELECHARGEMENT = "/telecharger";
@@ -79,9 +79,9 @@ export const DOCS = [
 ];
 
 /** Version de l'archive pour les Mac à processeur Intel : elle peut suivre avec un peu de retard. */
-export const VERSION_MAC_INTEL: string = "0.15.0";
+export const VERSION_MAC_INTEL: string = "0.15.1";
 /** La même, pour les Mac à puce Apple. */
-export const VERSION_MAC_APPLE: string = "0.15.0";
+export const VERSION_MAC_APPLE: string = "0.15.1";
 const APPLE = VERSION_MAC_APPLE === VERSION ? "" : `, version ${VERSION_MAC_APPLE}`;
 const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTEL}`;
 
@@ -91,13 +91,13 @@ const INTEL = VERSION_MAC_INTEL === VERSION ? "" : `, version ${VERSION_MAC_INTE
  * fichier dont l'empreinte n'est pas celle-ci.
  */
 export const FICHIERS = [
-  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 22290042, sha256: "22bb7ac328221c7de693ab09be74a7302d01e1172403e02c41a5224d6fcb2fb1" },
-  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 30627185, sha256: "10d0caeee7515ad8d4911d4846b54c24dba606e0aa99ff1933583fc8f2404dfa" },
-  { id: "ide-leger", systeme: "Windows", detail: "Feron IDE léger, avec Feron compris", nom: `feron-ide-leger-${VERSION}-installateur-windows-x64.exe`, octets: 22289576, sha256: "5a56f1c160fc9fea3b6e2e982cd073a5c3eed07cfce705b3405cc3a9b382b949" },
-  { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 27409450, sha256: "ff4ab8d0f7148abcf6c3b251195117b34284556bb4066b0d50599e2acdbe67ff", version: VERSION_MAC_APPLE },
-  { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 27386688, sha256: "cc4c0fde3f611ed3d69ed0c6272a60fe0f2d6b107d5f1b7b2b99d8d518019976", version: VERSION_MAC_INTEL },
-  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 36306998, sha256: "b6ece5783db480745d72ff6694640c3ed992dd392d3243d15ebf1b082faf352d" },
-  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 31808430, sha256: "50d51b00f7adab9f456aa2eff88ee97d21f89015f461de687e78fe00576fabba" },
+  { id: "windows", systeme: "Windows", detail: "Installateur 64 bits", nom: `feron-${VERSION}-installateur-windows-x64.exe`, octets: 22290258, sha256: "1ea89f000a261d38257e1891f5e2fb9e6a5a9462b4233efb89662df5acecc7ca" },
+  { id: "windows-zip", systeme: "Windows", detail: "Archive, sans installateur", nom: `feron-${VERSION}-windows-x64.zip`, octets: 30628209, sha256: "b1072b917bdd20d62fbcac597a63d412848c278616907121699a1cf4c155c696" },
+  { id: "ide-leger", systeme: "Windows", detail: "Feron IDE léger, avec Feron compris", nom: `feron-ide-leger-${VERSION}-installateur-windows-x64.exe`, octets: 22289789, sha256: "9bd0152bd4822b34bf09e1881969437473ef85092e765460cc1068c6484ffc7f" },
+  { id: "mac", systeme: "macOS", detail: `Puce Apple${APPLE}`, nom: `feron-${VERSION_MAC_APPLE}-macos-arm64.tar.gz`, octets: 27408850, sha256: "51f4cde339419050f890ea97792b4d73c7b72abe66df9a011ae6ce0bd85dc8de", version: VERSION_MAC_APPLE },
+  { id: "mac-intel", systeme: "macOS", detail: `Processeur Intel${INTEL}`, nom: `feron-${VERSION_MAC_INTEL}-macos-x64.tar.gz`, octets: 27387239, sha256: "1b7f2ff2876413b8d88398b04ba25e82debda4f13676977395db089573aa754e", version: VERSION_MAC_INTEL },
+  { id: "linux", systeme: "Linux", detail: "64 bits", nom: `feron-${VERSION}-linux-x64.tar.gz`, octets: 36308505, sha256: "8244b6b4f6431b490ac0d8a2852809ba3c432b92f4c97327492f28b9299b30b5" },
+  { id: "linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-${VERSION}-linux-arm64.tar.gz`, octets: 31807425, sha256: "6c2ddfac96ad73305c5dc7a1c189be94a8a8f3a5c65847e97e0f9b90a9fa5b09" },
 ].map((f) => ({
   ...f,
   /** Arrondi, en mégaoctets. */
@@ -111,11 +111,11 @@ export const FICHIERS = [
  * ces fichiers, trop lourds pour être copiés à chaque construction du site.
  */
 export const FICHIERS_IDE = [
-  { id: "ide-windows", systeme: "Windows", detail: "64 bits", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 178499428, sha256: "e010d62191e856823bd59cb8a44ef3260addac61c2a517494f30d6ce94d65792" },
-  { id: "ide-mac", systeme: "macOS", detail: "puce Apple", nom: `feron-ide-${VERSION}-macos-arm64.dmg`, octets: 288177401, sha256: "e265ec00fd46df1f119265fcf2801428b23877f5af9356873b1c11ab3cf82e90" },
-  { id: "ide-mac-intel", systeme: "macOS", detail: "processeur Intel", nom: `feron-ide-${VERSION}-macos-x64.dmg`, octets: 299303934, sha256: "1dbcf0c9164adab45549e49b072247070763a55bc272f3d424b7805701cf5321" },
-  { id: "ide-linux", systeme: "Linux", detail: "64 bits", nom: `feron-ide-${VERSION}-linux-x64.tar.gz`, octets: 239529361, sha256: "c02347b46727d3f91e3cb863397416b0438cab778a033779e149b38eeb6c442d" },
-  { id: "ide-linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-ide-${VERSION}-linux-arm64.tar.gz`, octets: 231751429, sha256: "706cfa2dc7b9c2d197c85725308192020e6e83b6a85d730e626d2c1c334036ea" },
+  { id: "ide-windows", systeme: "Windows", detail: "64 bits", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 178757000, sha256: "31f510359ecd545d5c06692de5457e941d762c2affa9608d239dacb109954511" },
+  { id: "ide-mac", systeme: "macOS", detail: "puce Apple", nom: `feron-ide-${VERSION}-macos-arm64.dmg`, octets: 299549583, sha256: "f98c6fc6811af80e022901424475d0903610b7f80b95666a5e210c54045df6d2" },
+  { id: "ide-mac-intel", systeme: "macOS", detail: "processeur Intel", nom: `feron-ide-${VERSION}-macos-x64.dmg`, octets: 307450453, sha256: "d5626210f1d8d5e11e39b44ae0d4bb955a28ea0220cc1d281129cae3f266559f" },
+  { id: "ide-linux", systeme: "Linux", detail: "64 bits", nom: `feron-ide-${VERSION}-linux-x64.tar.gz`, octets: 239887850, sha256: "9981da333612431d2998b85119e1244d33fae3d76a811df673958ba956c499c5" },
+  { id: "ide-linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-ide-${VERSION}-linux-arm64.tar.gz`, octets: 232126381, sha256: "bc5ece30db59fc44e67868db659d13d8e29890e875c7e852a16087e5c7e07f60" },
 ].map((f) => ({ ...f, poids: Math.round(f.octets / 1e6), href: `${DEPOT}/releases/download/v${VERSION}/${f.nom}` }));
 
 /** Nombre de phases dont la porte est atteinte, écrit en toutes lettres. */
