@@ -18,6 +18,7 @@ pub mod code;
 pub mod commande;
 mod copie;
 mod debogueur;
+pub mod depuis_python;
 pub mod dialogue;
 mod dico;
 mod enumerations;

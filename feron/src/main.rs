@@ -153,6 +153,7 @@ fn commander(arguments: &[&str]) -> i32 {
         ["deboguer" | "déboguer"] => feron::adaptateur::commander(),
         ["moderniser", suite @ ..] => feron::vocabulaire::commander_moderniser(suite),
         ["vocabulaire", suite @ ..] => feron::vocabulaire::commander(suite),
+        ["depuis-python", suite @ ..] => feron::depuis_python::commander(suite),
         ["formater", suite @ ..] => feron::formatage::commander(suite),
         ["tester", suite @ ..] => essais::commander(suite, &preparer_essai),
         ["--essai", chemin, mot] => essayer(chemin, mot),

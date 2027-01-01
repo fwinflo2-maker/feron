@@ -24,6 +24,7 @@ Utilisation :
   feron formater --vérifier  dit ceux qui sont à mettre en page, sans y toucher
   feron moderniser           remplace les anciens mots du langage (expérimental)
   feron vocabulaire          montre les mots du langage et leur sens
+  feron depuis-python a.py   traduit un programme Python et l'écrit dans a.fe
 
 Sites et applications web, avec Atlas (expérimental) :
   feron atlas nouveau site   crée un site
@@ -75,7 +76,7 @@ Pour en savoir plus sur une commande : feron aide installer
 Pour un mot du langage : feron aide toujours";
 
 /// Les noms d'une commande, le bon en premier, et son mode d'emploi.
-const FICHES: [(&[&str], &str); 26] = [
+const FICHES: [(&[&str], &str); 27] = [
     (
         &["atlas"],
         "\
@@ -188,6 +189,23 @@ le fichier ne serait pas touché. Il n'y a pas de réglage.
   feron formater               tout le dossier
   feron formater essai.fe      un fichier
   feron formater --vérifier    ne change rien, renvoie 1 s'il y a du travail",
+    ),
+    (
+        &["depuis-python"],
+        "\
+feron depuis-python programme.py [sortie.fe] [--montrer] [--remplacer]
+
+Traduit un programme Python en Feron, commentaires et mise en page compris.
+
+  feron depuis-python paie.py             écrit paie.fe à côté
+  feron depuis-python paie.py --montrer   l'affiche, sans rien écrire
+
+Rien n'est deviné. Ce que Feron n'a pas reste en commentaire, sous la mention
+« À REPRENDRE », et le programme s'arrête s'il passe par là ; la commande finit
+alors par une erreur. Ce qui change de sens est à vérifier, ligne par ligne.
+Les bibliothèques Python restent employées telles quelles.
+
+Un fichier qui existe déjà n'est pas touché, sauf avec --remplacer.",
     ),
     (
         &["moderniser"],
