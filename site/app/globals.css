@@ -599,6 +599,8 @@ pre, code, kbd, textarea { font-family: var(--mono); font-variant-ligatures: non
 .editeur { overflow: hidden; }
 .editeur > pre, .editeur > textarea { padding-left: 56px; line-height: 27.2px; }
 .editeur.sans-marge > pre, .editeur.sans-marge > textarea { padding-left: 20px; }
+.doc .marge li + li { margin-top: 0; }
+.doc .console-etat:not(pre) > code { padding: 0; background: none; font-size: 1em; }
 .traduire-python { display: grid; gap: 16px; }
 .traduire-python .console-note { color: #a9bdd8; font-size: 14px; }
 .console-etat { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 6px 16px; border-top: 1px solid #223a63; font: 500 12.5px/1.6 var(--mono); color: #a9bdd8; }

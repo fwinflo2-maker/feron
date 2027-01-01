@@ -95,7 +95,7 @@ export function TraduirePython() {
           </>
         )}
       </div>
-      {recu?.texte && <Console key={recu.numero} depart={recu.texte} lignes={16} simple />}
+      {recu?.texte && <Console key={recu.numero} depart={recu.texte.trimEnd()} lignes={16} simple />}
     </div>
   );
 }
