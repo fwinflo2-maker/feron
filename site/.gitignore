@@ -5,3 +5,6 @@ next-env.d.ts
 .env*
 # Copies de la version publiée, placées par scripts/versions.mjs.
 public/telechargements/
+# Écrits par scripts/llms.mjs.
+public/llms.txt
+public/llms-full.txt
