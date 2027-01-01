@@ -318,7 +318,7 @@ impl Traducteur<'_> {
                 "class" => format!("classe {}:", self.noms.ecrire(v.texte(a))),
                 _ => format!("si {}:", self.arret()),
             };
-            self.reprendre(v, niveau, debut, points, false);
+            self.reprendre(v, niveau, debut, points, mot == "class");
             self.ecrire(niveau, &remplace);
         } else {
             self.ecrire(niveau, &ecrit);
@@ -475,7 +475,15 @@ impl Traducteur<'_> {
             && !prepare
             && champs
                 .iter()
-                .all(|c| c.annotation.is_some() && !self.noms.changes.contains(&c.nom));
+                .all(|c| c.annotation.is_some() && !self.noms.changes.contains(&c.nom))
+            // Une fiche n'accepte pas non plus d'attribut ajouté après coup.
+            && !(p.lignes[rang].fin..corps.clone().last().map_or(0, |i| p.lignes[i].fin)).any(
+                |k| {
+                    v.est(k, ".")
+                        && v.est(k - 1, "self")
+                        && self.noms.changes.contains(v.texte(k + 1))
+                },
+            );
         // Les champs d'une fiche restent à leur place, traduits un par un.
         if fixe {
             return (format!("fiche {nom}:"), Vec::new());
@@ -871,7 +879,13 @@ impl Traducteur<'_> {
                 });
                 continue;
             }
-            if ABSORBES.contains(&source.as_str()) || source == "sys" && self.noms.sys_pour_quitter
+            let ailleurs = || {
+                (2..v.jetons.len()).any(|k| {
+                    v.est(k - 2, local) && v.est(k - 1, ".") && !absorbe(&source, v.texte(k))
+                })
+            };
+            if ABSORBES.contains(&source.as_str()) && !ailleurs()
+                || source == "sys" && self.noms.sys_pour_quitter
             {
                 continue;
             }
@@ -910,17 +924,7 @@ impl Traducteur<'_> {
         let mut de_python = Vec::new();
         for (a, b) in v.morceaux(c, d, ",") {
             let nom = v.texte(a);
-            let absorbe = match source.as_str() {
-                "__future__" => true,
-                "typing" => ANNOTATIONS.contains(&nom),
-                "dataclasses" => ["dataclass", "field"].contains(&nom),
-                "abc" => ["ABC", "ABCMeta", "abstractmethod"].contains(&nom),
-                "enum" => nom == "Enum",
-                "functools" => nom == "wraps",
-                "sys" => nom == "exit",
-                _ => false,
-            };
-            if absorbe {
+            if absorbe(&source, nom) {
                 continue;
             }
             let local = v.texte(b - 1);
@@ -953,6 +957,20 @@ impl Traducteur<'_> {
 }
 
 /// Lignes du bloc que la ligne `rang` ouvre.
+/// Vrai pour ce que la traduction remplace : l'import ne sert plus.
+fn absorbe(source: &str, nom: &str) -> bool {
+    match source {
+        "__future__" => true,
+        "typing" => ANNOTATIONS.contains(&nom),
+        "dataclasses" => ["dataclass", "field"].contains(&nom),
+        "abc" => ["ABC", "ABCMeta", "abstractmethod"].contains(&nom),
+        "enum" => nom == "Enum",
+        "functools" => nom == "wraps",
+        "sys" => nom == "exit",
+        _ => false,
+    }
+}
+
 fn corps_de(p: &Programme, rang: usize) -> std::ops::Range<usize> {
     let niveau = p.lignes[rang].niveau;
     let suite = &p.lignes[rang + 1..];

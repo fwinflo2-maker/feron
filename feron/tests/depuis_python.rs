@@ -127,7 +127,7 @@ finally:
     let attendu = "\
 [1] [1] [2, 2, 0] 1 2 [3, 4]
 1 a;2 b;
-6 4 [1, 3] {\"a\": 1, \"b\": 2}
+6 4.0 [1, 3] {\"a\": 1, \"b\": 2}
 repos travail vrai x -4 1024
 vu non
 fin
@@ -163,6 +163,7 @@ print('abcabc'.find('c'), 'abc'.find('z'), 'abcabc'.rfind('b'), 'abc'.rfind('z')
 print('a b c'.rsplit(' ', 1), 'a,b,c'.split(',', 1), 'a=b=c'.partition('='), 'a=b=c'.rpartition('='), 'x'.rpartition('='))
 print('a\\nb\\n'.splitlines(), 'xxaxx'.strip('x'), 'xxa'.lstrip('x'), 'axx'.rstrip('x'), 'un.fe'.removesuffix('.fe'))
 print('12'.isdigit(), ''.isdigit(), 'ab1'.isalpha(), 'aBc'.swapcase(), any([0, 1]), all([0, 1]), all([]))
+print('a.py'.endswith(('.fe', '.py')), 'a.py'.startswith(('b', 'c')))
 print(hex(255), bin(5), hex(-16), divmod(17, 5), max([], default=7), min([3, 1], default=7), max(['a', 'bbb'], default='', key=len))
 d = {}
 d.setdefault('a', []).append(1)
@@ -174,6 +175,7 @@ ab  |  ab|**ab*|-005
 [\"a b\", \"c\"] [\"a\", \"b,c\"] (\"a\", \"=\", \"b=c\") (\"a=b\", \"=\", \"c\") (\"\", \"\", \"x\")
 [\"a\", \"b\"] a a a un
 vrai faux faux AbC vrai faux vrai
+vrai faux
 0xff 0b101 -0x10 (3, 2) 7 1 bbb
 {\"a\": [1]} 2 rien
 ";
@@ -202,6 +204,13 @@ class Panier:
         self.articles.append(a)
         self.dernier = a
 
+@dataclass
+class Fixe:
+    nom: str
+    notes: list = field(default_factory=list)
+    def moyenne(self):
+        return sum(self.notes) / len(self.notes)
+
 class Animal:
     def __init__(self, nom):
         self._nom = nom
@@ -222,10 +231,12 @@ class Chat(Animal):
 p = Panier()
 p.ajoute(3)
 print(Point(1) == Point(1, 0), Point(1).y, p.articles, Panier().articles, p.dernier)
+print(Fixe('a', [1, 2]).moyenne(), Fixe('a').notes)
 print(Chat(), sorted([Chat(), Animal('ane')])[0], Etat.OUVERT.name, Etat.FERME.value, [l for l in Chat()][0])
 ";
     let attendu = "\
 vrai 0 [3] [] 3
+1.5 []
 Chat chat Animal ane OUVERT 2 c
 ";
     assert_eq!(afficher("classes", python), attendu);

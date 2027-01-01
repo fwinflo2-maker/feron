@@ -31,7 +31,7 @@ const CHIFFRES: &str = "(t):
             renvoyer faux
     renvoyer t != \"\"";
 
-pub const AIDES: [Aide; 37] = [
+pub const AIDES: [Aide; 39] = [
     aide("all", (1, 1), "tous", "(valeurs):
     pour v dans valeurs:
         si non v:
@@ -127,6 +127,16 @@ pub const AIDES: [Aide; 37] = [
     renvoyer (t[:rang], signe, t[rang + longueur(signe):])"),
     aide("removeprefix", (1, 1), "sans_préfixe", "(t, préfixe):
     renvoyer t[longueur(préfixe):] si t.commence_par(préfixe) sinon t"),
+    aide("startswith()", (1, 1), "commence_par_un", "(t, débuts):
+    pour début dans débuts:
+        si t.commence_par(début):
+            renvoyer vrai
+    renvoyer faux"),
+    aide("endswith()", (1, 1), "finit_par_un", "(t, fins):
+    pour fin dans fins:
+        si t.finit_par(fin):
+            renvoyer vrai
+    renvoyer faux"),
     aide("removesuffix", (1, 1), "sans_suffixe", "(t, suffixe):
     renvoyer t[:longueur(t) - longueur(suffixe)] si t.finit_par(suffixe) sinon t"),
     aide("rfind", (1, 1), "dernier_rang_ou_moins_un", "(t, cherché):

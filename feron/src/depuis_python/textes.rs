@@ -362,7 +362,8 @@ impl Traducteur<'_> {
                 if format.contains('{') {
                     return None;
                 }
-                let (a, b) = chercher(cle)?;
+                // `{nom!s}` est la forme ordinaire.
+                let (a, b) = chercher(cle.strip_suffix("!s").unwrap_or(cle))?;
                 s.push_str(&self.inserer(v, a, b, guillemet, format));
                 k = fin + 1;
             } else {

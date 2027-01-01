@@ -664,7 +664,16 @@ impl Traducteur<'_> {
         let nommes = args
             .iter()
             .any(|(a, b)| v.genre(*a) == Some(Genre::Nom) && v.suit(*a, *b, "="));
-        if let Some(aide) = self.aide_de_methode(nom, args.len()) {
+        // `t.endswith((".py", ".fe"))` : l'un de ces textes.
+        let plusieurs = match args.as_slice() {
+            [(a, b)] if v.est(*a, "(") && v.paires[*a] + 1 == *b => match nom {
+                "startswith" => Some("startswith()"),
+                "endswith" => Some("endswith()"),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(aide) = self.aide_de_methode(plusieurs.unwrap_or(nom), args.len()) {
             let valeur = s.split_off(depart);
             let reste = self.arguments(v, o, &[]);
             let virgule = if args.is_empty() { "" } else { ", " };
