@@ -1,0 +1,13 @@
+importer attentes
+depuis reponse importer SoldeInsuffisant, retirer
+
+attentes.égal(retirer(1000, 400), 600)
+attentes.égal(retirer(1000, 1000), 0)
+manque = rien
+essayer:
+    retirer(200, 500)
+rattraper SoldeInsuffisant comme e:
+    manque = e.manque
+    attentes.contient(texte(e), "il manque 300")
+attentes.égal(manque, 300, "l'attribut manque")
+attentes.échoue(fonction(): retirer(0, 1), ErreurValeur, "il manque 1")

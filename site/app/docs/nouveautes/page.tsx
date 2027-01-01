@@ -13,6 +13,16 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.16.1, janvier 2027</h2>
+      <ul>
+        <li>
+          Le moteur est plus rapide : appels de fonctions et de méthodes, boucles, tableaux. Le langage ne change pas.
+        </li>
+        <li>
+          Les <Link href="/docs/mesures">mesures</Link> disent aussi ce que Python fait encore mieux.
+        </li>
+      </ul>
+
       <h2>Feron 0.16.0, janvier 2027</h2>
       <ul>
         <li>

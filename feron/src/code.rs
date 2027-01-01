@@ -8,11 +8,12 @@
 
 use crate::ast::{
     Action, Adresse, Argument, Arguments, Bloc, Cible, Definition, Expression, Instruction,
-    Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Sorte, Variable,
+    Morceau, Noeud, OpBinaire, OpComparaison, OpUnaire, Place, Sorte, Variable,
 };
 use crate::erreurs::Etendue;
 use crate::eval::PLACE_APPEL;
 use crate::internes::Methode;
+use crate::nombres::Specialisation;
 use crate::valeurs::{Dico, Valeur};
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -50,6 +51,8 @@ enum Source {
 pub(crate) const GLOBALE: u16 = 1 << 15;
 /// Le texte est écrit sans format.
 pub(crate) const SANS_FORMAT: u16 = u16::MAX;
+/// Arguments nommés que la machine range elle-même.
+pub(crate) const NOMMES_MAX: usize = 8;
 
 /// `e` est toujours le rang d'un endroit du programme, dans `Code::endroits`.
 #[derive(Clone, Copy, Debug)]
@@ -258,6 +261,14 @@ pub(crate) enum Op {
         vers: Lieu,
         e: u32,
     },
+    /// Un appel dont les derniers arguments sont donnés par leur nom.
+    AppelerNomme {
+        place: u16,
+        nombre: u16,
+        noms: u16,
+        vers: Lieu,
+        e: u32,
+    },
     /// L'objet est à `place`, les arguments aux places suivantes.
     AppelerMethode {
         place: u16,
@@ -331,8 +342,24 @@ pub(crate) enum Op {
         e: u32,
         cible: u32,
     },
+    /// `objet[a][b]` entre variables, devant les deux lectures qu'elle saute
+    /// si elle aboutit : la ligne du milieu n'est pas retenue pour rien.
+    ElementDouble {
+        objet: u16,
+        a: u16,
+        b: u16,
+        vers: Lieu,
+    },
     /// Un tour de `tant que`.
     Tour(u32),
+    /// Devant l'appel dont `pour` parcourt le résultat. Si c'est `énumérer` ou
+    /// `associer`, la boucle commence en `suite` et fait ses tuples un par un.
+    Paires {
+        place: u16,
+        nombre: u16,
+        e: u32,
+        suite: u32,
+    },
     Parcourir {
         a: Lieu,
         e: u32,
@@ -385,6 +412,8 @@ pub(crate) struct Code {
     /// Textes et formats des `f"..."`.
     pub morceaux: Vec<Rc<str>>,
     pub noms: Vec<(Rc<str>, Option<Methode>)>,
+    /// Noms écrits dans un appel comme `f(a, pas=2)`.
+    pub etiquettes: Vec<Box<[Rc<str>]>>,
     pub endroits: Vec<Etendue>,
     /// Vrai pour une fonction dont l'appel ne demande rien de particulier :
     /// la machine l'exécute sans repasser par l'évaluateur.
@@ -394,6 +423,7 @@ pub(crate) struct Code {
     /// Nombre de variables de la fonction, et place que prend un appel.
     pub locales: usize,
     pub place: usize,
+    pub nombres: Specialisation,
 }
 
 /// Le code d'un nœud, traduit à sa première exécution. Une copie du nœud
@@ -412,7 +442,7 @@ impl Cellule {
     pub(crate) fn corps(&self, d: &Definition) -> Option<&Code> {
         let traduire = || {
             let mut code = Traducteur::traduire(d.corps.iter(), d.locales.len())?;
-            code.direct = d.simple
+            code.direct = d.parametres.iter().all(|p| p.place == Place::Normale)
                 && d.sorte == Sorte::Fonction
                 && d.signature.as_ref().is_none_or(|s| !s.exacts);
             code.hauteur = d.hauteur.max(1);
@@ -467,6 +497,20 @@ fn court(n: usize) -> Fait<u16> {
 fn ranger<T>(table: &mut Vec<T>, valeur: T) -> Fait<u16> {
     table.push(valeur);
     court(table.len() - 1)
+}
+
+/// Les noms d'un appel où tout est écrit, sans `*liste` ni `**options`. Les
+/// valeurs nommées y viennent toujours en dernier.
+fn noms_donnes(arguments: &Arguments) -> Option<Box<[Rc<str>]>> {
+    let mut noms = Vec::new();
+    for argument in &arguments.valeurs {
+        match argument {
+            Argument::Simple(_) => {}
+            Argument::Nomme(nom, _) => noms.push(nom.clone()),
+            Argument::Etoile(_) | Argument::Etoiles(_) => return None,
+        }
+    }
+    (noms.len() <= NOMMES_MAX).then(|| noms.into())
 }
 
 /// Vrai si la condition donne toujours un booléen, sauf objets : `et`, `ou` et
@@ -644,6 +688,37 @@ impl Traducteur {
         self.gagner(rapide);
     }
 
+    /// Devant la lecture de `objet[rang]`, quand `objet` vient d'être lu dans
+    /// une autre collection.
+    fn element_double(&mut self, ligne: Lieu, b: Lieu, vers: Lieu) {
+        let (
+            Some(&Op::Element {
+                objet,
+                rang,
+                vers: lu,
+                ..
+            }),
+            Lieu::Temporaire(t),
+        ) = (self.code.ops.last(), ligne)
+        else {
+            return;
+        };
+        let variable = |lieu: Lieu| match self.source(lieu)? {
+            Source::Place(n) if matches!(lieu, Lieu::Locale(..)) => Some(n),
+            Source::Globale(n) => Some(n | GLOBALE),
+            _ => None,
+        };
+        if !matches!(lu, Lieu::Temporaire(n) if n == t) {
+            return;
+        }
+        if let (Some(objet), Some(a), Some(b)) = (variable(objet), variable(rang), variable(b)) {
+            let premiere = self.code.ops.len() - 1;
+            self.code
+                .ops
+                .insert(premiere, Op::ElementDouble { objet, a, b, vers });
+        }
+    }
+
     /// La comparaison de deux nombres, à placer juste avant sa forme générale.
     fn si_nombres(&mut self, op: OpComparaison, a: Lieu, b: Lieu) -> Option<usize> {
         if op == OpComparaison::Dans {
@@ -797,6 +872,7 @@ impl Traducteur {
             }
             Noeud::Element(objet, rang) => {
                 let [objet, rang] = self.operandes([objet, rang])?;
+                self.element_double(objet, rang, vers);
                 let e = self.endroit(place);
                 self.gagner(Op::Element {
                     objet,
@@ -837,6 +913,24 @@ impl Traducteur {
                 self.emettre(Op::Appeler {
                     place: premiere,
                     nombre,
+                    vers,
+                    e,
+                });
+            }
+            Noeud::Appel(f, arguments) => {
+                let Some(noms) = noms_donnes(arguments) else {
+                    return self.evaluer(expression, vers);
+                };
+                let nombre = court(arguments.valeurs.len())?;
+                let premiere = self.reserver(1 + arguments.valeurs.len())?;
+                self.calculer(f, Lieu::Temporaire(premiere))?;
+                self.arguments(arguments, premiere)?;
+                let noms = ranger(&mut self.code.etiquettes, noms)?;
+                let e = self.endroit(place);
+                self.emettre(Op::AppelerNomme {
+                    place: premiere,
+                    nombre,
+                    noms,
                     vers,
                     e,
                 });
@@ -931,7 +1025,7 @@ impl Traducteur {
 
     fn arguments(&mut self, arguments: &Arguments, premiere: u16) -> Fait {
         for (i, argument) in arguments.valeurs.iter().enumerate() {
-            if let Argument::Simple(e) = argument {
+            if let Argument::Simple(e) | Argument::Nomme(_, e) = argument {
                 self.calculer(e, Lieu::Temporaire(premiere + 1 + i as u16))?;
             }
         }
@@ -1099,10 +1193,37 @@ impl Traducteur {
             }
             Action::Pour(cible, collection, corps) => {
                 let [a] = self.operandes([collection])?;
+                let paires = self.code.ops.len().wrapping_sub(1);
+                let par_lignes = matches!(&collection.noeud, Noeud::Appel(f, _)
+                    if matches!(&f.noeud, Noeud::Nom(v) if matches!(&*v.nom, "énumérer" | "associer")));
+                let appel = match self.code.ops.last() {
+                    Some(Op::Appeler {
+                        place, nombre, e, ..
+                    }) if par_lignes => Some((*place, *nombre, *e)),
+                    _ => None,
+                };
+                if let Some((place, nombre, e)) = appel {
+                    // Un saut vers l'appel arrive ici d'abord.
+                    let suite = 0;
+                    self.code.ops.insert(
+                        paires,
+                        Op::Paires {
+                            place,
+                            nombre,
+                            e,
+                            suite,
+                        },
+                    );
+                }
                 let e = self.deux_endroits(collection.etendue, i.etendue);
                 self.prochain = marque;
                 self.gagner(Op::Parcourir { a, e });
                 let debut = self.ici();
+                if appel.is_some() {
+                    if let Op::Paires { suite, .. } = &mut self.code.ops[paires] {
+                        *suite = debut;
+                    }
+                }
                 let directe = match cible {
                     Cible::Nom(variable) => self.variable(variable, i.etendue)?,
                     _ => None,

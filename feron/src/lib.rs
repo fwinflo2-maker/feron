@@ -40,6 +40,7 @@ mod machine;
 mod modele;
 pub mod monde;
 mod motifs;
+mod nombres;
 mod objets;
 mod operations;
 mod parallele;

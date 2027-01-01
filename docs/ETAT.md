@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 1er janvier 2027, pour la version 0.16.0. La
+Relevé du 1er janvier 2027, pour la version 0.16.1. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -31,7 +31,7 @@ chose d'extérieur), **non implémenté**.
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; service en HTTPS à faire |
 | Tâches sur plusieurs cœurs, module `parallèle` | expérimental | 0.6.0 | tâches longues qui dialoguent, bibliothèques Python |
-| Forme intermédiaire | opérationnel | 0.6.0 | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
+| Forme intermédiaire | opérationnel | 0.6.0 | accélérée dans la 0.16.1 ; le rapport de ventes n'atteint pas l'objectif ; voir [Performances](PERFORMANCES.md) |
 | Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils
@@ -42,7 +42,7 @@ chose d'extérieur), **non implémenté**.
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
 | Traduction depuis Python, `feron depuis-python` | expérimental | 0.16.0 | générateurs, `:=` ; l'essayer sur les programmes d'autres personnes |
-| Outils pour assistants, `feron agent` | expérimental | 0.16.0 | mesurer ce qu'un assistant réussit avec et sans eux |
+| Outils pour assistants, `feron agent` | expérimental | 0.16.0 | mesurer de vrais assistants avec le [banc](BANC_ASSISTANTS.md), écrit mais pas encore employé |
 | Bibliothèques d'autres langages | expérimental | 0.14.0 | dépendances de Maven et de NuGet ; voir [Autres langages](AUTRES_LANGAGES.md) |
 | Extension VS Code | expérimental | 0.8.0 | essayée dans VS Code 1.151 sous Windows, Linux et macOS (17 essais) ; la 0.5.0 reste à envoyer sur la place de marché ; pas encore employée par d'autres personnes |
 | Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |

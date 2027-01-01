@@ -1,0 +1,6 @@
+fonction total_ttc(prix, taux):
+    total = exact("0")
+    pour montant dans prix:
+        total += exact(montant)
+    avec_taxe = total * (1 + exact(taux) * exact("0.01"))
+    renvoyer arrondir(avec_taxe, 2)

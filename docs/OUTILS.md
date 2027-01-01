@@ -131,6 +131,8 @@ secondes, 512 Mio et 16 Kio d'affichage au plus. C'est le
 [mode isolé](GARANTIES.md#le-mode-isolé-nest-pas-un-bac-à-sable), pas une protection du système.
 `verifier` ne lit que des fichiers `.fe`, et ne les change pas.
 
+Ce que ces outils apportent se mesure avec le [banc des assistants](BANC_ASSISTANTS.md).
+
 ## Débogueur
 
 `feron deboguer` parle le Debug Adapter Protocol sur l'entrée et la sortie standard.

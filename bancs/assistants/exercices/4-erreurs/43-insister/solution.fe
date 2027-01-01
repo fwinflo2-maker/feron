@@ -1,0 +1,7 @@
+fonction insister(action, essais):
+    pour essai dans intervalle(1, essais + 1):
+        essayer:
+            renvoyer action()
+        rattraper Erreur:
+            si essai == essais:
+                échouer()

@@ -1,0 +1,11 @@
+# Ne regarde une série que lorsqu'une absence la termine.
+fonction plus_longue_présence(jours):
+    meilleure = 0
+    série = 0
+    pour présent dans jours:
+        si présent:
+            série += 1
+        sinon:
+            meilleure = maximum(meilleure, série)
+            série = 0
+    renvoyer meilleure

@@ -1,0 +1,18 @@
+classe Terrain:
+    fonction __créer__(soi, longueur, largeur):
+        soi.longueur = longueur
+        soi.largeur = largeur
+
+    fonction aire(soi):
+        renvoyer soi.longueur * soi.largeur
+
+    fonction clôture(soi):
+        renvoyer 2 * (soi.longueur + soi.largeur)
+
+    fonction décrire(soi):
+        renvoyer f"{type(soi)} de {soi.aire()} m²"
+
+
+classe Carré(Terrain):
+    fonction __créer__(soi, côté):
+        parent().__créer__(côté, côté)

@@ -1,0 +1,30 @@
+importer attentes
+depuis reponse importer avec_la_clé
+
+
+classe Armoire:
+    fonction __créer__(soi, vide=faux):
+        soi.vide = vide
+        soi.journal = []
+
+    fonction prendre(soi):
+        si soi.vide:
+            échouer(ErreurAccès("armoire vide"))
+        soi.journal.ajouter("prise")
+        renvoyer "clé 7"
+
+    fonction rendre(soi):
+        soi.journal.ajouter("rendue")
+
+
+a = Armoire()
+attentes.égal(avec_la_clé(a, fonction(clé): f"ouvert avec {clé}"), "ouvert avec clé 7")
+attentes.égal(a.journal, ["prise", "rendue"])
+
+b = Armoire()
+attentes.échoue(fonction(): avec_la_clé(b, fonction(clé): 1 / 0), ErreurCalcul)
+attentes.égal(b.journal, ["prise", "rendue"], "rendue malgré l'erreur")
+
+c = Armoire(vrai)
+attentes.échoue(fonction(): avec_la_clé(c, fonction(clé): clé), ErreurAccès, "armoire vide")
+attentes.égal(c.journal, [], "rien à rendre")

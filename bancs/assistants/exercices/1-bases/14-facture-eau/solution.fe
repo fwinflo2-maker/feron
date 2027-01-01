@@ -1,0 +1,5 @@
+fonction facture_eau(volume):
+    première = minimum(volume, 10)
+    deuxième = minimum(maximum(volume - 10, 0), 20)
+    troisième = maximum(volume - 30, 0)
+    renvoyer première * 200 + deuxième * 350 + troisième * 500

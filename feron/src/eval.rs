@@ -107,6 +107,12 @@ pub struct Evaluateur {
     arguments: Vec<Valeur>,
     /// Erreurs traitées par les blocs `sauf` en cours.
     pub(crate) traitees: Vec<Erreur>,
+    /// Places des fonctions qui ne font que des calculs.
+    pub(crate) registres: Vec<i64>,
+    /// Ce qu'ont laissé des appels finis, pour servir aux suivants. Chaque
+    /// boîte passe telle quelle d'un appel à l'autre.
+    #[allow(clippy::vec_box)]
+    pub(crate) soins: Vec<Box<crate::machine::Soin>>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
     pub(crate) suivi: Option<Box<Suivi>>,
     /// Texte du programme ou du module que cet évaluateur exécute.
@@ -144,6 +150,8 @@ impl Evaluateur {
             tampon: String::new(),
             arguments: Vec::new(),
             traitees: Vec::new(),
+            registres: Vec::new(),
+            soins: Vec::new(),
             suivi: None,
             source: Rc::default(),
         }
@@ -244,6 +252,22 @@ impl Evaluateur {
             reste = self.souffler(reste, e)?;
         }
         self.monde.tours.set(reste.wrapping_sub(1));
+        Ok(())
+    }
+
+    /// Comme `nombre` appels de [`Evaluateur::tour`].
+    pub(crate) fn tours(&mut self, mut nombre: usize, e: Etendue) -> Resultat<()> {
+        while nombre > 0 {
+            let reste = self.monde.tours.get();
+            let libres = (reste & 1023).min(nombre as u64);
+            if libres == 0 {
+                self.tour(e)?;
+                nombre -= 1;
+            } else {
+                self.monde.tours.set(reste - libres);
+                nombre -= libres as usize;
+            }
+        }
         Ok(())
     }
 
@@ -2160,6 +2184,10 @@ impl Evaluateur {
     fn executer(&mut self, f: &Fonction, base: usize, e: Etendue) -> Resultat<Valeur> {
         if self.monde.profil.is_some() {
             return self.executer_mesuree(f, base, e);
+        }
+        if let Some(valeur) = self.calculer_ici(f, base) {
+            self.locales.truncate(base);
+            return Ok(valeur);
         }
         match self.executer_corps(f, base, e, |_| {})? {
             Flux::Retour(valeur) => Ok(valeur),

@@ -1,0 +1,10 @@
+importer attentes
+depuis reponse importer chiffre_contrôle
+
+attentes.égal(chiffre_contrôle("1234"), 8)
+attentes.égal(chiffre_contrôle("0"), 0)
+attentes.égal(chiffre_contrôle("7"), 9)
+attentes.égal(chiffre_contrôle("123"), 6, "nombre impair de chiffres")
+attentes.égal(chiffre_contrôle("50010"), 4)
+attentes.égal(chiffre_contrôle("0007"), 9, "zéros en tête")
+attentes.égal(chiffre_contrôle("19"), 2)

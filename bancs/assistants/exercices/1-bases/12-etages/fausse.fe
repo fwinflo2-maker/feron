@@ -1,0 +1,9 @@
+# Oublie que le premier sous-sol s'écrit « 1er ».
+fonction nom_étage(n):
+    si n == 0:
+        renvoyer "rez-de-chaussée"
+    si n == 1:
+        renvoyer "1er étage"
+    si n > 0:
+        renvoyer f"{n}e étage"
+    renvoyer f"{-n}e sous-sol"

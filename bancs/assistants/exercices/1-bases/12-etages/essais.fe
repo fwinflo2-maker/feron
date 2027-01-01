@@ -1,0 +1,9 @@
+importer attentes
+depuis reponse importer nom_étage
+
+attentes.égal(nom_étage(0), "rez-de-chaussée")
+attentes.égal(nom_étage(1), "1er étage")
+attentes.égal(nom_étage(2), "2e étage")
+attentes.égal(nom_étage(21), "21e étage")
+attentes.égal(nom_étage(-1), "1er sous-sol")
+attentes.égal(nom_étage(-3), "3e sous-sol")

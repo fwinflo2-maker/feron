@@ -1,0 +1,6 @@
+# Garde la clé quand le travail échoue.
+fonction avec_la_clé(armoire, travail):
+    clé = armoire.prendre()
+    résultat = travail(clé)
+    armoire.rendre()
+    renvoyer résultat

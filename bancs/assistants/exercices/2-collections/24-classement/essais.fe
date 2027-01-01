@@ -1,0 +1,9 @@
+importer attentes
+depuis reponse importer classement
+
+attendu = ["1. Léo (12)", "2. Ali (8)", "2. Awa (8)", "4. Zoé (5)"]
+attentes.égal(classement({"Awa": 8, "Léo": 12, "Ali": 8, "Zoé": 5}), attendu)
+attentes.égal(classement({}), [])
+attentes.égal(classement({"B": 0, "A": 0}), ["1. A (0)", "1. B (0)"])
+attentes.égal(classement({"C": 1, "B": 2, "A": 3}), ["1. A (3)", "2. B (2)", "3. C (1)"])
+attentes.égal(classement({"D": 7, "C": 9, "B": 9, "A": 9}), ["1. A (9)", "1. B (9)", "1. C (9)", "4. D (7)"])

@@ -1,0 +1,8 @@
+# mots exigés : à défaut
+importer attentes
+depuis reponse importer réglages
+
+attentes.égal(réglages({"volume": 0}), {"volume": 0, "surnom": "invité", "rappel": vrai})
+attentes.égal(réglages({}), {"volume": 50, "surnom": "invité", "rappel": vrai})
+attentes.égal(réglages({"surnom": rien, "volume": 80}), {"volume": 80, "surnom": "invité", "rappel": vrai})
+attentes.égal(réglages({"rappel": faux, "surnom": ""}), {"volume": 50, "surnom": "", "rappel": faux})

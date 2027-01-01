@@ -1,0 +1,5 @@
+# Additionne dans le premier inventaire, qui change donc.
+fonction réunir(a, b):
+    pour produit, quantité dans b.éléments():
+        a[produit] = a.obtenir(produit, 0) + quantité
+    renvoyer {produit: quantité pour produit, quantité dans a.éléments() si quantité != 0}

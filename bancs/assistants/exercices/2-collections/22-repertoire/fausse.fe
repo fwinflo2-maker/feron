@@ -1,0 +1,10 @@
+# Garde l'ordre d'arrivée au lieu de trier.
+fonction répertoire(noms):
+    pages = {}
+    pour nom dans noms:
+        initiale = nom[0].majuscules()
+        si initiale pas dans pages:
+            pages[initiale] = []
+        si nom pas dans pages[initiale]:
+            pages[initiale].ajouter(nom)
+    renvoyer pages

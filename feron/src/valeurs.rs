@@ -14,7 +14,7 @@ use crate::internes::Interne;
 use crate::modele::Modele;
 use crate::monde::{Module, Pont};
 use std::any::Any;
-use std::cell::{OnceCell, RefCell, RefMut};
+use std::cell::{Cell, OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
 use std::fmt::{self, Write};
 use std::rc::Rc;
@@ -131,18 +131,23 @@ pub struct Fonction {
 #[derive(Default, Clone)]
 pub struct Table(pub Vec<(Rc<str>, Valeur)>);
 
+/// Deux noms écrits dans le même texte ont la même adresse s'ils sont égaux.
+/// Deux noms différents se séparent presque toujours à leur première lettre.
+#[inline(always)]
+fn pareils(a: &str, b: &str) -> bool {
+    a.len() == b.len()
+        && (std::ptr::eq(a.as_ptr(), b.as_ptr())
+            || (a.as_bytes().first() == b.as_bytes().first() && a == b))
+}
+
 impl Table {
     pub fn obtenir(&self, nom: &str) -> Option<&Valeur> {
-        self.0.iter().find(|(n, _)| &**n == nom).map(|(_, v)| v)
-    }
-
-    pub(crate) fn obtenir_mut(&mut self, nom: &str) -> Option<&mut Valeur> {
-        self.0.iter_mut().find(|(n, _)| &**n == nom).map(|(_, v)| v)
+        self.0.iter().find(|(n, _)| pareils(n, nom)).map(|(_, v)| v)
     }
 
     /// Range une valeur et renvoie celle qu'elle remplace.
     pub fn ranger(&mut self, nom: &Rc<str>, valeur: Valeur) -> Option<Valeur> {
-        match self.0.iter_mut().find(|(n, _)| n == nom) {
+        match self.0.iter_mut().find(|(n, _)| pareils(n, nom)) {
             Some((_, place)) => Some(std::mem::replace(place, valeur)),
             None => {
                 self.0.push((nom.clone(), valeur));
@@ -171,6 +176,9 @@ pub struct Classe {
     /// Membres déclarés et leurs règles ; absent d'une classe simple.
     pub(crate) modele: Option<Rc<Modele>>,
     pub ailleurs: Ailleurs,
+    /// Nombre d'attributs de ses objets : les suivants prennent d'emblée la
+    /// place qu'il leur faut, sans grandir ni déborder.
+    pub(crate) taille: Cell<usize>,
 }
 
 impl Classe {

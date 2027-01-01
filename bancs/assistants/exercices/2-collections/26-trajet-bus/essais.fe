@@ -1,0 +1,14 @@
+importer attentes
+depuis reponse importer trajet
+
+réseau = {"Gare": ["Marché", "Port"], "Marché": ["Port"], "Port": ["Phare"], "Phare": []}
+attentes.égal(trajet(réseau, "Gare", "Phare"), ["Gare", "Port", "Phare"])
+attentes.égal(trajet(réseau, "Phare", "Gare"), rien, "sens unique")
+attentes.égal(trajet(réseau, "Port", "Port"), ["Port"])
+boucle = {"A": ["B"], "B": ["A", "C"], "C": ["A"], "D": []}
+attentes.égal(trajet(boucle, "A", "C"), ["A", "B", "C"])
+attentes.égal(trajet(boucle, "A", "D"), rien, "une boucle sans issue")
+ligne = {texte(n): [texte(n + 1)] pour n dans intervalle(300)}
+ligne["300"] = []
+ligne["0"].ajouter("298")
+attentes.égal(trajet(ligne, "0", "300"), ["0", "298", "299", "300"])

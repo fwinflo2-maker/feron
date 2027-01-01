@@ -1,0 +1,10 @@
+# mots exigés : exact
+importer attentes
+depuis reponse importer total_ttc
+
+attentes.égal(total_ttc(["0.10", "0.20"], "20"), exact("0.36"))
+attentes.égal(total_ttc([], "20"), exact("0"))
+attentes.égal(total_ttc(["19.99", "5.01"], "5.5"), exact("26.38"), "26.375 va vers 26.38")
+attentes.égal(total_ttc(["1.005"], "0"), exact("1.01"), "1.005 va vers 1.01")
+attentes.égal(total_ttc(["0.01"] * 3, "10"), exact("0.03"), "un seul arrondi")
+attentes.égal(type(total_ttc(["1"], "20")), type(exact("1")), "le résultat est un nombre exact")

@@ -62,11 +62,10 @@ export default function Questions() {
       </p>
       <h3>Feron est-il plus rapide que Python ?</h3>
       <p>
-        Cela dépend du programme. Dans nos <Link href="/docs/mesures">mesures</Link>, sur vingt-six programmes, Feron
-        passe devant pour onze : démarrage, boucles, nombres premiers, calcul numérique, collections, mémoire, structures
-        imbriquées, calcul exact, erreurs, allocations et formats. Python reste devant pour huit : Fibonacci, appels de
-        fonction, objets, listes dynamiques, matrices, rapport de ventes et lecture d'un fichier de ventes. Les deux se valent
-        pour sept. Le code et les chiffres sont publiés.
+        Cela dépend du programme. Depuis la 0.16.1, dans nos <Link href="/docs/mesures">mesures</Link> sur vingt-six
+        programmes lancés à froid, Feron passe devant Python pour la plupart et fait jeu égal sur les autres, comme les
+        objets et les fonctions fabriquées. À chaud, sans le démarrage, Python garde l'avantage sur quelques programmes,
+        dont la paie, les matrices et les objets. Le code et les chiffres sont publiés, sous Linux et Windows.
       </p>
       <h3>Et pour de gros calculs ?</h3>
       <p>

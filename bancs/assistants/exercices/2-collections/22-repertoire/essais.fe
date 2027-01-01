@@ -1,0 +1,7 @@
+importer attentes
+depuis reponse importer répertoire
+
+attentes.égal(répertoire(["Luc", "awa", "Lina"]), {"L": ["Lina", "Luc"], "A": ["awa"]})
+attentes.égal(répertoire([]), {})
+attentes.égal(répertoire(["Zoé", "Bob", "Ana", "Bea"]), {"Z": ["Zoé"], "B": ["Bea", "Bob"], "A": ["Ana"]})
+attentes.égal(répertoire(["Ali", "Ali", "Abi"]), {"A": ["Abi", "Ali"]}, "doublon")

@@ -1,0 +1,34 @@
+# Achète toujours un carnet de trop quand le compte est juste.
+classe Libre:
+    fonction __créer__(soi, prix_séance):
+        soi.prix_séance = prix_séance
+
+    fonction prix(soi, séances):
+        renvoyer soi.prix_séance * séances
+
+
+classe Illimité:
+    fonction __créer__(soi, mensualité):
+        soi.mensualité = mensualité
+
+    fonction prix(soi, séances):
+        renvoyer soi.mensualité
+
+
+classe Carnet:
+    fonction __créer__(soi, taille, prix_carnet):
+        soi.taille = taille
+        soi.prix_carnet = prix_carnet
+
+    fonction prix(soi, séances):
+        si séances == 0:
+            renvoyer 0
+        renvoyer (séances // soi.taille + 1) * soi.prix_carnet
+
+
+fonction meilleure(formules, séances):
+    choix = rien
+    pour formule dans formules:
+        si choix est rien ou formule.prix(séances) < choix.prix(séances):
+            choix = formule
+    renvoyer choix

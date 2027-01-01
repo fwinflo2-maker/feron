@@ -1,0 +1,17 @@
+importer attentes
+depuis reponse importer Libre, Illimité, Carnet, meilleure
+
+libre = Libre(3000)
+illimité = Illimité(20000)
+carnet = Carnet(10, 25000)
+attentes.égal(libre.prix(4), 12000)
+attentes.égal(illimité.prix(0), 20000)
+attentes.égal(carnet.prix(0), 0)
+attentes.égal(carnet.prix(10), 25000, "un carnet suffit")
+attentes.égal(carnet.prix(11), 50000, "un second carnet entier")
+toutes = [libre, illimité, carnet]
+attentes.est_vrai(meilleure(toutes, 2) est libre)
+attentes.est_vrai(meilleure(toutes, 8) est illimité)
+attentes.est_vrai(meilleure([carnet, libre], 9) est carnet)
+attentes.est_vrai(meilleure([carnet, libre], 0) est carnet, "à prix égal, la première")
+attentes.égal(meilleure([], 3), rien)

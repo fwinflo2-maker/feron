@@ -1,0 +1,10 @@
+# mots exigés : exige
+importer attentes
+depuis reponse importer partager
+
+attentes.égal(partager(11, 4), [3, 3, 3, 2])
+attentes.égal(partager(12, 4), [3, 3, 3, 3])
+attentes.égal(partager(2, 5), [1, 1, 0, 0, 0])
+attentes.égal(partager(0, 1), [0])
+attentes.échoue(fonction(): partager(10, 0), ErreurContrat)
+attentes.échoue(fonction(): partager(-1, 3), ErreurContrat)

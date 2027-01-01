@@ -1,0 +1,7 @@
+fonction plus_longue_présence(jours):
+    meilleure = 0
+    série = 0
+    pour présent dans jours:
+        série = série + 1 si présent sinon 0
+        meilleure = maximum(meilleure, série)
+    renvoyer meilleure

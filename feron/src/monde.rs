@@ -363,6 +363,7 @@ impl Monde {
         let mut base: Vec<Rc<Classe>> = Vec::new();
         for (nom, genre) in ERREURS {
             let classe = Rc::new(Classe {
+                taille: Default::default(),
                 nom: nom.into(),
                 bases: base.clone(),
                 ancetres: base.clone(),

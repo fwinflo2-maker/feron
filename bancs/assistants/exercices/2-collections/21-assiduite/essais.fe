@@ -1,0 +1,8 @@
+importer attentes
+depuis reponse importer plus_longue_présence
+
+attentes.égal(plus_longue_présence([vrai, faux, vrai, vrai]), 2, "série en fin de liste")
+attentes.égal(plus_longue_présence([]), 0)
+attentes.égal(plus_longue_présence([faux, faux]), 0)
+attentes.égal(plus_longue_présence([vrai, vrai, vrai, faux, vrai]), 3)
+attentes.égal(plus_longue_présence([vrai] * 40), 40)

@@ -1,0 +1,6 @@
+# Calcule en décimaux ordinaires : 1.005 y vaut un peu moins que 1.005.
+fonction total_ttc(prix, taux):
+    total = 0.0
+    pour montant dans prix:
+        total += décimal(montant)
+    renvoyer exact(f"{arrondir(total * (1 + décimal(taux) / 100), 2):.2f}")

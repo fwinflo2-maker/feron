@@ -1,0 +1,10 @@
+# Fait glisser l'escargot même le jour où il atteint le bord.
+fonction jours_pour_sortir(profondeur, montée, glissade):
+    si montée <= glissade:
+        renvoyer rien
+    jour = 0
+    hauteur = 0
+    tant que hauteur < profondeur:
+        hauteur += montée - glissade
+        jour += 1
+    renvoyer jour

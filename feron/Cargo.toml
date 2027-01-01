@@ -1,6 +1,6 @@
 [package]
 name = "feron"
-version = "0.16.0"
+version = "0.16.1"
 edition = "2021"
 description = "Interpréteur du langage Feron : syntaxe proche de Python, mots-clés en français."
 authors = ["Winamou Florent, NEXUS TECHNOLOGIES"]
@@ -38,6 +38,10 @@ path = "src/main.rs"
 name = "feron-ide"
 path = "src/bin/feron-ide.rs"
 required-features = ["bureau"]
+
+# Posé par `outils/profil.py` pendant l'entraînement.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(feron_profil)"] }
 
 [workspace]
 members = ["wasm", "python", "ecran", "https"]

@@ -1,0 +1,10 @@
+importer attentes
+depuis reponse importer tourner
+
+attentes.égal(tourner([["A", "B", "C"], ["D", "E", "F"]]), [["D", "A"], ["E", "B"], ["F", "C"]])
+attentes.égal(tourner([]), [])
+attentes.égal(tourner([["A"]]), [["A"]])
+attentes.égal(tourner([["A"], ["B"], ["C"]]), [["C", "B", "A"]])
+plan = [["A", "B"], ["C", "D"]]
+attentes.égal(tourner(tourner(tourner(tourner(plan)))), plan, "quatre quarts de tour")
+attentes.égal(plan, [["A", "B"], ["C", "D"]], "le plan reçu a changé")

@@ -1,0 +1,17 @@
+classe Lecture:
+    fonction __créer__(soi, nom):
+        soi.nom = nom
+        soi.morceaux = []
+
+    fonction ajouter(soi, titre, secondes):
+        soi.morceaux.ajouter((titre, secondes))
+        renvoyer soi
+
+    fonction durée(soi):
+        renvoyer somme([secondes pour titre, secondes dans soi.morceaux])
+
+    fonction __texte__(soi):
+        combien = longueur(soi.morceaux)
+        pluriel = "x" si combien > 1 sinon ""
+        secondes = soi.durée()
+        renvoyer f"{soi.nom} : {combien} morceau{pluriel}, {secondes // 60}:{secondes % 60:02d}"

@@ -1,0 +1,8 @@
+importer attentes
+depuis reponse importer lire_relevé
+
+attentes.égal(lire_relevé(["riz;2;500", "sel;x;100", "thé;1;300"]), {"total": 1300, "refusées": [2]})
+attentes.égal(lire_relevé([]), {"total": 0, "refusées": []})
+attentes.égal(lire_relevé(["riz;2"]), {"total": 0, "refusées": [1]}, "il manque le prix")
+attentes.égal(lire_relevé(["riz;2;5;9", "mil;3;4"]), {"total": 12, "refusées": [1]}, "un morceau de trop")
+attentes.égal(lire_relevé(["", "mil;1;un", "mil;1;1"]), {"total": 1, "refusées": [1, 2]})

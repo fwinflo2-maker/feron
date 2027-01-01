@@ -1,0 +1,9 @@
+importer attentes
+depuis reponse importer durée_service
+
+attentes.égal(durée_service("8h05", "12h00"), "3h55")
+attentes.égal(durée_service("22h30", "6h05"), "7h35")
+attentes.égal(durée_service("9h00", "9h00"), "0h00")
+attentes.égal(durée_service("0h00", "23h59"), "23h59")
+attentes.égal(durée_service("10h10", "10h09"), "23h59")
+attentes.égal(durée_service("7h58", "8h03"), "0h05", "deux chiffres de minutes")

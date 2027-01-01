@@ -50,8 +50,12 @@ jobs:
           git worktree add ../avant "$DEPART"
           (cd ../avant/feron && cargo build --release --target-dir ../cible)
           mkdir depart && cp ../avant/cible/release/feron* depart/
+      # Compilé comme la version publiée : en deux fois, guidé par un profil
+      # d'exécution appris sur d'autres programmes que ceux-ci.
       - name: Moteur de cette version
-        run: cd feron && cargo build --release
+        run: |
+          rustup component add llvm-tools
+          cd feron && python outils/profil.py cargo build --release -p feron
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq time
       - name: Mesurer

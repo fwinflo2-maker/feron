@@ -1,0 +1,6 @@
+fonction réglages(choix):
+    renvoyer {
+        "volume": choix.obtenir("volume") à défaut 50,
+        "surnom": choix.obtenir("surnom") à défaut "invité",
+        "rappel": choix.obtenir("rappel") à défaut vrai,
+    }

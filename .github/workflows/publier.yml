@@ -34,7 +34,10 @@ jobs:
         with:
           python-version: "3.13"
       - run: rustup toolchain install stable --profile minimal --target ${{ matrix.cible }} && rustup default stable
-      - run: python outils/assembler.py --avec-python --archive ${{ matrix.nom }} --cible ${{ matrix.cible }}
+      # Compilé en deux fois, guidé par un profil d'exécution : comme les mesures
+      # publiées. macos-x64 fait son entraînement à travers Rosetta.
+      - run: rustup component add llvm-tools
+      - run: python outils/assembler.py --avec-python --profil --archive ${{ matrix.nom }} --cible ${{ matrix.cible }}
       - name: Essayer avec le Python fourni
         # macos-x64 est compilé sur une machine arm64.
         if: matrix.nom != 'macos-x64'

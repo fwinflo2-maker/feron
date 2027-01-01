@@ -1,0 +1,5 @@
+fonction tourner(plan):
+    si non plan:
+        renvoyer []
+    bas_en_haut = plan[::-1]
+    renvoyer [[rangée[colonne] pour rangée dans bas_en_haut] pour colonne dans intervalle(longueur(plan[0]))]

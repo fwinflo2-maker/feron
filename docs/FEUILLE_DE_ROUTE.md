@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 31 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.16.0.
+qui contient le travail. La dernière à télécharger est la 0.16.1.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ qui contient le travail. La dernière à télécharger est la 0.16.0.
 | Mise en forme, tests, diagnostic | en cours | `tests/outils.rs` | 0.5.0 | retours d'autres personnes | |
 | Serveur de langage | en cours | `tests/serveur.rs`, `src/renommage.rs` | 0.5.0 ; renommage dans tout le projet : 0.8.0 ; des membres de classe : 0.9.0 | suivre les valeurs d'un dictionnaire et ce que renvoie une fonction | |
 | Traduction depuis Python | en cours, expérimental | `src/depuis_python.rs`, `tests/depuis_python.rs`, `outils/comparer_python.py` | 0.16.0 | programmes d'autres personnes | |
-| Outils pour assistants (MCP) | en cours, expérimental | `src/agent.rs`, `tests/agent.rs` | 0.16.0 | banc d'exercices publié | |
+| Outils pour assistants (MCP) | en cours, expérimental | `src/agent.rs`, `tests/agent.rs`, `bancs/assistants` | 0.16.0 | première mesure publiée avec le [banc](BANC_ASSISTANTS.md) | |
 | Extension VS Code | en cours | `editeurs/vscode/essais.mjs`, `essais-reels.mjs` dans VS Code 1.151 | place de marché | emploi par d'autres personnes | |
 | Autres éditeurs | à venir | le serveur suit le protocole LSP | | essayer un second éditeur | |
 | Débogueur | terminé | `tests/deboguer.rs`, dont trois applications, `editeurs/vscode/essais-reels.mjs` dans VS Code 1.151 | 0.5.0 ; modifier une variable : 0.8.0 | emploi par d'autres personnes | |
@@ -181,6 +181,11 @@ Feron IDE en français dès la première ouverture, et les textes de sa base qui
 
 Traduction des programmes Python (`feron depuis-python`, et dans la page du site), outils pour les assistants de
 programmation (`feron agent`).
+
+### Fait dans la 0.16.1
+
+Moteur plus rapide (appels, méthodes, boucles, tableaux, compilation guidée par profil).
+[Les mesures](PERFORMANCES.md).
 
 ### Ensuite
 

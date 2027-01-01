@@ -1,0 +1,16 @@
+fonction montant(ligne):
+    morceaux = ligne.séparer(";")
+    si longueur(morceaux) != 3:
+        échouer(ErreurValeur("trois morceaux sont attendus"))
+    renvoyer entier(morceaux[1]) * entier(morceaux[2])
+
+
+fonction lire_relevé(lignes):
+    total = 0
+    refusées = []
+    pour numéro, ligne dans énumérer(lignes, 1):
+        essayer:
+            total += montant(ligne)
+        rattraper ErreurValeur:
+            refusées.ajouter(numéro)
+    renvoyer {"total": total, "refusées": refusées}

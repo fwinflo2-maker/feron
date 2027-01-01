@@ -88,7 +88,7 @@ fn les_programmes_connus() {
 }
 
 /// Ce que l'entrée dans une fonction et le retour ont de particulier.
-const APPELS: [&str; 5] = [
+const APPELS: [&str; 8] = [
     // Sans fin : la même limite, le même message, la même trace.
     "fonction f(n):\n    retourner f(n + 1) + 1\nf(0)\n",
     // Une variable sans valeur ne montre pas celle d'un appel précédent.
@@ -111,6 +111,19 @@ const APPELS: [&str; 5] = [
     "fonction premier(l, n):\n    pour x dans l:\n        pour y dans l:\n            si x * y > n:\n\
      \x20               retourner (x, y)\n\
      pour n dans intervalle(6):\n    pour m dans [1, 2]:\n        afficher(n, m, premier([1, 2, 3], n))\n",
+    // Valeurs de départ et noms, dans tous les ordres, avec des textes.
+    "fonction f(a, b=\"b\", c=3, d=[]):\n    d.ajouter(a)\n    retourner (a, b, c, d)\n\
+     afficher(f(1), f(1, 2), f(1, c=\"x\"), f(1, d=[0], b=2), f(d=[], c=7, b=8, a=9))\n\
+     afficher(f(\"un\" + \"deux\", c=f(2)), f(1))\nfonction g(x, y=1):\n    retourner x / y\n\
+     essayer:\n    g(1, y=0)\nsauf comme e:\n    afficher(e)\nafficher(g(y=4, x=2))\ng(y=0, x=2)\n",
+    // Chaque erreur d'appel, et ce qui n'est pas une fonction ordinaire.
+    "fonction f(a, b=2, *r, c=3, **o):\n    retourner (a, b, r, c, o)\nfonction s(a, b):\n    retourner a - b\n\
+     classe P:\n    fonction __créer__(soi, x, y=5):\n        soi.v = (x, y)\n\
+     afficher(f(1), f(1, c=4, z=9), f(1, 2, 3, 4), s(b=1, a=3), P(1).v, P(y=1, x=2).v)\n\
+     afficher(trier([3, 1, 2], clé=fonction(x): -x), maximum([], défaut=4))\n\
+     pour e dans [fonction(): s(1, b=2, c=3), fonction(): s(1, a=2), fonction(): s(b=2), fonction(): (3)(a=1)]:\n\
+     \x20   essayer:\n        e()\n    sauf comme x:\n        afficher(type(x), x)\ns(1, d=2)\n",
+    "fonction h(a, b=2):\n    retourner a\nh()\n",
 ];
 
 /// `essayer`, les textes `f"..."`, les dictionnaires et les affectations
@@ -299,6 +312,315 @@ fn les_appels() {
     au_large(|| {
         for programme in APPELS {
             for tours in [u64::MAX, 60, 9] {
+                if let Some(texte) = difference(programme, tours) {
+                    panic!("{texte}");
+                }
+            }
+        }
+    });
+}
+
+/// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
+/// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
+const METHODES: [&str; 9] = [
+    // Deux lectures à la suite, dans des listes et ailleurs.
+    r#"
+m = [[1, 2.5], (3, "q"), {0: "zéro", 1: [9]}, "été", [[7], [8]]]
+g = 1
+fonction lire(m, i, k):
+    x = m[i][k]
+    retourner (x, m[i][g], m[0][k])
+pour i dans intervalle(5):
+    pour k dans [0, 1]:
+        afficher(i, k, m[i][k], lire(m, i, k))
+afficher(lire(m, -1, -1), lire(m, 4, 0)[0][0])
+pour i, k dans [(0, 2), (9, 0), (0, 1.0), ("a", 0)]:
+    essayer:
+        afficher(lire(m, i, k))
+    sauf comme e:
+        afficher(type(e), e)
+t = "a"
+n = 0
+pour k dans [0, 1, 0]:
+    t += m[1][1]
+    n += m[0][k]
+afficher("fin", t, n)
+lire([[1]], 0, 5)
+"#,
+    // `énumérer` et `associer` dans une boucle, avec ou sans répartition.
+    r#"
+l = [5, "b", [7]]
+d = {"x": 1, "y": 2}
+pour rang, v dans énumérer(l):
+    afficher(rang, v)
+    si rang == 0:
+        l.ajouter(rang)
+pour p dans énumérer(l):
+    afficher(p)
+pour a, b, c dans associer(l, (1, 2, 3), d):
+    si a == "b":
+        continuer
+    afficher(a, b, c)
+pour a, (b, c) dans associer(l, [(1, 2), (3, 4)]):
+    afficher(a, b, c)
+pour a, b, c, e, f dans associer(l, l, l, l, l):
+    afficher(a, b, c, e, f)
+pour a, b dans associer(l, "éà"):
+    afficher(a, b)
+pour a, b dans énumérer([], 3):
+    afficher(a)
+pour a, b dans énumérer("été", 3):
+    afficher(a, b)
+fonction première(l, v):
+    pour i, x dans énumérer(l):
+        pour j, y dans associer(l, l):
+            si x == v et j == v:
+                retourner (i, j, y)
+    retourner "aucune"
+afficher(première(l, "b"), première(l, 99))
+essayer:
+    pour a, b, c dans associer(l, l):
+        afficher(a)
+sauf comme e:
+    afficher(e)
+pour a, b dans énumérer(5):
+    afficher(a)
+"#,
+    r#"
+fonction énumérer(l):
+    retourner [(x, x) pour x dans l]
+pour a, b dans énumérer([1, 2]):
+    afficher("ma boucle", a, b)
+g = 9223372036854775807
+afficher(somme([1, 2, 3]), somme([]), somme([g, 1]), somme([1, 2.5]), somme((1, 2)))
+afficher(trier([3, 1, 2]), liste((1, 2)), tuple([1, "a"]))
+somme([1, "a"])
+"#,
+    r#"
+l = []
+pour n dans intervalle(5):
+    l.ajouter(n)
+    l.ajouter([n])
+l.ajouter(l)
+afficher(l, longueur(l))
+fonction vider(l):
+    somme_ = 0
+    tant que vrai:
+        x = l.retirer()
+        afficher(x)
+        somme_ += 1
+essayer:
+    vider([1, "a", [2]])
+sauf comme e:
+    afficher(type(e), e)
+m = [1, 2, 3]
+afficher(m.retirer(0), m.retirer(-1), m)
+m.retirer(7)
+"#,
+    r#"
+d = {"a": 1, 2: "deux", 1.5: [3], (1, 2): vrai}
+fonction lire(d, clé):
+    retourner (d.obtenir(clé), d.obtenir(clé, "absente"), d.obtenir(clé, [clé]))
+pour clé dans ["a", "b", 2, 2.0, 1.5, (1, 2), vrai, rien]:
+    afficher(clé, lire(d, clé))
+d["r"] = rien
+afficher(d.obtenir("r", 5))
+d.obtenir([1])
+"#,
+    r#"
+t = "Élan;été;;ßtraße; fin "
+fonction tout(t):
+    retourner [t.majuscules(), t.minuscules(), t.nettoyer(), t.séparer(";"), t.séparer(), t.séparer(";;"),
+        t.remplacer("é", "e"), t.position("fin"), t.position("zut"), t.compter(";"),
+        t.commence_par("É"), t.finit_par(" "), t.commence_par("")]
+pour v dans tout(t) + tout(""):
+    afficher(v)
+afficher("-".joindre(["a", "b"]), "-".joindre(t.séparer(";")))
+"#,
+    // Chaque erreur, avec le même texte et au même endroit.
+    r#"
+fonction essais(t, l, d):
+    afficher("début")
+    essayer:
+        t.séparer("")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.séparer(3)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.remplacer("a")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.majuscules("a", "b")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        l.ajouter()
+    sauf comme e:
+        afficher(e)
+    essayer:
+        l.ajouter(1, 2)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        d.obtenir()
+    sauf comme e:
+        afficher(e)
+    essayer:
+        d.obtenir(1, 2, 3)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.ajouter("x")
+    sauf comme e:
+        afficher(e)
+    afficher(t, l, d)
+essais("abc", [1], {1: 2})
+"abc".trier()
+"#,
+    // « tout ou rien » défait ce que les méthodes ont changé.
+    r#"
+classe Boîte:
+    fonction __créer__(soi, v):
+        soi.v = v
+b = Boîte([1])
+l = [1, 2, 3]
+pour n dans [0, 1, 2]:
+    tout ou rien:
+        l.ajouter(n)
+        l.retirer()
+        l.retirer()
+        b.v = [n]
+        b.neuf = n
+        b.v.ajouter(n)
+        afficher(10 // n)
+    sauf comme e:
+        afficher("annulé", e, l, b.v)
+afficher(l, b.v, b.neuf)
+"#,
+    // Des attributs de plus en plus nombreux, des cercles, une propriété.
+    r#"
+classe Noeud:
+    fonction __créer__(soi, nom, suivant=rien):
+        soi.nom = nom
+        soi.suivant = suivant
+    @propriété
+    fonction double(soi):
+        retourner soi.nom * 2
+fonction chaîne(n):
+    a = Noeud("a")
+    b = Noeud("b", a)
+    a.suivant = b
+    si n % 2:
+        a.extra = (n, b)
+        a.encore = fonction(x): x + n
+    a.nom = a.nom + "!"
+    retourner a
+pour n dans intervalle(5):
+    c = chaîne(n)
+    afficher(c.nom, c.suivant.suivant.nom, c.double)
+    si n % 2:
+        afficher(c.extra[0], c.encore(1))
+c.double = 3
+"#,
+];
+
+#[test]
+fn les_methodes() {
+    au_large(|| {
+        for programme in METHODES {
+            for tours in [u64::MAX, 40, 7] {
+                if let Some(texte) = difference(programme, tours) {
+                    panic!("{texte}");
+                }
+            }
+        }
+    });
+}
+
+/// Les programmes ci-dessus doivent aller au bout de ce qu'ils annoncent : une
+/// faute de frappe rendrait la comparaison vide de sens.
+#[test]
+fn les_methodes_font_ce_qu_elles_annoncent() {
+    au_large(|| {
+        for (programme, attendu) in METHODES.iter().zip([
+            "fin aqqq",
+            "aucune",
+            "ma boucle",
+            "[3]",
+            "absente",
+            "STRASSE",
+            "début",
+            "annulé",
+            "a!a!",
+        ]) {
+            let texte = issue(programme, false, u64::MAX);
+            assert!(texte.contains(attendu), "{texte}");
+        }
+    });
+}
+
+/// Des fonctions qui ne font que des calculs, et tout ce qui peut les arrêter.
+const CALCULS: [&str; 13] = [
+    "fonction fib(n):\n    si n < 2:\n        retourner n\n    retourner fib(n - 1) + fib(n - 2)\n\
+     afficher(fib(9))\nafficher(fib(2.5), fib(vrai))\nafficher(fib(7))\nafficher(fib(\"a\"))\n",
+    // Le résultat dépasse 64 bits au milieu des appels.
+    "fonction puis(a, n):\n    si n == 0:\n        retourner 1\n    retourner puis(a, n - 1) * a\n\
+     afficher(puis(2, 10), puis(3, 45), puis(-7, 3))\nafficher(-puis(2, 63), puis(2, 62))\n",
+    "fonction limite(a, b):\n    c = a + b\n    d = a - b\n    retourner c - d\n\
+     g = 9223372036854775807\nafficher(limite(1, 2))\nafficher(limite(g, 1))\nafficher(limite(-g - 1, 1))\n",
+    // Divisions : restes négatifs, zéro, décimaux, infinis.
+    "fonction d(a, b):\n    retourner (a // b) * 100 + a % b\n\
+     afficher(d(17, 5), d(-17, 5), d(17, -5), d(-17, -5))\nafficher(d(1, 0))\n",
+    "fonction q(a, b):\n    x = a * 1.5\n    retourner x / b\n\
+     afficher(q(3, 2), q(3, 0.5), q(0, -2), q(-0.0, 2))\nafficher(q(1e308, 1e-10))\nafficher(q(1, 0))\n",
+    // Un grand entier n'a pas d'équivalent décimal exact.
+    "fonction plus(a, b):\n    retourner a + b * 0.5\n\
+     afficher(plus(9007199254740991, 1), plus(9007199254740993, 1), plus(9223372036854775807, 2))\n\
+     fonction pareil(a, b):\n    si a < b:\n        retourner 1\n    retourner 0\n\
+     afficher(pareil(1, 1.5), pareil(9007199254740993, 9007199254740992.0))\n",
+    // Une fonction change, ou ne rend pas toujours le même type.
+    "fonction g(n):\n    retourner n + 1\nfonction f(n):\n    retourner g(n) * 2\n\
+     afficher(f(1))\nfonction g(n):\n    retourner n + 0.5\nafficher(f(1))\n\
+     fonction h(n):\n    si n > 2:\n        retourner \"grand\"\n    retourner n\nafficher(h(1), h(3))\n\
+     fonction k(n):\n    si n > 2:\n        retourner 1\nafficher(k(1), k(3))\n",
+    // Valeurs de départ et noms ; puis la même fonction avec d'autres valeurs.
+    "fonction p(a, b, c, d=2):\n    retourner a * 1000 + b * 100 + c * 10 + d\n\
+     fonction q(n):\n    t = 0\n    pour i dans intervalle(n):\n\
+     \x20       t += p(i, 3, 1) - p(1, c=i, b=4) + p(d=i, a=2, c=3, b=1) + p(i, 1, c=2, d=5)\n    retourner t\n\
+     afficher(q(3), q(5))\nafficher(p(1, 2, d=0.5, c=3), p(1, 2, 3))\n\
+     fonction p(a, c, b, d=7):\n    retourner a * 1000 + b * 100 + c * 10 + d\nafficher(q(3))\n\
+     fonction p(a, b):\n    retourner a\nafficher(q(3))\n",
+    // Les deux s'appellent l'une l'autre.
+    "fonction pair(n):\n    si n == 0:\n        retourner vrai\n    retourner impair(n - 1)\n\
+     fonction impair(n):\n    si n == 0:\n        retourner faux\n    retourner pair(n - 1)\n\
+     afficher(pair(6), impair(6), non pair(3))\n",
+    // Boucles, et un intervalle parcouru plusieurs fois.
+    "fonction b(n, m, p):\n    t = 0\n    pour i dans intervalle(n, m, p):\n        si i == 4:\n            continuer\n\
+     \x20       pour j dans intervalle(i, 9):\n            si j > 7:\n                arrêter\n            t += i * j\n\
+     \x20       i = 100\n    retourner t\n\
+     afficher(b(0, 7, 2), b(7, 0, -3), b(3, 3, 1), b(5, 1, 1))\nafficher(b(0, 5, 0))\n",
+    "fonction r(n):\n    suite = intervalle(n)\n    t = 0\n    pour i dans suite:\n        pour j dans suite:\n            t += 1\n\
+     \x20   retourner t\nafficher(r(4), r(0))\n\
+     fonction w(n):\n    t = 0\n    tant que n > 0 et t < 50 ou n == 77:\n        n -= 1\n        t += n\n    retourner t\n\
+     afficher(w(5), w(40), w(77))\n",
+    // Une variable sans valeur, un texte transmis, une profondeur sans fin.
+    "fonction v(n):\n    si n > 1:\n        x = 1\n    retourner x\nafficher(v(2))\n\
+     fonction hanoi(n, a, b, c):\n    si n == 0:\n        retourner 0\n\
+     \x20   retourner hanoi(n - 1, a, c, b) + 1 + hanoi(n - 1, c, b, a)\n\
+     afficher(hanoi(4, \"A\", \"B\", \"C\"))\nafficher(v(0))\n",
+    "taux = 3\nfonction t(n):\n    si n == 0:\n        retourner taux\n    retourner t(n - 1) + taux\n\
+     afficher(t(3))\ntaux = 0.5\nafficher(t(3))\ntaux = \"a\"\nafficher(t(2))\ntaux = 1\nafficher(t(-1))\n",
+];
+
+#[test]
+fn les_calculs() {
+    au_large(|| {
+        for programme in CALCULS {
+            for tours in (1..130).chain([1_023, 1_024, 1_025, 2_049, u64::MAX]) {
                 if let Some(texte) = difference(programme, tours) {
                     panic!("{texte}");
                 }

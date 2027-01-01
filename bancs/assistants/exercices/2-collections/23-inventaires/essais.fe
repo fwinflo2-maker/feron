@@ -1,0 +1,11 @@
+importer attentes
+depuis reponse importer réunir
+
+attentes.égal(réunir({"riz": 3, "sel": 1}, {"riz": 2, "sel": -1}), {"riz": 5})
+attentes.égal(réunir({}, {}), {})
+attentes.égal(réunir({"thé": 0}, {"mil": 4}), {"mil": 4}, "un zéro dès le départ")
+premier = {"riz": 3}
+second = {"riz": 1, "mil": 2}
+attentes.égal(réunir(premier, second), {"riz": 4, "mil": 2})
+attentes.égal(premier, {"riz": 3}, "le premier inventaire a changé")
+attentes.égal(second, {"riz": 1, "mil": 2}, "le second inventaire a changé")

@@ -1,0 +1,11 @@
+fonction trajet(réseau, départ, arrivée):
+    chemins = [[départ]]
+    vus = {départ: vrai}
+    pour chemin dans chemins:
+        si chemin[-1] == arrivée:
+            renvoyer chemin
+        pour suivant dans réseau[chemin[-1]]:
+            si suivant pas dans vus:
+                vus[suivant] = vrai
+                chemins.ajouter(chemin + [suivant])
+    renvoyer rien

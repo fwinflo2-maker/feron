@@ -1,0 +1,15 @@
+classe Case:
+    fonction __créer__(soi, colonne, ligne):
+        soi.colonne = colonne
+        soi.ligne = ligne
+
+    fonction __égal__(soi, autre):
+        si non est_un(autre, Case):
+            renvoyer faux
+        renvoyer soi.colonne == autre.colonne et soi.ligne == autre.ligne
+
+    fonction voisine(soi, dx, dy):
+        renvoyer Case(soi.colonne + dx, soi.ligne + dy)
+
+    fonction distance(soi, autre):
+        renvoyer absolu(soi.colonne - autre.colonne) + absolu(soi.ligne - autre.ligne)
