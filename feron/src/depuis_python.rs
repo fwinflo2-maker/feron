@@ -58,6 +58,14 @@ struct Traducteur<'a> {
     /// Vrai si la classe qui suit est une `@dataclass`.
     fiche: bool,
     choix_sans_reste: bool,
+    /// Variable que lira le `else` d'une boucle ou d'un `try`.
+    drapeau: Option<String>,
+    /// Vrai après un décorateur resté en Python : la suite ne doit pas servir.
+    decor_perdu: bool,
+    /// Nom donné à une erreur que Feron ne lève jamais.
+    sans_equivalent: Option<String>,
+    /// Nom donné à `programme.signaler`.
+    signaler: Option<String>,
     ensemble: bool,
     /// Fonctions ajoutées : leur nom et leur texte.
     aides: BTreeMap<String, &'static str>,
@@ -110,6 +118,18 @@ impl Traducteur<'_> {
             let noms: Vec<&str> = self.de_builtins.iter().copied().collect();
             lignes.push(format!("depuis builtins importer {}", noms.join(", ")));
         }
+        match self.signaler.as_deref() {
+            None => {}
+            Some("signaler") => lignes.push("depuis programme importer signaler".into()),
+            Some(nom) => lignes.push(format!("depuis programme importer signaler comme {nom}")),
+        }
+        if let Some(nom) = &self.sans_equivalent {
+            lignes.extend([
+                String::new(),
+                "# Une erreur que Feron ne lève jamais.".into(),
+                format!("classe {nom}(Erreur):\n    rien"),
+            ]);
+        }
         for (nom, suite) in &self.aides {
             lignes.extend([String::new(), format!("fonction {nom}{suite}")]);
         }
@@ -158,6 +178,10 @@ pub fn traduire(source: &str) -> Result<Traduction, Remarque> {
         decor: None,
         fiche: false,
         choix_sans_reste: false,
+        drapeau: None,
+        decor_perdu: false,
+        sans_equivalent: None,
+        signaler: None,
         ensemble: false,
         aides: BTreeMap::new(),
         de_builtins: BTreeSet::new(),

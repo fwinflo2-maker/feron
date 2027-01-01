@@ -343,15 +343,10 @@ impl Traducteur<'_> {
         let simple =
             |t: &mut Self, feron: &str, cles: Cles| format!("{feron}({})", t.arguments(v, o, cles));
         let ecrit = match (nom, args.as_slice()) {
-            ("print", _) => {
-                if self.a_la_cle(v, &args, "file").is_some() {
-                    self.bloquer(
-                        "afficher() écrit sur la sortie ordinaire : « programme.signaler(texte) » écrit sur celle des erreurs",
-                    )
-                } else {
-                    simple(self, "afficher", AFFICHAGE)
-                }
-            }
+            ("print", _) => match self.a_la_cle(v, &args, "file") {
+                None => simple(self, "afficher", AFFICHAGE),
+                Some((c, d)) => self.signaler(v, &args, (c, d)),
+            },
             ("sorted", _) => simple(self, "trier", TRI),
             ("min" | "max", _) => {
                 let feron = valeur(nom).unwrap_or(nom);
@@ -444,6 +439,33 @@ impl Traducteur<'_> {
         };
         s.push_str(&ecrit);
         fin
+    }
+
+    /// `print(x, file=sys.stderr)`.
+    fn signaler(&mut self, v: &Vue, args: &[(usize, usize)], (c, d): (usize, usize)) -> String {
+        let erreurs = d == c + 3 && v.est(c, "sys") && v.est(c + 2, "stderr");
+        let simples = args.iter().all(|(a, b)| {
+            !v.est(*a, "*") && (v.est(*a, "file") || v.chercher(*a, *b, "=").is_none())
+        });
+        if !erreurs || !simples || args.len() < 2 {
+            return self.bloquer(
+                "afficher() écrit sur la sortie ordinaire : « programme.signaler(texte) » écrit sur celle des erreurs",
+            );
+        }
+        let mut textes = Vec::new();
+        for (a, b) in args
+            .iter()
+            .filter(|(a, b)| v.chercher(*a, *b, "=").is_none())
+        {
+            let valeur = self.expr(v, *a, *b);
+            textes.push(match v.genre(*a) {
+                Some(Genre::Texte) if a + 1 == *b => valeur,
+                _ => format!("texte({valeur})"),
+            });
+        }
+        let nom = self.noms.libre("signaler");
+        self.signaler = Some(nom.clone());
+        format!("{nom}({})", textes.join(" + \" \" + "))
     }
 
     /// `type(x)` est un texte en Feron : il se compare au nom d'un type.

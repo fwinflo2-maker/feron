@@ -136,6 +136,75 @@ fin
 }
 
 #[test]
+fn le_else_d_une_boucle_ou_d_un_try() {
+    let python = "\
+def premier(n):
+    for d in range(2, n):
+        if n % d == 0:
+            break
+    else:
+        return True
+    return False
+print([n for n in range(2, 12) if premier(n)])
+for a in [1, 2]:
+    for b in [1, 2]:
+        if a == b == 2:
+            break
+    else:
+        print('fini', a)
+        continue
+    print('coupé', a)
+    break
+else:
+    print('jamais')
+while False:
+    pass
+else:
+    print('rien à faire')
+for x in ['1', 'a']:
+    try:
+        n = int(x)
+    except ValueError:
+        print('non')
+    else:
+        print('oui', n)
+";
+    let attendu = "\
+[2, 3, 5, 7, 11]
+fini 1
+coupé 2
+rien à faire
+oui 1
+non
+";
+    assert_eq!(afficher("sinon", python), attendu);
+}
+
+#[test]
+fn ce_que_la_bibliotheque_de_python_a_appris() {
+    let python = "\
+import sys
+compte = 0
+def f(x):
+    if x:
+        global compte
+        compte += x
+    assert (x is not None), ('message', x)
+    return compte
+[a, b] = [1, 2]
+[c] = [3]
+print(a, b, c, f(2), sum(n * k for n, k in [(1, 2), (3, 4)]), max(len(k) for k, v in {'ab': 1}.items()))
+try:
+    f(1), f(1)
+except KeyboardInterrupt:
+    print('interrompu')
+print(f(0))
+print('erreur', 3, file=sys.stderr)
+";
+    assert_eq!(afficher("appris", python), "1 2 3 2 14 2\n4\n");
+}
+
+#[test]
 fn les_textes_et_leurs_formats() {
     let python = "\
 nom, n = 'Zoé', 3.14159
@@ -145,8 +214,7 @@ print('a\\tb', r'\\d', 'l\\'été ' 'collé', \"\"\"deux
 lignes\"\"\")
 print('a,b,c'.split(','), '-'.join(['x', 'y']), ' x '.strip(), 'abc'.replace('b', ''), 'abc'[::-1])
 ";
-    let attendu = "\
-  Zoé|3.14|oui|{}
+    let attendu = "  Zoé|3.14|oui|{}
 Zoé a 12 points, 3.1%, a   | 1 et  Zoé
 a\tb \\d l'été collé deux
 lignes
@@ -247,7 +315,12 @@ fn ce_que_feron_n_a_pas_est_nomme_et_arrete_le_programme() {
     for (ligne, python) in [
         (2, "def f():\n    yield 1\n"),
         (1, "if (n := 3) > 2:\n    print(n)\n"),
-        (3, "for x in []:\n    pass\nelse:\n    print(1)\n"),
+        (
+            5,
+            "try:\n    pass\nexcept ValueError:\n    pass\nelse:\n    print(1)\nfinally:\n    print(2)\n",
+        ),
+        (1, "@autre[0]\ndef f():\n    pass\n".trim_start()),
+        (4, "try:\n    f = 1\nexcept (KeyError, StopIteration):\n    f = 2\n"),
         (1, "class A(B, C):\n    pass\n"),
         (2, "a = 1\nprint(eval('a'))\n"),
         (1, "x = b'abc'\n"),

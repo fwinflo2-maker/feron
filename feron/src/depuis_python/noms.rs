@@ -78,8 +78,12 @@ impl Vue<'_> {
     }
 
     /// Les morceaux que sépare `signe`, hors des parenthèses et des lambdas.
+    /// Dans `f(x for a, b in c)`, la virgule ne sépare pas deux valeurs.
     pub fn morceaux(&self, debut: usize, fin: usize, signe: &str) -> Vec<(usize, usize)> {
         let mut morceaux = Vec::new();
+        if signe == "," && self.chercher(debut, fin, "for").is_some() {
+            return vec![(debut, fin)];
+        }
         let mut depart = debut;
         while let Some(k) = self.chercher(depart, fin, signe) {
             morceaux.push((depart, k));
@@ -177,7 +181,7 @@ pub struct Noms {
     /// Attributs déclarés dans le corps des classes.
     pub champs: HashSet<String>,
     utilises: HashSet<String>,
-    /// Vrai si `sys` ne sert qu'à quitter le programme.
+    /// Vrai si `sys` ne sert qu'à quitter le programme ou à `print(file=…)`.
     pub sys_pour_quitter: bool,
 }
 
@@ -362,7 +366,10 @@ impl Noms {
         self.sys_pour_quitter = sys
             && (1..v.jetons.len())
                 .filter(|k| v.est(*k, "sys") && !v.est(k - 1, "import"))
-                .all(|k| v.est(k + 1, ".") && v.est(k + 2, "exit"));
+                .all(|k| {
+                    let cle = k > 1 && v.est(k - 1, "=") && v.est(k - 2, "file");
+                    v.est(k + 1, ".") && (v.est(k + 2, "exit") || cle && v.est(k + 2, "stderr"))
+                });
         if self.sys_pour_quitter {
             self.de_python.remove("sys");
         }

@@ -377,8 +377,16 @@ impl Traducteur<'_> {
 
     fn inserer(&mut self, v: &Vue, a: usize, b: usize, guillemet: char, format: &str) -> String {
         self.interdits.push(guillemet);
-        let valeur = self.expr(v, a, b);
+        let mut valeur = self.expr(v, a, b);
         self.interdits.pop();
+        if valeur.contains('\n') {
+            if valeur.contains(['#', '\'', '"']) {
+                return self
+                    .bloquer("une valeur sur plusieurs lignes dans un texte : calculez-la avant");
+            }
+            let lignes: Vec<&str> = valeur.lines().map(str::trim).collect();
+            valeur = lignes.join(" ");
+        }
         let ecart = if valeur.starts_with('{') { " " } else { "" };
         let points = if format.is_empty() { "" } else { ":" };
         format!("{{{ecart}{valeur}{ecart}{points}{format}}}")

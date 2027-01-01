@@ -14,6 +14,8 @@ pub(super) struct Bloc {
     rempli: bool,
     /// Ajouté en quittant le bloc.
     fermeture: Vec<(usize, String)>,
+    /// Variable qui note comment le bloc s'est fini, si un `else` la lit.
+    drapeau: Option<String>,
 }
 
 /// Ce que `@property` et les siens changent à la fonction qui suit.
@@ -116,6 +118,7 @@ impl Traducteur<'_> {
     /// dernier bloc du même niveau : celui auquel un « else » répondrait.
     fn fermer(&mut self, niveau: usize) -> Option<String> {
         let mut dernier = None;
+        self.drapeau = None;
         while self.blocs.last().is_some_and(|b| b.niveau >= niveau) {
             let Some(bloc) = self.blocs.pop() else { break };
             if !bloc.rempli {
@@ -124,6 +127,7 @@ impl Traducteur<'_> {
             for (niveau, texte) in &bloc.fermeture {
                 self.ecrire(*niveau, texte);
             }
+            self.drapeau = bloc.drapeau.filter(|_| bloc.niveau == niveau);
             dernier = (bloc.niveau == niveau).then_some(bloc.mot);
         }
         dernier
@@ -135,6 +139,7 @@ impl Traducteur<'_> {
             mot: mot.into(),
             rempli: false,
             fermeture: Vec::new(),
+            drapeau: None,
         });
     }
 
@@ -199,6 +204,10 @@ impl Traducteur<'_> {
         let appel = v.chercher(a, b, "(");
         let nom = v.texte(appel.unwrap_or(b) - 1).to_string();
         match nom.as_str() {
+            _ if self.decor.is_some() => {
+                let _ = self.bloquer("une propriété de Feron n'a pas d'autre décorateur");
+                self.perdre(v, ligne);
+            }
             "property" | "cached_property" => self.decor = Some(Decor::Lue),
             "setter" => self.decor = Some(Decor::Modifiee),
             "staticmethod" => self.ecrire(ligne.niveau, "@statique"),
@@ -210,7 +219,7 @@ impl Traducteur<'_> {
                     let _ = self.bloquer(
                         "@dataclass(order=True) : écrivez __lt__ pour dire quel objet passe avant",
                     );
-                    self.reprendre(v, ligne.niveau, ligne.debut, b, false);
+                    self.perdre(v, ligne);
                 }
             }
             "abstractmethod" => self.noter(
@@ -218,7 +227,7 @@ impl Traducteur<'_> {
             ),
             "deleter" => {
                 let _ = self.bloquer("une propriété de Feron ne se supprime pas");
-                self.reprendre(v, ligne.niveau, ligne.debut, b, false);
+                self.perdre(v, ligne);
             }
             // Ne fait que recopier le nom et l'explication de la fonction.
             "wraps" => {}
@@ -226,10 +235,25 @@ impl Traducteur<'_> {
                 let ecrit = self.expr(v, a, b);
                 match self.blocages.is_empty() {
                     true => self.ecrire(ligne.niveau, &format!("@{ecrit}")),
-                    false => self.reprendre(v, ligne.niveau, ligne.debut, b, false),
+                    false => self.perdre(v, ligne),
                 }
             }
         }
+    }
+
+    /// Décorateur à reprendre : ce qu'il décore s'arrêtera dès qu'on l'emploie.
+    fn perdre(&mut self, v: &Vue, ligne: &Ligne) {
+        self.decor_perdu = true;
+        self.reprendre(v, ligne.niveau, ligne.debut, ligne.fin, false);
+    }
+
+    /// Une variable que les blocs en cours n'emploient pas déjà.
+    fn nouveau_drapeau(&self, base: &str) -> String {
+        let mut nom = self.noms.libre(base);
+        while self.blocs.iter().any(|b| b.drapeau.as_ref() == Some(&nom)) {
+            nom.push('_');
+        }
+        nom
     }
 
     /// Ligne qui ouvre un bloc, et ce qui la suit après les deux-points.
@@ -247,6 +271,8 @@ impl Traducteur<'_> {
         let points = v.deux_points(debut, ligne.fin).unwrap_or(ligne.fin);
         let (a, b) = (debut + 1, points);
         let mut fiche = Vec::new();
+        let suites = suites_de(v, p, rang);
+        let mut drapeau = None;
         let ecrit = match mot {
             "if" | "while" | "elif" => {
                 let condition = self.expr(v, a, b);
@@ -258,12 +284,13 @@ impl Traducteur<'_> {
                 format!("{feron} {condition}:")
             }
             "else" if matches!(precedent, Some("if" | "elif")) => "sinon:".into(),
-            "else" => {
-                let _ = self.bloquer(
-                    "« else » après une boucle ou un « try » n'existe pas en Feron : notez dans une variable ce qui s'est passé",
-                );
-                String::new()
-            }
+            "else" => match (self.drapeau.take(), precedent) {
+                (Some(nom), Some("except")) => format!("si {nom}:"),
+                (Some(nom), _) => format!("si non {nom}:"),
+                (None, _) => self.bloquer(
+                    "« else » avant un « finally » n'existe pas en Feron : mettez sa suite à la fin du « try »",
+                ),
+            },
             "for" => {
                 let dans = v.chercher(a, b, "in").unwrap_or(b);
                 let cible = self.expr(v, a, dans);
@@ -272,7 +299,19 @@ impl Traducteur<'_> {
             }
             "try" => "essayer:".into(),
             "finally" => "enfin:".into(),
-            "except" => self.rattraper(v, a, b),
+            "except" => {
+                let ecrit = self.rattraper(v, a, b);
+                let toutes = ecrit.starts_with("rattraper Erreur:")
+                    || ecrit.starts_with("rattraper Erreur comme ");
+                let voulu = (a..b).any(|k| v.est(k, "Exception") || v.est(k, "BaseException"));
+                // « Erreur » prendrait aussi ce qu'attendent les blocs suivants.
+                match toutes && !voulu && suites.first() == Some(&"except") {
+                    true => self.bloquer(
+                        "Feron n'a pas cette erreur précise : ce bloc prendrait aussi celles des suivants",
+                    ),
+                    false => ecrit,
+                }
+            }
             "with" => {
                 let dedans = sans_parentheses(v, a, b);
                 let (a, b) = match v.chercher(dedans.0, dedans.1, "as") {
@@ -296,10 +335,29 @@ impl Traducteur<'_> {
             "case" => self.cas(v, a, b),
             _ => self.bloquer("cette ligne n'a pas d'équivalent en Feron"),
         };
+        match mot {
+            "for" | "while" if suites.first() == Some(&"else") => {
+                let nom = self.nouveau_drapeau("arrêtée");
+                self.ecrire(niveau, &format!("{nom} = faux"));
+                drapeau = Some(nom);
+            }
+            "try" if suites.contains(&"else") && !suites.contains(&"finally") => {
+                let nom = self.nouveau_drapeau("réussi");
+                self.ecrire(niveau, &format!("{nom} = faux"));
+                drapeau = Some(nom);
+            }
+            "except" => drapeau = self.drapeau.take(),
+            _ => {}
+        }
         let bloque = !self.blocages.is_empty();
         // Un bloc qui reste à écrire garde sa forme : ce qu'il contient est
         // traduit, et le programme s'arrête s'il y arrive.
-        let arret_dedans = bloque && ["def", "async", "except"].contains(&mot);
+        let defini = ["def", "async"].contains(&mot);
+        let perdu = (defini || mot == "class") && std::mem::take(&mut self.decor_perdu);
+        let arret_dedans = bloque && (defini || mot == "except") || perdu && defini;
+        if perdu && mot == "class" && !bloque {
+            self.ecrire(niveau, &self.arret());
+        }
         if bloque {
             let remplace = match mot {
                 "if" => format!("si {}:", self.arret()),
@@ -310,7 +368,7 @@ impl Traducteur<'_> {
                 }
                 "match" => format!("selon {}:", self.arret()),
                 "case" => format!("cas {}:", self.arret()),
-                "except" => "rattraper:".into(),
+                "except" => format!("rattraper {}:", self.sans_equivalent()),
                 "def" | "async" => {
                     let nom = v.texte(if mot == "def" { a } else { a + 1 });
                     format!("fonction {}(*valeurs, **nommées):", allonger(nom))
@@ -324,6 +382,17 @@ impl Traducteur<'_> {
             self.ecrire(niveau, &ecrit);
         }
         self.ouvrir(niveau, mot);
+        if let Some(bloc) = self.blocs.last_mut() {
+            if let (Some(nom), "try") = (&drapeau, mot) {
+                bloc.fermeture = vec![(niveau + 1, format!("{nom} = vrai"))];
+            }
+            bloc.drapeau = drapeau;
+        }
+        if defini {
+            for noms in self.noms_du_dehors(v, p, rang) {
+                self.ecrire(niveau + 1, &format!("modifie {noms}"));
+            }
+        }
         if mot == "match" && self.choix_sans_reste {
             if let Some(bloc) = self.blocs.last_mut() {
                 bloc.fermeture = vec![(niveau + 1, "sinon:".into()), (niveau + 2, "rien".into())];
@@ -353,14 +422,18 @@ impl Traducteur<'_> {
         let mut noms: Vec<String> = Vec::new();
         for (a, b) in v.morceaux(c, d, ",") {
             if v.est(a, "KeyboardInterrupt") || v.est(a, "SystemExit") {
-                return self.bloquer(
-                    "l'arrêt par Ctrl+C ne se rattrape pas en Feron : « enfin » s'exécute quand même",
+                self.noter(
+                    "Ctrl+C et quitter() arrêtent un programme Feron sans passer par ce bloc ; « enfin » s'exécute quand même",
                 );
+                continue;
             }
             let nom = self.expr(v, a, b);
             if !noms.contains(&nom) {
                 noms.push(nom);
             }
+        }
+        if noms.is_empty() {
+            noms.push(self.sans_equivalent());
         }
         // Erreur les attrape déjà toutes.
         if noms.iter().any(|n| n == "Erreur") {
@@ -376,6 +449,38 @@ impl Traducteur<'_> {
         }
         s.push(':');
         s
+    }
+
+    fn sans_equivalent(&mut self) -> String {
+        let nom = self.noms.libre("ErreurSansÉquivalent");
+        self.sans_equivalent = Some(nom.clone());
+        nom
+    }
+
+    /// Les `global` et `nonlocal` rangés dans un bloc de cette fonction : en
+    /// Feron, « modifie » s'écrit à son début.
+    fn noms_du_dehors(&self, v: &Vue, p: &Programme, rang: usize) -> Vec<String> {
+        let niveau = p.lignes[rang].niveau;
+        let corps = corps_de(p, rang);
+        let mut noms = Vec::new();
+        let mut i = corps.start;
+        while i < corps.end {
+            let ligne = &p.lignes[i];
+            let mot = v.texte(ligne.debut);
+            if ["def", "class", "async"].contains(&mot) {
+                i = corps_de(p, i).end;
+                continue;
+            }
+            if ["global", "nonlocal"].contains(&mot) && ligne.niveau > niveau + 1 {
+                for (a, _) in v.morceaux(ligne.debut + 1, ligne.fin, ",") {
+                    noms.push(self.noms.ecrire(v.texte(a)).to_string());
+                }
+            }
+            i += 1;
+        }
+        noms.sort();
+        noms.dedup();
+        noms
     }
 
     fn fonction(&mut self, v: &Vue, def: usize, b: usize, tete: &str) -> String {
@@ -419,7 +524,12 @@ impl Traducteur<'_> {
         let origine = v.texte(mot + 1);
         let nom = self.noms.ecrire(origine).to_string();
         if self.noms.enums.contains(origine) {
-            return (format!("énumération {nom}:"), Vec::new());
+            let membre = |i: usize| v.suit(p.lignes[i].debut, p.lignes[i].fin, "=");
+            let ecrit = match corps_de(p, rang).any(membre) {
+                true => format!("énumération {nom}:"),
+                false => self.bloquer("une énumération de Feron a au moins un membre"),
+            };
+            return (ecrit, Vec::new());
         }
         let mut bases = Vec::new();
         if v.suit(mot + 1, b, "(") {
@@ -642,18 +752,34 @@ impl Traducteur<'_> {
                 "import" => return self.importer(v, a + 1, b),
                 "from" => return self.importer_de(v, a + 1, b),
                 "pass" => return un("rien".into()),
-                "break" => return un("arrêter".into()),
+                "break" => {
+                    let boucle = |b: &&Bloc| ["for", "while"].contains(&b.mot.as_str());
+                    let drapeau = self.blocs.iter().rev().find(boucle);
+                    let note = drapeau.and_then(|b| b.drapeau.as_ref());
+                    let note = note.map(|nom| format!("{nom} = vrai"));
+                    return note.into_iter().chain(["arrêter".into()]).collect();
+                }
                 "continue" => return un("continuer".into()),
                 "return" if a + 1 == b => return un("renvoyer".into()),
                 "return" => return un(format!("renvoyer {}", self.expr(v, a + 1, b))),
                 "raise" => return un(self.echouer(v, a + 1, b)),
-                "assert" => return un(format!("exige {}", self.expr(v, a + 1, b))),
+                "assert" => {
+                    // `exige (a), b` se lirait comme un tuple.
+                    let virgule = v.chercher(a + 1, b, ",").unwrap_or(b);
+                    let (c, d) = sans_parentheses(v, a + 1, virgule);
+                    let mut s = format!("exige {}", self.expr(v, c, d));
+                    if virgule < b {
+                        s = format!("{s}, {}", self.expr(v, virgule + 1, b));
+                    }
+                    return un(s);
+                }
                 "del" => {
                     let (a, b) = sans_parentheses(v, a + 1, b);
                     return un(format!("supprimer {}", self.expr(v, a, b)));
                 }
                 "global" | "nonlocal" => {
-                    if self.noms.au_dehors(v, a) {
+                    let bloc = self.blocs.last().map_or("", |b| b.mot.as_str());
+                    if self.noms.au_dehors(v, a) || !["def", "async"].contains(&bloc) {
                         return Vec::new();
                     }
                     return un(format!("modifie {}", self.expr(v, a + 1, b)));
@@ -688,7 +814,11 @@ impl Traducteur<'_> {
         if let Some(lignes) = self.sur_place(v, a, b) {
             return lignes;
         }
-        un(self.expr(v, a, b))
+        let ecrit = self.expr(v, a, b);
+        match v.morceaux(a, b, ",").len() {
+            1 => un(ecrit),
+            _ => un(format!("({ecrit})")),
+        }
     }
 
     /// `a = b = valeur` : Feron donne une valeur par ligne.
@@ -724,7 +854,15 @@ impl Traducteur<'_> {
         }
         for (rang, (a, b)) in morceaux.into_iter().enumerate() {
             let points = v.deux_points(a, b);
-            let cible = self.expr(v, a, points.unwrap_or(b));
+            // `[a, b] = c` : Feron écrit `a, b = c`.
+            let crochets = v.est(a, "[") && v.paires[a] + 1 == b;
+            let cible = match crochets {
+                true => match v.chercher(a + 1, b - 1, ",") {
+                    None => format!("({},)", self.expr(v, a + 1, b - 1)),
+                    Some(_) => self.expr(v, a + 1, b - 1),
+                },
+                false => self.expr(v, a, points.unwrap_or(b)),
+            };
             let annotation = points
                 .filter(|p| *p == a + 1)
                 .and_then(|p| self.annotation(v, p + 1, b));
@@ -957,6 +1095,22 @@ impl Traducteur<'_> {
 }
 
 /// Lignes du bloc que la ligne `rang` ouvre.
+/// Les mots qui continuent cette instruction : « except », « else »…
+fn suites_de<'a>(v: &'a Vue, p: &Programme, rang: usize) -> Vec<&'a str> {
+    let mut mots = Vec::new();
+    let mut i = corps_de(p, rang).end;
+    while let Some(ligne) = p.lignes.get(i) {
+        let mot = v.texte(ligne.debut);
+        let suite = ["except", "else", "elif", "finally"].contains(&mot);
+        if !suite || ligne.niveau != p.lignes[rang].niveau {
+            break;
+        }
+        mots.push(mot);
+        i = corps_de(p, i).end;
+    }
+    mots
+}
+
 /// Vrai pour ce que la traduction remplace : l'import ne sert plus.
 fn absorbe(source: &str, nom: &str) -> bool {
     match source {
