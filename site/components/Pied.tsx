@@ -3,60 +3,21 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { OuvrirInvite } from "@/components/Invite";
 import { Signe } from "@/components/Logo";
 import { executer } from "@/lib/feron";
-import { DEPOT, DOCS, VERSION } from "@/lib/site";
+import { DEPOT, VERSION } from "@/lib/site";
 
 const DEPART = '"Feron"';
 const ESSAIS = ['"votre prénom"', "2 ** 10", '"fer" * 3', "trier([3, 1, 2])"];
 const LONGUEUR = 26;
 
-type Lien = { href: string; titre: string };
-
-/** Pages de la documentation, avec leur titre du sommaire ; une page retirée disparaît aussi d'ici. */
-const docs = (...noms: string[]): Lien[] =>
-  noms.flatMap((nom) => DOCS.filter((d) => d.href === (nom ? `/docs/${nom}` : "/docs")));
-
-const COLONNES: { besoin: string; liens: Lien[] }[] = [
-  {
-    besoin: "Découvrir",
-    liens: [
-      { href: "/decouvrir", titre: "L'identité de Feron" },
-      { href: "/pourquoi", titre: "Pourquoi Feron" },
-      { href: "/visite", titre: "Visite guidée" },
-      { href: "/exemples", titre: "Exemples" },
-      ...docs("premier-projet", "comparaison", "faq"),
-    ],
-  },
-  {
-    besoin: "Construire",
-    liens: [
-      { href: "/atlas", titre: "Atlas, sites web et 3D" },
-      { href: "/docs/ide", titre: "Feron IDE" },
-      { href: "/construire", titre: "Projets et outils" },
-      { href: "/telecharger", titre: "Télécharger Feron" },
-      { href: "/console", titre: "Console" },
-      ...docs("projets", "commandes", "python", "autres-langages"),
-    ],
-  },
-  {
-    besoin: "Vérifier un détail",
-    liens: [
-      { href: "/docs", titre: "Toute la documentation" },
-      ...docs("mots-cles", "fonctions-fournies", "erreurs", "grammaire", "glossaire"),
-    ],
-  },
-  {
-    besoin: "Technologie",
-    liens: [
-      { href: "/technologie", titre: "L'état du moteur" },
-      { href: "/atelier", titre: "Atelier" },
-      ...docs("architecture", "mesures", "vision", "feuille-de-route", "nouveautes"),
-      { href: "/#createur", titre: "Créateur" },
-      { href: DEPOT, titre: "Code source sur GitHub" },
-      { href: `${DEPOT}/issues`, titre: "Signaler un problème" },
-    ],
-  },
+// Tout le reste est dans la carte du site, que l'invite ouvre de partout.
+const SUITE = [
+  { href: "/docs", titre: "Documentation" },
+  { href: "/telecharger", titre: "Télécharger" },
+  { href: DEPOT, titre: "Code source" },
+  { href: `${DEPOT}/issues`, titre: "Signaler un problème" },
 ];
 
 /** Nombre de lettres de largeur moyenne que la réponse occupe : un « w » compte plus qu'un « i ». */
@@ -188,17 +149,11 @@ export function Pied() {
       <div className="cadre">
         <Signature key={String(sobre)} sobre={sobre} />
         <nav aria-label="Pied de page">
-          {COLONNES.map(({ besoin, liens }) => (
-            <div key={besoin}>
-              <h2>{besoin}</h2>
-              <ul>
-                {liens.map((l) => (
-                  <li key={l.href}>
-                    <Link href={l.href}>{l.titre}</Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
+          <OuvrirInvite className="pied-carte">Tout le site</OuvrirInvite>
+          {SUITE.map((l) => (
+            <Link key={l.href} href={l.href}>
+              {l.titre}
+            </Link>
           ))}
         </nav>
         <div className="pied-fin">

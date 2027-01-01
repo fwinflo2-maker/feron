@@ -55,10 +55,14 @@ jobs:
           npm init -y > /dev/null
           npm install --no-save playwright @axe-core/playwright
           npx playwright install --with-deps chromium
-      - name: Essayer l'accueil
+      - name: Essayer l'invite et la carte du site
         run: |
           (cd site && npx next start -p 3100 > ../serveur.txt 2>&1 &)
           timeout 60 bash -c 'until curl -sf http://localhost:3100 > /dev/null; do sleep 1; done'
+          node .github/apercu/invite.mjs
+      - name: Essayer l'accueil
+        if: ${{ !cancelled() }}
+        run: |
           node .github/apercu/mesures.mjs
           node .github/apercu/apercu.mjs
       - uses: actions/upload-artifact@v7

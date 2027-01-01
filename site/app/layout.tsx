@@ -5,6 +5,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { EnTete } from "@/components/Cadre";
+import { Invite } from "@/components/Invite";
 import { Pied } from "@/components/Pied";
 import { Plume } from "@/components/Plume";
 import { ADRESSE } from "@/lib/site";
@@ -36,6 +37,7 @@ export default function Racine({ children }: { children: ReactNode }) {
         <EnTete />
         <main id="contenu">{children}</main>
         <Pied />
+        <Invite />
         <Plume />
       </body>
     </html>
