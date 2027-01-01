@@ -336,6 +336,9 @@ await Promise.all(
   await mobile.screenshot({ path: `${DOSSIER}390-atlas-page-lue.png` });
   await mobile.keyboard.press("Escape");
   await debordement(mobile, "390/atlas");
+  await mobile.setViewportSize({ width: 768, height: 1024 });
+  await mobile.locator("#sites").screenshot({ path: `${DOSSIER}768-atlas-sites.png` });
+  await debordement(mobile, "768/atlas");
   await mobile.context().close();
 }
 
