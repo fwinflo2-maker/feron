@@ -1,0 +1,26 @@
+# mots exigés : pourquoi, parce que
+importer attentes
+depuis reponse importer expliquer_prime
+
+
+# Toutes les étapes de l'histoire, la première comprise.
+fonction étapes(histoire):
+    toutes = [histoire]
+    pour étape dans histoire.obtenir("vient_de", []):
+        toutes += étapes(étape)
+    renvoyer toutes
+
+
+fonction vérifier(histoire, prime, taux):
+    attentes.égal(histoire["nom"], "prime")
+    attentes.égal(histoire["valeur"], prime)
+    trouvées = [e pour e dans étapes(histoire) si e.obtenir("nom") == "taux"]
+    attentes.est_vrai(trouvées, "le taux fait partie de l'histoire")
+    attentes.égal(trouvées[0]["valeur"], taux)
+    attentes.est_vrai("justification" dans trouvées[0], "le taux est justifié")
+    attentes.égal(trouvées[0]["justification"]["motif"], "accord du 12 mars")
+
+
+vérifier(expliquer_prime(200000, 12), 16000, 8)
+vérifier(expliquer_prime(200000, 10), 16000, 8)
+vérifier(expliquer_prime(150000, 3), 7500, 5)

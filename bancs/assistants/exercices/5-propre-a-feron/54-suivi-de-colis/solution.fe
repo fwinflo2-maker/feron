@@ -1,0 +1,27 @@
+énumération Colis:
+    préparé
+    expédié
+    livré
+    perdu
+
+
+fonction suivant(état):
+    selon état:
+        cas Colis.préparé:
+            renvoyer Colis.expédié
+        cas Colis.expédié:
+            renvoyer Colis.livré
+        cas Colis.livré, Colis.perdu:
+            renvoyer état
+
+
+fonction message(état):
+    selon état:
+        cas Colis.préparé:
+            renvoyer "En préparation"
+        cas Colis.expédié:
+            renvoyer "En route"
+        cas Colis.livré:
+            renvoyer "Arrivé"
+        cas Colis.perdu:
+            renvoyer "Introuvable"

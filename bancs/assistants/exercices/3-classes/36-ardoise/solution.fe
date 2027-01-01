@@ -1,0 +1,34 @@
+classe Ardoise:
+    fonction __créer__(soi):
+        soi.mots = []
+        soi.avant = []
+        soi.après = []
+
+    fonction changer(soi, mots):
+        soi.avant.ajouter(soi.mots)
+        soi.après = []
+        soi.mots = mots
+
+    fonction écrire(soi, mot):
+        soi.changer(soi.mots + [mot])
+
+    fonction effacer(soi):
+        si soi.mots:
+            soi.changer([])
+
+    fonction contenu(soi):
+        renvoyer " ".joindre(soi.mots)
+
+    fonction annuler(soi):
+        si non soi.avant:
+            renvoyer faux
+        soi.après.ajouter(soi.mots)
+        soi.mots = soi.avant.retirer()
+        renvoyer vrai
+
+    fonction refaire(soi):
+        si non soi.après:
+            renvoyer faux
+        soi.avant.ajouter(soi.mots)
+        soi.mots = soi.après.retirer()
+        renvoyer vrai

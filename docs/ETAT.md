@@ -42,7 +42,7 @@ chose d'extérieur), **non implémenté**.
 | Mise en page, tests, diagnostic | opérationnel | 0.5.0 | couverture de code |
 | Serveur de langage | opérationnel | 0.5.0 | renommage : suivre les valeurs d'un dictionnaire |
 | Traduction depuis Python, `feron depuis-python` | expérimental | 0.16.0 | générateurs, `:=` ; l'essayer sur les programmes d'autres personnes |
-| Outils pour assistants, `feron agent` | expérimental | 0.16.0 | mesurer ce qu'un assistant réussit avec et sans eux |
+| Outils pour assistants, `feron agent` | expérimental | 0.16.0 | mesurer de vrais assistants avec le [banc](BANC_ASSISTANTS.md), écrit mais pas encore employé |
 | Bibliothèques d'autres langages | expérimental | 0.14.0 | dépendances de Maven et de NuGet ; voir [Autres langages](AUTRES_LANGAGES.md) |
 | Extension VS Code | expérimental | 0.8.0 | essayée dans VS Code 1.151 sous Windows, Linux et macOS (17 essais) ; la 0.5.0 reste à envoyer sur la place de marché ; pas encore employée par d'autres personnes |
 | Paquets et catalogue | opérationnel | oui ; catalogue : 0.8.0 ; mise à jour : 0.11.0 | pas de signature d'auteur |

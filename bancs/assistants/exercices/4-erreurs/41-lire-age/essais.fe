@@ -1,0 +1,11 @@
+importer attentes
+depuis reponse importer lire_âge
+
+attentes.égal(lire_âge(" 42 "), 42)
+attentes.égal(lire_âge("0"), 0)
+attentes.égal(lire_âge("130"), 130)
+attentes.échoue(fonction(): lire_âge("douze"), ErreurValeur, "douze")
+attentes.échoue(fonction(): lire_âge("131"), ErreurValeur, "131")
+attentes.échoue(fonction(): lire_âge("-1"), ErreurValeur, "-1")
+attentes.échoue(fonction(): lire_âge(""), ErreurValeur)
+attentes.échoue(fonction(): lire_âge("4 2"), ErreurValeur, "4 2")

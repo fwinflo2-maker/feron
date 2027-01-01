@@ -1,0 +1,8 @@
+# Rend « rien » quand tous les essais ont échoué.
+fonction insister(action, essais):
+    pour essai dans intervalle(essais):
+        essayer:
+            renvoyer action()
+        rattraper Erreur:
+            continuer
+    renvoyer rien

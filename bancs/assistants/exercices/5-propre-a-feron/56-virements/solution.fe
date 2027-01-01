@@ -1,0 +1,7 @@
+fonction virer(comptes, ordres):
+    tout ou rien:
+        pour de, vers, montant dans ordres:
+            comptes[de] -= montant
+            comptes[vers] += montant
+        pour nom, solde dans comptes.éléments():
+            exige solde >= 0, f"il manque {-solde} sur le compte de {nom}"

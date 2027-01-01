@@ -1,0 +1,11 @@
+fonction classement(points):
+    joueurs = trier(trier(points.clés()), clé=fonction(nom): -points[nom])
+    lignes = []
+    rang = 0
+    avant = rien
+    pour place, nom dans énumérer(joueurs, 1):
+        si points[nom] != avant:
+            rang = place
+            avant = points[nom]
+        lignes.ajouter(f"{rang}. {nom} ({points[nom]})")
+    renvoyer lignes

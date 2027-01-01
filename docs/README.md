@@ -6,6 +6,7 @@ Le guide du langage est sur le site. Ces pages décrivent le projet lui-même.
 | --- | --- |
 | [Démarrer](DEMARRER.md) | écrire et tester un premier projet |
 | [Outils](OUTILS.md) | commandes, éditeur, tests |
+| [Banc des assistants](BANC_ASSISTANTS.md) | mesurer ce qu'un assistant réussit à écrire en Feron, avec et sans `feron agent` |
 | [Feron IDE](IDE.md) | écrire, dessiner, exécuter et déboguer dans une fenêtre |
 | [Classes et objets](OBJETS.md) | le modèle objet, du premier exemple à la référence |
 | [Les trois instructions](PILIERS.md) | `pourquoi`, `toujours` et `tout ou rien` : fonctionnement, garanties, limites, mesures |

@@ -1,0 +1,14 @@
+# mots exigés : fiche
+importer attentes
+depuis reponse importer Ligne, doubler
+
+riz = Ligne("riz", exact("9.50"), 2)
+attentes.égal(riz.total, exact("19"))
+attentes.égal(Ligne("sel", exact("0.35")).quantité, 1)
+attentes.est_vrai(riz == Ligne("riz", exact("9.50"), 2), "deux fiches aux mêmes champs sont égales")
+deux = doubler(riz)
+attentes.égal((deux.produit, deux.quantité, deux.total), ("riz", 4, exact("38")))
+attentes.égal(riz.quantité, 2, "la première ligne ne change pas")
+attentes.échoue(fonction(): Ligne("riz", exact("1"), 0), ErreurContrat)
+attentes.échoue(fonction(): Ligne("riz", exact("-1"), 1), ErreurContrat)
+attentes.égal(Ligne("don", exact("0")).total, exact("0"), "un prix nul est permis")

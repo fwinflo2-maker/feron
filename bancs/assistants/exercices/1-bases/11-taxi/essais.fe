@@ -1,0 +1,10 @@
+importer attentes
+depuis reponse importer prix_course
+
+attentes.égal(prix_course(7, faux), 1600)
+attentes.égal(prix_course(7, vrai), 2400)
+attentes.égal(prix_course(0, faux), 500, "déjà une centaine")
+attentes.égal(prix_course(0, vrai), 800)
+attentes.égal(prix_course(8, faux), 1700)
+attentes.égal(prix_course(1, vrai), 1000)
+attentes.égal(prix_course(100, faux), 15500)

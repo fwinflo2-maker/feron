@@ -1,0 +1,22 @@
+# Laisse la recette hors du bloc protégé : elle garde les ventes annulées.
+fiche Vente:
+    produit: texte
+    quantité: entier
+    exige quantité > 0, "la quantité est positive"
+
+
+classe Étal:
+    fonction __créer__(soi, stock, prix):
+        soi.stock = stock
+        soi.prix = prix
+        soi.recette = 0
+
+    toujours valeur = somme([quantité * soi.prix[produit] pour produit, quantité dans soi.stock.éléments()])
+
+    fonction encaisser(soi, ventes):
+        pour vente dans ventes:
+            soi.recette += vente.quantité * soi.prix[vente.produit]
+        tout ou rien:
+            pour vente dans ventes:
+                soi.stock[vente.produit] -= vente.quantité
+                exige soi.stock[vente.produit] >= 0, f"il ne reste pas assez de {vente.produit}"

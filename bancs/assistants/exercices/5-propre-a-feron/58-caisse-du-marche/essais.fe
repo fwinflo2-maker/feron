@@ -1,0 +1,21 @@
+# mots exigés : fiche, toujours, tout ou rien
+importer attentes
+depuis reponse importer Vente, Étal
+
+attentes.échoue(fonction(): Vente("riz", 0), ErreurContrat)
+étal = Étal({"riz": 10, "mil": 4}, {"riz": 500, "mil": 300})
+attentes.égal(étal.valeur, 6200)
+attentes.égal(étal.recette, 0)
+étal.encaisser([Vente("riz", 2), Vente("mil", 1), Vente("riz", 1)])
+attentes.égal(étal.stock, {"riz": 7, "mil": 3})
+attentes.égal(étal.recette, 1800)
+attentes.égal(étal.valeur, 4400)
+attentes.échoue(fonction(): étal.encaisser([Vente("riz", 5), Vente("mil", 9)]))
+attentes.égal(étal.stock, {"riz": 7, "mil": 3}, "le stock revient")
+attentes.égal(étal.recette, 1800, "la recette revient")
+attentes.échoue(fonction(): étal.encaisser([Vente("mil", 1), Vente("thé", 1)]))
+attentes.égal(étal.stock, {"riz": 7, "mil": 3}, "produit inconnu")
+étal.prix["riz"] = 1000
+attentes.égal(étal.valeur, 7900, "la valeur suit les prix")
+étal.encaisser([Vente("riz", 7)])
+attentes.égal((étal.stock["riz"], étal.recette), (0, 8800), "on peut vendre tout le stock")

@@ -1,0 +1,4 @@
+# Donne à chacun sa place, même à égalité.
+fonction classement(points):
+    joueurs = trier(trier(points.clés()), clé=fonction(nom): -points[nom])
+    renvoyer [f"{place}. {nom} ({points[nom]})" pour place, nom dans énumérer(joueurs, 1)]

@@ -1,0 +1,10 @@
+importer attentes
+depuis reponse importer facture_eau
+
+attentes.égal(facture_eau(12), 2700)
+attentes.égal(facture_eau(0), 0)
+attentes.égal(facture_eau(10), 2000)
+attentes.égal(facture_eau(11), 2350)
+attentes.égal(facture_eau(30), 9000)
+attentes.égal(facture_eau(31), 9500)
+attentes.égal(facture_eau(50), 19000)

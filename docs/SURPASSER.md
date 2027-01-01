@@ -47,7 +47,8 @@ bien. Ni Gleam ni MoonBit n'ont ce raccourci.
   `pourquoi` et le vocabulaire ; Elixir a le sien ([Tidewave](https://hexdocs.pm/tidewave/mcp.html)) ;
 - **écrit**, dans `feron agent` : les erreurs et la vérification en données, pour qu'un assistant se
   corrige seul ;
-- un banc public : combien d'exercices un modèle réussit en Feron, avec et sans ces outils.
+- **écrit**, pas encore employé : un [banc public](BANC_ASSISTANTS.md), qui compte les exercices qu'un modèle
+  réussit en Feron, avec et sans ces outils.
 
 `llms.txt`, déjà écrit, est la première marche.
 

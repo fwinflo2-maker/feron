@@ -1,0 +1,6 @@
+# Oublie la moitié du contrat : un total négatif passe.
+fonction partager(total, personnes):
+    exige personnes > 0, "il faut au moins une personne"
+    part = total // personnes
+    reste = total % personnes
+    renvoyer [part + 1 si rang < reste sinon part pour rang dans intervalle(personnes)]

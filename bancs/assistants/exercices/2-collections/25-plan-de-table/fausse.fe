@@ -1,0 +1,5 @@
+# Échange lignes et colonnes, sans tourner.
+fonction tourner(plan):
+    si non plan:
+        renvoyer []
+    renvoyer [[rangée[colonne] pour rangée dans plan] pour colonne dans intervalle(longueur(plan[0]))]

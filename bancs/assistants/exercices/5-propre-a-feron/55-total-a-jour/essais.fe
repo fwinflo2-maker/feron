@@ -1,0 +1,15 @@
+# mots exigés : toujours
+importer attentes
+importer reponse
+
+attentes.égal(reponse.total, 0, "panier vide")
+reponse.panier["riz"] = 4000
+attentes.égal(reponse.total, 5000)
+reponse.fixer_livraison(1500)
+attentes.égal(reponse.total, 5500, "la livraison a changé")
+reponse.panier["huile"] = 5999
+attentes.égal(reponse.total, 11499)
+reponse.panier["huile"] = 6000
+attentes.égal(reponse.total, 10000, "livraison offerte")
+supprimer reponse.panier["riz"]
+attentes.égal(reponse.total, 7500, "un produit retiré")

@@ -1,0 +1,5 @@
+fonction prix_course(km, nuit):
+    prix = 500 + 150 * km
+    si nuit:
+        prix = prix * 3 // 2
+    renvoyer (prix + 99) // 100 * 100

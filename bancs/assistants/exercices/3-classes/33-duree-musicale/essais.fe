@@ -1,0 +1,12 @@
+importer attentes
+depuis reponse importer Lecture
+
+matin = Lecture("Matin")
+attentes.égal(texte(matin), "Matin : 0 morceau, 0:00")
+rendu = matin.ajouter("Aube", 185).ajouter("Rosée", 180)
+attentes.est_vrai(rendu est matin, "ajouter rend la même liste de lecture")
+attentes.égal(matin.durée(), 365)
+attentes.égal(texte(matin), "Matin : 2 morceaux, 6:05")
+soir = Lecture("Soir").ajouter("Lune", 59)
+attentes.égal(f"{soir}", "Soir : 1 morceau, 0:59")
+attentes.égal(texte(Lecture("Nuit").ajouter("Songe", 3600)), "Nuit : 1 morceau, 60:00")

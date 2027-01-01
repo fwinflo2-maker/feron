@@ -1,0 +1,7 @@
+fonction partager(total, personnes):
+    exige personnes > 0, "il faut au moins une personne"
+    exige total >= 0, "le total ne peut pas être négatif"
+    garantit somme(résultat) == total
+    part = total // personnes
+    reste = total % personnes
+    renvoyer [part + 1 si rang < reste sinon part pour rang dans intervalle(personnes)]

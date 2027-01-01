@@ -1,0 +1,15 @@
+importer attentes
+depuis reponse importer Case
+
+a = Case(2, 3)
+attentes.égal((a.colonne, a.ligne), (2, 3))
+attentes.est_vrai(a == Case(2, 3), "mêmes coordonnées")
+attentes.est_faux(a == Case(3, 2))
+attentes.est_vrai(a != Case(2, 4))
+attentes.est_faux(a == "2,3", "un texte n'est pas une case")
+attentes.est_vrai(Case(0, 0) dans [Case(1, 1), Case(0, 0)])
+b = a.voisine(-1, 2)
+attentes.est_vrai(b == Case(1, 5))
+attentes.est_vrai(a == Case(2, 3), "la case de départ ne bouge pas")
+attentes.égal(a.distance(b), 3)
+attentes.égal(Case(-2, 0).distance(Case(2, -5)), 9)

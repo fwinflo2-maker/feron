@@ -1,0 +1,11 @@
+# Oublie la règle sur le prix.
+fiche Ligne:
+    produit: texte
+    prix: exact
+    quantité: entier = 1
+    exige quantité > 0, "la quantité est positive"
+    toujours total = prix * quantité
+
+
+fonction doubler(ligne):
+    renvoyer ligne.avec(quantité=ligne.quantité * 2)

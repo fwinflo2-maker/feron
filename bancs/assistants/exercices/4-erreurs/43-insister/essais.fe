@@ -1,0 +1,20 @@
+importer attentes
+depuis reponse importer insister
+
+appels = []
+
+
+fonction réussit_au_troisième():
+    appels.ajouter(1)
+    si longueur(appels) < 3:
+        échouer(ErreurFichier(f"panne {longueur(appels)}"))
+    renvoyer "fait"
+
+
+attentes.égal(insister(réussit_au_troisième, 5), "fait")
+attentes.égal(longueur(appels), 3, "pas d'appel après la réussite")
+appels = []
+attentes.échoue(fonction(): insister(réussit_au_troisième, 2), ErreurFichier, "panne 2")
+attentes.égal(longueur(appels), 2, "pas plus d'essais que demandé")
+attentes.égal(insister(fonction(): rien, 3), rien, "rien est un résultat comme un autre")
+attentes.égal(insister(fonction(): 7, 1), 7)

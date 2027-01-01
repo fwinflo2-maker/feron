@@ -1,0 +1,7 @@
+fonction nom_étage(n):
+    si n == 0:
+        renvoyer "rez-de-chaussée"
+    rang = absolu(n)
+    suffixe = "er" si rang == 1 sinon "e"
+    lieu = "étage" si n > 0 sinon "sous-sol"
+    renvoyer f"{rang}{suffixe} {lieu}"

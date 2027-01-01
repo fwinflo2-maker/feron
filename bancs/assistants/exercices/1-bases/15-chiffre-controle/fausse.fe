@@ -1,0 +1,8 @@
+# Part de la gauche au lieu de la droite.
+fonction chiffre_contrôle(numéro):
+    total = 0
+    poids = 3
+    pour chiffre dans numéro:
+        total += entier(chiffre) * poids
+        poids = 4 - poids
+    renvoyer (10 - total % 10) % 10

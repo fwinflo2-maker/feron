@@ -1,0 +1,47 @@
+name: Banc des assistants
+
+# Le banc d'exercices lui-même, sans aucun assistant : chaque solution passe ses
+# essais, chaque réponse fausse y échoue. Rien ici n'appelle un service payant.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "phase-*", "banc-*"]
+    paths: &chemins
+      - bancs/assistants/**
+      - feron/src/**
+      - feron/outils/mesurer_assistant.py
+      - .github/workflows/banc-assistants.yml
+  pull_request:
+    paths: *chemins
+
+permissions:
+  contents: read
+
+jobs:
+  exercices:
+    name: Exercices (${{ matrix.systeme }})
+    runs-on: ${{ matrix.systeme }}
+    strategy:
+      fail-fast: false
+      matrix:
+        systeme: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cd feron && cargo build --release -p feron
+      - run: feron/target/release/feron formater --vérifier bancs/assistants
+      - name: Les solutions passent, les réponses fausses échouent
+        run: python feron/outils/mesurer_assistant.py controle feron/target/release/feron$([ "$RUNNER_OS" = Windows ] && echo .exe)
+      # Le chemin que suit une vraie mesure, avec les solutions en guise de réponses.
+      - name: Mesurer un passage
+        run: |
+          python feron/outils/mesurer_assistant.py demandes demandes
+          test "$(ls demandes | wc -l)" -eq "$(ls -d bancs/assistants/exercices/*/* | wc -l)"
+          mkdir passage
+          for d in bancs/assistants/exercices/*/*; do cp "$d/solution.fe" "passage/$(basename "$d").fe"; done
+          python feron/outils/mesurer_assistant.py mesurer feron/target/release/feron$([ "$RUNNER_OS" = Windows ] && echo .exe) passage --sortie bilan.json
+          python -c 'import json; p = json.load(open("bilan.json", encoding="utf-8"))["passages"][0]; assert p["réussies"] == len(p["exercices"]), p'

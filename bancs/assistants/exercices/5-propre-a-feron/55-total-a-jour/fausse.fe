@@ -1,0 +1,10 @@
+# « livraison = montant » crée ici une variable de la fonction.
+panier = {}
+livraison = 1000
+toujours montants = somme(panier.valeurs())
+toujours offerte = montants == 0 ou montants >= 10000
+toujours total = montants si offerte sinon montants + livraison
+
+
+fonction fixer_livraison(montant):
+    livraison = montant

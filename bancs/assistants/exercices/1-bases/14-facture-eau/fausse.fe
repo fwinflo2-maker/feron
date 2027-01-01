@@ -1,0 +1,7 @@
+# Compte tout le volume au tarif de la dernière tranche atteinte.
+fonction facture_eau(volume):
+    si volume <= 10:
+        renvoyer volume * 200
+    si volume <= 30:
+        renvoyer volume * 350
+    renvoyer volume * 500

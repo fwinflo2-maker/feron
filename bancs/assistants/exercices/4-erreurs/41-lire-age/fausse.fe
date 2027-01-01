@@ -1,0 +1,6 @@
+# Ne regarde pas si le nombre est un âge possible.
+fonction lire_âge(saisie):
+    essayer:
+        renvoyer entier(saisie.nettoyer())
+    rattraper ErreurValeur:
+        échouer(ErreurValeur(f"« {saisie} » n'est pas un âge"))

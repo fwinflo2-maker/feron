@@ -1,0 +1,16 @@
+# Rend le premier trajet trouvé, pas le plus court.
+fonction chercher(réseau, chemin, arrivée, vus):
+    ici = chemin[-1]
+    si ici == arrivée:
+        renvoyer chemin
+    vus[ici] = vrai
+    pour suivant dans réseau[ici]:
+        si suivant pas dans vus:
+            trouvé = chercher(réseau, chemin + [suivant], arrivée, vus)
+            si trouvé n'est pas rien:
+                renvoyer trouvé
+    renvoyer rien
+
+
+fonction trajet(réseau, départ, arrivée):
+    renvoyer chercher(réseau, [départ], arrivée, {})

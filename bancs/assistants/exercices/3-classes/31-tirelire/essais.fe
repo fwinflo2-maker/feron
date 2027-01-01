@@ -1,0 +1,16 @@
+importer attentes
+depuis reponse importer Tirelire
+
+t = Tirelire()
+attentes.égal(t.total(), 0)
+t.déposer(500)
+t.déposer(250)
+attentes.égal(t.total(), 750)
+attentes.échoue(fonction(): t.déposer(0), ErreurValeur)
+attentes.échoue(fonction(): t.déposer(-5), ErreurValeur)
+attentes.égal(t.total(), 750, "un dépôt refusé ne change rien")
+autre = Tirelire()
+attentes.égal(autre.total(), 0, "deux tirelires ne partagent rien")
+attentes.égal(t.casser(), 750)
+attentes.égal(t.total(), 0, "vide une fois cassée")
+attentes.égal(t.casser(), 0)

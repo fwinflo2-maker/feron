@@ -1,0 +1,9 @@
+importer attentes
+depuis reponse importer jours_pour_sortir
+
+attentes.égal(jours_pour_sortir(10, 3, 2), 8)
+attentes.égal(jours_pour_sortir(5, 5, 9), 1, "sort le premier jour")
+attentes.égal(jours_pour_sortir(6, 5, 5), rien, "n'avance pas")
+attentes.égal(jours_pour_sortir(6, 2, 5), rien, "recule")
+attentes.égal(jours_pour_sortir(7, 3, 0), 3)
+attentes.égal(jours_pour_sortir(100, 7, 3), 25)

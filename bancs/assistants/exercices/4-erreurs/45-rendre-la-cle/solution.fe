@@ -1,0 +1,6 @@
+fonction avec_la_clé(armoire, travail):
+    clé = armoire.prendre()
+    essayer:
+        renvoyer travail(clé)
+    enfin:
+        armoire.rendre()

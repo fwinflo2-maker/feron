@@ -1,0 +1,19 @@
+importer attentes
+depuis reponse importer Terrain, Carré
+
+champ = Terrain(4, 3)
+attentes.égal(champ.aire(), 12)
+attentes.égal(champ.clôture(), 14)
+attentes.égal(champ.décrire(), "Terrain de 12 m²")
+cour = Carré(5)
+attentes.égal(cour.aire(), 25)
+attentes.égal(cour.clôture(), 20)
+attentes.égal(cour.décrire(), "Carré de 25 m²")
+attentes.est_vrai(est_un(cour, Terrain), "un carré est un terrain")
+
+
+classe Potager(Terrain):
+    rien
+
+
+attentes.égal(Potager(2, 3).décrire(), "Potager de 6 m²")

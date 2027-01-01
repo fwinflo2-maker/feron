@@ -1,0 +1,5 @@
+fonction expliquer_prime(salaire, années):
+    taux = (8 si années >= 10 sinon 5) parce que "accord du 12 mars"
+    prime = salaire * taux // 100
+    pourquoi prime en données comme histoire
+    renvoyer histoire

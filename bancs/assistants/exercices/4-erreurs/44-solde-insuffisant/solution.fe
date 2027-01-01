@@ -1,0 +1,10 @@
+classe SoldeInsuffisant(ErreurValeur):
+    fonction __créer__(soi, manque):
+        parent().__créer__(f"il manque {manque}")
+        soi.manque = manque
+
+
+fonction retirer(solde, montant):
+    si montant > solde:
+        échouer(SoldeInsuffisant(montant - solde))
+    renvoyer solde - montant

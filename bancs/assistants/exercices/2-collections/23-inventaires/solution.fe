@@ -1,0 +1,6 @@
+fonction réunir(a, b):
+    total = {}
+    pour inventaire dans [a, b]:
+        pour produit, quantité dans inventaire.éléments():
+            total[produit] = total.obtenir(produit, 0) + quantité
+    renvoyer {produit: quantité pour produit, quantité dans total.éléments() si quantité != 0}

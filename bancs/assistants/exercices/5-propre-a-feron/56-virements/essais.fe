@@ -1,0 +1,15 @@
+# mots exigés : tout ou rien
+importer attentes
+depuis reponse importer virer
+
+comptes = {"Awa": 100, "Léo": 50, "Zoé": 0}
+virer(comptes, [("Awa", "Léo", 30), ("Léo", "Zoé", 80)])
+attentes.égal(comptes, {"Awa": 70, "Léo": 0, "Zoé": 80})
+virer(comptes, [("Léo", "Awa", 10), ("Zoé", "Léo", 10)])
+attentes.égal(comptes, {"Awa": 80, "Léo": 0, "Zoé": 70}, "négatif un moment, juste à la fin")
+attentes.échoue(fonction(): virer(comptes, [("Awa", "Léo", 30), ("Zoé", "Awa", 500)]))
+attentes.égal(comptes, {"Awa": 80, "Léo": 0, "Zoé": 70}, "rien ne doit rester d'un échec")
+attentes.échoue(fonction(): virer(comptes, [("Awa", "Léo", 30), ("Awa", "Inconnu", 1)]))
+attentes.égal(comptes, {"Awa": 80, "Léo": 0, "Zoé": 70}, "compte inconnu")
+virer(comptes, [])
+attentes.égal(comptes, {"Awa": 80, "Léo": 0, "Zoé": 70})

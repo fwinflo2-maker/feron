@@ -1,0 +1,7 @@
+fonction chiffre_contrôle(numéro):
+    total = 0
+    poids = 3
+    pour rang dans intervalle(longueur(numéro) - 1, -1, -1):
+        total += entier(numéro[rang]) * poids
+        poids = 4 - poids
+    renvoyer (10 - total % 10) % 10

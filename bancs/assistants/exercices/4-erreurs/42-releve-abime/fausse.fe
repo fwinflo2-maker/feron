@@ -1,0 +1,11 @@
+# Accepte une ligne qui a un morceau de trop.
+fonction lire_relevé(lignes):
+    total = 0
+    refusées = []
+    pour numéro, ligne dans énumérer(lignes, 1):
+        essayer:
+            morceaux = ligne.séparer(";")
+            total += entier(morceaux[1]) * entier(morceaux[2])
+        rattraper Erreur:
+            refusées.ajouter(numéro)
+    renvoyer {"total": total, "refusées": refusées}

@@ -1,0 +1,9 @@
+# Écrit « 0h5 » au lieu de « 0h05 ».
+fonction en_minutes(heure):
+    morceaux = heure.séparer("h")
+    renvoyer entier(morceaux[0]) * 60 + entier(morceaux[1])
+
+
+fonction durée_service(début, fin):
+    durée = (en_minutes(fin) - en_minutes(début)) % (24 * 60)
+    renvoyer f"{durée // 60}h{durée % 60}"

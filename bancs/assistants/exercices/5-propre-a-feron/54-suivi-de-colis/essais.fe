@@ -1,0 +1,9 @@
+# mots exigés : énumération, selon
+importer attentes
+depuis reponse importer Colis, suivant, message
+
+attentes.est_vrai(suivant(Colis.préparé) est Colis.expédié)
+attentes.est_vrai(suivant(Colis.expédié) est Colis.livré)
+attentes.est_vrai(suivant(Colis.livré) est Colis.livré)
+attentes.est_vrai(suivant(Colis.perdu) est Colis.perdu, "un colis perdu reste perdu")
+attentes.égal([message(état) pour état dans Colis], ["En préparation", "En route", "Arrivé", "Introuvable"])

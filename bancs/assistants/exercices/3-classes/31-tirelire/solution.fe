@@ -1,0 +1,16 @@
+classe Tirelire:
+    fonction __créer__(soi):
+        soi.contenu = 0
+
+    fonction déposer(soi, montant):
+        si montant <= 0:
+            échouer(ErreurValeur("le montant doit être positif"))
+        soi.contenu += montant
+
+    fonction total(soi):
+        renvoyer soi.contenu
+
+    fonction casser(soi):
+        contenu = soi.contenu
+        soi.contenu = 0
+        renvoyer contenu

@@ -1,0 +1,8 @@
+# Protège chaque ordre à part : les premiers restent passés.
+fonction virer(comptes, ordres):
+    pour de, vers, montant dans ordres:
+        tout ou rien:
+            comptes[de] -= montant
+            comptes[vers] += montant
+    pour nom, solde dans comptes.éléments():
+        exige solde >= 0, f"il manque {-solde} sur le compte de {nom}"
