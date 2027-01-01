@@ -255,6 +255,22 @@ impl Evaluateur {
         Ok(())
     }
 
+    /// Comme `nombre` appels de [`Evaluateur::tour`].
+    pub(crate) fn tours(&mut self, mut nombre: usize, e: Etendue) -> Resultat<()> {
+        while nombre > 0 {
+            let reste = self.monde.tours.get();
+            let libres = (reste & 1023).min(nombre as u64);
+            if libres == 0 {
+                self.tour(e)?;
+                nombre -= 1;
+            } else {
+                self.monde.tours.set(reste - libres);
+                nombre -= libres as usize;
+            }
+        }
+        Ok(())
+    }
+
     #[inline(never)]
     fn souffler(&mut self, tours: u64, e: Etendue) -> Resultat<u64> {
         let reste = match self.monde.memoire {

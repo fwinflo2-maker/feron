@@ -486,6 +486,23 @@ pub fn proche<'a>(nom: &str, candidats: impl Iterator<Item = &'a str>) -> Option
         .map(|(_, c)| c.to_string())
 }
 
+/// La somme d'une liste qui n'a que des entiers, et leur nombre, tant que tout
+/// tient sur 64 bits.
+fn somme_d_entiers(v: &Valeur) -> Option<(i64, usize)> {
+    let Valeur::Liste(l) = v else {
+        return None;
+    };
+    if l.1.get().is_some() {
+        return None;
+    }
+    let elements = l.0.borrow();
+    let somme = elements.iter().try_fold(0_i64, |somme, v| match v {
+        Entier(n) => somme.checked_add(*n),
+        _ => None,
+    })?;
+    Some((somme, elements.len()))
+}
+
 #[inline]
 fn verifier_nombre(
     nom: &str,
@@ -845,6 +862,17 @@ impl Evaluateur {
 
     /// Tous les éléments d'une collection.
     pub(crate) fn elements(&mut self, v: &Valeur, qui: &str, e: Etendue) -> Resultat<Vec<Valeur>> {
+        // Une collection ordinaire se copie d'un coup ; les tours se comptent
+        // comme un à un.
+        let copie = match v {
+            Valeur::Liste(l) if l.1.get().is_none() => Some(l.0.borrow().clone()),
+            Valeur::Tuple(t) if !v.est_ailleurs() => Some(t.0.clone()),
+            _ => None,
+        };
+        if let Some(elements) = copie.filter(|c| c.len() <= ELEMENTS_MAX) {
+            self.tours(elements.len(), e)?;
+            return Ok(elements);
+        }
         let mut elements = Vec::new();
         let mut parcours = self.parcours(v.clone(), qui, e)?;
         while let Some(v) = parcours.suivant(e)? {
@@ -1026,6 +1054,10 @@ impl Evaluateur {
                 })
             }
             Interne::Somme => {
+                if let Some((somme, nombre)) = somme_d_entiers(premier) {
+                    self.tours(nombre, e)?;
+                    return Ok(Entier(somme));
+                }
                 let mut total = Entier(0);
                 let mut parcours = self.parcours(premier.clone(), "somme", e)?;
                 while let Some(v) = parcours.suivant(e)? {

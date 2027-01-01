@@ -25,7 +25,37 @@ use std::rc::Rc;
 enum Etape {
     /// Prochain entier, pas, nombre d'entiers qui restent.
     Entiers(i64, i64, usize),
+    Paires(Paires),
     Autre(Parcours),
+}
+
+/// Ce que `pour` tire d'`énumérer` ou d'`associer` : les colonnes, dont les
+/// lignes ne deviennent des tuples que si la boucle les garde.
+struct Paires {
+    /// Le rang de la ligne, devant les colonnes.
+    rang: Option<i64>,
+    colonnes: Vec<std::vec::IntoIter<Valeur>>,
+}
+
+const PAIRES_MAX: usize = 4;
+
+impl Paires {
+    fn largeur(&self) -> usize {
+        self.colonnes.len() + usize::from(self.rang.is_some())
+    }
+
+    fn suivante(&mut self) -> Option<[Option<Valeur>; PAIRES_MAX]> {
+        let mut ligne = [None, None, None, None];
+        let mut places = ligne.iter_mut();
+        if let Some(rang) = &mut self.rang {
+            *places.next()? = Some(Entier(*rang));
+            *rang += 1;
+        }
+        for (place, colonne) in places.zip(&mut self.colonnes) {
+            *place = Some(colonne.next()?);
+        }
+        Some(ligne)
+    }
 }
 
 /// Le résultat d'une fonction, en route vers l'appelant. Un entier n'y passe
@@ -332,6 +362,16 @@ fn ordre<T: PartialOrd>(op: OpComparaison, a: T, b: T) -> Option<bool> {
     };
     let bit = 1 << (u8::from(a >= b) + u8::from(a > b));
     (acceptes != 0).then_some(acceptes & bit != 0)
+}
+
+/// Les variables qui se partagent ce que `pour` vient de poser en `vers`, si
+/// l'opération `i` ne fait que cela et qu'il y en a `largeur`.
+fn reparties(code: &Code, i: usize, vers: Lieu, largeur: usize) -> Option<&[Lieu]> {
+    let (Op::Affecter { cible, a, .. }, Lieu::Temporaire(pose)) = (code.ops.get(i)?, vers) else {
+        return None;
+    };
+    let lieux = code.repartitions[usize::from(*cible)].as_deref()?;
+    (matches!(a, Lieu::Temporaire(lu) if *lu == pose) && lieux.len() == largeur).then_some(lieux)
 }
 
 impl Evaluateur {
@@ -670,6 +710,35 @@ impl Evaluateur {
         };
         self.locales[place] = None;
         Some(resultat)
+    }
+
+    /// Les lignes d'un `énumérer` ou d'un `associer` ordinaire, prêt à être
+    /// appelé en `place`. `None` laisse tout en place.
+    fn paires(&mut self, place: usize, nombre: usize, e: Etendue) -> Resultat<Option<Paires>> {
+        let (rang, nom) = match self.locales[place] {
+            Some(Valeur::Interne(Interne::Enumerer)) if nombre == 1 => (Some(0), "énumérer"),
+            Some(Valeur::Interne(Interne::Associer)) if (1..=PAIRES_MAX).contains(&nombre) => {
+                (None, "associer")
+            }
+            _ => return Ok(None),
+        };
+        let places = place + 1..place + 1 + nombre;
+        let ordinaire = |v: &Option<Valeur>| match v {
+            Some(v @ (Valeur::Liste(_) | Valeur::Tuple(_) | Valeur::Dictionnaire(_))) => {
+                !v.est_ailleurs()
+            }
+            _ => false,
+        };
+        if !self.locales[places.clone()].iter().all(ordinaire) {
+            return Ok(None);
+        }
+        self.locales[place] = None;
+        let mut colonnes = Vec::with_capacity(nombre);
+        for rang in places {
+            let collection = self.locales[rang].take().unwrap_or(Rien);
+            colonnes.push(self.elements(&collection, nom, e)?.into_iter());
+        }
+        Ok(Some(Paires { rang, colonnes }))
     }
 
     /// `a, b = valeur` entre variables ordinaires, quand le nombre y est. Rend
@@ -1837,6 +1906,22 @@ impl Evaluateur {
                         });
                     }
                     Op::Fermer(nombre) => self.fermer(gardes, nombre),
+                    Op::Paires {
+                        place,
+                        nombre,
+                        e,
+                        suite,
+                    } => {
+                        // Sans marge, un relevé attend de voir chaque appel.
+                        if marge > 0 {
+                            let place = haut + usize::from(place);
+                            let paires = self.paires(place, usize::from(nombre), endroit(e))?;
+                            if let Some(paires) = paires {
+                                boucles.push(Etape::Paires(paires));
+                                i = suite as usize;
+                            }
+                        }
+                    }
                     Op::Parcourir { a, e } => {
                         let valeur = self.valeur(code, haut, a)?;
                         boucles.push(match self.parcours(valeur, "pour", endroit(e))? {
@@ -1856,6 +1941,24 @@ impl Evaluateur {
                                 self.poser_entier(code, haut, vers, element)?;
                                 continue;
                             }
+                            Some(Etape::Paires(paires)) => match paires.suivante() {
+                                Some(ligne) => {
+                                    let largeur = paires.largeur();
+                                    self.un_tour(code, e + 1)?;
+                                    if let Some(lieux) = reparties(code, i, vers, largeur) {
+                                        for (lieu, valeur) in lieux.iter().zip(ligne) {
+                                            let valeur = valeur.unwrap_or(Rien);
+                                            self.poser(code, haut, *lieu, valeur)?;
+                                        }
+                                        i += 1;
+                                    } else {
+                                        let ligne = ligne.into_iter().flatten().collect();
+                                        self.poser(code, haut, vers, Valeur::tuple(ligne))?;
+                                    }
+                                    continue;
+                                }
+                                None => None,
+                            },
                             Some(Etape::Autre(parcours)) => parcours.suivant(endroit(e))?,
                             _ => None,
                         };

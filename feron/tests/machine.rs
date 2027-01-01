@@ -322,7 +322,56 @@ fn les_appels() {
 
 /// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
 /// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
-const METHODES: [&str; 6] = [
+const METHODES: [&str; 8] = [
+    // `énumérer` et `associer` dans une boucle, avec ou sans répartition.
+    r#"
+l = [5, "b", [7]]
+d = {"x": 1, "y": 2}
+pour rang, v dans énumérer(l):
+    afficher(rang, v)
+    si rang == 0:
+        l.ajouter(rang)
+pour p dans énumérer(l):
+    afficher(p)
+pour a, b, c dans associer(l, (1, 2, 3), d):
+    si a == "b":
+        continuer
+    afficher(a, b, c)
+pour a, (b, c) dans associer(l, [(1, 2), (3, 4)]):
+    afficher(a, b, c)
+pour a, b, c, e, f dans associer(l, l, l, l, l):
+    afficher(a, b, c, e, f)
+pour a, b dans associer(l, "éà"):
+    afficher(a, b)
+pour a, b dans énumérer([], 3):
+    afficher(a)
+pour a, b dans énumérer("été", 3):
+    afficher(a, b)
+fonction première(l, v):
+    pour i, x dans énumérer(l):
+        pour j, y dans associer(l, l):
+            si x == v et j == v:
+                retourner (i, j, y)
+    retourner "aucune"
+afficher(première(l, "b"), première(l, 99))
+essayer:
+    pour a, b, c dans associer(l, l):
+        afficher(a)
+sauf comme e:
+    afficher(e)
+pour a, b dans énumérer(5):
+    afficher(a)
+"#,
+    r#"
+fonction énumérer(l):
+    retourner [(x, x) pour x dans l]
+pour a, b dans énumérer([1, 2]):
+    afficher("ma boucle", a, b)
+g = 9223372036854775807
+afficher(somme([1, 2, 3]), somme([]), somme([g, 1]), somme([1, 2.5]), somme((1, 2)))
+afficher(trier([3, 1, 2]), liste((1, 2)), tuple([1, "a"]))
+somme([1, "a"])
+"#,
     r#"
 l = []
 pour n dans intervalle(5):
@@ -473,10 +522,16 @@ fn les_methodes() {
 #[test]
 fn les_methodes_font_ce_qu_elles_annoncent() {
     au_large(|| {
-        for (programme, attendu) in METHODES
-            .iter()
-            .zip(["[3]", "absente", "STRASSE", "début", "annulé", "a!a!"])
-        {
+        for (programme, attendu) in METHODES.iter().zip([
+            "aucune",
+            "ma boucle",
+            "[3]",
+            "absente",
+            "STRASSE",
+            "début",
+            "annulé",
+            "a!a!",
+        ]) {
             let texte = issue(programme, false, u64::MAX);
             assert!(texte.contains(attendu), "{texte}");
         }

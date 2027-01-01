@@ -344,6 +344,14 @@ pub(crate) enum Op {
     },
     /// Un tour de `tant que`.
     Tour(u32),
+    /// Devant l'appel dont `pour` parcourt le résultat. Si c'est `énumérer` ou
+    /// `associer`, la boucle commence en `suite` et fait ses tuples un par un.
+    Paires {
+        place: u16,
+        nombre: u16,
+        e: u32,
+        suite: u32,
+    },
     Parcourir {
         a: Lieu,
         e: u32,
@@ -1145,10 +1153,37 @@ impl Traducteur {
             }
             Action::Pour(cible, collection, corps) => {
                 let [a] = self.operandes([collection])?;
+                let paires = self.code.ops.len().wrapping_sub(1);
+                let par_lignes = matches!(&collection.noeud, Noeud::Appel(f, _)
+                    if matches!(&f.noeud, Noeud::Nom(v) if matches!(&*v.nom, "énumérer" | "associer")));
+                let appel = match self.code.ops.last() {
+                    Some(Op::Appeler {
+                        place, nombre, e, ..
+                    }) if par_lignes => Some((*place, *nombre, *e)),
+                    _ => None,
+                };
+                if let Some((place, nombre, e)) = appel {
+                    // Un saut vers l'appel arrive ici d'abord.
+                    let suite = 0;
+                    self.code.ops.insert(
+                        paires,
+                        Op::Paires {
+                            place,
+                            nombre,
+                            e,
+                            suite,
+                        },
+                    );
+                }
                 let e = self.deux_endroits(collection.etendue, i.etendue);
                 self.prochain = marque;
                 self.gagner(Op::Parcourir { a, e });
                 let debut = self.ici();
+                if appel.is_some() {
+                    if let Op::Paires { suite, .. } = &mut self.code.ops[paires] {
+                        *suite = debut;
+                    }
+                }
                 let directe = match cible {
                     Cible::Nom(variable) => self.variable(variable, i.etendue)?,
                     _ => None,
