@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod adaptateur;
+pub mod agent;
 mod annotations;
 pub mod ast;
 #[cfg(feature = "atlas")]

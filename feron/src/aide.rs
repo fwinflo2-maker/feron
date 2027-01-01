@@ -66,6 +66,7 @@ Paquets écrits en Feron :
 Pour comprendre l'interpréteur :
   feron diagnostic           examine l'installation, sans rien changer
   feron serveur              renseigne un éditeur de texte (protocole LSP)
+  feron agent                prête ses outils à un assistant (protocole MCP)
   feron deboguer             exécute pas à pas pour un éditeur (protocole DAP)
   feron --jetons \"2 + 3\"     montre les jetons produits par le lexer
   feron --arbre \"2 + 3\"      montre l'arbre produit par le parser
@@ -76,7 +77,7 @@ Pour en savoir plus sur une commande : feron aide installer
 Pour un mot du langage : feron aide toujours";
 
 /// Les noms d'une commande, le bon en premier, et son mode d'emploi.
-const FICHES: [(&[&str], &str); 27] = [
+const FICHES: [(&[&str], &str); 28] = [
     (
         &["atlas"],
         "\
@@ -189,6 +190,22 @@ le fichier ne serait pas touché. Il n'y a pas de réglage.
   feron formater               tout le dossier
   feron formater essai.fe      un fichier
   feron formater --vérifier    ne change rien, renvoie 1 s'il y a du travail",
+    ),
+    (
+        &["agent"],
+        "\
+feron agent
+
+Prête les outils de Feron à un assistant de programmation, par le protocole
+MCP. C'est l'assistant qui lance cette commande ; il suffit de la lui donner :
+
+  {\"mcpServers\": {\"feron\": {\"command\": \"feron\", \"args\": [\"agent\"]}}}
+
+Il peut alors vérifier un programme, l'exécuter, demander d'où vient une
+valeur, le mettre en page, traduire du Python et apprendre les mots du langage.
+
+Un programme qu'il exécute n'a ni fichiers, ni réseau, ni Python, et dix
+secondes au plus. Ce n'est pas une protection du système d'exploitation.",
     ),
     (
         &["depuis-python"],

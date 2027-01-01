@@ -150,6 +150,9 @@ fn commander(arguments: &[&str]) -> i32 {
         ["serveur"] => feron::serveur::commander(&|modules| {
             python::sans_le_projet(Path::new("."))?.connus(modules)
         }),
+        ["agent"] => feron::agent::commander(&|modules| {
+            python::sans_le_projet(Path::new("."))?.connus(modules)
+        }),
         ["deboguer" | "déboguer"] => feron::adaptateur::commander(),
         ["moderniser", suite @ ..] => feron::vocabulaire::commander_moderniser(suite),
         ["vocabulaire", suite @ ..] => feron::vocabulaire::commander(suite),

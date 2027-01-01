@@ -721,7 +721,7 @@ impl Traducteur<'_> {
     /// Paramètres d'une fonction, séparés par des virgules entre `a` et `b`.
     pub(super) fn parametres(&mut self, v: &Vue, a: usize, b: usize) -> String {
         let mut s = String::new();
-        for (rang, (a, b)) in v.morceaux(a, b).into_iter().enumerate() {
+        for (rang, (a, b)) in v.morceaux(a, b, ",").into_iter().enumerate() {
             if rang > 0 {
                 s.push(',');
             }
