@@ -60,6 +60,8 @@ struct Traducteur<'a> {
     choix_sans_reste: bool,
     /// Variable que lira le `else` d'une boucle ou d'un `try`.
     drapeau: Option<String>,
+    /// Niveaux des `try` écrits en deux, du dehors vers le dedans.
+    doubles: Vec<usize>,
     /// Vrai après un décorateur resté en Python : la suite ne doit pas servir.
     decor_perdu: bool,
     /// Nom donné à une erreur que Feron ne lève jamais.
@@ -179,6 +181,7 @@ pub fn traduire(source: &str) -> Result<Traduction, Remarque> {
         fiche: false,
         choix_sans_reste: false,
         drapeau: None,
+        doubles: Vec::new(),
         decor_perdu: false,
         sans_equivalent: None,
         signaler: None,

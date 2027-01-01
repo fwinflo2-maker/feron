@@ -65,7 +65,7 @@ impl Traducteur<'_> {
                 }
                 self.sorties.push(match texte.is_empty() {
                     true => (self.ligne, String::new()),
-                    false => (self.ligne, format!("{}{texte}", " ".repeat(niveau * 4))),
+                    false => (self.ligne, format!("{}{texte}", self.marge(*niveau))),
                 });
             }
             if sautees.contains(&rang) {
@@ -85,7 +85,7 @@ impl Traducteur<'_> {
         self.fermer(0);
         for (niveau, texte) in &p.fin {
             self.sorties
-                .push((self.ligne, format!("{}{texte}", " ".repeat(niveau * 4))));
+                .push((self.ligne, format!("{}{texte}", self.marge(*niveau))));
         }
     }
 
@@ -101,9 +101,14 @@ impl Traducteur<'_> {
             }
             None => self.sorties.push((
                 self.ligne,
-                format!("{}{}", " ".repeat(ligne.niveau * 4), ligne.commentaire),
+                format!("{}{}", self.marge(ligne.niveau), ligne.commentaire),
             )),
         }
+    }
+
+    /// Le retrait d'une ligne. Un `try` écrit en deux décale ce qu'il contient.
+    fn marge(&self, niveau: usize) -> String {
+        " ".repeat((niveau + self.doubles.len()) * 4)
     }
 
     pub(super) fn ecrire(&mut self, niveau: usize, texte: &str) {
@@ -111,7 +116,7 @@ impl Traducteur<'_> {
             bloc.rempli |= bloc.niveau < niveau;
         }
         self.sorties
-            .push((self.ligne, format!("{}{texte}", " ".repeat(niveau * 4))));
+            .push((self.ligne, format!("{}{texte}", self.marge(niveau))));
     }
 
     /// Quitte les blocs qui ne contiennent plus ce niveau. Rend le mot du
@@ -176,7 +181,7 @@ impl Traducteur<'_> {
 
     fn ecrire_un_commentaire(&mut self, niveau: usize, texte: &str) {
         self.sorties
-            .push((self.ligne, format!("{}{texte}", " ".repeat(niveau * 4))));
+            .push((self.ligne, format!("{}{texte}", self.marge(niveau))));
     }
 
     /// Les instructions simples de la ligne, depuis le jeton `debut`.
@@ -232,7 +237,14 @@ impl Traducteur<'_> {
             // Ne fait que recopier le nom et l'explication de la fonction.
             "wraps" => {}
             _ => {
-                let ecrit = self.expr(v, a, b);
+                let decoree = p.lignes[rang..].iter().find(|l| !v.est(l.debut, "@"));
+                let enumeration = decoree.is_some_and(|l| {
+                    v.est(l.debut, "class") && self.noms.enums.contains(v.texte(l.debut + 1))
+                });
+                let ecrit = match enumeration {
+                    true => self.bloquer("une énumération de Feron n'a pas de décorateur"),
+                    false => self.expr(v, a, b),
+                };
                 match self.blocages.is_empty() {
                     true => self.ecrire(ligne.niveau, &format!("@{ecrit}")),
                     false => self.perdre(v, ligne),
@@ -287,9 +299,7 @@ impl Traducteur<'_> {
             "else" => match (self.drapeau.take(), precedent) {
                 (Some(nom), Some("except")) => format!("si {nom}:"),
                 (Some(nom), _) => format!("si non {nom}:"),
-                (None, _) => self.bloquer(
-                    "« else » avant un « finally » n'existe pas en Feron : mettez sa suite à la fin du « try »",
-                ),
+                (None, _) => self.bloquer("ce « else » n'a pas d'équivalent en Feron"),
             },
             "for" => {
                 let dans = v.chercher(a, b, "in").unwrap_or(b);
@@ -298,7 +308,10 @@ impl Traducteur<'_> {
                 format!("pour {cible} dans {valeurs}:")
             }
             "try" => "essayer:".into(),
-            "finally" => "enfin:".into(),
+            "finally" => {
+                self.doubles.pop_if(|n| *n == niveau);
+                "enfin:".into()
+            }
             "except" => {
                 let ecrit = self.rattraper(v, a, b);
                 let toutes = ecrit.starts_with("rattraper Erreur:")
@@ -341,7 +354,13 @@ impl Traducteur<'_> {
                 self.ecrire(niveau, &format!("{nom} = faux"));
                 drapeau = Some(nom);
             }
-            "try" if suites.contains(&"else") && !suites.contains(&"finally") => {
+            "try" if suites.contains(&"else") => {
+                // Ce que suit un « else » puis un « finally » s'écrit en deux :
+                // un « essayer » pour les erreurs, dans un autre pour « enfin ».
+                if suites.contains(&"finally") {
+                    self.ecrire(niveau, "essayer:");
+                    self.doubles.push(niveau);
+                }
                 let nom = self.nouveau_drapeau("réussi");
                 self.ecrire(niveau, &format!("{nom} = faux"));
                 drapeau = Some(nom);

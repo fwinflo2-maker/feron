@@ -53,14 +53,16 @@ const resume = `# Feron
 
 Feron n'est pas Python traduit. Avant d'écrire un programme, notez :
 
-- Mots : \`si\` / \`sinon si\` / \`sinon\`, \`pour x dans\`, \`tant que\`, \`arrêter\`, \`fonction\`, \`retourner\`,
-  \`classe\` (le premier paramètre est \`soi\`), \`essayer\` / \`sauf comme erreur\`, \`échouer("…")\`, \`importer\`.
+- Mots : \`si\` / \`sinon si\` / \`sinon\`, \`pour x dans\`, \`tant que\`, \`arrêter\`, \`fonction\`, \`renvoyer\`,
+  \`classe\` (le premier paramètre est \`soi\`), \`essayer\` / \`rattraper Erreur comme e\`, \`échouer("…")\`, \`importer\`.
 - Valeurs : \`vrai\`, \`faux\`, \`rien\` ; \`et\`, \`ou\`, \`non\`, \`pas dans\`.
 - Fonctions et méthodes en français : \`afficher\`, \`longueur\`, \`intervalle\`, \`somme\`, \`liste.ajouter(x)\`,
   \`texte.séparer()\`. Les accents font partie des noms.
 - Propre à Feron : \`toujours total = prix * quantité\` reste à jour ; \`pourquoi total\` explique une
   valeur ; \`tout ou rien:\` annule les changements d'un bloc qui échoue.
 - \`feron verifier\` relit un programme sans l'exécuter.
+- Prochaine version : \`feron depuis-python programme.py\` traduit du Python, et \`feron agent\` prête ces
+  outils à un assistant par le protocole MCP. La traduction marche déjà dans la page « Venir de Python ».
 
 Un programme complet :
 
@@ -78,7 +80,7 @@ pour article, quantité dans [("cahier", 4), ("stylo", 5)]:
     essayer:
         vendre(article, quantité)
         afficher("vendu :", quantité, article)
-    sauf comme erreur:
+    rattraper Erreur comme erreur:
         afficher("refusé :", erreur)
 \`\`\`
 `;

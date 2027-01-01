@@ -168,6 +168,26 @@ for x in ['1', 'a']:
         print('non')
     else:
         print('oui', n)
+def essai(x):
+    try:
+        n = int(x)
+        # un commentaire
+        if n < 0: raise KeyError(n)
+    except ValueError:
+        print('texte')
+    else:
+        try:
+            print('inverse', 1 / n)
+        except ArithmeticError:
+            return 'zéro'
+        else:
+            print('bien')
+        finally:
+            print('dedans')
+    finally:
+        print('fin')
+    return 'sortie'
+print(essai('2'), essai('a'), essai('0'))
 ";
     let attendu = "\
 [2, 3, 5, 7, 11]
@@ -176,6 +196,15 @@ coupé 2
 rien à faire
 oui 1
 non
+inverse 0.5
+bien
+dedans
+fin
+texte
+fin
+dedans
+fin
+sortie sortie zéro
 ";
     assert_eq!(afficher("sinon", python), attendu);
 }
@@ -315,12 +344,12 @@ fn ce_que_feron_n_a_pas_est_nomme_et_arrete_le_programme() {
     for (ligne, python) in [
         (2, "def f():\n    yield 1\n"),
         (1, "if (n := 3) > 2:\n    print(n)\n"),
+        (1, "@autre\nclass M(Enum):\n    A = 1\n"),
+        (1, "@autre[0]\ndef f():\n    pass\n"),
         (
-            5,
-            "try:\n    pass\nexcept ValueError:\n    pass\nelse:\n    print(1)\nfinally:\n    print(2)\n",
+            4,
+            "try:\n    f = 1\nexcept (KeyError, StopIteration):\n    f = 2\n",
         ),
-        (1, "@autre[0]\ndef f():\n    pass\n".trim_start()),
-        (4, "try:\n    f = 1\nexcept (KeyError, StopIteration):\n    f = 2\n"),
         (1, "class A(B, C):\n    pass\n"),
         (2, "a = 1\nprint(eval('a'))\n"),
         (1, "x = b'abc'\n"),
