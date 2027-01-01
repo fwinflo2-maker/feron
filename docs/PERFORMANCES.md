@@ -1,9 +1,91 @@
 # Performances
 
-La comparaison avec Python et Node.js, programmes compris, est dans
-`site/public/mesures`. Python et Node.js y sont plus rapides que Feron sur la
-plupart des calculs : Feron parcourt un arbre, ils exécutent une forme compilée.
-Cette page suit les progrès de Feron par rapport à lui-même.
+La comparaison avec Python et Node.js, programmes compris, est dans `site/public/mesures`
+et sur la page [Mesures](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/mesures).
+Le chantier de vitesse de la 0.16.1 est décrit ci-dessous ; les sections suivantes gardent
+l'historique.
+
+## La 0.16.1 : audit, optimisations, résultats
+
+### Audit du moteur (état de la 0.16.0)
+
+| Partie | Mécanisme | Coût relevé | Traitement |
+| --- | --- | --- | --- |
+| Lexer, parser, arbre | une passe, une fois | démarrage de 1 ms environ | noms rendus uniques, comparés par adresse |
+| Appels de fonction | cadre et variables préparés à chaque appel | le plus lourd sur `fibonacci`, `appels_simples` | étage des calculs entiers ; appels avec valeurs par défaut et noms ; cadres recyclés |
+| Méthodes et objets | liaison de la méthode, dictionnaire d'attributs | allocations par appel | méthode courte sans objet lié ; attributs réservés d'avance |
+| Boucles `énumérer`, `associer` | un tuple créé par tour | allocations inutiles | colonnes lues directement |
+| Tableaux `t[i][j]` | deux lectures, une copie intermédiaire | `matrices` | une seule opération |
+| Variables et portées | rangs calculés par `portee` | faible | inchangé |
+| Textes et dictionnaires | `dico.rs`, `Rc<String>` | hachage salé contre les clés hostiles | inchangé ; règles Unicode inchangées |
+| Modules natifs, délégations Python | appel direct | hors du chemin chaud des bancs | inchangé |
+| Exceptions | valeur de retour | faible | inchangé |
+
+Les profils viennent de `callgrind` et `dhat`, lancés par le travail « Mesures » sur GitHub.
+Après ces changements, le premier poste des profils reste la machine à registres elle-même
+(`derouler`), puis la lecture des valeurs (`valeur`), leur copie et leur libération.
+
+### Compilation guidée par profil
+
+`outils/profil.py` compile la commande deux fois : la première mesure les chemins employés par
+des programmes d'entraînement distincts des bancs (`outils/entrainement/`), la seconde s'en sert.
+Le programme fait exactement la même chose. Les bancs et les versions publiées l'emploient. La
+compilation dure plus longtemps ; ce temps n'est pas compté dans les mesures, qui portent sur le
+programme compilé.
+
+### Résultats
+
+Rapport « temps de Feron / temps de Python 3.13 » à froid, démarrage compris, médiane de
+30 essais (moins de 1 : Feron est plus rapide). GitHub Actions, course 53185863195, branche
+`phase-23-vitesse`. Objectif : 0,85 au plus.
+
+| Catégorie | Programmes | Linux | Windows | macOS |
+| --- | --- | --- | --- | --- |
+| Fonctions | fibonacci / appels_simples / fermetures | 0,26 / 0,88 / 1,03 | 0,25 / 0,85 / 1,10 | 0,24 / 0,73 / 1,03 |
+| Textes et dictionnaires | textes / dictionnaires / textes_courts | 0,79 / 0,80 / 0,93 | 0,66 / 0,78 / 0,93 | 0,83 / 0,78 / 0,85 |
+| Collections | grouper / listes / tri | 0,50 / 0,62 / 0,79 | 0,48 / 0,65 / 0,79 | 0,39 / 0,59 / 0,59 |
+| Mémoire | memoire (temps) | 0,48 | 0,56 | 0,43 |
+| Rapport de ventes | rapport / flux_ventes | 0,94 / 0,95 | 0,94 / 1,02 | 0,90 / 0,94 |
+| Objets | objets | 1,05 | 1,06 | 0,31 |
+
+Mémoire des 150 000 fiches : 41,9 Mio contre 56,1 pour Python, soit 25 % de moins.
+
+### Objectifs
+
+| Objectif | État |
+| --- | --- |
+| Textes, dictionnaires, collections : 15 % plus rapide | atteint, sauf `textes_courts` sur Linux et Windows |
+| Mémoire des fiches : 10 % sous Python | atteint (25 %) |
+| Fonctions : 15 % plus rapide | partiel : `fibonacci` oui, `appels_simples` selon le système, `fermetures` à égalité |
+| Rapport de ventes : 15 % plus rapide | **non atteint** : 6 à 10 % plus rapide |
+| Objets | à égalité sous Linux et Windows |
+| Pas de recul du démarrage, des boucles, du calcul, des listes | tenu |
+
+**Causes de ce qui reste.** Dans `rapport`, le temps va à la machine à registres et à la lecture
+des valeurs : le texte est découpé puis converti case par case, avec une copie comptée à chaque
+lecture. `fermetures` et `objets` paient encore la préparation d'un cadre par appel. À chaud,
+sans le démarrage, Python reste devant sur `paie`, `fermetures`, `objets` et `matrices` : il
+spécialise ses instructions pendant l'exécution, Feron ne le fait que pour les calculs.
+
+### Vérifications
+
+Les essais comparent la machine à l'évaluateur d'arbre, avec le même nombre de tours compté
+(`tests/machine.rs`, dont `les_methodes` et les nouvelles boucles). Les bancs s'arrêtent si les
+réponses de Feron et de Python diffèrent. Les preuves et les bases de données passent aussi.
+
+### Proposition pour la suite : bytecode et compilation
+
+Feron a déjà une forme intermédiaire à registres (`code.rs`, `machine.rs`) pour les fonctions et
+les boucles. Étapes proposées, dans l'ordre, chacune mesurée avant la suivante :
+
+1. caches en ligne pour les attributs et les méthodes (objets, fermetures) ;
+2. lecture des valeurs sans copie quand la durée de vie le permet (rapport) ;
+3. spécialisation des instructions pendant l'exécution, au-delà des entiers ;
+4. fusion des suites d'instructions fréquentes, relevées dans les profils ;
+5. Cranelift seulement si les points précédents ne suffisent pas : cela ajouterait une
+   dépendance et du code `unsafe` à un cœur qui n'en a pas.
+
+Aucune réécriture n'est nécessaire à ce stade.
 
 ## Mesurer
 
@@ -120,8 +202,7 @@ Ce que l'essai a montré en chemin :
 | --- | --- | --- |
 | Compilation native | non | hors d'échelle pour un mainteneur |
 | Cache du programme analysé | non | gain supposé faible, non mesuré ; un cache périmé donne des défauts difficiles à comprendre |
-| Autre allocateur de mémoire | non | première dépendance du noyau |
-| Optimisation guidée par profil (PGO) | à essayer | aucun changement du code, mais la fabrication doit exécuter les programmes sur chaque système |
+| Optimisation guidée par profil (PGO) | fait dans la 0.16.1 | voir plus haut |
 | `Rc<str>` au lieu de `Rc<String>` | non | ralentit l'ajout en fin de texte |
 
 ## Règles

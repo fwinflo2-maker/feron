@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 1er janvier 2027, pour la version 0.16.0. La
+Relevé du 1er janvier 2027, pour la version 0.16.1. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 
@@ -31,7 +31,7 @@ chose d'extérieur), **non implémenté**.
 | Rejeu | expérimental | 0.5.0 | fichiers lus, Python |
 | Réseau sans Python, module `réseau` : HTTP, HTTPS, téléchargement, petit serveur | expérimental | 0.6.0 | essayé sous Windows, Linux et macOS ; service en HTTPS à faire |
 | Tâches sur plusieurs cœurs, module `parallèle` | expérimental | 0.6.0 | tâches longues qui dialoguent, bibliothèques Python |
-| Forme intermédiaire | opérationnel | 0.6.0 | appels de fonction : 1,6 fois plus rapides, 2 visés ; voir [Performances](PERFORMANCES.md) |
+| Forme intermédiaire | opérationnel | 0.6.0 | accélérée dans la 0.16.1 ; le rapport de ventes n'atteint pas l'objectif ; voir [Performances](PERFORMANCES.md) |
 | Compilation native | non implémenté | | voir [Performances](PERFORMANCES.md) |
 
 ## Outils

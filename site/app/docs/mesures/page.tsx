@@ -213,11 +213,11 @@ export default function Mesures() {
         </li>
         <li>
           Feron occupe moins de mémoire que Python pour {memoireMoins.length} programmes sur {aFroid.length}. Python reste
-          plus économe quand les listes et les objets s'accumulent.
+          un peu plus économe quand les objets s'accumulent.
         </li>
         <li>
           Depuis le début du chantier, le moteur est plus rapide sur {progresse.length} programmes sur {aFroid.length}, et
-          plus économe en mémoire sur {memoireGagnee.length}. Le tri, les textes, les dictionnaires et les collections y
+          plus économe en mémoire sur {memoireGagnee.length}. Les appels de fonction, le tri et les collections y
           gagnent le plus.
         </li>
         <li>

@@ -13,7 +13,7 @@ const TERMES: [string, string][] = [
   ["Attribut", "Une valeur attachée à un objet, lue après un point : compte.solde."],
   ["Bloc", "Un groupe de lignes décalées, qui s'exécutent ensemble après un deux-points."],
   ["Booléen", "Une valeur qui ne peut être que vrai ou faux."],
-  ["Bytecode", "Un code intermédiaire, plus rapide à exécuter qu'un arbre. Feron n'en utilise pas."],
+  ["Bytecode", "Un code intermédiaire, plus rapide à exécuter qu'un arbre. Feron en emploie un pour les fonctions et les boucles."],
   ["Classe", "Le modèle à partir duquel on crée des objets."],
   ["Compréhension", "Une expression qui construit une liste ou un dictionnaire à partir d'une autre collection."],
   ["CPython", "L'interpréteur Python officiel. Feron s'en sert pour les bibliothèques Python."],

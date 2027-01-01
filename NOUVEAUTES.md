@@ -3,6 +3,15 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## 0.16.1, janvier 2027
+
+Le moteur est plus rapide, le langage ne change pas.
+
+- Appels de fonctions, de méthodes et de fermetures, boucles `énumérer` et `associer`, tableaux à deux
+  dimensions : moins de travail et moins d'allocations.
+- Les versions téléchargeables sont compilées avec un profil d'exécution.
+- Mesures, objectifs atteints ou non et limites : [Performances](docs/PERFORMANCES.md).
+
 ## 0.16.0, janvier 2027
 
 - `feron depuis-python programme.py` traduit un programme Python en Feron. Ce qui n'a pas d'équivalent

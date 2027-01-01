@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 31 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.16.0.
+qui contient le travail. La dernière à télécharger est la 0.16.1.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -181,6 +181,11 @@ Feron IDE en français dès la première ouverture, et les textes de sa base qui
 
 Traduction des programmes Python (`feron depuis-python`, et dans la page du site), outils pour les assistants de
 programmation (`feron agent`).
+
+### Fait dans la 0.16.1
+
+Moteur plus rapide (appels, méthodes, boucles, tableaux, compilation guidée par profil).
+[Les mesures](PERFORMANCES.md).
 
 ### Ensuite
 
