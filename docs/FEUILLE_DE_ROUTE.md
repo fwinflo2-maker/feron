@@ -24,7 +24,7 @@ Cette page garde les preuves et l'ordre du travail.
 ## Matrice
 
 Relevé du 31 décembre 2026. La colonne « version » donne la première version
-qui contient le travail. La dernière à télécharger est la 0.16.1.
+qui contient le travail. La dernière à télécharger est la 0.16.2.
 
 | Objectif | État | Preuve | Version | Reste à faire | Dépend de |
 | --- | --- | --- | --- | --- | --- |
@@ -186,6 +186,10 @@ programmation (`feron agent`).
 
 Moteur plus rapide (appels, méthodes, boucles, tableaux, compilation guidée par profil).
 [Les mesures](PERFORMANCES.md).
+
+### Fait dans la 0.16.2
+
+Attributs et méthodes des objets retrouvés avec moins de travail.
 
 ### Ensuite
 

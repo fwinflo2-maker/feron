@@ -13,6 +13,13 @@ export default function Nouveautes() {
       <h1>Notes de version</h1>
       <p className="chapo">Ce que chaque version apporte au langage.</p>
 
+      <h2>Feron 0.16.2, janvier 2027</h2>
+      <ul>
+        <li>
+          Les attributs et les méthodes des objets se retrouvent avec moins de travail. Le langage ne change pas.
+        </li>
+      </ul>
+
       <h2>Feron 0.16.1, janvier 2027</h2>
       <ul>
         <li>

@@ -1,6 +1,6 @@
 # État du projet
 
-Relevé du 1er janvier 2027, pour la version 0.16.1. La
+Relevé du 1er janvier 2027, pour la version 0.16.2. La
 colonne « version » donne celle où la capacité arrive ; « oui » : déjà dans la
 0.4.0.
 

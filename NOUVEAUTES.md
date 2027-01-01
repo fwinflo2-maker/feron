@@ -3,6 +3,13 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## 0.16.2, janvier 2027
+
+Un petit gain pour les objets, le langage ne change pas.
+
+- La place des attributs et des méthodes est retenue d'une lecture à l'autre : environ 6 % d'instructions en
+  moins sur notre programme d'objets. Le temps mesuré bouge moins que la variation d'une machine à l'autre.
+
 ## 0.16.1, janvier 2027
 
 Le moteur est plus rapide, le langage ne change pas.
