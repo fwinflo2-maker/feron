@@ -19,6 +19,7 @@ use crate::operations::ecrire_entier;
 use crate::ramasseur::relie;
 use crate::valeurs::Valeur::{self, Booleen, Decimal, Entier, Rien};
 use crate::valeurs::{Case, Classe, Dico, Fonction, Objet, Resultat, Table, ELEMENTS_MAX};
+use std::cell::Cell;
 use std::rc::Rc;
 
 /// Une collection en cours de parcours.
@@ -1193,6 +1194,7 @@ impl Evaluateur {
         objet: &Valeur,
         nom: &Rc<str>,
         valeur: Valeur,
+        piste: &Cell<u32>,
     ) -> Result<(), Valeur> {
         let Valeur::Objet(o) = objet else {
             return Err(valeur);
@@ -1210,7 +1212,7 @@ impl Evaluateur {
         }
         let ancienne = {
             let mut attributs = o.attributs.borrow_mut();
-            let ancienne = attributs.ranger(nom, valeur);
+            let ancienne = attributs.ranger_a(nom, valeur, piste);
             if ancienne.is_none() && attributs.0.len() > o.classe.taille.get() {
                 o.classe.taille.set(attributs.0.len());
             }
@@ -1653,10 +1655,11 @@ impl Evaluateur {
                         nom,
                         e,
                     } => {
-                        let nom = &code.noms[usize::from(nom)].0;
+                        let (nom, _, piste) = &code.noms[usize::from(nom)];
                         let valeur = self.valeur(code, haut, valeur)?;
                         let objet = self.valeur(code, haut, objet)?;
-                        if let Err(valeur) = self.changer_attribut_court(&objet, nom, valeur) {
+                        if let Err(valeur) = self.changer_attribut_court(&objet, nom, valeur, piste)
+                        {
                             self.changer_attribut(&objet, nom, Some(valeur), endroit(e))?;
                         }
                     }
@@ -1686,13 +1689,13 @@ impl Evaluateur {
                         vers,
                         e,
                     } => {
-                        let nom = &code.noms[usize::from(nom)].0;
+                        let (nom, _, piste) = &code.noms[usize::from(nom)];
                         // Un attribut ordinaire, dans une classe sans règles.
                         let connue = self.regarder(code, haut, objet, |objet| match objet {
                             Valeur::Objet(o)
                                 if o.classe.modele.is_none() && o.ailleurs.get().is_none() =>
                             {
-                                o.attributs.borrow().obtenir(nom).cloned()
+                                o.attributs.borrow().obtenir_a(nom, piste).cloned()
                             }
                             _ => None,
                         });
@@ -1846,11 +1849,11 @@ impl Evaluateur {
                         e,
                     } => {
                         let place = haut + usize::from(place);
-                        let (nom, methode) = &code.noms[usize::from(nom)];
+                        let (nom, methode, piste) = &code.noms[usize::from(nom)];
                         let fin = place + 1 + usize::from(nombre);
                         let trouvee = match (&self.locales[place], *methode) {
                             (Some(objet @ Valeur::Objet(_)), _) => {
-                                self.fonction_simple(objet, nom, endroit(e))?
+                                self.fonction_simple(objet, nom, Some(piste), endroit(e))?
                             }
                             (_, Some(m)) => {
                                 if let Some(v) = self.methode_courte(place..fin, m, endroit(e)) {

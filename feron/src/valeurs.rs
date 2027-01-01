@@ -16,6 +16,7 @@ use crate::monde::{Module, Pont};
 use std::any::Any;
 use std::cell::{Cell, OnceCell, RefCell, RefMut};
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::fmt::{self, Write};
 use std::rc::Rc;
 use std::sync::atomic::{self, AtomicU64};
@@ -145,6 +146,45 @@ impl Table {
         self.0.iter().find(|(n, _)| pareils(n, nom)).map(|(_, v)| v)
     }
 
+    /// Comme [`Table::obtenir`], en regardant d'abord là où le nom était la
+    /// dernière fois. La place retenue n'est qu'une piste : le nom y est
+    /// toujours relu, elle ne peut donc pas tromper.
+    #[inline]
+    pub(crate) fn obtenir_a(&self, nom: &str, place: &Cell<u32>) -> Option<&Valeur> {
+        if let Some((n, v)) = self.0.get(place.get() as usize) {
+            if pareils(n, nom) {
+                return Some(v);
+            }
+        }
+        let rang = self.0.iter().position(|(n, _)| pareils(n, nom))?;
+        place.set(rang as u32);
+        Some(&self.0[rang].1)
+    }
+
+    /// Comme [`Table::ranger`], avec la même piste.
+    #[inline]
+    pub(crate) fn ranger_a(
+        &mut self,
+        nom: &Rc<str>,
+        valeur: Valeur,
+        place: &Cell<u32>,
+    ) -> Option<Valeur> {
+        if let Some((n, ancienne)) = self.0.get_mut(place.get() as usize) {
+            if pareils(n, nom) {
+                return Some(std::mem::replace(ancienne, valeur));
+            }
+        }
+        let rang = self.0.iter().position(|(n, _)| pareils(n, nom));
+        place.set(rang.unwrap_or(self.0.len()) as u32);
+        match rang {
+            Some(rang) => Some(std::mem::replace(&mut self.0[rang].1, valeur)),
+            None => {
+                self.0.push((nom.clone(), valeur));
+                None
+            }
+        }
+    }
+
     /// Range une valeur et renvoie celle qu'elle remplace.
     pub fn ranger(&mut self, nom: &Rc<str>, valeur: Valeur) -> Option<Valeur> {
         match self.0.iter_mut().find(|(n, _)| pareils(n, nom)) {
@@ -160,6 +200,24 @@ impl Table {
         let rang = self.0.iter().position(|(n, _)| &**n == nom)?;
         Some(self.0.remove(rang).1)
     }
+}
+
+/// Le même texte pour un même nom : deux noms égaux se reconnaissent alors à
+/// leur adresse, sans relire leurs lettres.
+pub(crate) fn partager(nom: &Rc<str>) -> Rc<str> {
+    thread_local! {
+        static NOMS: RefCell<HashSet<Rc<str>>> = RefCell::default();
+    }
+    NOMS.with(|noms| {
+        let mut noms = noms.borrow_mut();
+        match noms.get(&**nom) {
+            Some(connu) => connu.clone(),
+            None => {
+                noms.insert(nom.clone());
+                nom.clone()
+            }
+        }
+    })
 }
 
 pub struct Classe {
@@ -204,6 +262,16 @@ impl Classe {
     pub fn membre(self: &Rc<Self>, nom: &str) -> Option<Valeur> {
         self.lignee()
             .find_map(|c| c.membres.borrow().obtenir(nom).cloned())
+    }
+
+    /// Comme [`Classe::membre`], avec la place du membre dans cette classe la
+    /// dernière fois.
+    #[inline]
+    pub(crate) fn membre_a(self: &Rc<Self>, nom: &str, place: &Cell<u32>) -> Option<Valeur> {
+        if let Some(valeur) = self.membres.borrow().obtenir_a(nom, place) {
+            return Some(valeur.clone());
+        }
+        self.membre(nom)
     }
 
     pub fn descend_de(self: &Rc<Self>, autre: &Rc<Classe>) -> bool {

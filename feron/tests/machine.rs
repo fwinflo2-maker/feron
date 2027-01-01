@@ -322,7 +322,33 @@ fn les_appels() {
 
 /// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
 /// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
-const METHODES: [&str; 10] = [
+const METHODES: [&str; 11] = [
+    // La même ligne lit des objets rangés autrement, héritiers ou redéfinis.
+    r#"
+classe Base:
+    fonction nom(soi):
+        retourner "base"
+classe A(Base):
+    fonction __créer__(soi):
+        soi.x = 1
+        soi.y = 2
+classe B(Base):
+    fonction __créer__(soi):
+        soi.z = 0
+        soi.y = 3
+        soi.x = 4
+    fonction nom(soi):
+        retourner "b"
+fonction lire(o):
+    o.y += 10
+    retourner f"{o.x}{o.y}{o.nom()}"
+objets = [A(), B(), A(), B()]
+objets[2].nom = fonction(): "propre"
+afficher("places", [lire(o) pour o dans objets * 2])
+supprimer objets[1].x
+lire(objets[0])
+lire(objets[1])
+"#,
     // Des fonctions qui ne font qu'en fabriquer d'autres.
     r#"
 fonction ajouter(n):
@@ -567,6 +593,7 @@ fn les_methodes() {
 fn les_methodes_font_ce_qu_elles_annoncent() {
     au_large(|| {
         for (programme, attendu) in METHODES.iter().zip([
+            "112base",
             "fabriques",
             "fin aqqq",
             "aucune",

@@ -8,7 +8,7 @@ use crate::internes::{proche, Interne, Methode};
 use crate::langages::{Hote, Langage};
 use crate::modele::{est_enumeration, Modele};
 use crate::monde::{dossier_des_paquets, trouver, Module, Nommee, Pont};
-use crate::valeurs::{Classe, Resultat, Table, Valeur};
+use crate::valeurs::{partager, Classe, Resultat, Table, Valeur};
 use std::cell::{OnceCell, RefCell};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -428,7 +428,8 @@ impl Evaluateur {
                 _ => {}
             }
         }
-        let membres = Table(membres);
+        let membres = membres.into_iter().map(|(n, v)| (partager(&n), v));
+        let membres = Table(membres.collect());
         if feron.len() < bases.positions.len() || !bases.nommes.is_empty() {
             let voulues: Vec<&Valeur> = bases.positions.iter().collect();
             let Some(pont) = self.pont_de(&voulues).or_else(|| self.pont()) else {

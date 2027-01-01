@@ -21,7 +21,7 @@ use crate::parser::nom_affiche;
 use crate::raisons::{longueur_suivie, Geste, Suivi};
 pub(crate) use crate::valeurs::Resultat;
 use crate::valeurs::{Case, Dico, Fonction, Intervalle, Liste, Tuple, Valeur};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use Valeur::{Booleen, Decimal, Entier, Rien, Texte};
 
@@ -1904,7 +1904,7 @@ impl Evaluateur {
     ) -> Resultat<Valeur> {
         // La méthode se cherche après les arguments : l'un d'eux a pu la
         // changer.
-        match self.fonction_simple(objet, nom, e) {
+        match self.fonction_simple(objet, nom, None, e) {
             Ok(Some(f)) => {
                 let recus = self.locales.len() - base;
                 if recus != f.definition.parametres.len() {
@@ -1970,6 +1970,7 @@ impl Evaluateur {
         &self,
         objet: &Valeur,
         nom: &str,
+        piste: Option<&Cell<u32>>,
         e: Etendue,
     ) -> Resultat<Option<Rc<Fonction>>> {
         let Valeur::Objet(o) = objet else {
@@ -1984,7 +1985,11 @@ impl Evaluateur {
         if o.attributs.borrow().obtenir(nom).is_some() {
             return Ok(None);
         }
-        Ok(match o.classe.membre(nom) {
+        let membre = match piste {
+            Some(piste) => o.classe.membre_a(nom, piste),
+            None => o.classe.membre(nom),
+        };
+        Ok(match membre {
             Some(Valeur::Fonction(f))
                 if f.definition.simple && f.definition.sorte == Sorte::Fonction =>
             {

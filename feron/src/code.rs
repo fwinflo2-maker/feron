@@ -14,8 +14,8 @@ use crate::erreurs::Etendue;
 use crate::eval::PLACE_APPEL;
 use crate::internes::Methode;
 use crate::nombres::Specialisation;
-use crate::valeurs::{Dico, Valeur};
-use std::cell::OnceCell;
+use crate::valeurs::{partager, Dico, Valeur};
+use std::cell::{Cell, OnceCell};
 use std::rc::Rc;
 
 /// Où se trouve une valeur. Le second nombre d'une variable est le rang du
@@ -411,7 +411,9 @@ pub(crate) struct Code {
     pub fiches: Vec<Box<[Valeur]>>,
     /// Textes et formats des `f"..."`.
     pub morceaux: Vec<Rc<str>>,
-    pub noms: Vec<(Rc<str>, Option<Methode>)>,
+    /// Noms d'attributs et de méthodes, chacun avec la place où la machine l'a
+    /// trouvé la dernière fois.
+    pub noms: Vec<(Rc<str>, Option<Methode>, Cell<u32>)>,
     /// Noms écrits dans un appel comme `f(a, pas=2)`.
     pub etiquettes: Vec<Box<[Rc<str>]>>,
     pub endroits: Vec<Etendue>,
@@ -883,7 +885,7 @@ impl Traducteur {
             }
             Noeud::Attribut(objet, nom) => {
                 let [objet] = self.operandes([objet])?;
-                let nom = ranger(&mut self.code.noms, (nom.clone(), None))?;
+                let nom = ranger(&mut self.code.noms, (partager(nom), None, Cell::new(0)))?;
                 let e = self.endroit(place);
                 self.gagner(Op::Attribut {
                     objet,
@@ -940,7 +942,7 @@ impl Traducteur {
                 let premiere = self.reserver(1 + arguments.valeurs.len())?;
                 self.calculer(objet, Lieu::Temporaire(premiere))?;
                 self.arguments(arguments, premiere)?;
-                let nom = ranger(&mut self.code.noms, (nom.clone(), *methode))?;
+                let nom = ranger(&mut self.code.noms, (partager(nom), *methode, Cell::new(0)))?;
                 let e = self.endroit(place);
                 self.gagner(Op::AppelerMethode {
                     place: premiere,
@@ -1129,7 +1131,7 @@ impl Traducteur {
             Action::Modifier(Cible::Attribut(objet, nom, lieu), op, valeur) => {
                 let place = self.reserver(2)?;
                 self.calculer(objet, Lieu::Temporaire(place))?;
-                let nom = ranger(&mut self.code.noms, (nom.clone(), None))?;
+                let nom = ranger(&mut self.code.noms, (partager(nom), None, Cell::new(0)))?;
                 let e = self.endroit(*lieu);
                 self.gagner(Op::PrendreAttribut { place, nom, e });
                 let [b] = self.operandes([valeur])?;
@@ -1296,7 +1298,7 @@ impl Traducteur {
             }
             Cible::Attribut(objet, nom, lieu) => {
                 let [valeur, objet] = self.operandes([valeur, objet])?;
-                let nom = ranger(&mut self.code.noms, (nom.clone(), None))?;
+                let nom = ranger(&mut self.code.noms, (partager(nom), None, Cell::new(0)))?;
                 let e = self.endroit(*lieu);
                 self.gagner(Op::ChangerAttribut {
                     valeur,
