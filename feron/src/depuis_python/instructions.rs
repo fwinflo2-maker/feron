@@ -395,6 +395,14 @@ impl Traducteur<'_> {
                 "class" => format!("classe {}:", self.noms.ecrire(v.texte(a))),
                 _ => format!("si {}:", self.arret()),
             };
+            // Un décorateur ne peut pas précéder la ligne qui arrête le programme.
+            for (_, ligne) in self.sorties.iter_mut().rev() {
+                if mot != "class" || !ligne.trim_start().starts_with('@') {
+                    break;
+                }
+                let marge = ligne.len() - ligne.trim_start().len();
+                ligne.insert_str(marge, "#     ");
+            }
             self.reprendre(v, niveau, debut, points, mot == "class");
             self.ecrire(niveau, &remplace);
         } else {
@@ -786,7 +794,19 @@ impl Traducteur<'_> {
                     // `exige (a), b` se lirait comme un tuple.
                     let virgule = v.chercher(a + 1, b, ",").unwrap_or(b);
                     let (c, d) = sans_parentheses(v, a + 1, virgule);
-                    let mut s = format!("exige {}", self.expr(v, c, d));
+                    let mut condition = self.expr(v, c, d);
+                    if condition.contains('\n') {
+                        condition =
+                            match condition.contains(['#', '\\']) || condition.contains("\"\"\"") {
+                                true => format!("non non ({condition})"),
+                                false => condition
+                                    .lines()
+                                    .map(str::trim)
+                                    .collect::<Vec<_>>()
+                                    .join(" "),
+                            };
+                    }
+                    let mut s = format!("exige {condition}");
                     if virgule < b {
                         s = format!("{s}, {}", self.expr(v, virgule + 1, b));
                     }

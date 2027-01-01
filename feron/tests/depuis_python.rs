@@ -219,6 +219,8 @@ def f(x):
         global compte
         compte += x
     assert (x is not None), ('message', x)
+    assert (x == 0 or
+            x > 0), 'négatif'
     return compte
 [a, b] = [1, 2]
 [c] = [3]
@@ -345,6 +347,7 @@ fn ce_que_feron_n_a_pas_est_nomme_et_arrete_le_programme() {
         (2, "def f():\n    yield 1\n"),
         (1, "if (n := 3) > 2:\n    print(n)\n"),
         (1, "@autre\nclass M(Enum):\n    A = 1\n"),
+        (2, "@autre\nclass C(A, B):\n    pass\n"),
         (1, "@autre.deleter\ndef f():\n    pass\n"),
         (
             4,
