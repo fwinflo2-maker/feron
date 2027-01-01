@@ -341,7 +341,14 @@ impl Serveur<'_> {
             ..Reglages::default()
         };
         let chemin = match (code, chemin) {
-            (None, Some(chemin)) => PathBuf::from(chemin),
+            (None, Some(chemin)) => {
+                let chemin = PathBuf::from(chemin);
+                // Un message d'erreur montre une ligne : pas celle d'un autre fichier.
+                if chemin.is_file() && chemin.extension().is_none_or(|e| e != "fe") {
+                    return Reponse::echec("« chemin » désigne un fichier .fe ou un dossier");
+                }
+                chemin
+            }
             (Some(code), None) => {
                 // Il n'existe pas sur le disque, mais ses modules, si.
                 let ici = Path::new(".").join("programme.fe");

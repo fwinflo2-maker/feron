@@ -14,7 +14,7 @@ const TOURS: &str = "50000000";
 /// En Mio.
 const MEMOIRE: &str = "512";
 /// Affichage gardé, en octets ; la suite est lue, puis oubliée.
-const AFFICHAGE: usize = 64 * 1024;
+const AFFICHAGE: usize = 16 * 1024;
 
 /// Sépare ce que le programme affiche de l'explication demandée ensuite.
 const FRONTIERE: &str = "\u{1}explication\u{1}";

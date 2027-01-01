@@ -127,9 +127,9 @@ configuration contient :
 | `vocabulaire` | le sens et la forme d'un mot |
 
 Un programme confié par l'assistant s'exécute à part : ni fichiers, ni réseau, ni Python, dix
-secondes, 512 Mio et 64 Kio d'affichage au plus. C'est le
+secondes, 512 Mio et 16 Kio d'affichage au plus. C'est le
 [mode isolé](GARANTIES.md#le-mode-isolé-nest-pas-un-bac-à-sable), pas une protection du système.
-`verifier` lit les fichiers du chemin qu'on lui donne, sans les changer.
+`verifier` ne lit que des fichiers `.fe`, et ne les change pas.
 
 ## Débogueur
 

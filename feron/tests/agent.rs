@@ -142,6 +142,8 @@ fn verifier_rend_les_erreurs_en_donnees() {
         Some(Valeur::Entier(2))
     ));
     assert!(dit(&faux).contains("prx"));
+    let autre = appeler("verifier", r#"{"chemin":"Cargo.toml"}"#);
+    assert!(champ_oui(&autre, "result.isError"));
 }
 
 #[test]
