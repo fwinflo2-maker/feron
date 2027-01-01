@@ -148,11 +148,11 @@ impl Traducteur<'_> {
             self.ecrire_un_commentaire(niveau, &format!("# {REPRISE} : {message}"));
         }
         let mut origine = String::new();
-        for k in a..b {
-            if k > a {
-                origine.push_str(&v.jetons[k].avant);
+        for (rang, jeton) in v.jetons[a..b].iter().enumerate() {
+            if rang > 0 {
+                origine.push_str(&jeton.avant);
             }
-            origine.push_str(&v.jetons[k].texte);
+            origine.push_str(&jeton.texte);
         }
         for ligne in origine.lines() {
             self.ecrire_un_commentaire(niveau, &format!("#     {}", ligne.trim_end()));

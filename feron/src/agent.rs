@@ -197,9 +197,7 @@ impl Serveur<'_> {
                 return repondre(J::Nul, erreur(faute));
             }
         };
-        let Some(methode) = methode else {
-            return None;
-        };
+        let methode = methode?;
         let params = champ(&message, "params").unwrap_or(Valeur::Rien);
         let suite = match self.repondre(&methode, &params) {
             Ok(resultat) => ("result", resultat),

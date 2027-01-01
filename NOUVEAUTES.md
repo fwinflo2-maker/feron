@@ -3,7 +3,14 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
-## Après la 0.15.1, dans la version du navigateur
+## Après la 0.15.1
+
+- `feron depuis-python programme.py` traduit un programme Python en Feron. Ce qui n'a pas d'équivalent
+  n'est pas deviné : c'est laissé en commentaire et signalé. Expérimental.
+- `feron agent` prête les outils de Feron à un assistant de programmation, par le protocole MCP :
+  vérifier, exécuter à part, demander d'où vient une valeur. Expérimental.
+
+### Dans la version du navigateur
 
 - Une formule `toujours` qui dépend d'elle-même, une longue chaîne de formules ou un `__texte__` qui se
   rappelle débordaient la pile du navigateur. Feron répond maintenant par son message habituel. La limite

@@ -41,11 +41,12 @@ bien. Ni Gleam ni MoonBit n'ont ce raccourci.
 
 **À faire :**
 
-- une commande `feron depuis-python programme.py`, qui traduit ce qu'elle sait traduire et nomme
-  précisément le reste ;
-- un serveur MCP, `feron agent`, qui offre aux assistants `verifier`, l'exécution isolée, `pourquoi`
-  et le vocabulaire ; Elixir a le sien ([Tidewave](https://hexdocs.pm/tidewave/mcp.html)) ;
-- les erreurs et la vérification en données, pour qu'un assistant se corrige seul ;
+- **écrit** : `feron depuis-python programme.py`, qui traduit ce qu'elle sait traduire et nomme
+  précisément le reste ([Outils](OUTILS.md#venir-de-python)) ;
+- **écrit** : un serveur MCP, `feron agent`, qui offre aux assistants `verifier`, l'exécution isolée,
+  `pourquoi` et le vocabulaire ; Elixir a le sien ([Tidewave](https://hexdocs.pm/tidewave/mcp.html)) ;
+- **écrit**, dans `feron agent` : les erreurs et la vérification en données, pour qu'un assistant se
+  corrige seul ;
 - un banc public : combien d'exercices un modèle réussit en Feron, avec et sans ces outils.
 
 `llms.txt`, déjà écrit, est la première marche.
@@ -146,7 +147,7 @@ Aucune de ces pistes ne compte si personne ne trouve Feron ou n'ose l'installer.
 | Rang | Chantier | Pourquoi maintenant | Preuve attendue |
 | --- | --- | --- | --- |
 | 1 | Nom de domaine | tout le reste en dépend | le site sort sur Google |
-| 2 | `feron depuis-python` et `feron agent` | avantage propre, peu de concurrents | le banc d'exercices, publié |
+| 2 | `feron depuis-python` et `feron agent` | écrits, à publier ; avantage propre, peu de concurrents | le banc d'exercices, publié |
 | 3 | Bibliothèque `facture` | échéance de septembre 2027 | une facture acceptée par les règles officielles |
 | 4 | Droits des paquets | plus tard, il faudra casser des programmes | un paquet malveillant d'essai est arrêté |
 | 5 | Reprise après panne | original, mais demande une conception | un prototype coupé à chaque étape |

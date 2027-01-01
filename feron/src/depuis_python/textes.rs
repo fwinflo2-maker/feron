@@ -117,16 +117,16 @@ impl Traducteur<'_> {
         if !seul {
             s.push('(');
         }
-        for i in k..fin {
-            if i > k {
+        for (rang, jeton) in v.jetons[k..fin].iter().enumerate() {
+            if rang > 0 {
                 s.push_str(" +");
-                let avant = &v.jetons[i].avant;
+                let avant = &jeton.avant;
                 if !avant.starts_with([' ', '\n']) {
                     s.push(' ');
                 }
                 s.push_str(avant);
             }
-            s.push_str(&self.un_texte(&v.jetons[i]));
+            s.push_str(&self.un_texte(jeton));
         }
         if !seul {
             s.push(')');

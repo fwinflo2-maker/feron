@@ -12,6 +12,8 @@ l'interpréteur. Aucun n'a sa propre idée du langage.
 | Tests | `feron tester` | opérationnelle, depuis la 0.5.0 |
 | Diagnostic | `feron diagnostic` | opérationnelle, depuis la 0.5.0 |
 | Serveur de langage | `feron serveur` | opérationnelle, depuis la 0.5.0 |
+| Traduction depuis Python | `feron depuis-python` | expérimentale |
+| Outils pour un assistant | `feron agent` | expérimentale |
 | VS Code | [`editeurs/vscode`](../editeurs/vscode/LISEZMOI.md) | [publiée](https://marketplace.visualstudio.com/items?itemName=nexus-technologiescorp.feron), depuis la 0.8.0 |
 | Paquets écrits en Feron | `feron paquet` | opérationnelle, avec un catalogue ; pas de signature d'auteur |
 | Débogueur | `feron deboguer`, F5 dans VS Code | opérationnel, depuis la 0.5.0 |
@@ -82,6 +84,52 @@ ne peut porter ce nom. Le renommage est donc refusé, avec le fichier et la lign
 classe a ce membre, si une liste ou un texte a une méthode de ce nom, ou si le projet importe
 un module Python. Il l'est aussi pour une classe qui hérite d'une classe Python et pour un nom
 cherché par `getattr`. Un nom écrit dans un fichier de données, comme du JSON, ne change pas.
+
+## Venir de Python
+
+`feron depuis-python paie.py` écrit `paie.fe` à côté, avec les commentaires et la mise en page de
+l'auteur. `--montrer` affiche le résultat sans rien écrire. Un fichier qui existe n'est pas touché,
+sauf avec `--remplacer`.
+
+La règle est de ne rien deviner :
+
+- **Ce que Feron n'a pas** (`yield`, `:=`, deux parents pour une classe…) reste en commentaire, avec
+  la ligne d'origine, sous la mention « À REPRENDRE ». À cet endroit le programme s'arrête, au lieu
+  de faire autre chose que l'original. La commande finit alors par une erreur.
+- **Ce qui n'a pas le même sens** est signalé avec sa ligne : `round(2.5)` donne 2 en Python et 3 en
+  Feron, par exemple.
+- **Une méthode sans équivalent direct**, comme `ljust` ou `title`, devient une petite fonction écrite
+  en Feron, ajoutée en haut du fichier.
+- **Les bibliothèques Python** restent employées telles quelles, avec leurs propres noms.
+- Un nom du programme qui est un mot de Feron, `si` ou `pour`, reçoit un tiret bas.
+
+`outils/comparer_python.py` traduit des programmes, exécute les deux versions et compare ce qu'elles
+affichent. Relisez quand même le résultat : deux affichages égaux ne prouvent pas tout.
+
+## Assistants de programmation
+
+`feron agent` prête les outils de Feron à un assistant, par le
+[protocole MCP](https://modelcontextprotocol.io). L'assistant lance lui-même la commande ; sa
+configuration contient :
+
+```json
+{"mcpServers": {"feron": {"command": "feron", "args": ["agent"]}}}
+```
+
+| Outil | Ce qu'il rend |
+| --- | --- |
+| `guide` | ce qu'il faut savoir pour écrire du Feron quand on connaît Python |
+| `verifier` | les erreurs d'un programme ou d'un dossier, avec ligne, colonne et aide, sans l'exécuter |
+| `executer` | ce qu'un programme affiche, et son erreur |
+| `expliquer` | d'où vient la valeur d'une variable, comme `pourquoi` |
+| `formater` | le programme mis en page |
+| `traduire_python` | le programme traduit, et ce qui reste à reprendre |
+| `vocabulaire` | le sens et la forme d'un mot |
+
+Un programme confié par l'assistant s'exécute à part : ni fichiers, ni réseau, ni Python, dix
+secondes, 512 Mio et 64 Kio d'affichage au plus. C'est le
+[mode isolé](GARANTIES.md#le-mode-isolé-nest-pas-un-bac-à-sable), pas une protection du système.
+`verifier` lit les fichiers du chemin qu'on lui donne, sans les changer.
 
 ## Débogueur
 
