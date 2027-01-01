@@ -460,6 +460,7 @@ impl Evaluateur {
             m.controler(&membres, &ancetres, e)?;
         }
         let classe = Rc::new(Classe {
+            taille: Default::default(),
             fournie: false,
             modele,
             nom: nom.clone(),

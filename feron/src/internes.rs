@@ -486,6 +486,7 @@ pub fn proche<'a>(nom: &str, candidats: impl Iterator<Item = &'a str>) -> Option
         .map(|(_, c)| c.to_string())
 }
 
+#[inline]
 fn verifier_nombre(
     nom: &str,
     (min, max): (usize, usize),
@@ -1400,7 +1401,8 @@ fn methode_dictionnaire(
     }))
 }
 
-fn methode_texte(
+/// Une méthode de texte. Aucun argument ne vient de Python.
+pub(crate) fn methode_texte(
     t: &str,
     m: Methode,
     arguments: &[Valeur],

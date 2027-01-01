@@ -109,6 +109,10 @@ pub struct Evaluateur {
     pub(crate) traitees: Vec<Erreur>,
     /// Places des fonctions qui ne font que des calculs.
     pub(crate) registres: Vec<i64>,
+    /// Ce qu'ont laissé des appels finis, pour servir aux suivants. Chaque
+    /// boîte passe telle quelle d'un appel à l'autre.
+    #[allow(clippy::vec_box)]
+    pub(crate) soins: Vec<Box<crate::machine::Soin>>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
     pub(crate) suivi: Option<Box<Suivi>>,
     /// Texte du programme ou du module que cet évaluateur exécute.
@@ -147,6 +151,7 @@ impl Evaluateur {
             arguments: Vec::new(),
             traitees: Vec::new(),
             registres: Vec::new(),
+            soins: Vec::new(),
             suivi: None,
             source: Rc::default(),
         }

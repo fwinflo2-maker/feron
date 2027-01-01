@@ -320,6 +320,169 @@ fn les_appels() {
     });
 }
 
+/// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
+/// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
+const METHODES: [&str; 6] = [
+    r#"
+l = []
+pour n dans intervalle(5):
+    l.ajouter(n)
+    l.ajouter([n])
+l.ajouter(l)
+afficher(l, longueur(l))
+fonction vider(l):
+    somme_ = 0
+    tant que vrai:
+        x = l.retirer()
+        afficher(x)
+        somme_ += 1
+essayer:
+    vider([1, "a", [2]])
+sauf comme e:
+    afficher(type(e), e)
+m = [1, 2, 3]
+afficher(m.retirer(0), m.retirer(-1), m)
+m.retirer(7)
+"#,
+    r#"
+d = {"a": 1, 2: "deux", 1.5: [3], (1, 2): vrai}
+fonction lire(d, clé):
+    retourner (d.obtenir(clé), d.obtenir(clé, "absente"), d.obtenir(clé, [clé]))
+pour clé dans ["a", "b", 2, 2.0, 1.5, (1, 2), vrai, rien]:
+    afficher(clé, lire(d, clé))
+d["r"] = rien
+afficher(d.obtenir("r", 5))
+d.obtenir([1])
+"#,
+    r#"
+t = "Élan;été;;ßtraße; fin "
+fonction tout(t):
+    retourner [t.majuscules(), t.minuscules(), t.nettoyer(), t.séparer(";"), t.séparer(), t.séparer(";;"),
+        t.remplacer("é", "e"), t.position("fin"), t.position("zut"), t.compter(";"),
+        t.commence_par("É"), t.finit_par(" "), t.commence_par("")]
+pour v dans tout(t) + tout(""):
+    afficher(v)
+afficher("-".joindre(["a", "b"]), "-".joindre(t.séparer(";")))
+"#,
+    // Chaque erreur, avec le même texte et au même endroit.
+    r#"
+fonction essais(t, l, d):
+    afficher("début")
+    essayer:
+        t.séparer("")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.séparer(3)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.remplacer("a")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.majuscules("a", "b")
+    sauf comme e:
+        afficher(e)
+    essayer:
+        l.ajouter()
+    sauf comme e:
+        afficher(e)
+    essayer:
+        l.ajouter(1, 2)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        d.obtenir()
+    sauf comme e:
+        afficher(e)
+    essayer:
+        d.obtenir(1, 2, 3)
+    sauf comme e:
+        afficher(e)
+    essayer:
+        t.ajouter("x")
+    sauf comme e:
+        afficher(e)
+    afficher(t, l, d)
+essais("abc", [1], {1: 2})
+"abc".trier()
+"#,
+    // « tout ou rien » défait ce que les méthodes ont changé.
+    r#"
+classe Boîte:
+    fonction __créer__(soi, v):
+        soi.v = v
+b = Boîte([1])
+l = [1, 2, 3]
+pour n dans [0, 1, 2]:
+    tout ou rien:
+        l.ajouter(n)
+        l.retirer()
+        l.retirer()
+        b.v = [n]
+        b.neuf = n
+        b.v.ajouter(n)
+        afficher(10 // n)
+    sauf comme e:
+        afficher("annulé", e, l, b.v)
+afficher(l, b.v, b.neuf)
+"#,
+    // Des attributs de plus en plus nombreux, des cercles, une propriété.
+    r#"
+classe Noeud:
+    fonction __créer__(soi, nom, suivant=rien):
+        soi.nom = nom
+        soi.suivant = suivant
+    @propriété
+    fonction double(soi):
+        retourner soi.nom * 2
+fonction chaîne(n):
+    a = Noeud("a")
+    b = Noeud("b", a)
+    a.suivant = b
+    si n % 2:
+        a.extra = (n, b)
+        a.encore = fonction(x): x + n
+    a.nom = a.nom + "!"
+    retourner a
+pour n dans intervalle(5):
+    c = chaîne(n)
+    afficher(c.nom, c.suivant.suivant.nom, c.double)
+    si n % 2:
+        afficher(c.extra[0], c.encore(1))
+c.double = 3
+"#,
+];
+
+#[test]
+fn les_methodes() {
+    au_large(|| {
+        for programme in METHODES {
+            for tours in [u64::MAX, 40, 7] {
+                if let Some(texte) = difference(programme, tours) {
+                    panic!("{texte}");
+                }
+            }
+        }
+    });
+}
+
+/// Les programmes ci-dessus doivent aller au bout de ce qu'ils annoncent : une
+/// faute de frappe rendrait la comparaison vide de sens.
+#[test]
+fn les_methodes_font_ce_qu_elles_annoncent() {
+    au_large(|| {
+        for (programme, attendu) in METHODES
+            .iter()
+            .zip(["[3]", "absente", "STRASSE", "début", "annulé", "a!a!"])
+        {
+            let texte = issue(programme, false, u64::MAX);
+            assert!(texte.contains(attendu), "{texte}");
+        }
+    });
+}
+
 /// Des fonctions qui ne font que des calculs, et tout ce qui peut les arrêter.
 const CALCULS: [&str; 13] = [
     "fonction fib(n):\n    si n < 2:\n        retourner n\n    retourner fib(n - 1) + fib(n - 2)\n\

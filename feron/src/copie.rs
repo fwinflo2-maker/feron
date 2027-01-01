@@ -945,6 +945,7 @@ impl<'a> Arrivee<'a> {
                 modele,
                 ..
             } => Valeur::Classe(Rc::new(Classe {
+                taille: Default::default(),
                 nom: nom.as_str().into(),
                 bases: bases.iter().filter_map(|c| self.classe(*c)).collect(),
                 ancetres: ancetres.iter().filter_map(|c| self.classe(*c)).collect(),

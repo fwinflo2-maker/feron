@@ -16,6 +16,8 @@ use crate::internes::{equivalent, Methode};
 use crate::lexer::{Fragment, Jeton, MotCle, TypeJeton};
 use crate::portee::{ecrites, emprunteuse, verifier_empruntees};
 use crate::vocabulaire::Adjectif;
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 
 /// Imbrication maximale (parenthèses, `non`, signes, puissances).
@@ -61,6 +63,7 @@ pub fn analyser(jetons: &[Jeton]) -> Result<Bloc, Erreur> {
         nature: NatureClasse::Ordinaire,
         declarations: Vec::new(),
         constantes: Vec::new(),
+        noms: Rc::default(),
     };
     let mut programme = Vec::new();
     while !matches!(parser.genre(), Some(TypeJeton::Fin) | None) {
@@ -93,6 +96,9 @@ struct Parser<'a> {
     declarations: Vec<Declaration>,
     /// Constantes du programme ou de la fonction en cours.
     constantes: Vec<(Rc<str>, Etendue)>,
+    /// Un nom écrit plusieurs fois n'est gardé qu'une fois : deux noms égaux se
+    /// reconnaissent alors à leur adresse, sans lire leurs lettres.
+    noms: Rc<RefCell<HashSet<Rc<str>>>>,
 }
 
 /// Une constante ne reçoit qu'une valeur dans la fonction qui la déclare.
@@ -1824,11 +1830,21 @@ impl<'a> Parser<'a> {
         })))
     }
 
+    fn partager(&self, nom: &str) -> Rc<str> {
+        let mut noms = self.noms.borrow_mut();
+        if let Some(connu) = noms.get(nom) {
+            return connu.clone();
+        }
+        let neuf: Rc<str> = nom.into();
+        noms.insert(neuf.clone());
+        neuf
+    }
+
     fn nom(&mut self, message: &str, aide: &str) -> Result<Rc<str>, Erreur> {
         match self.genre() {
             Some(TypeJeton::Nom(nom)) => {
                 self.pos += 1;
-                Ok(nom.as_str().into())
+                Ok(self.partager(nom))
             }
             Some(TypeJeton::Mot(m)) => Err(self
                 .erreur(format!("« {} » est un mot-clé", m.texte()))
@@ -2235,7 +2251,7 @@ impl<'a> Parser<'a> {
         while !self.est_symbole(")") {
             let etendue = self.etendue();
             let nom: Option<Rc<str>> = match (self.genre(), self.plus_loin(1)) {
-                (Some(TypeJeton::Nom(n)), Some(TypeJeton::Symbole("="))) => Some(n.as_str().into()),
+                (Some(TypeJeton::Nom(n)), Some(TypeJeton::Symbole("="))) => Some(self.partager(n)),
                 (Some(TypeJeton::Mot(m)), Some(TypeJeton::Symbole("="))) => Some(m.texte().into()),
                 _ => None,
             };
@@ -2334,6 +2350,7 @@ impl<'a> Parser<'a> {
             nature: NatureClasse::Ordinaire,
             declarations: Vec::new(),
             constantes: Vec::new(),
+            noms: self.noms.clone(),
         }
     }
 

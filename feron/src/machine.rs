@@ -11,14 +11,14 @@ use crate::eval::{
     appels_sans_fin, sommet, trop_ou_trop_peu, Donnees, Evaluateur, Flux, Parcours, PLACE_APPEL,
     PLACE_MAX,
 };
-use crate::internes::{en_decimal, en_entier, Interne};
+use crate::internes::{en_decimal, en_entier, methode_texte, Interne, Methode};
 use crate::modele::Modele;
 use crate::monde::Module;
 use crate::objets::formule_fixe;
 use crate::operations::ecrire_entier;
 use crate::ramasseur::relie;
 use crate::valeurs::Valeur::{self, Booleen, Decimal, Entier, Rien};
-use crate::valeurs::{Case, Classe, Dico, Fonction, Objet, Resultat, Table};
+use crate::valeurs::{Case, Classe, Dico, Fonction, Objet, Resultat, Table, ELEMENTS_MAX};
 use std::rc::Rc;
 
 /// Une collection en cours de parcours.
@@ -130,9 +130,10 @@ impl Pile {
 
 /// Ce que certains appels demandent de plus.
 #[derive(Default)]
-struct Soin {
-    /// Variables partagées de l'appelant, à lui remettre.
-    cases: Option<Vec<Case>>,
+pub(crate) struct Soin {
+    /// Variables partagées de l'appelant, à lui remettre si `rendre_cases`.
+    cases: Vec<Case>,
+    rendre_cases: bool,
     /// L'objet que `__créer__` prépare : l'appelant le reçoit à la place du
     /// résultat.
     cree: Option<Valeur>,
@@ -570,6 +571,82 @@ impl Evaluateur {
         remplacer(&mut self.locales[premiere + usize::from(vers)], valeur)
     }
 
+    /// Les méthodes les plus appelées des valeurs ordinaires. L'objet et ses
+    /// arguments se lisent où ils ont été calculés : rien n'est recopié ni
+    /// rassemblé. `None` laisse tout en place pour la forme générale.
+    #[inline]
+    fn methode_courte(
+        &mut self,
+        places: std::ops::Range<usize>,
+        m: Methode,
+        e: Etendue,
+    ) -> Option<Resultat<Valeur>> {
+        let debut = places.start;
+        let (objet, arguments) = self.locales[places].split_first_mut()?;
+        let objet = objet.as_ref()?;
+        let resultat = match (objet, m, &mut *arguments) {
+            (Valeur::Liste(l), Methode::Ajouter, [neuve]) => {
+                if l.1.get().is_some()
+                    || self.monde.attention.get()
+                    || l.0.borrow().len() >= ELEMENTS_MAX
+                {
+                    return None;
+                }
+                let neuve = neuve.take()?;
+                if relie(&neuve) {
+                    self.monde.suspects.borrow_mut().collection(objet);
+                }
+                l.0.borrow_mut().push(neuve);
+                Ok(Rien)
+            }
+            (Valeur::Liste(l), Methode::Retirer, []) => {
+                if l.1.get().is_some() || self.monde.attention.get() {
+                    return None;
+                }
+                let retiree = l.0.borrow_mut().pop();
+                Ok(retiree?)
+            }
+            (Valeur::Dictionnaire(d), Methode::Obtenir, [cle, sinon @ ..]) if sinon.len() < 2 => {
+                if d.1.get().is_some() || sinon.iter().flatten().any(Valeur::est_ailleurs) {
+                    return None;
+                }
+                let trouvee = d.0.borrow().lire(cle.as_ref()?)?.cloned();
+                let sinon = || sinon.first_mut().and_then(Option::take);
+                let valeur = trouvee.or_else(sinon).unwrap_or(Rien);
+                arguments.fill_with(|| None);
+                Ok(valeur)
+            }
+            (Valeur::Texte(t), _, arguments) if m != Methode::Joindre && arguments.len() < 3 => {
+                if !arguments
+                    .iter()
+                    .all(|a| matches!(a, Some(Valeur::Texte(_))))
+                {
+                    return None;
+                }
+                let nombre = arguments.len();
+                let mut donnes = [Rien, Rien];
+                for (place, a) in donnes.iter_mut().zip(arguments) {
+                    *place = a.take().unwrap_or(Rien);
+                }
+                match methode_texte(t, m, &donnes[..nombre], e) {
+                    Ok(Some(valeur)) => Ok(valeur),
+                    Err(erreur) => Err(erreur),
+                    // Python connaît d'autres méthodes : il lui faut tout.
+                    Ok(None) => {
+                        let places = self.locales[debut + 1..].iter_mut();
+                        for (place, a) in places.zip(donnes).take(nombre) {
+                            *place = Some(a);
+                        }
+                        return None;
+                    }
+                }
+            }
+            _ => return None,
+        };
+        self.locales[debut] = None;
+        Some(resultat)
+    }
+
     /// Les fonctions natives les plus appelées, sur une valeur ordinaire.
     #[inline]
     fn interne_court(&mut self, f: Interne, place: usize, e: Etendue) -> Option<Resultat<Valeur>> {
@@ -985,9 +1062,9 @@ impl Evaluateur {
     /// Variables partagées d'un appel : celles que la fonction a prises en
     /// naissant, puis les siennes.
     #[inline(never)]
-    fn cases_d_appel(&mut self, f: &Fonction, base: usize) -> Vec<Case> {
+    fn cases_d_appel(&mut self, f: &Fonction, base: usize, cases: &mut Vec<Case>) {
         let d = &*f.definition;
-        let mut cases = Vec::with_capacity(d.captures.len() + d.partagees);
+        cases.reserve(d.captures.len() + d.partagees);
         cases.extend(f.captures.iter().cloned());
         cases.resize_with(d.captures.len() + d.partagees, Case::default);
         if d.partagees > 0 {
@@ -999,7 +1076,17 @@ impl Evaluateur {
         for (rang, case) in &d.parametres_partages {
             cases[*case].replace(self.locales[base + rang].take());
         }
-        cases
+    }
+
+    /// Garde ce qu'un appel a employé pour un autre, vidé. Au-delà de quelques
+    /// dizaines, des appels très profonds retiendraient de la place pour rien.
+    fn ranger_soin(&mut self, mut soin: Box<Soin>) {
+        soin.cases.clear();
+        soin.rendre_cases = false;
+        soin.cree = None;
+        if self.soins.len() < 64 && soin.cases.capacity() < 64 {
+            self.soins.push(soin);
+        }
     }
 
     /// `objet.nom = valeur` pour un objet d'une classe sans règles, quand rien
@@ -1008,7 +1095,7 @@ impl Evaluateur {
     fn changer_attribut_court(
         &mut self,
         objet: &Valeur,
-        nom: &str,
+        nom: &Rc<str>,
         valeur: Valeur,
     ) -> Result<(), Valeur> {
         let Valeur::Objet(o) = objet else {
@@ -1025,9 +1112,13 @@ impl Evaluateur {
         if propriete {
             return Err(valeur);
         }
-        let ancienne = match o.attributs.borrow_mut().obtenir_mut(nom) {
-            Some(place) if !relie(&valeur) => std::mem::replace(place, valeur),
-            _ => return Err(valeur),
+        let ancienne = {
+            let mut attributs = o.attributs.borrow_mut();
+            let ancienne = attributs.ranger(nom, valeur);
+            if ancienne.is_none() && attributs.0.len() > o.classe.taille.get() {
+                o.classe.taille.set(attributs.0.len());
+            }
+            ancienne
         };
         drop(ancienne);
         Ok(())
@@ -1070,9 +1161,11 @@ impl Evaluateur {
         let d = &*fonction.definition;
         let mut soin = None;
         if d.captures.len() + d.partagees > 0 {
-            let neuves = self.cases_d_appel(fonction, base);
-            let cases = Some(std::mem::replace(&mut self.cases, neuves));
-            soin = Some(Box::new(Soin { cases, cree: None }));
+            let mut neuf = self.soins.pop().unwrap_or_default();
+            self.cases_d_appel(fonction, base, &mut neuf.cases);
+            std::mem::swap(&mut self.cases, &mut neuf.cases);
+            neuf.rendre_cases = true;
+            soin = Some(neuf);
         }
         let meme_modele = match (&self.modele, &fonction.modele) {
             (None, None) => true,
@@ -1102,9 +1195,11 @@ impl Evaluateur {
         fin: usize,
         depart: &Depart,
     ) -> Option<Rc<Fonction>> {
-        if let Some(cases) = cadre.soin.as_mut().and_then(|s| s.cases.take()) {
-            let finies = std::mem::replace(&mut self.cases, cases);
-            drop(finies);
+        if let Some(mut soin) = cadre.soin.take() {
+            if soin.rendre_cases {
+                std::mem::swap(&mut self.cases, &mut soin.cases);
+            }
+            self.ranger_soin(soin);
         }
         let place = finie.definition.hauteur + PLACE_APPEL;
         self.rendre_la_main(&mut cadre, place, fin, depart)
@@ -1569,14 +1664,19 @@ impl Evaluateur {
                                 if let Some(f) = Self::createur(&c, usize::from(nombre)) {
                                     if let Some(corps) = Self::admettre(&f, marge) {
                                         let endroit = endroit(e);
-                                        let objet = self.monde.objet(&c, Table::default());
+                                        let attributs =
+                                            Table(Vec::with_capacity(c.taille.get().min(32)));
+                                        let objet = self.monde.objet(&c, attributs);
                                         self.locales[place] = Some(objet.clone());
                                         let entree = self.descendre(&f, corps, place..fin, endroit);
                                         let entree = entree.map_err(|mut erreur| {
                                             erreur.nommer_l_appel("__init__", &c.nom);
                                             erreur
                                         })?;
-                                        let mut soin = entree.soin.unwrap_or_default();
+                                        let mut soin = match entree.soin {
+                                            Some(soin) => soin,
+                                            None => self.soins.pop().unwrap_or_default(),
+                                        };
                                         soin.cree = Some(objet);
                                         attendre!(f, entree, Some(soin), vers, e);
                                         i = 0;
@@ -1639,9 +1739,16 @@ impl Evaluateur {
                         let place = haut + usize::from(place);
                         let (nom, methode) = &code.noms[usize::from(nom)];
                         let fin = place + 1 + usize::from(nombre);
-                        let trouvee = match &self.locales[place] {
-                            Some(objet @ Valeur::Objet(_)) => {
+                        let trouvee = match (&self.locales[place], *methode) {
+                            (Some(objet @ Valeur::Objet(_)), _) => {
                                 self.fonction_simple(objet, nom, endroit(e))?
+                            }
+                            (_, Some(m)) => {
+                                if let Some(v) = self.methode_courte(place..fin, m, endroit(e)) {
+                                    self.poser(code, haut, vers, v?)?;
+                                    continue;
+                                }
+                                None
                             }
                             _ => None,
                         };
