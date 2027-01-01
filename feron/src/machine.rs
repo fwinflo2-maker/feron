@@ -1448,6 +1448,15 @@ impl Evaluateur {
                             {
                                 let places = place + 1..fin;
                                 if let Some(corps) = Self::admettre(&f, marge) {
+                                    if corps.nombres.possible() {
+                                        let places = places.clone();
+                                        let resultat =
+                                            self.appel_en_nombres(&f, corps, places, marge);
+                                        if let Some(valeur) = resultat {
+                                            self.poser(code, haut, vers, valeur)?;
+                                            continue;
+                                        }
+                                    }
                                     let endroit = endroit(e);
                                     let entree = self.descendre(&f, corps, places, endroit)?;
                                     attendre!(f, entree, entree.soin, vers, e);

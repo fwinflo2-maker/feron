@@ -307,6 +307,65 @@ fn les_appels() {
     });
 }
 
+/// Des fonctions qui ne font que des calculs, et tout ce qui peut les arrêter.
+const CALCULS: [&str; 12] = [
+    "fonction fib(n):\n    si n < 2:\n        retourner n\n    retourner fib(n - 1) + fib(n - 2)\n\
+     afficher(fib(9))\nafficher(fib(2.5), fib(vrai))\nafficher(fib(7))\nafficher(fib(\"a\"))\n",
+    // Le résultat dépasse 64 bits au milieu des appels.
+    "fonction puis(a, n):\n    si n == 0:\n        retourner 1\n    retourner puis(a, n - 1) * a\n\
+     afficher(puis(2, 10), puis(3, 45), puis(-7, 3))\nafficher(-puis(2, 63), puis(2, 62))\n",
+    "fonction limite(a, b):\n    c = a + b\n    d = a - b\n    retourner c - d\n\
+     g = 9223372036854775807\nafficher(limite(1, 2))\nafficher(limite(g, 1))\nafficher(limite(-g - 1, 1))\n",
+    // Divisions : restes négatifs, zéro, décimaux, infinis.
+    "fonction d(a, b):\n    retourner (a // b) * 100 + a % b\n\
+     afficher(d(17, 5), d(-17, 5), d(17, -5), d(-17, -5))\nafficher(d(1, 0))\n",
+    "fonction q(a, b):\n    x = a * 1.5\n    retourner x / b\n\
+     afficher(q(3, 2), q(3, 0.5), q(0, -2), q(-0.0, 2))\nafficher(q(1e308, 1e-10))\nafficher(q(1, 0))\n",
+    // Un grand entier n'a pas d'équivalent décimal exact.
+    "fonction plus(a, b):\n    retourner a + b * 0.5\n\
+     afficher(plus(9007199254740991, 1), plus(9007199254740993, 1), plus(9223372036854775807, 2))\n\
+     fonction pareil(a, b):\n    si a < b:\n        retourner 1\n    retourner 0\n\
+     afficher(pareil(1, 1.5), pareil(9007199254740993, 9007199254740992.0))\n",
+    // Une fonction change, ou ne rend pas toujours le même type.
+    "fonction g(n):\n    retourner n + 1\nfonction f(n):\n    retourner g(n) * 2\n\
+     afficher(f(1))\nfonction g(n):\n    retourner n + 0.5\nafficher(f(1))\n\
+     fonction h(n):\n    si n > 2:\n        retourner \"grand\"\n    retourner n\nafficher(h(1), h(3))\n\
+     fonction k(n):\n    si n > 2:\n        retourner 1\nafficher(k(1), k(3))\n",
+    // Les deux s'appellent l'une l'autre.
+    "fonction pair(n):\n    si n == 0:\n        retourner vrai\n    retourner impair(n - 1)\n\
+     fonction impair(n):\n    si n == 0:\n        retourner faux\n    retourner pair(n - 1)\n\
+     afficher(pair(6), impair(6), non pair(3))\n",
+    // Boucles, et un intervalle parcouru plusieurs fois.
+    "fonction b(n, m, p):\n    t = 0\n    pour i dans intervalle(n, m, p):\n        si i == 4:\n            continuer\n\
+     \x20       pour j dans intervalle(i, 9):\n            si j > 7:\n                arrêter\n            t += i * j\n\
+     \x20       i = 100\n    retourner t\n\
+     afficher(b(0, 7, 2), b(7, 0, -3), b(3, 3, 1), b(5, 1, 1))\nafficher(b(0, 5, 0))\n",
+    "fonction r(n):\n    suite = intervalle(n)\n    t = 0\n    pour i dans suite:\n        pour j dans suite:\n            t += 1\n\
+     \x20   retourner t\nafficher(r(4), r(0))\n\
+     fonction w(n):\n    t = 0\n    tant que n > 0 et t < 50 ou n == 77:\n        n -= 1\n        t += n\n    retourner t\n\
+     afficher(w(5), w(40), w(77))\n",
+    // Une variable sans valeur, un texte transmis, une profondeur sans fin.
+    "fonction v(n):\n    si n > 1:\n        x = 1\n    retourner x\nafficher(v(2))\n\
+     fonction hanoi(n, a, b, c):\n    si n == 0:\n        retourner 0\n\
+     \x20   retourner hanoi(n - 1, a, c, b) + 1 + hanoi(n - 1, c, b, a)\n\
+     afficher(hanoi(4, \"A\", \"B\", \"C\"))\nafficher(v(0))\n",
+    "taux = 3\nfonction t(n):\n    si n == 0:\n        retourner taux\n    retourner t(n - 1) + taux\n\
+     afficher(t(3))\ntaux = 0.5\nafficher(t(3))\ntaux = \"a\"\nafficher(t(2))\ntaux = 1\nafficher(t(-1))\n",
+];
+
+#[test]
+fn les_calculs() {
+    au_large(|| {
+        for programme in CALCULS {
+            for tours in (1..130).chain([1_023, 1_024, 1_025, 2_049, u64::MAX]) {
+                if let Some(texte) = difference(programme, tours) {
+                    panic!("{texte}");
+                }
+            }
+        }
+    });
+}
+
 struct Hasard(u64);
 
 impl Hasard {

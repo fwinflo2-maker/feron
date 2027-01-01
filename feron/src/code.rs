@@ -13,6 +13,7 @@ use crate::ast::{
 use crate::erreurs::Etendue;
 use crate::eval::PLACE_APPEL;
 use crate::internes::Methode;
+use crate::nombres::Specialisation;
 use crate::valeurs::{Dico, Valeur};
 use std::cell::OnceCell;
 use std::rc::Rc;
@@ -394,6 +395,7 @@ pub(crate) struct Code {
     /// Nombre de variables de la fonction, et place que prend un appel.
     pub locales: usize,
     pub place: usize,
+    pub nombres: Specialisation,
 }
 
 /// Le code d'un nœud, traduit à sa première exécution. Une copie du nœud

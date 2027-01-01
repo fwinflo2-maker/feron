@@ -107,6 +107,8 @@ pub struct Evaluateur {
     arguments: Vec<Valeur>,
     /// Erreurs traitées par les blocs `sauf` en cours.
     pub(crate) traitees: Vec<Erreur>,
+    /// Places des fonctions qui ne font que des calculs.
+    pub(crate) registres: Vec<i64>,
     /// Histoire des valeurs, si un programme emploie `pourquoi`.
     pub(crate) suivi: Option<Box<Suivi>>,
     /// Texte du programme ou du module que cet évaluateur exécute.
@@ -144,6 +146,7 @@ impl Evaluateur {
             tampon: String::new(),
             arguments: Vec::new(),
             traitees: Vec::new(),
+            registres: Vec::new(),
             suivi: None,
             source: Rc::default(),
         }
