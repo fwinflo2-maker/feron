@@ -3,6 +3,12 @@
 L'historique jusqu'à la 0.4.0 est sur le
 [site](https://sublime-lightseagreen-crow-93.hostingersite.com/docs/nouveautes).
 
+## Après la 0.15.1, dans la version du navigateur
+
+- Une formule `toujours` qui dépend d'elle-même, une longue chaîne de formules ou un `__texte__` qui se
+  rappelle débordaient la pile du navigateur. Feron répond maintenant par son message habituel. La limite
+  y est d'environ deux cents formules enchaînées. La version installée n'était pas touchée.
+
 ## 0.15.1, janvier 2027
 
 - Feron IDE est en français dès sa première ouverture. Il fallait auparavant le redémarrer une fois.

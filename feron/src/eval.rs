@@ -34,6 +34,21 @@ pub(crate) const PLACE_MAX: usize = 100_000;
 pub(crate) const PLACE_MAX: usize = 4_000;
 /// Place prise par l'appel lui-même, en plus du corps de la fonction.
 pub(crate) const PLACE_APPEL: usize = 3;
+/// Dans le navigateur, une formule lue par une autre et une méthode spéciale
+/// comme `__texte__` passent par plus d'étages du moteur JavaScript qu'un appel
+/// ordinaire : elles comptent davantage, pour que l'erreur vienne de Feron et
+/// non d'une pile débordée. Ailleurs, [`crate::PILE`] suffit.
+#[cfg(target_arch = "wasm32")]
+const PLACE_RELAIS: usize = 10;
+#[cfg(not(target_arch = "wasm32"))]
+const PLACE_RELAIS: usize = 0;
+
+/// Vrai si l'évaluateur appelle lui-même cette définition, au milieu d'une
+/// lecture ou d'une opération.
+fn relayee(d: &Definition) -> bool {
+    d.sorte == Sorte::Formule
+        || (d.nom.starts_with("__") && d.nom.ends_with("__") && &*d.nom != "__init__")
+}
 /// Au-delà de cette taille, en octets, le tampon des textes est rendu.
 pub(crate) const TAMPON_MAX: usize = 64 * 1024;
 
@@ -2164,7 +2179,10 @@ impl Evaluateur {
     ) -> Resultat<Flux> {
         let d = &*f.definition;
         self.tour(e)?;
-        let place = d.hauteur + PLACE_APPEL;
+        let mut place = d.hauteur + PLACE_APPEL;
+        if PLACE_RELAIS != 0 && relayee(d) {
+            place += PLACE_RELAIS;
+        }
         if self.place + place > PLACE_MAX {
             self.locales.truncate(base);
             return Err(appels_sans_fin(d, e));

@@ -25,7 +25,7 @@ onmessage = async ({ data }) => {
     // Pile du navigateur épuisée (RangeError) ou mémoire refusée (RuntimeError).
     const debordement =
       cause instanceof RangeError || /call stack|recursion/i.test(cause.message)
-        ? "ses appels de fonction sont trop imbriqués pour le navigateur."
+        ? "ses appels, ses formules « toujours » ou ses valeurs sont trop imbriqués pour le navigateur."
         : cause instanceof WebAssembly.RuntimeError
           ? "il demande plus de mémoire que le navigateur n'en accorde."
           : undefined;
