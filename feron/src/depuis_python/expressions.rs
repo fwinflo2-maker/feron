@@ -355,16 +355,16 @@ impl Traducteur<'_> {
             ("sorted", _) => simple(self, "trier", TRI),
             ("min" | "max", _) => {
                 let feron = valeur(nom).unwrap_or(nom);
-                match (self.a_la_cle(v, &args, "default"), args.as_slice()) {
-                    (None, _) => simple(self, feron, TRI),
-                    (Some((c, d)), [(x, y), _]) if y - x == 1 => {
+                let cle = self.a_la_cle(v, &args, "key");
+                match (self.a_la_cle(v, &args, "default"), args.first()) {
+                    (Some((c, d)), Some((x, y))) => {
                         let liste = self.expr(v, *x, *y);
                         let defaut = self.expr(v, c, d);
-                        format!("({feron}({liste}) si {liste} sinon {defaut})")
+                        let cle = cle.map(|(c, d)| format!(", {}", self.expr(v, c, d)));
+                        let aide = self.aide_de_methode(nom, 2).unwrap_or_default();
+                        format!("{aide}({liste}, {defaut}{})", cle.unwrap_or_default())
                     }
-                    _ => self.bloquer(
-                        "minimum() et maximum() n'ont pas de valeur par défaut : vérifiez d'abord que la liste n'est pas vide",
-                    ),
+                    _ => simple(self, feron, TRI),
                 }
             }
             ("enumerate", _) => simple(self, "énumérer", &[("start", Cle::Placer)]),
@@ -393,7 +393,9 @@ impl Traducteur<'_> {
                 simple(self, "arrondir", &[("ndigits", Cle::Placer)])
             }
             ("super", _) => "parent()".into(),
-            ("any" | "all", _) => {
+            // Une méthode __iter__ de Feron rend la collection elle-même.
+            ("iter", [(c, d)]) if k > 0 && v.est(k - 1, "return") => self.expr(v, *c, *d),
+            ("any" | "all" | "hex" | "oct" | "bin", [_]) => {
                 let dedans = self.arguments(v, o, &[]);
                 format!("{}({dedans})", self.aide(nom))
             }
@@ -423,10 +425,10 @@ impl Traducteur<'_> {
                 let base = serre(&self.expr(v, *c, *d));
                 format!("{base} ** {}", serre(&self.expr(v, *e, *f)))
             }
-            ("divmod", [(c, d), (e, f)]) => {
-                let x = serre(&self.expr(v, *c, *d));
-                let y = serre(&self.expr(v, *e, *f));
-                format!("({x} // {y}, {x} % {y})")
+            ("divmod", [_, _]) => {
+                let dedans = self.arguments(v, o, &[]);
+                let aide = self.aide_de_methode(nom, 2).unwrap_or_default();
+                format!("{aide}({dedans})")
             }
             ("open", _) => {
                 self.noter(

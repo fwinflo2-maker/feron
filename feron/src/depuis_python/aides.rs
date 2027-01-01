@@ -31,7 +31,7 @@ const CHIFFRES: &str = "(t):
             renvoyer faux
     renvoyer t != \"\"";
 
-pub const AIDES: [Aide; 26] = [
+pub const AIDES: [Aide; 37] = [
     aide("all", (1, 1), "tous", "(valeurs):
     pour v dans valeurs:
         si non v:
@@ -127,6 +127,46 @@ pub const AIDES: [Aide; 26] = [
     renvoyer (t[:rang], signe, t[rang + longueur(signe):])"),
     aide("removeprefix", (1, 1), "sans_préfixe", "(t, préfixe):
     renvoyer t[longueur(préfixe):] si t.commence_par(préfixe) sinon t"),
+    aide("removesuffix", (1, 1), "sans_suffixe", "(t, suffixe):
+    renvoyer t[:longueur(t) - longueur(suffixe)] si t.finit_par(suffixe) sinon t"),
+    aide("rfind", (1, 1), "dernier_rang_ou_moins_un", "(t, cherché):
+    début = longueur(t) - longueur(cherché)
+    tant que début >= 0 et t[début:début + longueur(cherché)] != cherché:
+        début -= 1
+    renvoyer maximum(début, -1)"),
+    aide("rsplit", (2, 2), "séparer_par_la_fin", "(t, signe, fois):
+    morceaux = t.séparer(signe)
+    si fois < 0 ou longueur(morceaux) <= fois + 1:
+        renvoyer morceaux
+    renvoyer [signe.joindre(morceaux[:longueur(morceaux) - fois])] + morceaux[longueur(morceaux) - fois:]"),
+    aide("rpartition", (1, 1), "couper_au_dernier", "(t, signe):
+    morceaux = t.séparer(signe)
+    si longueur(morceaux) == 1:
+        renvoyer (\"\", \"\", t)
+    renvoyer (signe.joindre(morceaux[:-1]), signe, morceaux[-1])"),
+    aide("swapcase", (0, 0), "casse_inversée", "(t):
+    résultat = \"\"
+    pour c dans t:
+        résultat += c.minuscules() si c == c.majuscules() sinon c.majuscules()
+    renvoyer résultat"),
+    aide("hex", (1, 1), "en_base_seize", "(n):
+    renvoyer (\"-0x\" si n < 0 sinon \"0x\") + f\"{absolu(n):x}\""),
+    aide("oct", (1, 1), "en_base_huit", "(n):
+    renvoyer (\"-0o\" si n < 0 sinon \"0o\") + f\"{absolu(n):o}\""),
+    aide("bin", (1, 1), "en_base_deux", "(n):
+    renvoyer (\"-0b\" si n < 0 sinon \"0b\") + f\"{absolu(n):b}\""),
+    aide("divmod", (2, 2), "quotient_et_reste", "(a, b):
+    renvoyer (a // b, a % b)"),
+    aide("max", (2, 3), "maximum_ou", "(valeurs, défaut, clé=rien):
+    valeurs = liste(valeurs)
+    si non valeurs:
+        renvoyer défaut
+    renvoyer maximum(valeurs) si clé est rien sinon maximum(valeurs, clé=clé)"),
+    aide("min", (2, 3), "minimum_ou", "(valeurs, défaut, clé=rien):
+    valeurs = liste(valeurs)
+    si non valeurs:
+        renvoyer défaut
+    renvoyer minimum(valeurs) si clé est rien sinon minimum(valeurs, clé=clé)"),
     aide("setdefault", (2, 2), "obtenir_ou_ajouter", "(d, clé, valeur):
     si clé pas dans d:
         d[clé] = valeur
@@ -139,7 +179,10 @@ pub fn chercher(python: &str, arguments: usize) -> Option<&'static Aide> {
         .find(|a| a.python == python && (a.min..=a.max).contains(&arguments))
 }
 
-/// Vrai si une aide peut être écrite pour ce mot de Python.
-pub fn connait(python: &str) -> bool {
-    AIDES.iter().any(|a| a.python == python)
+/// Vrai si l'aide écrite pour ce mot de Python appelle cette fonction de Feron.
+pub fn appelle(python: &str, feron: &str) -> bool {
+    let appel = format!("{feron}(");
+    AIDES
+        .iter()
+        .any(|a| a.python == python && a.suite.contains(&appel))
 }

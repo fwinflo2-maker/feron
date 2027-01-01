@@ -35,6 +35,9 @@ fn ouvrir(ecrit: &str) -> Morceau {
     }
 }
 
+const SANS_GUILLEMETS: &str =
+    "!r ou %r : Feron montre la valeur comme texte() le ferait, sans guillemets";
+
 /// Une insertion `{valeur=!r:format}` d'un texte formaté.
 struct Insertion {
     valeur: String,
@@ -264,7 +267,7 @@ impl Traducteur<'_> {
         s.push_str(&valeur);
         s.push_str(ecart);
         if matches!(insertion.conversion, Some('r' | 'a')) {
-            self.noter("!r : Feron montre la valeur comme texte() le ferait, sans guillemets");
+            self.noter(SANS_GUILLEMETS);
         }
         if insertion.format.contains('{') {
             return self.bloquer(
@@ -420,14 +423,26 @@ impl Traducteur<'_> {
                             .iter()
                             .position(char::is_ascii_alphabetic)?;
                     let taille: String = m.contenu[k + 1..fin].iter().collect();
-                    let simple = taille.chars().all(|c| c.is_ascii_digit() || c == '.');
                     // « %5s » aligne à droite, « {x:5} » un texte à gauche.
-                    let format = match m.contenu[fin] {
-                        's' if taille.is_empty() => String::new(),
-                        's' if simple && !taille.contains('.') => format!(">{taille}"),
-                        'd' | 'i' if taille.is_empty() => String::new(),
-                        'd' | 'i' if simple => format!("{taille}d"),
-                        'f' if simple => format!("{taille}f"),
+                    let (bord, taille) = match taille.strip_prefix('-') {
+                        Some(reste) => ("<", reste),
+                        None => ("", taille.as_str()),
+                    };
+                    let chiffres = taille.strip_prefix('+').unwrap_or(taille);
+                    if !chiffres.chars().all(|c| c.is_ascii_digit() || c == '.') {
+                        return None;
+                    }
+                    let signe = m.contenu[fin];
+                    if signe == 'r' {
+                        self.noter(SANS_GUILLEMETS);
+                    }
+                    let format = match signe {
+                        's' | 'r' if taille.is_empty() => String::new(),
+                        's' | 'r' if taille.contains(['.', '+']) => return None,
+                        's' | 'r' if bord.is_empty() => format!(">{taille}"),
+                        's' | 'r' => format!("<{taille}"),
+                        'd' | 'i' => format!("{bord}{taille}d"),
+                        'f' | 'x' | 'X' | 'o' | 'e' => format!("{bord}{taille}{signe}"),
                         _ => return None,
                     };
                     let (a, b) = *suivantes.next()?;

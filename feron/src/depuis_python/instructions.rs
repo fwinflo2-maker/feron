@@ -492,7 +492,8 @@ impl Traducteur<'_> {
         let premiere = &p.lignes[rang + 1..][..1];
         if let [l] = premiere {
             if v.genre(l.debut) == Some(Genre::Texte) && l.debut + 1 == l.fin {
-                lignes.insert(0, (0, self.expr(v, l.debut, l.fin)));
+                let explication = self.expr(v, l.debut, l.fin);
+                lignes.splice(0..0, [(0, explication), (0, String::new())]);
                 sautees.push(rang + 1);
             }
         }
@@ -542,7 +543,6 @@ impl Traducteur<'_> {
         lignes.push((0, String::new()));
         lignes.push((0, "fonction __repr__(soi):".into()));
         lignes.push((1, format!("renvoyer f\"{nom}({})\"", montres.join(", "))));
-        lignes.push((0, String::new()));
         lignes
     }
 
@@ -701,8 +701,18 @@ impl Traducteur<'_> {
             let cible = morceaux.remove(seul);
             morceaux.insert(0, cible);
         }
+        let mut a_recopier = None;
         if morceaux.len() > 1 && morceaux[0].1 - morceaux[0].0 > 1 {
-            return vec![self.bloquer("donnez cette valeur à une variable, puis aux autres")];
+            let recopiable =
+                d - c == 1 && (v.est_nom(c) || matches!(v.genre(c), Some(Genre::Nombre)));
+            a_recopier = Some(match recopiable {
+                true => valeur.clone(),
+                false => {
+                    let nom = self.noms.libre("valeur");
+                    lignes.push(format!("{nom} = {valeur}"));
+                    nom
+                }
+            });
         }
         for (rang, (a, b)) in morceaux.into_iter().enumerate() {
             let points = v.deux_points(a, b);
@@ -711,7 +721,9 @@ impl Traducteur<'_> {
                 .filter(|p| *p == a + 1)
                 .and_then(|p| self.annotation(v, p + 1, b));
             let annotation = annotation.map_or(String::new(), |t| format!(": {t}"));
-            if rang == 0 {
+            if let Some(nom) = &a_recopier {
+                lignes.push(format!("{cible} = {nom}"));
+            } else if rang == 0 {
                 lignes.push(format!("{cible}{annotation} = {valeur}"));
                 premiere = cible;
             } else {

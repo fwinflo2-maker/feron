@@ -63,10 +63,7 @@ fn la_revision_actuelle_se_passe_de_poignee_de_main() {
             champ_texte(reponse, "result.resultType").unwrap(),
             "complete"
         );
-        assert_eq!(
-            champ_texte(reponse, "result.cacheScope").unwrap(),
-            "public"
-        );
+        assert_eq!(champ_texte(reponse, "result.cacheScope").unwrap(), "public");
         assert!(champ(reponse, "result.ttlMs").is_some());
     }
     let outils = champ_liste(&reponses[1], "result.tools");
@@ -149,7 +146,8 @@ fn verifier_rend_les_erreurs_en_donnees() {
 
 #[test]
 fn executer_rend_l_affichage_et_l_erreur() {
-    let arguments = r#"{"code":"nom = demander()\nafficher(\"Bonjour\", nom)\n1 / 0","entree":"Awa\n"}"#;
+    let arguments =
+        r#"{"code":"nom = demander()\nafficher(\"Bonjour\", nom)\n1 / 0","entree":"Awa\n"}"#;
     let reponse = appeler("executer", arguments);
     let donnees = champ(&reponse, "result.structuredContent").unwrap();
     assert_eq!(champ_texte(&donnees, "sortie").unwrap(), "Bonjour Awa\n");
@@ -190,7 +188,8 @@ fn executer_arrete_ce_qui_ne_finit_pas() {
 
 #[test]
 fn expliquer_dit_d_ou_vient_une_valeur() {
-    let arguments = r#"{"code":"prix = 10\ntva = 2\nafficher(\"vu\")\ntotal = prix + tva","variable":"total"}"#;
+    let arguments =
+        r#"{"code":"prix = 10\ntva = 2\nafficher(\"vu\")\ntotal = prix + tva","variable":"total"}"#;
     let reponse = appeler("expliquer", arguments);
     let donnees = champ(&reponse, "result.structuredContent").unwrap();
     let explication = champ_texte(&donnees, "explication").unwrap();
@@ -201,10 +200,7 @@ fn expliquer_dit_d_ou_vient_une_valeur() {
     assert!(explication.contains("prix valait 10"), "{explication}");
     assert_eq!(champ_texte(&donnees, "sortie").unwrap(), "vu\n");
     let detourne = r#"{"code":"a = 1","variable":"a\nafficher(3)"}"#;
-    assert!(champ_oui(
-        &appeler("expliquer", detourne),
-        "result.isError"
-    ));
+    assert!(champ_oui(&appeler("expliquer", detourne), "result.isError"));
 }
 
 #[test]

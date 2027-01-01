@@ -440,16 +440,20 @@ impl Noms {
     fn renommer(&mut self, v: &Vue) {
         // Un nom de Feron ne gêne que si la traduction va l'écrire.
         let ecrit = |feron: &str| {
-            // Les fonctions que la traduction ajoute mesurent leurs textes.
-            let aide = v.jetons.iter().any(|j| super::aides::connait(&j.texte));
-            feron == "longueur" && aide
-                || VALEURS.iter().filter(|(_, f)| *f == feron).any(|(p, _)| {
-                    v.jetons.iter().any(|j| match j.genre {
-                        Genre::Nom => j.texte == *p,
-                        Genre::Texte => j.texte.contains(&format!("{p}(")),
-                        _ => false,
-                    })
+            // Les fonctions que la traduction ajoute en appellent d'autres ; celles
+            // de min et max ne servent qu'avec une valeur par défaut.
+            let defaut = v.jetons.iter().any(|j| j.texte == "default");
+            let aide = v.jetons.iter().any(|j| {
+                super::aides::appelle(&j.texte, feron)
+                    && (defaut || !matches!(j.texte.as_str(), "min" | "max"))
+            });
+            aide || VALEURS.iter().filter(|(_, f)| *f == feron).any(|(p, _)| {
+                v.jetons.iter().any(|j| match j.genre {
+                    Genre::Nom => j.texte == *p,
+                    Genre::Texte => j.texte.contains(&format!("{p}(")),
+                    _ => false,
                 })
+            })
         };
         let tous: HashSet<&String> = self
             .portees
