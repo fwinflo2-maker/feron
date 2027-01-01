@@ -318,7 +318,26 @@ await Promise.all(
   verifier((await page.locator("h1").count()) === 1, "un seul titre principal");
   await page.context().close();
 }
-for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-14", "/docs/version-0-15", "/docs/pourquoi", "/docs/atlas", "/docs/autres-langages", "/docs/ide", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
+// Le traducteur : un clic, puis le programme obtenu s'exécute.
+for (const width of [1440, 390]) {
+  const page = await ouvrir({ viewport: { width, height: 900 } }, "/docs/depuis-python");
+  const bloc = page.locator(".traduire-python");
+  await bloc.getByRole("button", { name: "Traduire en Feron" }).click();
+  const sortie = bloc.locator(".console-sortie");
+  await sortie.getByText("Total : 11.2").waitFor({ timeout: 20000 }).catch(() => {});
+  const vu = await sortie.innerText().catch(() => "rien");
+  verifier(vu.includes("Total : 11.2"), `${width} traducteur : ${vu}`);
+  await debordement(page, `${width} traducteur`);
+  await bloc.screenshot({ path: `${DOSSIER}${width}-traducteur.png` });
+  await bloc.locator("textarea").first().fill("def f():\n    yield 1\n");
+  await bloc.getByRole("button", { name: "Traduire en Feron" }).click();
+  await bloc.getByText("Ligne 2").first().waitFor({ timeout: 20000 }).catch(() => {});
+  verifier((await bloc.innerText()).includes("yield"), `${width} traducteur : ce qui reste est nommé`);
+  await bloc.screenshot({ path: `${DOSSIER}${width}-traducteur-reste.png` });
+  await page.context().close();
+}
+
+for (const chemin of ["/telecharger", "/console", "/docs", "/docs/feuille-de-route", "/docs/version-0-14", "/docs/version-0-15", "/docs/version-0-16", "/docs/depuis-python", "/docs/commandes", "/docs/pourquoi", "/docs/atlas", "/docs/autres-langages", "/docs/ide", "/pourquoi", "/technologie", "/atelier", "/exemples", "/visite", "/construire"]) {
   const page = await ouvrir({ viewport: { width: 375, height: 812 } }, chemin);
   verifier((await page.locator("h1").count()) >= 1, `${chemin} s'ouvre`);
   await debordement(page, chemin);
