@@ -342,6 +342,14 @@ pub(crate) enum Op {
         e: u32,
         cible: u32,
     },
+    /// `objet[a][b]` entre variables, devant les deux lectures qu'elle saute
+    /// si elle aboutit : la ligne du milieu n'est pas retenue pour rien.
+    ElementDouble {
+        objet: u16,
+        a: u16,
+        b: u16,
+        vers: Lieu,
+    },
     /// Un tour de `tant que`.
     Tour(u32),
     /// Devant l'appel dont `pour` parcourt le résultat. Si c'est `énumérer` ou
@@ -680,6 +688,37 @@ impl Traducteur {
         self.gagner(rapide);
     }
 
+    /// Devant la lecture de `objet[rang]`, quand `objet` vient d'être lu dans
+    /// une autre collection.
+    fn element_double(&mut self, ligne: Lieu, b: Lieu, vers: Lieu) {
+        let (
+            Some(&Op::Element {
+                objet,
+                rang,
+                vers: lu,
+                ..
+            }),
+            Lieu::Temporaire(t),
+        ) = (self.code.ops.last(), ligne)
+        else {
+            return;
+        };
+        let variable = |lieu: Lieu| match self.source(lieu)? {
+            Source::Place(n) if matches!(lieu, Lieu::Locale(..)) => Some(n),
+            Source::Globale(n) => Some(n | GLOBALE),
+            _ => None,
+        };
+        if !matches!(lu, Lieu::Temporaire(n) if n == t) {
+            return;
+        }
+        if let (Some(objet), Some(a), Some(b)) = (variable(objet), variable(rang), variable(b)) {
+            let premiere = self.code.ops.len() - 1;
+            self.code
+                .ops
+                .insert(premiere, Op::ElementDouble { objet, a, b, vers });
+        }
+    }
+
     /// La comparaison de deux nombres, à placer juste avant sa forme générale.
     fn si_nombres(&mut self, op: OpComparaison, a: Lieu, b: Lieu) -> Option<usize> {
         if op == OpComparaison::Dans {
@@ -833,6 +872,7 @@ impl Traducteur {
             }
             Noeud::Element(objet, rang) => {
                 let [objet, rang] = self.operandes([objet, rang])?;
+                self.element_double(objet, rang, vers);
                 let e = self.endroit(place);
                 self.gagner(Op::Element {
                     objet,

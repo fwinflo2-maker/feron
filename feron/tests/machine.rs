@@ -322,7 +322,31 @@ fn les_appels() {
 
 /// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
 /// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
-const METHODES: [&str; 8] = [
+const METHODES: [&str; 9] = [
+    // Deux lectures à la suite, dans des listes et ailleurs.
+    r#"
+m = [[1, 2.5], (3, "q"), {0: "zéro", 1: [9]}, "été", [[7], [8]]]
+g = 1
+fonction lire(m, i, k):
+    x = m[i][k]
+    retourner (x, m[i][g], m[0][k])
+pour i dans intervalle(5):
+    pour k dans [0, 1]:
+        afficher(i, k, m[i][k], lire(m, i, k))
+afficher(lire(m, -1, -1), lire(m, 4, 0)[0][0])
+pour i, k dans [(0, 2), (9, 0), (0, 1.0), ("a", 0)]:
+    essayer:
+        afficher(lire(m, i, k))
+    sauf comme e:
+        afficher(type(e), e)
+t = "a"
+n = 0
+pour k dans [0, 1, 0]:
+    t += m[1][1]
+    n += m[0][k]
+afficher("fin", t, n)
+lire([[1]], 0, 5)
+"#,
     // `énumérer` et `associer` dans une boucle, avec ou sans répartition.
     r#"
 l = [5, "b", [7]]
@@ -523,6 +547,7 @@ fn les_methodes() {
 fn les_methodes_font_ce_qu_elles_annoncent() {
     au_large(|| {
         for (programme, attendu) in METHODES.iter().zip([
+            "fin aqqq",
             "aucune",
             "ma boucle",
             "[3]",

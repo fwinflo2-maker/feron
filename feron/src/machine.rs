@@ -600,6 +600,33 @@ impl Evaluateur {
         })
     }
 
+    /// `objet[a][b]` entre des variables, dans des listes ordinaires.
+    #[inline(always)]
+    fn element_double(&self, premiere: usize, objet: u16, a: u16, b: u16) -> Option<Valeur> {
+        let globales = self.module.globales.borrow();
+        let lire = |lieu: u16| match lieu & GLOBALE {
+            0 => self.locales[premiere + usize::from(lieu)].as_ref(),
+            _ => globales.valeurs[usize::from(lieu & !GLOBALE)].as_ref(),
+        };
+        let rang = |lieu: u16| match lire(lieu)? {
+            Entier(n) => usize::try_from(*n).ok(),
+            _ => None,
+        };
+        let (a, b) = (rang(a)?, rang(b)?);
+        let Valeur::Liste(lignes) = lire(objet)? else {
+            return None;
+        };
+        if lignes.1.get().is_some() {
+            return None;
+        }
+        let lignes = lignes.0.borrow();
+        match lignes.get(a)? {
+            Valeur::Liste(ligne) if ligne.1.get().is_none() => ligne.0.borrow().get(b).cloned(),
+            Valeur::Tuple(ligne) => ligne.0.get(b).cloned(),
+            _ => None,
+        }
+    }
+
     /// Range un nombre calculé. Rend faux, sans rien changer, si l'ancienne
     /// valeur demande un soin.
     #[inline(always)]
@@ -714,7 +741,7 @@ impl Evaluateur {
 
     /// Les lignes d'un `énumérer` ou d'un `associer` ordinaire, prêt à être
     /// appelé en `place`. `None` laisse tout en place.
-    fn paires(&mut self, place: usize, nombre: usize, e: Etendue) -> Resultat<Option<Paires>> {
+    fn lire_paires(&mut self, place: usize, nombre: usize, e: Etendue) -> Resultat<Option<Paires>> {
         let (rang, nom) = match self.locales[place] {
             Some(Valeur::Interne(Interne::Enumerer)) if nombre == 1 => (Some(0), "énumérer"),
             Some(Valeur::Interne(Interne::Associer)) if (1..=PAIRES_MAX).contains(&nombre) => {
@@ -1477,6 +1504,10 @@ impl Evaluateur {
                         self.poser(code, haut, vers, valeur)?;
                     }
                     Op::Prendre { a, vers } => {
+                        if let Some(n) = self.entier(haut, a) {
+                            self.poser_entier(code, haut, vers, n)?;
+                            continue;
+                        }
                         let valeur = self.prendre(code, haut, a)?;
                         self.poser(code, haut, vers, valeur)?;
                     }
@@ -1555,6 +1586,15 @@ impl Evaluateur {
                     }
                     Op::Aller(cible) => i = cible as usize,
                     Op::Tour(e) => self.un_tour(code, e)?,
+                    Op::ElementDouble { objet, a, b, vers } => {
+                        if let Some(valeur) = self.element_double(premiere, objet, a, b) {
+                            i += 2;
+                            match valeur {
+                                Entier(n) => self.poser_entier(code, haut, vers, n)?,
+                                valeur => self.poser(code, haut, vers, valeur)?,
+                            }
+                        }
+                    }
                     Op::Element {
                         objet,
                         rang,
@@ -1915,7 +1955,8 @@ impl Evaluateur {
                         // Sans marge, un relevé attend de voir chaque appel.
                         if marge > 0 {
                             let place = haut + usize::from(place);
-                            let paires = self.paires(place, usize::from(nombre), endroit(e))?;
+                            let paires =
+                                self.lire_paires(place, usize::from(nombre), endroit(e))?;
                             if let Some(paires) = paires {
                                 boucles.push(Etape::Paires(paires));
                                 i = suite as usize;
