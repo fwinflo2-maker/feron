@@ -10,8 +10,11 @@ on:
     paths:
       - "feron/src/**"
       - "feron/Cargo.toml"
+      - "feron/outils/profil.py"
+      - "feron/outils/entrainement/**"
       - "site/public/mesures/**"
       - ".github/workflows/mesures.yml"
+      - ".github/workflows/banc.yml"
 
 permissions:
   contents: read
