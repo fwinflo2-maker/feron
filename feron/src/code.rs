@@ -1010,6 +1010,12 @@ impl Traducteur {
                 }
                 self.emettre(Op::TexteFin { debut, vers });
             }
+            // Créer une fonction reste à l'arbre, mais la machine doit alors
+            // exécuter elle-même celle qui la crée.
+            Noeud::Anonyme(_) => {
+                self.utile = true;
+                return self.evaluer(expression, vers);
+            }
             _ => return self.evaluer(expression, vers),
         }
         self.prochain = marque;

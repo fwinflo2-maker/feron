@@ -127,7 +127,11 @@ impl Suspects {
     /// Oublie ce qui a disparu, et ce qui est suivi plusieurs fois : remplir
     /// deux listes à tour de rôle les note à chaque fois.
     fn trier(&mut self) {
-        let mut vus = HashSet::<_, BuildHasherDefault<Melange>>::default();
+        // La place est prise d'un coup : la table n'est pas refaite en route.
+        let mut vus = HashSet::with_capacity_and_hasher(
+            self.suivis.len(),
+            BuildHasherDefault::<Melange>::default(),
+        );
         self.suivis
             .retain(|suspect| suspect.vivant() && vus.insert(suspect.adresse()));
         self.tri = self.suivis.len() * 2 + LOT;

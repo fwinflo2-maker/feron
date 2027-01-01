@@ -322,7 +322,27 @@ fn les_appels() {
 
 /// Des méthodes de valeurs ordinaires : celles que la machine fait sur place,
 /// leurs erreurs, et tout ce qu'elle doit laisser à la forme générale.
-const METHODES: [&str; 9] = [
+const METHODES: [&str; 10] = [
+    // Des fonctions qui ne font qu'en fabriquer d'autres.
+    r#"
+fonction ajouter(n):
+    retourner fonction(x): x + n
+fonction composer(f, g):
+    retourner fonction(x): g(f(x))
+fonction double(a, b=ajouter(1)):
+    retourner fonction(): b(a)
+total = 0
+pour n dans intervalle(20):
+    f = composer(ajouter(n), ajouter(1))
+    total += f(n) + f(1) + double(n)() + double(n, f)()
+afficher("fabriques", total)
+g = ajouter("a")
+essayer:
+    g(1)
+sauf ErreurType comme e:
+    afficher(e)
+composer(ajouter(1), 3)(2)
+"#,
     // Deux lectures à la suite, dans des listes et ailleurs.
     r#"
 m = [[1, 2.5], (3, "q"), {0: "zéro", 1: [9]}, "été", [[7], [8]]]
@@ -547,6 +567,7 @@ fn les_methodes() {
 fn les_methodes_font_ce_qu_elles_annoncent() {
     au_large(|| {
         for (programme, attendu) in METHODES.iter().zip([
+            "fabriques",
             "fin aqqq",
             "aucune",
             "ma boucle",
