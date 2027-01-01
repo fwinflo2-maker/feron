@@ -108,7 +108,7 @@ export const FICHIERS = [
 }));
 
 /** Version de Feron IDE pour les Mac à puce Apple : elle peut suivre avec un peu de retard. */
-const IDE_MAC_APPLE: string = "0.15.1";
+const IDE_MAC_APPLE: string = "0.16.0";
 
 /**
  * Feron IDE complet : quelques centaines de mégaoctets par système. GitHub sert
@@ -116,7 +116,7 @@ const IDE_MAC_APPLE: string = "0.15.1";
  */
 export const FICHIERS_IDE = [
   { id: "ide-windows", systeme: "Windows", detail: "64 bits", nom: `feron-ide-${VERSION}-installateur-windows-x64.exe`, octets: 178971242, sha256: "566f9cb5893f749d53464e0d6bd05f99201b21dc94a6782b27d5fbe666b1eecd" },
-  { id: "ide-mac", systeme: "macOS", detail: `puce Apple${IDE_MAC_APPLE === VERSION ? "" : `, version ${IDE_MAC_APPLE}`}`, nom: `feron-ide-${IDE_MAC_APPLE}-macos-arm64.dmg`, octets: 299549583, sha256: "f98c6fc6811af80e022901424475d0903610b7f80b95666a5e210c54045df6d2", version: IDE_MAC_APPLE },
+  { id: "ide-mac", systeme: "macOS", detail: `puce Apple${IDE_MAC_APPLE === VERSION ? "" : `, version ${IDE_MAC_APPLE}`}`, nom: `feron-ide-${IDE_MAC_APPLE}-macos-arm64.dmg`, octets: 298152481, sha256: "4e07223a981a77a5b9584739921fd35111ca703f8003819086980ff9bb7e4e19", version: IDE_MAC_APPLE },
   { id: "ide-mac-intel", systeme: "macOS", detail: "processeur Intel", nom: `feron-ide-${VERSION}-macos-x64.dmg`, octets: 307330422, sha256: "b02fb1c3ad4fe6be018d1d90839e4089189236ac74418954f424a059cac2af37" },
   { id: "ide-linux", systeme: "Linux", detail: "64 bits", nom: `feron-ide-${VERSION}-linux-x64.tar.gz`, octets: 240077091, sha256: "f5fc5be83e0705dd13c77f80f27f0dd90e33028c7a35cde981c9ed2744385d1b" },
   { id: "ide-linux-arm", systeme: "Linux", detail: "ARM 64 bits", nom: `feron-ide-${VERSION}-linux-arm64.tar.gz`, octets: 232303209, sha256: "822c158d1095fc1ef9c67e18789293bb775636001a881a7de136f9250f505a0e" },
