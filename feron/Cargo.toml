@@ -39,6 +39,10 @@ name = "feron-ide"
 path = "src/bin/feron-ide.rs"
 required-features = ["bureau"]
 
+# Posé par `outils/profil.py` pendant l'entraînement.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(feron_profil)"] }
+
 [workspace]
 members = ["wasm", "python", "ecran", "https"]
 

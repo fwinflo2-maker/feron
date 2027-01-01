@@ -32,6 +32,10 @@ fn main() -> ExitCode {
         .spawn(lancer)
         .map(|fil| fil.join());
     match execution {
+        // `outils/profil.py` compte les chemins empruntés. Ses compteurs ne
+        // s'écrivent sous Windows que si `main` se termine.
+        #[cfg(feron_profil)]
+        Ok(Ok(code)) if (0..256).contains(&code) => ExitCode::from(code as u8),
         // Un code au-delà de 255 garde sa valeur là où le système le permet.
         Ok(Ok(code)) => std::process::exit(code),
         _ => ExitCode::from(70),

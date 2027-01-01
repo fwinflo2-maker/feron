@@ -60,7 +60,7 @@ def apprendre(commande, environnement):
     shutil.rmtree(dossier, ignore_errors=True)
     dossier.mkdir(parents=True)
     releves = dossier / "releves"
-    feron = executable(commande, avec(environnement, f"-Cprofile-generate={releves}"))
+    feron = executable(commande, avec(environnement, f"-Cprofile-generate={releves}", "--cfg=feron_profil"))
     # Les programmes de construction ont aussi été comptés : ils ne servent pas.
     shutil.rmtree(releves, ignore_errors=True)
     releves.mkdir()
@@ -78,6 +78,8 @@ def apprendre(commande, environnement):
             # Un exemple peut attendre une saisie ; l'entraînement, jamais.
             if fin.returncode and programme in entrainement:
                 raise SystemExit(f"{programme.name} a échoué :\n{fin.stdout}\n{fin.stderr}")
+    if not any(releves.iterdir()):
+        raise SystemExit("l'entraînement n'a laissé aucun relevé")
     profil = dossier / "feron.profdata"
     subprocess.run([llvm, "merge", "-o", profil, releves], check=True)
     print(f"profil : {profil.stat().st_size // 1024} Kio", file=sys.stderr)
