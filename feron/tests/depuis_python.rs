@@ -345,7 +345,7 @@ fn ce_que_feron_n_a_pas_est_nomme_et_arrete_le_programme() {
         (2, "def f():\n    yield 1\n"),
         (1, "if (n := 3) > 2:\n    print(n)\n"),
         (1, "@autre\nclass M(Enum):\n    A = 1\n"),
-        (1, "@autre[0]\ndef f():\n    pass\n"),
+        (1, "@autre.deleter\ndef f():\n    pass\n"),
         (
             4,
             "try:\n    f = 1\nexcept (KeyError, StopIteration):\n    f = 2\n",

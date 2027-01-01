@@ -89,7 +89,7 @@ export const executer = (source: string): Promise<Resultat> => attendre(source);
 
 /** Traduit un programme Python en Feron, dans le navigateur lui aussi. */
 export async function traduire(python: string): Promise<Traduit> {
-  const recu: Resultat | Traduit = await attendre({ python });
+  const recu = (await attendre({ python })) as Resultat | Traduit;
   if ("remarques" in recu) return recu;
   return { remarques: [{ ligne: 1, bloquante: true, message: recu.erreur?.message ?? "traduction interrompue" }] };
 }
