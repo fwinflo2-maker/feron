@@ -90,8 +90,8 @@ fonction page(demande):
       <section className="large atlas-sites" id="sites">
         <h2>Sept sites, de haut en bas.</h2>
         <p>
-          Trois en relief, quatre à plat, tous écrits en Feron. Passez sur une page pour la parcourir, ouvrez-la pour la lire. Les
-          entreprises sont inventées, les captures viennent du moteur.
+          Trois en relief, quatre à plat, tous écrits en Feron. Ouvrez une page pour la lire en entier. Les entreprises
+          sont inventées, les captures viennent du moteur.
         </p>
         <PagesAtlas sites={SITES} />
       </section>

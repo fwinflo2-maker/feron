@@ -65,8 +65,8 @@
   .hero-texte > p.hero-batir { animation-delay: 1.3s; }
   .hero-texte > p.hero-nom { animation: none; }
   .hero-sol { animation: defiler-sol 3.6s linear infinite; }
-  .hero-halo::before { animation: tour 46s linear infinite; }
-  .hero-halo::after { animation: tour 31s linear infinite reverse; }
+  .hero-halo::before, .hero .aile-place::before { animation: tour 46s linear infinite; }
+  .hero-halo::after, .hero .aile-place::after { animation: tour 31s linear infinite reverse; }
 }
 .hero-halo::before { border-top-color: var(--ciel); }
 @keyframes lettre { from { transform: translateY(105%); } }
@@ -212,7 +212,11 @@
   .commencer-in { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 960px) {
-  .hero-halo { right: -30%; top: 40%; width: 120vw; }
+  /* Le F descend sous le texte : ses cercles le suivent, autour de sa place. */
+  .hero-halo { display: none; }
+  .hero .aile-place { margin: 36px auto 44px; }
+  .hero .aile-place::before, .hero .aile-place::after { content: ""; position: absolute; z-index: -1; inset: -14%; border: 1px solid rgb(125 200 230 / .28); border-top-color: var(--ciel); border-radius: 50%; background: radial-gradient(closest-side, rgb(20 108 177 / .46), rgb(20 108 177 / .2)); box-shadow: 0 0 90px 20px rgb(20 108 177 / .2); }
+  .hero .aile-place::after { inset: 5%; border: 1px dashed rgb(255 154 77 / .35); background: none; box-shadow: none; }
   .hero-sol { height: 34%; }
   .hero .hero-texte p.hero-nom { font-size: clamp(4rem, 23vw, 9rem); }
   .hero h1 { font-size: clamp(1.7rem, 6.4vw, 2.8rem); }

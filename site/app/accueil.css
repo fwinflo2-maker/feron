@@ -460,7 +460,7 @@
   .hero-in { display: block; order: 0; padding-block: 28px 8px; }
   .hero-texte { width: auto; max-width: 38em; }
   .hero h1 { font-size: clamp(2.5rem, 10.4vw, 4.8rem); }
-  .hero .aile-place { inset: auto; order: 1; width: min(70vw, 360px); height: min(70vw, 360px); margin: 12px auto 20px; }
+  .hero .aile-place { inset: auto; order: 1; width: min(70vw, 360px); height: min(70vw, 360px); }
   .etabli { order: 2; }
   .etabli .etabli-in { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; }
   .etabli-programme { padding-right: 0; }
