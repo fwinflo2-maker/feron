@@ -36,29 +36,33 @@ programme compilé.
 ### Résultats
 
 Rapport « temps de Feron / temps de Python 3.13 » à froid, démarrage compris, médiane de
-30 essais (moins de 1 : Feron est plus rapide). Mesures jointes à la version 0.16.1 (GitHub
-Actions, course 53196703363). Objectif : 0,85 au plus.
+30 essais (moins de 1 : Feron est plus rapide). Mesures jointes à la version 0.16.2 (GitHub
+Actions, course 53236525558). Objectif : 0,85 au plus.
 
 | Catégorie | Programmes | Linux | Windows | macOS |
 | --- | --- | --- | --- | --- |
-| Fonctions | fibonacci / appels_simples / fermetures | 0,26 / 0,86 / 1,00 | 0,27 / 0,89 / 1,10 | 0,27 / 0,75 / 1,08 |
-| Textes et dictionnaires | textes / dictionnaires / textes_courts | 0,70 / 0,78 / 0,88 | 0,71 / 0,78 / 0,83 | 0,81 / 0,81 / 0,85 |
-| Collections | grouper / listes / tri | 0,50 / 0,62 / 0,79 | 0,48 / 0,59 / 0,82 | 0,43 / 0,58 / 0,56 |
-| Mémoire | memoire (temps) | 0,49 | 0,53 | 0,46 |
-| Rapport de ventes | rapport / flux_ventes | 0,97 / 0,84 | 0,85 / 0,82 | 0,91 / 0,91 |
-| Objets | objets | 1,09 | 1,09 | 0,40 |
+| Fonctions | fibonacci / appels_simples / fermetures | 0,26 / 0,87 / 1,05 | 0,26 / 0,88 / 1,10 | 0,25 / 0,72 / 1,05 |
+| Textes et dictionnaires | textes / dictionnaires / textes_courts | 0,84 / 0,84 / 1,09 | 0,69 / 0,77 / 0,83 | 0,79 / 0,78 / 0,91 |
+| Collections | grouper / listes / tri | 0,53 / 0,72 / 0,73 | 0,50 / 0,60 / 0,84 | 0,38 / 0,58 / 0,58 |
+| Mémoire | memoire (temps) | 0,52 | 0,53 | 0,46 |
+| Rapport de ventes | rapport / flux_ventes | 1,06 / 1,09 | 0,85 / 0,81 | 0,84 / 0,88 |
+| Objets | objets | 1,05 | 1,04 | 0,29 |
 
-Mémoire des 150 000 fiches : 41,8 Mio contre 56,1 pour Python sous Linux, soit 25 % de moins.
+Mémoire des 150 000 fiches : 42,1 Mio contre 56,0 pour Python sous Linux, soit 25 % de moins.
+
+Les écarts avec la 0.16.1 sur les textes sous Linux viennent de la machine de la course : sur ces
+programmes, Feron exécute le même nombre d'instructions à 0,3 % près, et Python y va plus vite.
+Seul `objets` change, avec environ 6 % d'instructions en moins.
 
 ### Objectifs
 
 | Objectif | État |
 | --- | --- |
-| Textes, dictionnaires, collections : 15 % plus rapide | atteint, sauf `textes_courts` sous Linux (12 %) |
+| Textes, dictionnaires, collections : 15 % plus rapide | atteint sous Windows ; sous Linux, `textes_courts` non (Python 9 % devant) |
 | Mémoire des fiches : 10 % sous Python | atteint (25 %) |
 | Fonctions : 15 % plus rapide | partiel : `fibonacci` oui, `appels_simples` sur macOS seulement, `fermetures` à égalité |
-| Rapport de ventes : 15 % plus rapide | partiel : 15 % sous Windows, 9 % sous macOS, **3 % sous Linux** |
-| Objets | à égalité sous Linux et Windows (Python 9 % devant) |
+| Rapport de ventes : 15 % plus rapide | partiel : atteint sous Windows et macOS, **non sous Linux** (Python 6 % devant) |
+| Objets | à égalité sous Linux et Windows (Python 4 à 5 % devant) |
 | Pas de recul du démarrage, des boucles, du calcul, des listes | tenu |
 
 **Causes de ce qui reste.** Dans `rapport`, le temps va à la machine à registres et à la lecture

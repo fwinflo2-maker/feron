@@ -6,15 +6,15 @@
   "essais": 15,
   "resultats": {
     "Feron, `exact`": {
-      "mediane": 70.8,
+      "mediane": 74.6,
       "faux": 0
     },
     "Python, `float`": {
-      "mediane": 106.0,
+      "mediane": 108.9,
       "faux": 310
     },
     "Python, `decimal`": {
-      "mediane": 126.6,
+      "mediane": 130.8,
       "faux": 0
     }
   },
