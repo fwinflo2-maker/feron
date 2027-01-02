@@ -263,7 +263,7 @@ export default async function Accueil() {
         <div className="large atlas-suite">
           <p>
             Cette maquette est un site écrit en Feron, avec Atlas, son cadre web. Changez l'heure, tirez pour tourner. Le voici en
-            entier, avec deux autres sites en relief. Passez sur une page pour la parcourir.
+            entier, avec deux autres sites en relief. Ouvrez une page pour la lire de haut en bas.
           </p>
           <PagesAtlas sites={EN_RELIEF} />
           <p className="suite-liens">
